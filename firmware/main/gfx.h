@@ -1,0 +1,91 @@
+// Framebuffer graphics for the 320x172 landscape screen, ANet palette.
+//
+// Drawing calls use page coordinates: SetOrigin() translates them and
+// SetClip() bounds them, so a page can slide or scroll without knowing it.
+#pragma once
+
+#include <cstdint>
+
+#include <esp_err.h>
+
+#include "assets/fonts.h"
+
+namespace gfx {
+
+using Color = uint16_t;  // RGB565, native byte order in the framebuffer
+
+constexpr Color Rgb(uint8_t r, uint8_t g, uint8_t b) {
+    return static_cast<Color>(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+}
+
+// ANet brand palette (ANetResearch/ANet docs/BRAND.md).
+constexpr Color kBlack = 0x0000;
+constexpr Color kCarbon = Rgb(0x0A, 0x0B, 0x0D);
+constexpr Color kWhite = 0xFFFF;
+constexpr Color kGray950 = Rgb(0x11, 0x13, 0x16);
+constexpr Color kGray900 = Rgb(0x1A, 0x1C, 0x1F);
+constexpr Color kGray800 = Rgb(0x29, 0x2C, 0x30);
+constexpr Color kGray700 = Rgb(0x3D, 0x41, 0x46);
+constexpr Color kGray600 = Rgb(0x52, 0x56, 0x5C);
+constexpr Color kGray500 = Rgb(0x6F, 0x74, 0x7A);
+constexpr Color kGray400 = Rgb(0xA1, 0xA5, 0xAA);
+constexpr Color kGray300 = Rgb(0xD1, 0xD4, 0xD7);
+constexpr Color kGray200 = Rgb(0xE4, 0xE6, 0xE9);
+constexpr Color kRed400 = Rgb(0xFE, 0x6E, 0x5D);
+constexpr Color kRed500 = Rgb(0xE9, 0x30, 0x24);
+constexpr Color kRed600 = Rgb(0xC9, 0x24, 0x1B);
+constexpr Color kPureRed = Rgb(0xFF, 0x00, 0x00);
+constexpr Color kPureGreen = Rgb(0x00, 0xFF, 0x00);
+constexpr Color kPureBlue = Rgb(0x00, 0x00, 0xFF);
+
+constexpr int kWidth = 320;
+constexpr int kHeight = 172;
+
+struct Rect {
+    int x = 0, y = 0, w = 0, h = 0;
+    int Right() const { return x + w; }
+    int Bottom() const { return y + h; }
+    bool Empty() const { return w <= 0 || h <= 0; }
+};
+Rect Union(const Rect& a, const Rect& b);
+Rect Intersect(const Rect& a, const Rect& b);
+
+esp_err_t Init();
+Color* Framebuffer();
+
+// Translation and clipping, in screen pixels.
+void SetOrigin(int x, int y);
+void SetClip(const Rect& clip);
+void ResetView();
+
+void Clear(Color color);
+void Fill(int x, int y, int w, int h, Color color);
+// Anti-aliased rounded rectangle.
+void RoundFill(int x, int y, int w, int h, int radius, Color color);
+void RoundOutline(int x, int y, int w, int h, int radius, Color color);
+void Outline(int x, int y, int w, int h, Color color);
+void Pixel(int x, int y, Color color);
+void Disc(int cx, int cy, int radius, Color color);
+void Line(int x0, int y0, int x1, int y1, Color color);
+// Text with its top edge at y. Returns the advance width.
+int Text(const anet_font_t& font, int x, int y, const char* text, Color color);
+int TextWidth(const anet_font_t& font, const char* text);
+void TextCentered(const anet_font_t& font, int center_x, int y, const char* text, Color color);
+void TextRight(const anet_font_t& font, int right_x, int y, const char* text, Color color);
+// 8-bit alpha mask tinted with color.
+void Mask(int x, int y, int w, int h, const uint8_t* alpha, Color color);
+// RGB565 (native order) with a separate 8-bit alpha channel.
+void ImageAlpha(int x, int y, int w, int h, const uint16_t* rgb, const uint8_t* alpha);
+// Big-endian RGB565 asset.
+void Image(int x, int y, int w, int h, const uint8_t* pixels_be);
+// Inverts the luminance of neutral pixels inside a rounded rectangle (screen
+// coordinates). Coloured pixels such as signal red keep their colour. This is
+// the focus cursor: a light plate with dark text over a dark tile.
+void InvertRounded(int x, int y, int w, int h, int radius);
+// Darkens the whole frame toward black by amount/255 (dialog backdrop).
+void Dim(uint8_t amount);
+
+esp_err_t Flush();
+esp_err_t FlushRect(const Rect& rect);
+
+}  // namespace gfx

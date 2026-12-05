@@ -1,0 +1,203 @@
+// ANet Card hardware layer for the HiYaKa ESP32-C6 board.
+//
+// Every driver returns esp_err_t and degrades independently: a missing or
+// failing module never blocks the others, so the hardware check can report it.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include <driver/i2c_master.h>
+#include <esp_err.h>
+
+namespace hw {
+
+// ---------------------------------------------------------------- board ----
+// I2C bus, PCA9557 safe state, amplifier safe state. Call first.
+esp_err_t BoardInit();
+i2c_master_bus_handle_t I2cBus();
+bool I2cPresent(uint8_t address);
+esp_err_t I2cReadRegister(uint8_t address, uint8_t reg, uint8_t* value);
+
+struct I2cDevice {
+    const char* name;
+    uint8_t address;
+    bool present;
+};
+// Probes the five fixed devices; returns the number present.
+int ProbeI2cDevices(I2cDevice out[5]);
+
+// Motor: bounded ERM pulse (hardware limit 120 ms per pulse).
+esp_err_t MotorPulse(uint32_t milliseconds);
+
+// Battery: ADC pin millivolts and derived cell voltage (divider ratio 2/3).
+esp_err_t BatteryRead(int* adc_mv, int* battery_mv);
+int BatteryPercentEstimate(int battery_mv);
+
+// ---------------------------------------------------------------- input ----
+enum Key : uint32_t {
+    kKeyPwrA = 1u << 0,
+    kKeyPwrB = 1u << 1,
+    kKeyActB = 1u << 2,
+    kKeyActA = 1u << 3,
+    kKeyRight = 1u << 4,
+    kKeyLeft = 1u << 5,
+    kKeyUp = 1u << 6,
+    kKeyDown = 1u << 7,
+    kKeyAll = 0xffu,
+};
+struct KeyEvent {
+    uint32_t key;       // exactly one Key bit
+    bool pressed;       // false on release
+    uint32_t held_ms;   // on release: how long the key was held
+    bool injected;      // true for presses simulated over the serial console
+};
+esp_err_t InputInit();
+// Waits up to timeout_ms for an event; returns false on timeout.
+bool InputNextEvent(KeyEvent* event, uint32_t timeout_ms);
+uint32_t InputKeysDown();
+int InputDpadMillivolts();
+void InputInject(uint32_t key);        // simulated press+release (serial console)
+const char* KeyName(uint32_t key);
+void InputFlush();
+
+// -------------------------------------------------------------- display ----
+constexpr int kScreenWidth = 320;
+constexpr int kScreenHeight = 172;
+esp_err_t DisplayInit();
+// Writes a window of big-endian RGB565 pixels (w*h*2 bytes, row-major).
+esp_err_t DisplayWrite(int x, int y, int w, int h, const void* pixels_be);
+// Streams one window in several chunks: Begin, Stream (repeat), End. The
+// expander-driven CS/DC lines change only once per window.
+esp_err_t DisplayBegin(int x, int y, int w, int h);
+esp_err_t DisplayStream(const void* pixels_be, size_t bytes);
+esp_err_t DisplayEnd();
+esp_err_t DisplayBacklight(bool on);
+
+// ----------------------------------------------------------------- leds ----
+esp_err_t LedsInit();
+// Status RGB (single LED on GPIO8). Channels are capped for current limits.
+esp_err_t LedStatus(uint8_t r, uint8_t g, uint8_t b);
+// Five-LED chain on GPIO21. rgb points to 5*3 bytes in R,G,B order.
+esp_err_t LedArray(const uint8_t* rgb);
+esp_err_t LedsOff();
+constexpr uint8_t kLedChannelLimit = 8;
+
+// ---------------------------------------------------------------- audio ----
+constexpr int kAudioSampleRate = 16000;
+esp_err_t AudioInit();
+bool AudioReady();
+// Plays interleaved stereo frames; blocks until queued. PA is switched on
+// only around playback.
+esp_err_t AudioPlayTone(float frequency_hz, uint32_t duration_ms, float amplitude);
+esp_err_t AudioPlayMono(const int16_t* samples, size_t count, int gain_shift);
+// Records mono (left+right mix) into samples; level_cb receives per-50 ms
+// peak dBFS of the left and right inputs.
+using LevelCallback = void (*)(float left_dbfs, float right_dbfs, void* context);
+esp_err_t AudioRecord(int16_t* samples, size_t count, LevelCallback level_cb, void* context,
+                      float* left_peak_dbfs, float* right_peak_dbfs);
+esp_err_t AudioChipIds(uint8_t es8311[2], uint8_t es7210[2]);
+// Stress workload: continuous full-duplex streaming (soft melody out, both
+// microphones in) on its own task. DMA underruns and overruns are counted
+// from the I2S driver events.
+struct AudioStressReport {
+    uint32_t blocks_out;
+    uint32_t blocks_in;
+    uint32_t tx_underruns;
+    uint32_t rx_overruns;
+    uint32_t max_gap_us;     // longest interval between two block writes
+    float mic_peak_dbfs;
+};
+esp_err_t AudioStressStart(int priority);
+esp_err_t AudioStressStop(AudioStressReport* report);
+
+// ------------------------------------------------------------------ imu ----
+struct ImuSample {
+    float ax, ay, az;      // g
+    float gx, gy, gz;      // degrees per second
+    float temperature_c;
+};
+// Device frame used by ImuRead: +X toward the right edge of the screen (as
+// seen in landscape), +Y toward its top edge, +Z out of the screen.
+// map[i] is the sensor axis feeding device axis i: +/-1, +/-2, +/-3.
+struct ImuCalibration {
+    int8_t map[3];
+    float gyro_bias[3];   // degrees per second, sensor frame
+    float accel_scale;
+    bool valid;           // false until the two-step calibration has been run
+};
+esp_err_t ImuInit(uint8_t* who_am_i, uint8_t* revision);
+// Device frame, gyro bias removed.
+esp_err_t ImuRead(ImuSample* sample);
+// Sensor frame, uncorrected.
+esp_err_t ImuReadRaw(ImuSample* sample);
+// Applies the calibration to a raw sample.
+void ImuCorrect(const ImuSample& raw, ImuSample* sample);
+void ImuSetCalibration(const ImuCalibration& calibration);
+ImuCalibration ImuGetCalibration();
+// Vibration capture: accelerometer at ~1 kHz ODR, read with a short burst.
+esp_err_t ImuFastMode(bool enable);
+esp_err_t ImuReadAccel(float* ax, float* ay, float* az);
+
+// ------------------------------------------------------------------ nfc ----
+struct NfcTarget {
+    uint8_t uid[10];
+    uint8_t uid_length;
+    uint16_t atqa;
+    uint8_t sak;
+};
+esp_err_t NfcInit(uint8_t* ic, uint8_t* version, uint8_t* revision);
+// Looks for one ISO14443A target for up to timeout_ms.
+esp_err_t NfcFindTag(NfcTarget* target, uint32_t timeout_ms);
+esp_err_t NfcNtagRead(uint8_t page, uint8_t out[16]);
+esp_err_t NfcNtagWrite(uint8_t page, const uint8_t data[4]);
+esp_err_t NfcRelease();
+// Card-to-card exchange over NFC-DEP (106 kbps passive).
+// Initiator sends `request` and receives `response`. Target waits for an
+// initiator, receives `request`, then sends `response`. Both poll `cancel`.
+using CancelFn = bool (*)(void* context);
+esp_err_t NfcLinkInitiator(const uint8_t* request, size_t request_len, uint8_t* response,
+                           size_t* response_len, uint32_t timeout_ms, CancelFn cancel,
+                           void* context);
+esp_err_t NfcLinkTarget(uint8_t* request, size_t* request_len, const uint8_t* response,
+                        size_t response_len, uint32_t timeout_ms, CancelFn cancel, void* context);
+
+// -------------------------------------------------------------- storage ----
+struct StorageReport {
+    char name[8];
+    uint64_t capacity_bytes;
+    uint64_t free_bytes;
+    uint32_t test_bytes;
+    uint32_t write_kbps;
+    uint32_t read_kbps;
+    bool verified;
+};
+esp_err_t StorageCheck(StorageReport* report);
+// Reference-counted mount of the card at /sdcard (FAT, SDSPI 20 MHz).
+constexpr char kStorageRoot[] = "/sdcard";
+esp_err_t StorageMount();
+void StorageUnmount();
+
+// ------------------------------------------------------------------ net ----
+struct WifiAp {
+    char ssid[33];
+    int8_t rssi;
+    uint8_t channel;
+};
+struct HubReport {
+    int http_status;
+    uint32_t elapsed_ms;
+    char body[96];
+};
+// NVS (idempotent). NetInit calls it as well.
+esp_err_t NvsInit();
+esp_err_t NetInit();
+esp_err_t NetScan(WifiAp* aps, int capacity, int* count);
+bool NetHasCredentials();
+esp_err_t NetSetCredentials(const char* ssid, const char* password);
+esp_err_t NetClearCredentials();
+esp_err_t NetConnect(uint32_t timeout_ms, char* ip, size_t ip_len);
+bool NetConnected();
+esp_err_t NetHubCheck(HubReport* report);
+
+}  // namespace hw

@@ -1,0 +1,9 @@
+# ANet Card bring-up layout (16 MiB flash). OTA slots and a data partition
+# for recordings are added when the product layout is frozen. bootanim holds
+# the boot-animation pack written by tools/make_bootanim.py (subtype 0x40).
+# Name,   Type, SubType, Offset,   Size,
+nvs,      data, nvs,     0x9000,   0x6000,
+phy_init, data, phy,     0xf000,   0x1000,
+factory,  app,  factory, 0x10000,  0x300000,
+coredump, data, coredump,0x310000, 0x10000,
+bootanim, data, 0x40,    0x320000, 0xCE0000,

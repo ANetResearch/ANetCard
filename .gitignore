@@ -1,0 +1,17 @@
+# Build output
+/build/
+/firmware/sdkconfig
+/firmware/sdkconfig.old
+/firmware/managed_components/
+/firmware/dependencies.lock
+/docs/_build/
+
+# Local reference checkouts (ChatChatTech/yaka, ANet, brand pages); not part of this repository
+/upstream/
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+__pycache__/

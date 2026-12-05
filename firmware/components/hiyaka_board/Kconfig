@@ -1,0 +1,14 @@
+menu "HiYaKa board"
+
+config HI_YAKA_FIRST_ARTICLE
+    bool "HiYaKa first-article hardware (ZJY-LBS147TC 172x320 panel)"
+    default y
+    help
+        Selects the pin and panel geometry of the first-article HiYaKa board
+        (LCD MOSI=GPIO7, SCLK=GPIO6, 172x320 glass, QMI8658A at 0x6B).
+
+config HI_YAKA_LCD_GPIO_DIAGNOSTIC
+    bool "Bit-bang the LCD through GPIO instead of PARLIO (diagnostic only)"
+    default n
+
+endmenu

@@ -1,0 +1,170 @@
+// Serial console commands (115200 baud, line based):
+//   help                      list commands
+//   wifi <ssid> <password>    store Wi-Fi credentials in NVS ("..." quotes allowed)
+//   wifi-clear                erase stored credentials
+//   key <name>                inject a key press: up down left right a b pwra pwrb
+//   report                    print all check results
+//   run <page> [action]       open a page, optionally trigger one action:
+//                             diag | home | summary | about | display [colours|corners|measure|pass|fail]
+//                             | buttons | vibration [pulse] | lights | speaker [play] | microphone [record]
+//                             | motion | battery | storage [test] | nfc [read|write|host|guest]
+//                             | haptic [send|receive|loopback] | wifi [scan|connect] | system | stress [start]
+//   stats                     frame statistics and heap
+//   coredump | coredump-erase show or erase the stored crash record
+//   reboot                    restart the card
+// Passwords are never echoed or logged.
+#include "console.h"
+
+#include <algorithm>
+#include <cinttypes>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <strings.h>
+
+#include <driver/uart.h>
+#include <esp_heap_caps.h>
+#include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include "app.h"
+#include "haptic.h"
+#include "hw.h"
+#include "sdkconfig.h"
+#include "ui.h"
+
+namespace console {
+namespace {
+
+constexpr uart_port_t kPort = static_cast<uart_port_t>(CONFIG_ESP_CONSOLE_UART_NUM);
+
+// Extracts the next token; supports "quoted strings". Returns nullptr at end.
+char* NextToken(char** cursor) {
+    char* p = *cursor;
+    while (*p == ' ') ++p;
+    if (*p == '\0') return nullptr;
+    char* start;
+    if (*p == '"') {
+        start = ++p;
+        while (*p && *p != '"') ++p;
+    } else {
+        start = p;
+        while (*p && *p != ' ') ++p;
+    }
+    if (*p) *p++ = '\0';
+    *cursor = p;
+    return start;
+}
+
+void Handle(char* line) {
+    char* cursor = line;
+    char* command = NextToken(&cursor);
+    if (command == nullptr) return;
+    if (strcasecmp(command, "help") == 0) {
+        std::printf("commands: wifi <ssid> <password> | wifi-clear | key <up|down|left|right|a|b|pwra|pwrb> | "
+                    "run <page> [action] | hsend <text> | hrecv [seconds] | stats | report | coredump | coredump-erase | "
+                    "reboot\n");
+    } else if (strcasecmp(command, "run") == 0) {
+        while (*cursor == ' ') ++cursor;
+        ui::PostCommand(cursor);
+        std::printf("console: run %s\n", cursor);
+    } else if (strcasecmp(command, "hsend") == 0) {
+        // Sends the rest of the line through the haptic link (cards in contact).
+        while (*cursor == ' ') ++cursor;
+        static haptic::Monitor monitor;
+        const int length = std::min<int>(std::strlen(cursor), haptic::kMaxMessage);
+        haptic::SendMessage(reinterpret_cast<const uint8_t*>(cursor), length, &monitor, nullptr);
+    } else if (strcasecmp(command, "hrecv") == 0) {
+        char* seconds = NextToken(&cursor);
+        static haptic::Monitor monitor;
+        uint8_t data[haptic::kMaxMessage + 1] = {};
+        int length = 0;
+        int errors = 0;
+        const esp_err_t result = haptic::ReceiveMessage(data, &length, &errors,
+                                                        seconds ? std::atoi(seconds) * 1000 : 60000, &monitor, nullptr);
+        std::printf("HC haptic_msg text=\"%.*s\" errors=%d result=%s\n", length, reinterpret_cast<char*>(data), errors,
+                    esp_err_to_name(result));
+        char toast[48];
+        std::snprintf(toast, sizeof(toast), "Haptic message: %.*s", length, reinterpret_cast<char*>(data));
+        if (length > 0) ui::Toast(toast, errors > 0);
+    } else if (strcasecmp(command, "stats") == 0) {
+        const ui::FrameStats stats = ui::Stats();
+        std::printf("HC stats frames=%" PRIu32 " flushed_kpx=%" PRIu32 " last_flush_us=%" PRIu32
+                    " heap_free=%u heap_min=%u largest=%u\n",
+                    stats.frames, stats.flushed_pixels / 1000, stats.last_flush_us,
+                    heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                    heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    } else if (strcasecmp(command, "coredump") == 0) {
+        app::PrintCrash();
+    } else if (strcasecmp(command, "coredump-erase") == 0) {
+        std::printf("console: coredump erase %s\n", esp_err_to_name(app::EraseCrash()));
+    } else if (strcasecmp(command, "wifi") == 0) {
+        char* ssid = NextToken(&cursor);
+        while (*cursor == ' ') ++cursor;
+        char* password = cursor;  // the rest of the line, may contain spaces
+        if (*password == '"') {
+            ++password;
+            char* end = std::strrchr(password, '"');
+            if (end) *end = '\0';
+        }
+        const esp_err_t result = ssid ? hw::NetSetCredentials(ssid, password) : ESP_ERR_INVALID_ARG;
+        std::printf("console: wifi credentials %s (ssid=\"%s\", password %u chars)\n",
+                    result == ESP_OK ? "stored" : esp_err_to_name(result), ssid ? ssid : "",
+                    static_cast<unsigned>(std::strlen(password)));
+        std::memset(password, 0, std::strlen(password));
+    } else if (strcasecmp(command, "wifi-clear") == 0) {
+        std::printf("console: wifi credentials %s\n", esp_err_to_name(hw::NetClearCredentials()));
+    } else if (strcasecmp(command, "key") == 0) {
+        static const struct { const char* name; uint32_t key; } kKeys[] = {
+            {"up", hw::kKeyUp}, {"down", hw::kKeyDown}, {"left", hw::kKeyLeft}, {"right", hw::kKeyRight},
+            {"a", hw::kKeyActA}, {"b", hw::kKeyActB}, {"pwra", hw::kKeyPwrA}, {"pwrb", hw::kKeyPwrB},
+        };
+        char* name = NextToken(&cursor);
+        bool found = false;
+        for (const auto& entry : kKeys) {
+            if (name && strcasecmp(name, entry.name) == 0) {
+                hw::InputInject(entry.key);
+                found = true;
+            }
+        }
+        std::printf("console: key %s\n", found ? name : "unknown");
+    } else if (strcasecmp(command, "report") == 0) {
+        app::PrintReport();
+    } else if (strcasecmp(command, "reboot") == 0) {
+        std::printf("console: rebooting\n");
+        vTaskDelay(pdMS_TO_TICKS(100));
+        esp_restart();
+    } else {
+        std::printf("console: unknown command \"%s\" (try help)\n", command);
+    }
+}
+
+void Task(void*) {
+    char line[160];
+    size_t length = 0;
+    while (true) {
+        uint8_t byte;
+        if (uart_read_bytes(kPort, &byte, 1, portMAX_DELAY) != 1) continue;
+        if (byte == '\r' || byte == '\n') {
+            if (length) {
+                line[length] = '\0';
+                Handle(line);
+                std::memset(line, 0, sizeof(line));
+                length = 0;
+            }
+        } else if (length + 1 < sizeof(line) && byte >= 0x20 && byte < 0x7F) {
+            line[length++] = static_cast<char>(byte);
+        }
+    }
+}
+
+}  // namespace
+
+esp_err_t Start() {
+    esp_err_t result = uart_driver_install(kPort, 1024, 0, 0, nullptr, 0);
+    if (result != ESP_OK && result != ESP_ERR_INVALID_STATE) return result;
+    return xTaskCreate(Task, "console", 8192, nullptr, 3, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+}  // namespace console

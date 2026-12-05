@@ -1,0 +1,130 @@
+// A small retained UI runtime in the spirit of lilt (github.com/chhongzh/lilt):
+//   - everything that moves is driven by damped springs (SwiftUI response/damping);
+//   - press gives feedback, release triggers;
+//   - one global focus cursor that stretches toward its target and settles;
+//   - pages push in from the right, the page below recedes by a third;
+//   - Back peeks the page out on press and closes it on release;
+//   - slow actions run off the UI task with loading dots, then a check or a cross.
+#pragma once
+
+#include <cstdint>
+
+#include <esp_err.h>
+
+#include "gfx.h"
+#include "hw.h"
+
+namespace ui {
+
+using gfx::Rect;
+
+struct Spring {
+    float value = 0.0f;
+    float velocity = 0.0f;
+    float target = 0.0f;
+    void Snap(float v) {
+        value = target = v;
+        velocity = 0.0f;
+    }
+    // Advances by dt seconds; returns true while still moving.
+    bool Step(float dt, float response, float damping);
+};
+
+// Spring presets (response seconds, damping ratio).
+struct Motion {
+    float response;
+    float damping;
+};
+constexpr Motion kSnappy{0.16f, 0.82f};
+constexpr Motion kSmooth{0.30f, 1.00f};
+constexpr Motion kBouncy{0.32f, 0.62f};
+constexpr Motion kPage{0.34f, 0.92f};
+
+enum class JobState { kIdle, kRunning, kSucceeded, kFailed };
+
+class Page {
+public:
+    virtual ~Page() = default;
+    virtual const char* Name() const = 0;
+    virtual void Enter() {}
+    virtual void Leave() {}
+    // Per-frame logic. Return true when the page content changed.
+    virtual bool Update(float dt) { return false; }
+    // Draws in page coordinates; the runtime applies slide and scroll offsets.
+    virtual void Draw() = 0;
+    // Drawn after the cursor: images and colour elements that must not invert.
+    virtual void DrawOverlay() {}
+    virtual int FocusCount() const { return 0; }
+    virtual Rect FocusRect(int index) const { return {}; }
+    virtual int FocusRadius(int index) const { return 10; }
+    virtual void Activate(int index) {}
+    // Raw key access before navigation. Return true to consume the event.
+    virtual bool HandleKey(const hw::KeyEvent& event) { return false; }
+    // Back is allowed unless the page is busy with an uninterruptible action.
+    virtual bool CanGoBack() const { return true; }
+    virtual int ContentWidth() const { return gfx::kWidth; }
+    // Hides the cursor, e.g. during a full-screen colour test.
+    virtual bool CursorVisible() const { return true; }
+    // Modal pages (dialogs) rise from the bottom over the dimmed page below.
+    virtual bool Modal() const { return false; }
+
+    int focus = 0;
+    float saved_scroll = 0.0f;  // owned by the runtime
+};
+
+// Runtime control (UI task only, except where noted).
+void Push(Page* page, bool animate = true);
+void Pop();
+void PopToRoot();
+int Depth();
+void SetFocus(Page* page, int index);
+void Toast(const char* text, bool failure = false);
+void RequestFullRedraw();
+void Bump(int dx, int dy);
+
+// Background jobs: one at a time, on a dedicated task.
+using JobFn = esp_err_t (*)(void* context);
+bool StartJob(JobFn fn, void* context, int focus_index, Page* owner = nullptr);
+Page* JobOwner();
+JobState Job();
+int JobFocus();
+uint32_t JobElapsedMs();
+esp_err_t JobResult();
+void JobAcknowledge();
+bool CancelRequested();
+void RequestCancel();
+
+// Commands posted from other tasks (serial console). Thread safe.
+using CommandHandler = void (*)(const char* command);
+void SetCommandHandler(CommandHandler handler);
+void PostCommand(const char* command);
+
+// Frame statistics for the display test.
+struct FrameStats {
+    uint32_t frames;
+    uint32_t flushed_pixels;
+    uint32_t last_flush_us;
+};
+FrameStats Stats();
+
+// Runs the frame loop with root at the bottom of the stack and, optionally,
+// first shown above it without animation. Never returns.
+void Run(Page* root, Page* first = nullptr);
+
+// Shared drawing helpers in the ANet bento style.
+constexpr int kMargin = 8;
+constexpr int kGap = 6;
+constexpr int kTileRadius = 12;
+// Rounded glass: measured with the corner gauge and stored in NVS.
+int ScreenCornerRadius();
+void SetScreenCornerRadius(int radius);
+// Tiles touching a screen corner use a concentric radius so they stay whole.
+int TileRadius(const Rect& page_rect, int base = kTileRadius);
+
+void DrawTile(const Rect& r, gfx::Color fill = gfx::kGray900, int radius = kTileRadius);
+// A lilt-style button tile: label and optional icon, with job feedback.
+void DrawButton(const Rect& r, const char* label, const uint8_t* icon, int focus_index, const Page* page);
+void DrawLoadingDots(int cx, int cy, gfx::Color color);
+void DrawHeader(const char* title, const char* right = nullptr);
+
+}  // namespace ui

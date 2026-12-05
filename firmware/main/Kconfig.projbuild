@@ -1,0 +1,14 @@
+menu "ANet Card"
+
+config ANETCARD_HUB_HEALTH_URL
+    string "ANet hub health endpoint"
+    default "https://hub.agentnetwork.org.cn/healthz"
+    help
+        HTTPS endpoint used by the chain probe to confirm that the card can
+        reach the ANet public hub through Wi-Fi.
+
+config ANETCARD_WIFI_CONNECT_TIMEOUT_MS
+    int "Wi-Fi connection timeout (ms)"
+    default 20000
+
+endmenu

@@ -1,0 +1,53 @@
+// ANet Card Firmware, hardware check build.
+#include <cstdio>
+
+#include <esp_app_desc.h>
+#include <esp_log.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include "app.h"
+#include "bootanim.h"
+#include "console.h"
+#include "gfx.h"
+#include "hw.h"
+
+namespace {
+
+constexpr char kTag[] = "anetcard";
+
+void Report(const char* step, esp_err_t result) {
+    std::printf("HC init step=%s result=%s\n", step, esp_err_to_name(result));
+}
+
+}  // namespace
+
+extern "C" void app_main(void) {
+    const esp_app_desc_t* app = esp_app_get_description();
+    ESP_LOGI(kTag, "ANet Card Firmware %s (hardware check), ESP-IDF %s", app->version, app->idf_ver);
+
+    // sdspi reconfigures its CS pin on every mount; the GPIO driver reports
+    // that as a conflict although it is expected.
+    esp_log_level_set("gpio", ESP_LOG_ERROR);
+    esp_err_t result = hw::BoardInit();
+    Report("board", result);
+    if (result != ESP_OK) {
+        ESP_LOGE(kTag, "board safe state failed; display and motor stay disabled");
+        while (true) vTaskDelay(portMAX_DELAY);
+    }
+    Report("framebuffer", gfx::Init());
+    Report("display", hw::DisplayInit());
+    Report("input", hw::InputInit());
+    // The boot animation plays on its own task while the remaining modules
+    // initialise; app::Run waits for it before the first page is drawn.
+    Report("nvs", hw::NvsInit());
+    std::printf("HC init step=bootanim started=%d count=%d selected=%d\n", bootanim::StartBoot(), bootanim::Count(),
+                bootanim::Selected());
+    Report("leds", hw::LedsInit());
+    Report("console", console::Start());
+    // Wi-Fi initialisation calibrates the radio for tens of milliseconds with
+    // the CPU held; it waits until the animation has finished.
+    const bool animated = bootanim::WaitBoot();
+    Report("wifi", hw::NetInit());
+    app::Run(animated);
+}
