@@ -92,6 +92,18 @@ esp_err_t ImuInit(uint8_t* who_am_i, uint8_t* revision) {
     return ESP_OK;
 }
 
+esp_err_t ImuLowPowerMode(bool enable) {
+    if (device == nullptr) return ESP_ERR_INVALID_STATE;
+    ESP_RETURN_ON_ERROR(Write(kCtrl7, 0x00), kTag, "ctrl7 off");
+    // Low power: accelerometer only, aODR 1101 (21 Hz low-power class), +/-4 g,
+    // gyroscope off. Normal: both sensors at ~235 Hz with the low-pass filters.
+    ESP_RETURN_ON_ERROR(Write(kCtrl2, enable ? 0x1D : 0x15), kTag, "ctrl2");
+    ESP_RETURN_ON_ERROR(Write(kCtrl5, enable ? kLpfOff : kLpfOn), kTag, "ctrl5");
+    ESP_RETURN_ON_ERROR(Write(kCtrl7, enable ? 0x01 : 0x03), kTag, "ctrl7 on");
+    vTaskDelay(pdMS_TO_TICKS(enable ? 60 : 5));
+    return ESP_OK;
+}
+
 esp_err_t ImuFastMode(bool enable) {
     if (device == nullptr) return ESP_ERR_INVALID_STATE;
     // Filters and ODR are changed with the sensors disabled, as the datasheet requires.

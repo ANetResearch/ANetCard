@@ -5,13 +5,18 @@
 extern "C" {
 #endif
 typedef struct { uint32_t offset; uint8_t width; uint8_t advance; int8_t left; } anet_glyph_t;
-typedef struct { uint8_t height; uint8_t ascent; const anet_glyph_t *glyphs; const uint8_t *bitmap; } anet_font_t;
+// Chinese fallback: 4-bit alpha, two pixels per byte (high nibble first), rows padded to a byte;
+// top is the distance from the baseline up to the first row. Sorted by code point.
+typedef struct { uint16_t code; uint8_t width; uint8_t height; int8_t left; int8_t top; uint8_t advance; uint32_t offset; } anet_cjk_glyph_t;
+typedef struct { uint16_t count; uint8_t ascent; const anet_cjk_glyph_t *glyphs; const uint8_t *bitmap; } anet_cjk_font_t;
+typedef struct { uint8_t height; uint8_t ascent; const anet_glyph_t *glyphs; const uint8_t *bitmap; const anet_cjk_font_t *cjk; } anet_font_t;
 // Control codes 1..7: up, down, left, right, check, cross, bullet.
 extern const anet_font_t kFontTitle;
 extern const anet_font_t kFontUi;
 extern const anet_font_t kFontSmall;
 extern const anet_font_t kFontBig;
 extern const anet_font_t kFontMono;
+extern const anet_font_t kFontClock;
 #ifdef __cplusplus
 }
 #endif

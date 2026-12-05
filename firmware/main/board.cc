@@ -8,6 +8,7 @@
 
 #include <driver/gpio.h>
 #include <esp_log.h>
+#include <esp_sleep.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -41,11 +42,14 @@ uint32_t candidate = 0;
 unsigned stable_samples = 0;
 uint32_t stable = 0;
 std::array<int64_t, 8> pressed_at{};
+InputHook input_hook = nullptr;
+uint32_t poll_period_us = 5000;
 
 void PostEvent(uint32_t key, bool pressed, uint32_t held_ms, bool injected = false) {
     if (key_queue == nullptr) return;
     KeyEvent event{key, pressed, held_ms, injected};
     xQueueSend(key_queue, &event, 0);
+    if (input_hook) input_hook();
 }
 
 void PollKeys(void*) {
@@ -224,7 +228,22 @@ esp_err_t InputInit() {
     timer.skip_unhandled_events = true;
     result = esp_timer_create(&timer, &key_timer);
     if (result != ESP_OK) return result;
-    return esp_timer_start_periodic(key_timer, 5000);
+    // The side keys are direct GPIOs and wake the chip from light sleep at once;
+    // the ladder keys are seen at the next scan.
+    gpio_wakeup_enable(YAKA_KEY_A_GPIO, GPIO_INTR_LOW_LEVEL);
+    gpio_wakeup_enable(YAKA_KEY_B_GPIO, GPIO_INTR_LOW_LEVEL);
+    esp_sleep_enable_gpio_wakeup();
+    return esp_timer_start_periodic(key_timer, poll_period_us);
+}
+
+void InputSetHook(InputHook hook) { input_hook = hook; }
+
+esp_err_t InputSetPollPeriod(uint32_t period_us) {
+    if (key_timer == nullptr) return ESP_ERR_INVALID_STATE;
+    if (period_us == poll_period_us) return ESP_OK;
+    poll_period_us = period_us;
+    esp_timer_stop(key_timer);
+    return esp_timer_start_periodic(key_timer, period_us);
 }
 
 bool InputNextEvent(KeyEvent* event, uint32_t timeout_ms) {

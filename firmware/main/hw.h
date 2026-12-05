@@ -60,6 +60,11 @@ int InputDpadMillivolts();
 void InputInject(uint32_t key);        // simulated press+release (serial console)
 const char* KeyName(uint32_t key);
 void InputFlush();
+// Called from the key scan after every event (wakes the UI task).
+using InputHook = void (*)();
+void InputSetHook(InputHook hook);
+// Key scan period: 5 ms while the screen is on, slower in standby.
+esp_err_t InputSetPollPeriod(uint32_t period_us);
 
 // -------------------------------------------------------------- display ----
 constexpr int kScreenWidth = 320;
@@ -73,6 +78,10 @@ esp_err_t DisplayBegin(int x, int y, int w, int h);
 esp_err_t DisplayStream(const void* pixels_be, size_t bytes);
 esp_err_t DisplayEnd();
 esp_err_t DisplayBacklight(bool on);
+// Panel sleep: backlight off, display off, SLPIN, PARLIO transport disabled.
+// Waking reverses it; the backlight stays off until the caller turns it on
+// after the first frame.
+esp_err_t DisplaySleep(bool sleep);
 
 // ----------------------------------------------------------------- leds ----
 esp_err_t LedsInit();
@@ -97,6 +106,18 @@ using LevelCallback = void (*)(float left_dbfs, float right_dbfs, void* context)
 esp_err_t AudioRecord(int16_t* samples, size_t count, LevelCallback level_cb, void* context,
                       float* left_peak_dbfs, float* right_peak_dbfs);
 esp_err_t AudioChipIds(uint8_t es8311[2], uint8_t es7210[2]);
+// Stops (or restarts) I2S and both codecs between uses. Running I2S DMA keeps
+// the chip out of light sleep.
+esp_err_t AudioPower(bool on);
+bool AudioPowered();
+// Streams mono (left+right mix) 16 kHz blocks of 240 samples to `block`
+// until it returns false. Level of each block is in peak dBFS.
+using BlockCallback = bool (*)(const int16_t* samples, size_t count, float peak_dbfs, void* context);
+esp_err_t AudioRecordStream(BlockCallback block, void* context);
+// Streaming playback of mono 16 kHz samples (blocks while the DMA queue is
+// full); AudioPlayStop drains the queue and switches the amplifier off.
+esp_err_t AudioPlayStream(const int16_t* samples, size_t count);
+esp_err_t AudioPlayStop();
 // Stress workload: continuous full-duplex streaming (soft melody out, both
 // microphones in) on its own task. DMA underruns and overruns are counted
 // from the I2S driver events.
@@ -137,6 +158,8 @@ void ImuSetCalibration(const ImuCalibration& calibration);
 ImuCalibration ImuGetCalibration();
 // Vibration capture: accelerometer at ~1 kHz ODR, read with a short burst.
 esp_err_t ImuFastMode(bool enable);
+// Standby: accelerometer only at the 21 Hz low-power rate, gyroscope off.
+esp_err_t ImuLowPowerMode(bool enable);
 esp_err_t ImuReadAccel(float* ax, float* ay, float* az);
 
 // ------------------------------------------------------------------ nfc ----
@@ -152,6 +175,8 @@ esp_err_t NfcFindTag(NfcTarget* target, uint32_t timeout_ms);
 esp_err_t NfcNtagRead(uint8_t page, uint8_t out[16]);
 esp_err_t NfcNtagWrite(uint8_t page, const uint8_t data[4]);
 esp_err_t NfcRelease();
+// PN532 power-down until the next host command (about 10 uA instead of mA).
+esp_err_t NfcPowerDown();
 // Card-to-card exchange over NFC-DEP (106 kbps passive).
 // Initiator sends `request` and receives `response`. Target waits for an
 // initiator, receives `request`, then sends `response`. Both poll `cancel`.
@@ -194,8 +219,19 @@ esp_err_t NvsInit();
 esp_err_t NetInit();
 esp_err_t NetScan(WifiAp* aps, int capacity, int* count);
 bool NetHasCredentials();
+// Up to kMaxNetworks saved networks; setting an SSID again replaces its password.
+constexpr int kMaxNetworks = 4;
 esp_err_t NetSetCredentials(const char* ssid, const char* password);
 esp_err_t NetClearCredentials();
+// Saved SSIDs (no passwords), returns the count.
+int NetSavedNetworks(char ssids[][33], int capacity);
+// Keeps the station connected in the background: picks the strongest saved
+// network, reconnects after a loss, and enables modem power save.
+esp_err_t NetAutoConnect(bool enable);
+// Current SSID and RSSI when connected.
+bool NetLink(char* ssid, size_t ssid_len, int* rssi);
+// Wall clock: SNTP after the first connection, kept by the RTC afterwards.
+bool TimeValid();
 esp_err_t NetConnect(uint32_t timeout_ms, char* ip, size_t ip_len);
 bool NetConnected();
 esp_err_t NetHubCheck(HubReport* report);

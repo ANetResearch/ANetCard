@@ -29,6 +29,8 @@
 #include <freertos/task.h>
 
 #include "app.h"
+#include "card.h"
+#include "power.h"
 #include "haptic.h"
 #include "hw.h"
 #include "sdkconfig.h"
@@ -58,15 +60,20 @@ char* NextToken(char** cursor) {
 }
 
 void Handle(char* line) {
+    // Product commands first (voice, power, inbox, screenshots).
+    if (card::HandleConsole(line)) return;
     char* cursor = line;
     char* command = NextToken(&cursor);
     if (command == nullptr) return;
     if (strcasecmp(command, "help") == 0) {
-        std::printf("commands: wifi <ssid> <password> | wifi-clear | key <up|down|left|right|a|b|pwra|pwrb> | "
+        std::printf("commands: wifi <ssid> <password> | wifi-list | wifi-clear | key <up|down|left|right|a|b|pwra|pwrb> | "
                     "run <page> [action] | hsend <text> | hrecv [seconds] | stats | report | coredump | coredump-erase | "
-                    "reboot\n");
+                    "reboot\n"
+                    "product: mmkey <key> | mmvoice <id> | ask <text> | say <text> | talk [s] | listen | capture | mark | vstop | vstatus | always on|off | "
+                    "sleep | wake | power | time | shot | unlock | task list|clear|notify id|status|title|detail\n");
     } else if (strcasecmp(command, "run") == 0) {
         while (*cursor == ' ') ++cursor;
+        power::RequestWake(power::Reason::kConsole);
         ui::PostCommand(cursor);
         std::printf("console: run %s\n", cursor);
     } else if (strcasecmp(command, "hsend") == 0) {
@@ -129,6 +136,14 @@ void Handle(char* line) {
             }
         }
         std::printf("console: key %s\n", found ? name : "unknown");
+    } else if (strcasecmp(command, "wifi-list") == 0) {
+        char ssids[hw::kMaxNetworks][33];
+        const int n = hw::NetSavedNetworks(ssids, hw::kMaxNetworks);
+        char link[33] = "";
+        int rssi = 0;
+        const bool up = hw::NetLink(link, sizeof(link), &rssi);
+        for (int i = 0; i < n; ++i) std::printf("HC wifi saved ssid=\"%s\"\n", ssids[i]);
+        std::printf("HC wifi link=%d ssid=\"%s\" rssi=%d saved=%d\n", up, link, rssi, n);
     } else if (strcasecmp(command, "report") == 0) {
         app::PrintReport();
     } else if (strcasecmp(command, "reboot") == 0) {
@@ -141,11 +156,12 @@ void Handle(char* line) {
 }
 
 void Task(void*) {
-    char line[160];
+    char line[320];
     size_t length = 0;
     while (true) {
         uint8_t byte;
         if (uart_read_bytes(kPort, &byte, 1, portMAX_DELAY) != 1) continue;
+        power::ConsoleActivity();
         if (byte == '\r' || byte == '\n') {
             if (length) {
                 line[length] = '\0';
@@ -153,7 +169,7 @@ void Task(void*) {
                 std::memset(line, 0, sizeof(line));
                 length = 0;
             }
-        } else if (length + 1 < sizeof(line) && byte >= 0x20 && byte < 0x7F) {
+        } else if (length + 1 < sizeof(line) && byte >= 0x20 && byte != 0x7F) {   // UTF-8 passes through
             line[length++] = static_cast<char>(byte);
         }
     }
@@ -164,7 +180,7 @@ void Task(void*) {
 esp_err_t Start() {
     esp_err_t result = uart_driver_install(kPort, 1024, 0, 0, nullptr, 0);
     if (result != ESP_OK && result != ESP_ERR_INVALID_STATE) return result;
-    return xTaskCreate(Task, "console", 8192, nullptr, 3, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+    return xTaskCreate(Task, "console", 6144, nullptr, 3, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
 }  // namespace console

@@ -39,6 +39,7 @@ const audio_codec_if_t* adc = nullptr;
 uint8_t es8311_id[2];
 uint8_t es7210_id[2];
 int16_t block[2 * kBlockFrames];
+bool powered = false;
 
 std::atomic<uint32_t> send_overflows{0};
 std::atomic<uint32_t> receive_overflows{0};
@@ -162,11 +163,79 @@ esp_err_t AudioInit() {
                         ESP_FAIL, kTag, "ES7210 start");
     ESP_LOGI(kTag, "ready rate=%d es8311=%02x%02x es7210=%02x%02x", kAudioSampleRate, es8311_id[0],
              es8311_id[1], es7210_id[0], es7210_id[1]);
+    powered = true;
     return ESP_OK;
 }
 
+bool AudioPowered() { return AudioReady() && powered; }
+
+esp_err_t AudioPower(bool on) {
+    if (!AudioReady()) return on ? AudioInit() : ESP_OK;
+    if (on == powered) return ESP_OK;
+    if (on) {
+        ESP_RETURN_ON_ERROR(i2s_channel_enable(tx), kTag, "TX enable");
+        ESP_RETURN_ON_ERROR(i2s_channel_enable(rx), kTag, "RX enable");
+        // The codecs need running clocks before they leave standby.
+        vTaskDelay(pdMS_TO_TICKS(2));
+        dac->enable(dac, true);
+        dac->set_vol(dac, kDacVolumeDb);
+        adc->enable(adc, true);
+        adc->set_mic_gain(adc, kMicGainDb);
+    } else {
+        Amplifier(false);
+        dac->enable(dac, false);
+        adc->enable(adc, false);
+        i2s_channel_disable(tx);
+        i2s_channel_disable(rx);
+    }
+    powered = on;
+    ESP_LOGI(kTag, "power %s", on ? "on" : "off");
+    return ESP_OK;
+}
+
+esp_err_t AudioPlayStream(const int16_t* samples, size_t count) {
+    ESP_RETURN_ON_ERROR(AudioPower(true), kTag, "power");
+    Amplifier(true);
+    int16_t stereo[2 * 240];
+    for (size_t done = 0; done < count;) {
+        const size_t frames = std::min<size_t>(240, count - done);
+        for (size_t i = 0; i < frames; ++i) stereo[2 * i] = stereo[2 * i + 1] = samples[done + i];
+        size_t written = 0;
+        ESP_RETURN_ON_ERROR(i2s_channel_write(tx, stereo, frames * 2 * sizeof(int16_t), &written, 1000), kTag, "write");
+        done += frames;
+    }
+    return ESP_OK;
+}
+
+esp_err_t AudioPlayStop() {
+    if (!AudioPowered()) return ESP_OK;
+    return DrainAndMute();
+}
+
+esp_err_t AudioRecordStream(BlockCallback callback, void* context) {
+    ESP_RETURN_ON_ERROR(AudioPower(true), kTag, "power");
+    constexpr size_t kFrames = 240;  // 15 ms
+    int16_t stereo[2 * kFrames];
+    int16_t mono[kFrames];
+    size_t got = 0;
+    // Discard the stale DMA contents.
+    for (int i = 0; i < 4; ++i) i2s_channel_read(rx, stereo, sizeof(stereo), &got, 200);
+    while (true) {
+        esp_err_t result = i2s_channel_read(rx, stereo, sizeof(stereo), &got, 500);
+        if (result != ESP_OK) return result;
+        const size_t frames = got / (2 * sizeof(int16_t));
+        int peak = 0;
+        for (size_t i = 0; i < frames; ++i) {
+            const int v = (stereo[2 * i] + stereo[2 * i + 1]) / 2;
+            peak = std::max(peak, std::abs(v));
+            mono[i] = static_cast<int16_t>(v);
+        }
+        if (!callback(mono, frames, PeakDbfs(peak), context)) return ESP_OK;
+    }
+}
+
 esp_err_t AudioPlayTone(float frequency_hz, uint32_t duration_ms, float amplitude) {
-    if (!AudioReady()) return ESP_ERR_INVALID_STATE;
+    if (!AudioReady() || AudioPower(true) != ESP_OK) return ESP_ERR_INVALID_STATE;
     const int total = kAudioSampleRate * duration_ms / 1000;
     const int fade = kAudioSampleRate / 100;  // 10 ms ramps avoid clicks
     float phase = 0.0f;
@@ -195,7 +264,7 @@ esp_err_t AudioPlayTone(float frequency_hz, uint32_t duration_ms, float amplitud
 }
 
 esp_err_t AudioPlayMono(const int16_t* samples, size_t count, int gain_shift) {
-    if (!AudioReady()) return ESP_ERR_INVALID_STATE;
+    if (!AudioReady() || AudioPower(true) != ESP_OK) return ESP_ERR_INVALID_STATE;
     Amplifier(true);
     for (size_t done = 0; done < count;) {
         const size_t frames = std::min<size_t>(kBlockFrames, count - done);
@@ -216,7 +285,7 @@ esp_err_t AudioPlayMono(const int16_t* samples, size_t count, int gain_shift) {
 
 esp_err_t AudioRecord(int16_t* samples, size_t count, LevelCallback level_cb, void* context,
                       float* left_peak_dbfs, float* right_peak_dbfs) {
-    if (!AudioReady()) return ESP_ERR_INVALID_STATE;
+    if (!AudioReady() || AudioPower(true) != ESP_OK) return ESP_ERR_INVALID_STATE;
     size_t got = 0;
     // Discard ~100 ms of stale DMA data.
     for (int i = 0; i < 2; ++i) i2s_channel_read(rx, block, sizeof(block), &got, 200);
@@ -317,7 +386,7 @@ void StressTask(void*) {
 }  // namespace
 
 esp_err_t AudioStressStart(int priority) {
-    if (!AudioReady()) return ESP_ERR_INVALID_STATE;
+    if (!AudioReady() || AudioPower(true) != ESP_OK) return ESP_ERR_INVALID_STATE;
     if (stress_task) return ESP_ERR_INVALID_STATE;
     if (!stress_done) stress_done = xSemaphoreCreateBinary();
     stress_report = {};

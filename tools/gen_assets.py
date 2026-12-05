@@ -6,7 +6,9 @@ The generated files are committed, so a firmware build does not need Pillow.
   firmware/main/assets/boot_320x172.rgb565    boot page: Agent Network logo on black
   firmware/main/assets/splash_320x172.rgb565  smiley + "ANet Card" wordmark (about page)
   firmware/main/assets/icons.c / icons.h      module icons (A8) and smiley marks (RGB565 + alpha)
-  firmware/main/assets/fonts.c / fonts.h      alpha fonts (Archivo, DejaVu Sans Mono)
+  firmware/main/assets/fonts.c / fonts.h      alpha fonts (Archivo, DejaVu Sans Mono) with Chinese fallbacks
+                                              (Noto Sans CJK SC, 4-bit): GB2312 level 1 at UI size, and the
+                                              characters used in the firmware sources at the other sizes
   build/preview/*.png                         previews (not committed)
 
 All images are big-endian RGB565, row-major, as the ST7789 expects on the wire.
@@ -39,6 +41,11 @@ ARCHIVO = FONTS / "Archivo[wdth,wght].ttf"
 ARCHIVO_ITALIC = FONTS / "Archivo-Italic[wdth,wght].ttf"
 MONO_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
 SYMBOL_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+# Noto Sans CJK (SIL Open Font License 1.1); face 2 of the collection is Simplified Chinese.
+CJK_REGULAR = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
+CJK_BOLD = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+CJK_FACE = 2
+SOURCES = ROOT / "firmware" / "main"
 
 # Control codes 1..7 carry UI symbols that Archivo does not provide.
 SYMBOLS = {1: "▲", 2: "▼", 3: "◀", 4: "▶", 5: "✓", 6: "✕", 7: "•"}
@@ -138,8 +145,61 @@ def render_splash() -> Image.Image:
     return render_lockup(CARBON)
 
 
-def font_table(name: str, font: ImageFont.FreeTypeFont, symbol_size: int | None) -> tuple[str, Image.Image]:
-    """Render ASCII 32..126 plus SYMBOLS into one alpha table."""
+def source_characters() -> set[int]:
+    """Every non-ASCII character in the firmware sources (UI copy)."""
+    chars: set[int] = set()
+    for path in sorted(SOURCES.glob("*.cc")) + sorted(SOURCES.glob("*.h")):
+        chars |= {ord(c) for c in path.read_text(encoding="utf-8") if ord(c) > 126}
+    return chars
+
+
+def gb2312_level1() -> set[int]:
+    """GB2312 punctuation (row 1) and the 3755 level-1 hanzi: enough for task titles and results."""
+    chars: set[int] = set()
+    for hi in [0xA1] + list(range(0xB0, 0xD8)):
+        for lo in range(0xA1, 0xFF):
+            try:
+                chars.add(ord(bytes((hi, lo)).decode("gb2312")))
+            except UnicodeDecodeError:
+                pass
+    return chars
+
+
+def cjk_table(name: str, font: ImageFont.FreeTypeFont, chars: set[int]) -> str:
+    """4-bit alpha glyphs placed on the baseline, sorted by code point for binary search."""
+    codes = sorted(c for c in chars if c > 126 and c <= 0xFFFF and font.getmask(chr(c)).getbbox() is not None)
+    glyphs, bitmap = [], bytearray()
+    ascent, _ = font.getmetrics()
+    for code in codes:
+        ch = chr(code)
+        left, top, right, bottom = font.getbbox(ch, anchor="ls")
+        width, height = max(0, right - left), max(0, bottom - top)
+        image = Image.new("L", (max(1, width), max(1, height)), 0)
+        ImageDraw.Draw(image).text((-left, -top), ch, font=font, fill=255, anchor="ls")
+        offset = len(bitmap)
+        data = list(pixels(image))
+        for row in range(height):
+            line = data[row * width:(row + 1) * width]
+            for col in range(0, width, 2):
+                hi = (line[col] + 8) // 17
+                lo = (line[col + 1] + 8) // 17 if col + 1 < width else 0
+                bitmap.append((min(hi, 15) << 4) | min(lo, 15))
+        glyphs.append((code, width, height, left, -top, round(font.getlength(ch)), offset))
+    lines = [f"static const uint8_t k{name}CjkBitmap[{max(1, len(bitmap))}] = {{"]
+    for i in range(0, len(bitmap), 48):
+        lines.append("    " + ",".join(str(v) for v in bitmap[i:i + 48]) + ",")
+    lines.append("};")
+    lines.append(f"static const anet_cjk_glyph_t k{name}CjkGlyphs[{max(1, len(glyphs))}] = {{")
+    for g in glyphs:
+        lines.append("    {%d, %d, %d, %d, %d, %d, %d}," % g)
+    lines.append("};")
+    lines.append(f"static const anet_cjk_font_t k{name}Cjk = {{{len(glyphs)}, {ascent}, k{name}CjkGlyphs, k{name}CjkBitmap}};")
+    return "\n".join(lines) + "\n"
+
+
+def font_table(name: str, font: ImageFont.FreeTypeFont, symbol_size: int | None, cjk: str | None = None,
+               charset: str | None = None) -> tuple[str, Image.Image]:
+    """Render ASCII 32..126 (or only charset) plus SYMBOLS into one alpha table."""
     ascent, descent = font.getmetrics()
     height = ascent + descent
     symbol_font = ImageFont.truetype(SYMBOL_FONT, symbol_size) if symbol_size else None
@@ -147,7 +207,7 @@ def font_table(name: str, font: ImageFont.FreeTypeFont, symbol_size: int | None)
     preview = Image.new("L", (16 * 24, 8 * (height + 2)), 0)
     for code in range(0, 127):
         ch, face = None, font
-        if 32 <= code <= 126:
+        if 32 <= code <= 126 and (charset is None or chr(code) in charset):
             ch = chr(code)
         elif code in SYMBOLS and symbol_font is not None:
             ch, face = SYMBOLS[code], symbol_font
@@ -177,7 +237,8 @@ def font_table(name: str, font: ImageFont.FreeTypeFont, symbol_size: int | None)
     for offset, width, advance, left in glyphs:
         lines.append(f"    {{{offset}, {width}, {advance}, {left}}},")
     lines.append("};")
-    lines.append(f"const anet_font_t kFont{name} = {{{height}, {ascent}, k{name}Glyphs, k{name}Bitmap}};")
+    lines.append(f"const anet_font_t kFont{name} = {{{height}, {ascent}, k{name}Glyphs, k{name}Bitmap, "
+                 f"{'&' + cjk if cjk else 'NULL'}}};")
     return "\n".join(lines) + "\n", preview
 
 
@@ -188,7 +249,16 @@ def render_fonts() -> None:
         ("Small", archivo(11, 550, 100), 10),
         ("Big", archivo(30, 800, 105), 24),
         ("Mono", ImageFont.truetype(MONO_FONT, 13), 12),
+        ("Clock", archivo(50, 700, 100), None),
     ]
+    # Chinese fallbacks: (font name, face, size, character set).
+    used = source_characters()
+    cjk = {
+        "Title": (CJK_BOLD, 17, used),
+        "Ui": (CJK_REGULAR, 15, used | gb2312_level1()),
+        "Small": (CJK_REGULAR, 12, used),
+    }
+    charsets = {"Clock": "0123456789:-"}
     header = [
         "// Generated by tools/gen_assets.py. Do not edit.",
         "#pragma once",
@@ -197,19 +267,30 @@ def render_fonts() -> None:
         'extern "C" {',
         "#endif",
         "typedef struct { uint32_t offset; uint8_t width; uint8_t advance; int8_t left; } anet_glyph_t;",
-        "typedef struct { uint8_t height; uint8_t ascent; const anet_glyph_t *glyphs; const uint8_t *bitmap; } anet_font_t;",
+        "// Chinese fallback: 4-bit alpha, two pixels per byte (high nibble first), rows padded to a byte;",
+        "// top is the distance from the baseline up to the first row. Sorted by code point.",
+        "typedef struct { uint16_t code; uint8_t width; uint8_t height; int8_t left; int8_t top; uint8_t advance; uint32_t offset; } anet_cjk_glyph_t;",
+        "typedef struct { uint16_t count; uint8_t ascent; const anet_cjk_glyph_t *glyphs; const uint8_t *bitmap; } anet_cjk_font_t;",
+        "typedef struct { uint8_t height; uint8_t ascent; const anet_glyph_t *glyphs; const uint8_t *bitmap; const anet_cjk_font_t *cjk; } anet_font_t;",
         "// Control codes 1..7: up, down, left, right, check, cross, bullet.",
     ]
     body = [
         "// Generated by tools/gen_assets.py. Do not edit.",
         "// Archivo: SIL Open Font License 1.1 (assets/fonts/Archivo-OFL.txt).",
         "// DejaVu Sans / Sans Mono: Bitstream Vera and DejaVu licenses.",
+        "// Noto Sans CJK SC: SIL Open Font License 1.1.",
+        '#include <stddef.h>',
         '#include "fonts.h"',
         "",
     ]
     for name, font, symbol_size in fonts:
         header.append(f"extern const anet_font_t kFont{name};")
-        table, preview = font_table(name, font, symbol_size)
+        fallback = None
+        if name in cjk:
+            path, size, chars = cjk[name]
+            body.append(cjk_table(name, ImageFont.truetype(path, size, index=CJK_FACE), chars))
+            fallback = f"k{name}Cjk"
+        table, preview = font_table(name, font, symbol_size, fallback, charsets.get(name))
         body.append(table)
         preview.save(PREVIEW / f"font_{name.lower()}.png")
     header += ["#ifdef __cplusplus", "}", "#endif", ""]

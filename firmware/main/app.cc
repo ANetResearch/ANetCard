@@ -2771,7 +2771,7 @@ const Route kRoutes[] = {
     {"stress", kStress},
 };
 
-void HandleCommand(const char* line) {
+void HandleCommandImpl(const char* line) {
     char page[24] = "";
     char action[24] = "";
     std::sscanf(line, "%23s %23s", page, action);
@@ -2857,7 +2857,16 @@ esp_err_t EraseCrash() {
     return result;
 }
 
-void Run(bool boot_animation_shown) {
+void HandleCommand(const char* line) { HandleCommandImpl(line); }
+
+ui::Page* HardwareCheck() { return &home_page; }
+
+ui::Page* BootAnimations() { return &boot_anim_page; }
+
+void Prepare() {
+    static bool prepared = false;
+    if (prepared) return;
+    prepared = true;
     results_lock = xSemaphoreCreateMutex();
     uint8_t mac[8] = {};
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
@@ -2876,7 +2885,10 @@ void Run(bool boot_animation_shown) {
     std::printf("HC boot card=%s firmware=%s reset=%s corner_radius=%d\n", device_id,
                 esp_app_get_description()->version, ResetReason(), ui::ScreenCornerRadius());
     std::printf("HC crash present=%d summary=\"%s\"\n", crash_present, crash_summary);
+}
 
+void Run(bool boot_animation_shown) {
+    Prepare();
     char version[32];
     std::snprintf(version, sizeof(version), "Firmware %s", esp_app_get_description()->version);
     if (boot_animation_shown) {
@@ -2894,7 +2906,7 @@ void Run(bool boot_animation_shown) {
         std::snprintf(toast, sizeof(toast), "Last reset: %s", crash_present && !AbnormalReset() ? "crash record" : ResetReason());
         ui::Toast(toast, true);
     }
-    ui::SetCommandHandler(HandleCommand);
+    ui::SetCommandHandler(HandleCommandImpl);
     flow_page.Restart();
     ui::Run(&home_page, &flow_page);
 }

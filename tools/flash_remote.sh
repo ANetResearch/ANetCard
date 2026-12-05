@@ -6,8 +6,10 @@
 #   ANETCARD_LOG_S  seconds of boot log to capture (default 20)
 #   ANETCARD_REUSE  1 = flash the package already uploaded (second card)
 #   ANETCARD_BOOTANIM  boot-animation pack (default build/bootanim.bin when it
-#                   exists; empty = leave the partition untouched). It is
-#                   uploaded only when its checksum differs from the Mac copy.
+#                   exists; empty = leave the partition untouched)
+#   ANETCARD_UIANIM    smiley status animations (default build/uianim.bin)
+#                   Packs are uploaded only when their checksum differs from
+#                   the Mac copy.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 host=${ANETCARD_HOST:-100.114.12.111}
@@ -19,20 +21,22 @@ if [ -z "$port" ]; then
     [ -n "$port" ] || { echo "no /dev/cu.wchusbserial* port on $host" >&2; exit 1; }
 fi
 echo "flashing via $host:$port"
-anim=${ANETCARD_BOOTANIM-"$root/build/bootanim.bin"}
-anim_args=""
-if [ -n "$anim" ] && [ -f "$anim" ]; then
-    sum=$(sha256sum "$anim" | cut -d' ' -f1)
-    remote=$(ssh -o BatchMode=yes "$host" 'shasum -a 256 ~/yaka-setup/bootanim.bin 2>/dev/null | cut -d" " -f1' || true)
+# Data packs: uploaded only when the checksum differs from the Mac copy.
+pack() {  # local file, name on the Mac, flash offset
+    [ -n "$1" ] && [ -f "$1" ] || return 0
+    sum=$(sha256sum "$1" | cut -d' ' -f1)
+    remote=$(ssh -o BatchMode=yes "$host" "shasum -a 256 ~/yaka-setup/$2 2>/dev/null | cut -d' ' -f1" || true)
     if [ "$sum" != "$remote" ]; then
-        echo "uploading boot animations ($(wc -c < "$anim") bytes)"
-        gzip -9c "$anim" > "${TMPDIR:-/tmp}/bootanim.bin.gz.$$"
-        scp -q "${TMPDIR:-/tmp}/bootanim.bin.gz.$$" "$host:yaka-setup/bootanim.bin.gz"
-        rm -f "${TMPDIR:-/tmp}/bootanim.bin.gz.$$"
-        ssh -o BatchMode=yes "$host" "cd ~/yaka-setup && gunzip -f bootanim.bin.gz && echo '$sum  bootanim.bin' | shasum -a 256 -c -"
+        echo "uploading $2 ($(wc -c < "$1") bytes)" >&2
+        gzip -9c "$1" > "${TMPDIR:-/tmp}/$2.gz.$$"
+        scp -q "${TMPDIR:-/tmp}/$2.gz.$$" "$host:yaka-setup/$2.gz"
+        rm -f "${TMPDIR:-/tmp}/$2.gz.$$"
+        ssh -o BatchMode=yes "$host" "cd ~/yaka-setup && gunzip -f $2.gz && echo '$sum  $2' | shasum -a 256 -c - >&2"
     fi
-    anim_args="0x320000 ../bootanim.bin"
-fi
+    printf ' %s ../%s' "$3" "$2"
+}
+anim_args="$(pack "${ANETCARD_BOOTANIM-"$root/build/bootanim.bin"}" bootanim.bin 0x320000)"
+anim_args="$anim_args$(pack "${ANETCARD_UIANIM-"$root/build/uianim.bin"}" uianim.bin 0xA20000)"
 if [ "${ANETCARD_REUSE:-0}" = 1 ]; then
     exec ssh -o BatchMode=yes "$host" "set -e; cd ~/yaka-setup/anet-card && shasum -a 256 -c SHA256SUMS.txt \
       && ~/yaka-tools/bin/esptool --chip esp32c6 --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \

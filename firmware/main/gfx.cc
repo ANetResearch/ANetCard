@@ -13,7 +13,7 @@ namespace gfx {
 namespace {
 
 Color* frame = nullptr;
-constexpr int kBandRows = 16;
+constexpr int kBandRows = 5;   // two LCD chunks (320 x 5 x 2 = 3200 bytes)
 uint16_t band[kWidth * kBandRows];
 int origin_x = 0;
 int origin_y = 0;
@@ -204,11 +204,80 @@ void Line(int x0, int y0, int x1, int y1, Color color) {
     }
 }
 
+namespace {
+
+// Decodes one UTF-8 sequence; malformed bytes come back as U+FFFD.
+uint32_t NextCodePoint(const char*& p) {
+    const auto b0 = static_cast<uint8_t>(*p++);
+    if (b0 < 0x80) return b0;
+    int extra = b0 >= 0xF0 ? 3 : b0 >= 0xE0 ? 2 : b0 >= 0xC0 ? 1 : 0;
+    uint32_t code = extra == 3 ? (b0 & 0x07) : extra == 2 ? (b0 & 0x0F) : (b0 & 0x1F);
+    if (extra == 0) return 0xFFFD;
+    while (extra--) {
+        const auto b = static_cast<uint8_t>(*p);
+        if ((b & 0xC0) != 0x80) return 0xFFFD;
+        code = (code << 6) | (b & 0x3F);
+        ++p;
+    }
+    return code;
+}
+
+const anet_cjk_glyph_t* FindCjk(const anet_cjk_font_t* cjk, uint32_t code) {
+    if (!cjk || code > 0xFFFF) return nullptr;
+    int lo = 0;
+    int hi = cjk->count - 1;
+    while (lo <= hi) {
+        const int mid = (lo + hi) / 2;
+        const uint16_t c = cjk->glyphs[mid].code;
+        if (c == code) return &cjk->glyphs[mid];
+        if (c < code) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return nullptr;
+}
+
+// Advance of a code point that has no glyph: a narrow gap, so missing
+// characters stay visible as spacing instead of collapsing the line.
+int MissingAdvance(const anet_font_t& font) { return font.height / 2; }
+
+int Advance(const anet_font_t& font, uint32_t code) {
+    if (code <= 126) return font.glyphs[code].advance;
+    const anet_cjk_glyph_t* glyph = FindCjk(font.cjk, code);
+    return glyph ? glyph->advance : MissingAdvance(font);
+}
+
+void DrawCjk(const anet_font_t& font, const anet_cjk_glyph_t& glyph, int x, int y, Color color) {
+    // Baseline shared with the Latin glyphs of the same font.
+    const int gx = x + glyph.left + origin_x;
+    const int gy = y + font.ascent - glyph.top + origin_y;
+    if (gx + glyph.width < clip.x || gx >= clip.Right() || gy + glyph.height < clip.y || gy >= clip.Bottom()) return;
+    const uint8_t* bitmap = font.cjk->bitmap + glyph.offset;
+    const int stride = (glyph.width + 1) / 2;
+    for (int row = 0; row < glyph.height; ++row) {
+        const uint8_t* line = bitmap + row * stride;
+        for (int col = 0; col < glyph.width; ++col) {
+            const uint8_t nibble = (col & 1) ? (line[col >> 1] & 0x0F) : (line[col >> 1] >> 4);
+            if (nibble) Plot(gx + col, gy + row, color, nibble * 17u);
+        }
+    }
+}
+
+}  // namespace
+
 int Text(const anet_font_t& font, int x, int y, const char* text, Color color) {
     const int start = x;
-    for (const char* p = text; *p; ++p) {
-        const auto code = static_cast<uint8_t>(*p);
-        if (code > 126) continue;
+    for (const char* p = text; *p;) {
+        const uint32_t code = NextCodePoint(p);
+        if (code > 126) {
+            const anet_cjk_glyph_t* glyph = FindCjk(font.cjk, code);
+            if (glyph) {
+                DrawCjk(font, *glyph, x, y, color);
+                x += glyph->advance;
+            } else {
+                x += MissingAdvance(font);
+            }
+            continue;
+        }
         const anet_glyph_t& glyph = font.glyphs[code];
         const uint8_t* bitmap = font.bitmap + glyph.offset;
         const int gx = x + glyph.left + origin_x;
@@ -228,11 +297,60 @@ int Text(const anet_font_t& font, int x, int y, const char* text, Color color) {
 
 int TextWidth(const anet_font_t& font, const char* text) {
     int width = 0;
-    for (const char* p = text; *p; ++p) {
-        const auto code = static_cast<uint8_t>(*p);
-        if (code <= 126) width += font.glyphs[code].advance;
-    }
+    for (const char* p = text; *p;) width += Advance(font, NextCodePoint(p));
     return width;
+}
+
+int TextFit(const anet_font_t& font, int x, int y, const char* text, int max_width, Color color) {
+    if (TextWidth(font, text) <= max_width) return Text(font, x, y, text, color);
+    // Cut at a code point boundary and end with an ellipsis.
+    const char* ellipsis = "\xE2\x80\xA6";
+    const int budget = max_width - TextWidth(font, ellipsis);
+    char buffer[160];
+    size_t used = 0;
+    int width = 0;
+    for (const char* p = text; *p && used + 5 < sizeof(buffer);) {
+        const char* begin = p;
+        const int advance = Advance(font, NextCodePoint(p));
+        if (width + advance > budget) break;
+        width += advance;
+        while (begin < p) buffer[used++] = *begin++;
+    }
+    std::memcpy(buffer + used, ellipsis, 4);
+    return Text(font, x, y, buffer, color);
+}
+
+int TextWrap(const anet_font_t& font, int x, int y, int width, const char* text, Color color, int max_lines,
+             int line_height) {
+    // Breaks at any code point (Chinese has no spaces); a newline forces a break.
+    int lines = 0;
+    const char* p = text;
+    char buffer[160];
+    while (*p && lines < max_lines) {
+        size_t used = 0;
+        int w = 0;
+        const char* line_end = p;
+        while (*line_end && *line_end != '\n') {
+            const char* begin = line_end;
+            const char* probe = line_end;
+            const int advance = Advance(font, NextCodePoint(probe));
+            if (w + advance > width || used + (probe - begin) + 4 >= sizeof(buffer)) break;
+            w += advance;
+            while (begin < probe) buffer[used++] = *begin++;
+            line_end = probe;
+        }
+        buffer[used] = '\0';
+        const bool last = lines == max_lines - 1;
+        if (last && *line_end && *line_end != '\n') {
+            TextFit(font, x, y + lines * line_height, p, width, color);
+        } else {
+            Text(font, x, y + lines * line_height, buffer, color);
+        }
+        ++lines;
+        p = *line_end == '\n' ? line_end + 1 : line_end;
+        if (line_end == p && *p && *p != '\n' && used == 0) break;  // a glyph wider than the line
+    }
+    return lines;
 }
 
 void TextCentered(const anet_font_t& font, int center_x, int y, const char* text, Color color) {
@@ -241,6 +359,19 @@ void TextCentered(const anet_font_t& font, int center_x, int y, const char* text
 
 void TextRight(const anet_font_t& font, int right_x, int y, const char* text, Color color) {
     Text(font, right_x - TextWidth(font, text), y, text, color);
+}
+
+void Blit(int x, int y, int w, int h, const Color* pixels) {
+    int sx = x;
+    int sy = y;
+    int sw = w;
+    int sh = h;
+    if (!ToScreen(sx, sy, sw, sh)) return;
+    const int col0 = sx - (x + origin_x);
+    const int row0 = sy - (y + origin_y);
+    for (int row = 0; row < sh; ++row) {
+        std::memcpy(frame + (sy + row) * kWidth + sx, pixels + (row0 + row) * w + col0, sw * sizeof(Color));
+    }
 }
 
 void Mask(int x, int y, int w, int h, const uint8_t* alpha, Color color) {

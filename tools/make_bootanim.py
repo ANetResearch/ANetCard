@@ -49,7 +49,7 @@ SW, SH = W // BLOCK, H // BLOCK
 VIDEO_FPS = 48
 UI_FPS = 60
 RED = np.array(assets.SIGNAL_RED, np.float32)
-PARTITION_BYTES = 0xCE0000
+PARTITION_BYTES = 0x700000
 GEOM = assets.lockup_geometry()
 MARK_CENTRE = (W / 2, H / 2)   # where video sources are centred on the screen
 

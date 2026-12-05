@@ -25,6 +25,9 @@ constexpr float kPi = 3.14159265f;
 // ------------------------------------------------------------ page stack ----
 Page* stack[kMaxDepth];
 int depth = 0;
+const Overlay* overlay = nullptr;
+const PowerHooks* power = nullptr;
+TaskHandle_t ui_task = nullptr;
 Spring transition;      // pixels: 0 = settled, kWidth = top page fully off to the right
 bool popping = false;
 Page* leaving = nullptr;
@@ -290,8 +293,55 @@ void Push(Page* page, bool animate) {
     full_redraw = true;
 }
 
-void Pop() {
+Page* TopPage() { return Top(); }
+
+void SetOverlay(const Overlay* o) { overlay = o; }
+void SetPowerHooks(const PowerHooks* hooks) { power = hooks; }
+
+void Wake() {
+    if (ui_task) xTaskNotifyGive(ui_task);
+}
+
+void DumpFrame() {
+    static const char kB64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const gfx::Color* fb = gfx::Framebuffer();
+    std::printf("HC shot begin w=%d h=%d format=rgb565le\n", gfx::kWidth, gfx::kHeight);
+    char line[900];
+    for (int y = 0; y < gfx::kHeight; ++y) {
+        const auto* bytes = reinterpret_cast<const uint8_t*>(fb + y * gfx::kWidth);
+        const int n = gfx::kWidth * 2;
+        int o = 0;
+        for (int i = 0; i < n; i += 3) {
+            const uint32_t v = (bytes[i] << 16) | ((i + 1 < n ? bytes[i + 1] : 0) << 8) | (i + 2 < n ? bytes[i + 2] : 0);
+            line[o++] = kB64[(v >> 18) & 63];
+            line[o++] = kB64[(v >> 12) & 63];
+            line[o++] = i + 1 < n ? kB64[(v >> 6) & 63] : '=';
+            line[o++] = i + 2 < n ? kB64[v & 63] : '=';
+        }
+        line[o] = '\0';
+        std::printf("HC shot r=%d %s\n", y, line);
+    }
+    std::printf("HC shot end\n");
+}
+
+void Pop(bool animate) {
     if (depth <= 1 || popping) return;
+    if (!animate) {
+        Top()->Leave();
+        --depth;
+        std::printf("HC ui pop depth=%d\n", depth);
+        transition.Snap(0.0f);
+        peek.Snap(0.0f);
+        Page* top = Top();
+        top->Enter();
+        scroll_owner = top;
+        scroll.Snap(top->saved_scroll);
+        UpdateScrollTarget(top);
+        RetargetCursor(true);
+        cursor_focus = -1;
+        full_redraw = true;
+        return;
+    }
     popping = true;
     leaving = Top();
     transition.Snap(0.0f);
@@ -361,6 +411,10 @@ bool StartJob(JobFn fn, void* context, int focus_index, Page* owner) {
     job.reported = false;
     cancel_flag.store(false);
     job.state.store(JobState::kRunning);
+    // The job task (hardware-check work) is created on first use; the
+    // product pages never start one, and its stack is better spent on TLS.
+    static bool job_task = false;
+    if (!job_task) job_task = xTaskCreate(JobTask, "ui_job", 10240, nullptr, 4, nullptr) == pdPASS;
     xSemaphoreGive(job_signal);
     return true;
 }
@@ -456,9 +510,9 @@ void DrawHeader(const char* title, const char* right) {
 }
 
 void Run(Page* root, Page* first) {
+    ui_task = xTaskGetCurrentTaskHandle();
     job_signal = xSemaphoreCreateBinary();
     commands = xQueueCreate(8, 64);
-    xTaskCreate(JobTask, "ui_job", 10240, nullptr, 4, nullptr);
     stack[0] = root;
     depth = 1;
     scroll_owner = root;
@@ -477,13 +531,25 @@ void Run(Page* root, Page* first) {
         const float dt = std::clamp((now - last) / 1e6f, 0.0f, 0.05f);
         last = now;
 
+        const bool screen_on = !power || power->tick(now);
         char command[64];
         while (commands && xQueueReceive(commands, command, 0) == pdTRUE) {
             if (command_handler) command_handler(command);
             full_redraw = true;
         }
         hw::KeyEvent event;
-        while (hw::InputNextEvent(&event, 0)) HandleKey(event);
+        while (hw::InputNextEvent(&event, 0)) {
+            if (power && power->key(event)) continue;
+            if (screen_on) HandleKey(event);
+        }
+        if (!screen_on) {
+            // Screen off: nothing to draw. Sleep until a key, a command or a
+            // power event calls Wake(); the timeout keeps timers moving.
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(500));
+            last = esp_timer_get_time();
+            full_redraw = true;
+            continue;
+        }
 
         Page* top = Top();
         // Job completion: report once to the owning page, then show the result briefly.
@@ -525,6 +591,8 @@ void Run(Page* root, Page* first) {
         }
         animating |= toast_y.Step(dt, kSnappy.response, kSnappy.damping);
         const bool page_motion = animating;
+        Rect overlay_dirty{};
+        const bool overlay_changed = overlay && overlay->update(dt, &overlay_dirty);
 
         // Pages update first: an update may add focusable elements, push or
         // pop a page, and the cursor must follow in the same frame.
@@ -560,14 +628,14 @@ void Run(Page* root, Page* first) {
         for (int i = 0; i < 4; ++i) cursor_moving |= edge[i].Step(dt, edge_motion[i].response, edge_motion[i].damping);
         cursor_moving |= press.Step(dt, kSnappy.response, 0.7f);
 
-        if (!page_motion && !cursor_moving && !content && !full_redraw) {
-            vTaskDelay(pdMS_TO_TICKS(8));
+        if (!page_motion && !cursor_moving && !content && !full_redraw && !overlay_changed) {
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(8));
             continue;
         }
 
         // ---- render ----
         gfx::ResetView();
-        gfx::Clear(gfx::kCarbon);
+        gfx::Clear((popping ? leaving : top)->Background());
         const int width = gfx::kWidth;
         const int t_px = static_cast<int>(std::lround(transition.value));
         const int peek_px = static_cast<int>(std::lround(peek.value));
@@ -616,11 +684,26 @@ void Run(Page* root, Page* first) {
         front->DrawOverlay();
         DrawToast();
         gfx::ResetView();
+        if (overlay) {
+            overlay->draw();
+            gfx::ResetView();
+        }
 
         Rect dirty{0, 0, gfx::kWidth, gfx::kHeight};
-        if (!page_motion && !content && !full_redraw && cursor_moving && !last_cursor.Empty() && !cursor.Empty()) {
+        if (!page_motion && !content && !full_redraw && !overlay_changed && cursor_moving && !last_cursor.Empty() &&
+            !cursor.Empty()) {
             dirty = gfx::Union(last_cursor, cursor);
             dirty = {dirty.x - 3, dirty.y - 3, dirty.w + 6, dirty.h + 6};
+        } else if (!page_motion && !full_redraw && !cursor_moving && (content || overlay_changed)) {
+            // Animated content inside a known area (a sprite, a clock, the island).
+            Rect page_rect{};
+            const bool page_ok = !content || front->PartialDirty(&page_rect);
+            if (page_ok) {
+                Rect r = content ? page_rect : overlay_dirty;
+                if (content && overlay_changed) r = gfx::Union(page_rect, overlay_dirty);
+                r = gfx::Intersect(r, {0, 0, gfx::kWidth, gfx::kHeight});
+                if (!r.Empty()) dirty = r;
+            }
         }
         const int64_t flush_start = esp_timer_get_time();
         gfx::FlushRect(dirty);
@@ -629,6 +712,7 @@ void Run(Page* root, Page* first) {
         stats.flushed_pixels += static_cast<uint32_t>(dirty.w * dirty.h);
         last_cursor = cursor;
         cursor_shown = !cursor.Empty();
+        if (power && full_redraw && power->frame_shown) power->frame_shown();
         full_redraw = false;
         vTaskDelay(1);
     }

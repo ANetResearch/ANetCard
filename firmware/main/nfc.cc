@@ -32,6 +32,7 @@ constexpr uint8_t kRfConfiguration = 0x32;
 constexpr uint8_t kInDataExchange = 0x40;
 constexpr uint8_t kInListPassiveTarget = 0x4A;
 constexpr uint8_t kInRelease = 0x52;
+constexpr uint8_t kPowerDown = 0x16;
 constexpr uint8_t kInJumpForDep = 0x56;
 constexpr uint8_t kTgGetData = 0x86;
 constexpr uint8_t kTgInitAsTarget = 0x8C;
@@ -289,6 +290,14 @@ esp_err_t NfcLinkTarget(uint8_t* request, size_t* request_len, const uint8_t* re
     size = sizeof(out);
     ESP_RETURN_ON_ERROR(Command(kTgSetData, response, response_len, out, &size, 1500), kTag, "target set");
     return size >= 1 && (out[0] & 0x3F) == 0 ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
+}
+
+esp_err_t NfcPowerDown() {
+    // WakeUpEnable bit 7: the next I2C transaction addressed to the PN532 wakes it.
+    const uint8_t request[] = {0x80};
+    uint8_t out[4];
+    size_t size = sizeof(out);
+    return Command(kPowerDown, request, sizeof(request), out, &size, 200);
 }
 
 }  // namespace hw

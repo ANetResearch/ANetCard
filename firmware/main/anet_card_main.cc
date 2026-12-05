@@ -1,4 +1,5 @@
-// ANet Card Firmware, hardware check build.
+// ANet Card Firmware: the product shell (lock screen, voice, capture, inbox)
+// with the hardware check reachable from Settings.
 #include <cstdio>
 
 #include <esp_app_desc.h>
@@ -8,6 +9,7 @@
 
 #include "app.h"
 #include "bootanim.h"
+#include "card.h"
 #include "console.h"
 #include "gfx.h"
 #include "hw.h"
@@ -24,7 +26,7 @@ void Report(const char* step, esp_err_t result) {
 
 extern "C" void app_main(void) {
     const esp_app_desc_t* app = esp_app_get_description();
-    ESP_LOGI(kTag, "ANet Card Firmware %s (hardware check), ESP-IDF %s", app->version, app->idf_ver);
+    ESP_LOGI(kTag, "ANet Card Firmware %s, ESP-IDF %s", app->version, app->idf_ver);
 
     // sdspi reconfigures its CS pin on every mount; the GPIO driver reports
     // that as a conflict although it is expected.
@@ -49,5 +51,5 @@ extern "C" void app_main(void) {
     // the CPU held; it waits until the animation has finished.
     const bool animated = bootanim::WaitBoot();
     Report("wifi", hw::NetInit());
-    app::Run(animated);
+    card::Run(animated);
 }

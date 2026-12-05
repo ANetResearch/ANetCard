@@ -1,8 +1,8 @@
 # ANet Card Firmware
 
-ANet Card 是基于 HiYaKa ESP32-C6 开发板的随身 ANet 入口。卡片负责交互、采音、录音落盘和联网，语音识别、问答、长录音转写和 Agent 任务都在云端完成，并通过 [ANet](https://github.com/ANetResearch/ANet) 接入 Agent 网络。
+ANet Card 是基于 HiYaKa ESP32-C6 开发板的随身 ANet 入口。卡片负责交互、采音、录音落盘和联网；语音识别、问答与语音合成由卡片直接调用 MiniMax 接口完成，Agent 任务将通过 [ANet](https://github.com/ANetResearch/ANet) 接入 Agent 网络。
 
-本仓库当前提供第一个可烧录版本：**硬件检测固件（Hardware Check）**。它逐项检测板上全部模组，并为后续产品固件验证整条开发链路：源码 → ESP-IDF 6.1 容器构建 → 远端 Mac 烧录 → 串口日志。
+当前版本为**产品固件 0.3.0**：锁屏与主页、按住 A 说话、随口问、静默记录（TF 卡存档、转写与摘要）、待办与提醒、灵动岛状态，以及熄屏浅睡眠与体感唤醒。逐模组硬件检测与压力基准保留在“设置 → 硬件检测”中。交互、语音流程、功耗与内存取舍见 `docs/product.rst`。
 
 ## 目录
 
@@ -27,7 +27,9 @@ tools/build.sh                   # 在固定 ESP-IDF 6.1 容器中构建
 tools/flash_remote.sh            # 复制到接板的 Mac、烧录并抓取启动日志
 ```
 
-存在 `build/bootanim.bin` 时，`tools/flash_remote.sh` 同时把开机动画包烧录到 `bootanim` 分区（0x320000），见 `docs/boot-animation.rst`。
+存在 `build/bootanim.bin` 与 `build/uianim.bin` 时，`tools/flash_remote.sh` 同时把开机动画包烧录到 `bootanim` 分区（0x320000）、把笑脸状态动画包烧录到 `uianim` 分区（0xA20000），见 `docs/boot-animation.rst`。状态动画包由 `tools/make_uianim.py` 生成。
+
+MiniMax 密钥与 Wi-Fi 凭据只通过串口写入卡片 NVS，不进入版本库，见 `docs/product.rst` 的“配置”一节。
 
 `tools/flash_remote.sh` 默认通过 SSH 访问 `100.114.12.111`，串口默认取第一个 `/dev/cu.wchusbserial*`，可分别用 `ANETCARD_HOST` 与 `ANETCARD_PORT` 覆盖。两张卡时，第二张用 `ANETCARD_REUSE=1 ANETCARD_PORT=/dev/cu.wchusbserial110` 直接烧录已上传的镜像。Mac 端的准备步骤见 `docs/bringup.rst`。
 

@@ -8,7 +8,7 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
 # CPU and tasks.
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160=y
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
 CONFIG_FREERTOS_HZ=1000
 
 # Keep SPI ISR code out of IRAM, as in the validated mGBA build.
@@ -34,3 +34,48 @@ CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 
 # -O2: the UI renders every frame in software.
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# Power: dynamic frequency scaling and automatic light sleep while the screen
+# is off (firmware/main/power.cc holds locks while it is on). Profiling adds
+# per-mode residency to `power`.
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+CONFIG_PM_PROFILING=y
+
+# Wall clock: two SNTP servers (Aliyun, pool.ntp.org).
+CONFIG_LWIP_SNTP_MAX_SERVERS=2
+CONFIG_PM_LIGHT_SLEEP_CALLBACKS=y
+
+# TLS to MiniMax from internal RAM (no PSRAM): buffers sized per record and
+# released after the handshake.
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
+CONFIG_MBEDTLS_DYNAMIC_FREE_CA_CERT=y
+
+# Wi-Fi RAM: fewer preallocated RX buffers (dynamic ones cover bursts).
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_RX_BA_WIN=4
+
+# RAM over speed: hot paths of Wi-Fi, FreeRTOS and unused drivers run from
+# flash, returning their IRAM to the heap (TLS needs it; there is no PSRAM).
+# CONFIG_ESP_WIFI_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_EXTRA_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_RX_IRAM_OPT is not set
+CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
+# CONFIG_MCPWM_ISR_HANDLER_IN_IRAM is not set
+# CONFIG_SPI_SLAVE_ISR_IN_IRAM is not set
+# CONFIG_RMT_RX_ISR_HANDLER_IN_IRAM is not set
+# CONFIG_PARLIO_RX_ISR_HANDLER_IN_IRAM is not set
+# CONFIG_GPTIMER_ISR_HANDLER_IN_IRAM is not set
+
+# Resume TLS sessions with the API instead of a full handshake.
+CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS=y
+CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC=y
+
+# The AES and SHA accelerators keep a GDMA channel pair once TLS has run; the
+# LCD (PARLIO) and audio (I2S) hold the others, and the TF card (SPI) needs
+# one while a capture streams to the API. Software AES/SHA is fast enough for
+# these data rates.
+# CONFIG_MBEDTLS_HARDWARE_AES is not set
+# CONFIG_MBEDTLS_HARDWARE_SHA is not set

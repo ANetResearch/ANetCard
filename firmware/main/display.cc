@@ -97,6 +97,26 @@ esp_err_t DisplayEnd() {
     return result;
 }
 
+esp_err_t DisplaySleep(bool sleep) {
+    if (!panel || !io) return ESP_ERR_INVALID_STATE;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    esp_err_t result = ESP_OK;
+    if (sleep) {
+        DisplayBacklight(false);
+        esp_lcd_panel_disp_on_off(panel, false);
+        result = esp_lcd_panel_disp_sleep(panel, true);
+        hi_yaka_lcd_set_transport_enabled(io, false);
+    } else {
+        hi_yaka_lcd_set_transport_enabled(io, true);
+        result = esp_lcd_panel_disp_sleep(panel, false);
+        // ST7789: 5 ms after SLPOUT before the next command (120 ms before another SLPIN).
+        vTaskDelay(pdMS_TO_TICKS(6));
+        if (result == ESP_OK) result = esp_lcd_panel_disp_on_off(panel, true);
+    }
+    xSemaphoreGive(lock);
+    return result;
+}
+
 esp_err_t DisplayBacklight(bool on) {
     HiYaKaPca9557* expander = internal::Expander();
     if (!expander) return ESP_ERR_INVALID_STATE;

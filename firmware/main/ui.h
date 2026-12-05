@@ -67,6 +67,13 @@ public:
     virtual bool CursorVisible() const { return true; }
     // Modal pages (dialogs) rise from the bottom over the dimmed page below.
     virtual bool Modal() const { return false; }
+    // Colour behind the page. Product pages use pure black, matching the sprites.
+    virtual gfx::Color Background() const { return gfx::kCarbon; }
+    // Milliseconds without input before the screen turns off; 0 keeps it on.
+    virtual uint32_t IdleTimeoutMs() const { return 120000; }
+    // When only part of the page changed, its screen rectangle: the runtime
+    // then sends just that part to the panel. Return false for a full flush.
+    virtual bool PartialDirty(Rect* rect) const { return false; }
 
     int focus = 0;
     float saved_scroll = 0.0f;  // owned by the runtime
@@ -74,7 +81,8 @@ public:
 
 // Runtime control (UI task only, except where noted).
 void Push(Page* page, bool animate = true);
-void Pop();
+void Pop(bool animate = true);
+Page* TopPage();
 void PopToRoot();
 int Depth();
 void SetFocus(Page* page, int index);
@@ -98,6 +106,30 @@ void RequestCancel();
 using CommandHandler = void (*)(const char* command);
 void SetCommandHandler(CommandHandler handler);
 void PostCommand(const char* command);
+
+// Overlay drawn above every page and the toast (the island). update returns
+// true when it changed, with the changed screen rectangle in *dirty.
+struct Overlay {
+    bool (*update)(float dt, Rect* dirty);
+    void (*draw)();
+};
+void SetOverlay(const Overlay* overlay);
+
+// Power integration; the hooks run on the UI task.
+struct PowerHooks {
+    // Every loop iteration. Returns false while the screen is off: the loop
+    // then sleeps until Wake() instead of rendering.
+    bool (*tick)(int64_t now_us);
+    // Every key event first; return true to consume it.
+    bool (*key)(const hw::KeyEvent& event);
+    // After the first frame has been sent following a wake.
+    void (*frame_shown)();
+};
+void SetPowerHooks(const PowerHooks* hooks);
+// Wakes the UI task from its wait (thread safe; not from an ISR).
+void Wake();
+// Prints the framebuffer as base64 RGB565 rows ("HC shot ..."); UI task only.
+void DumpFrame();
 
 // Frame statistics for the display test.
 struct FrameStats {

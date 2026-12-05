@@ -70,12 +70,22 @@ void Line(int x0, int y0, int x1, int y1, Color color);
 // Text with its top edge at y. Returns the advance width.
 int Text(const anet_font_t& font, int x, int y, const char* text, Color color);
 int TextWidth(const anet_font_t& font, const char* text);
+// Text cut to max_width with a trailing ellipsis. Text is UTF-8; characters
+// outside ASCII come from the font's Chinese fallback.
+int TextFit(const anet_font_t& font, int x, int y, const char* text, int max_width, Color color);
+// Wraps text to width (breaking between any two characters), at most
+// max_lines; the last line ends with an ellipsis when text remains.
+// Returns the number of lines drawn.
+int TextWrap(const anet_font_t& font, int x, int y, int width, const char* text, Color color, int max_lines,
+             int line_height);
 void TextCentered(const anet_font_t& font, int center_x, int y, const char* text, Color color);
 void TextRight(const anet_font_t& font, int right_x, int y, const char* text, Color color);
 // 8-bit alpha mask tinted with color.
 void Mask(int x, int y, int w, int h, const uint8_t* alpha, Color color);
 // RGB565 (native order) with a separate 8-bit alpha channel.
 void ImageAlpha(int x, int y, int w, int h, const uint16_t* rgb, const uint8_t* alpha);
+// Opaque native-order RGB565 pixels (w*h), e.g. a decoded sprite frame.
+void Blit(int x, int y, int w, int h, const Color* pixels);
 // Big-endian RGB565 asset.
 void Image(int x, int y, int w, int h, const uint8_t* pixels_be);
 // Inverts the luminance of neutral pixels inside a rounded rectangle (screen

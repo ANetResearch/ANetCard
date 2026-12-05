@@ -536,3 +536,13 @@ esp_err_t hi_yaka_lcd_end_pixels(esp_lcd_panel_io_handle_t io) {
     return FinishTransaction(context, ESP_OK);
 }
 #endif
+
+// Stops the PARLIO unit while the panel sleeps: an enabled unit holds a power
+// management lock and keeps the chip out of light sleep.
+esp_err_t hi_yaka_lcd_set_transport_enabled(esp_lcd_panel_io_handle_t io, bool enabled) {
+    if (io == nullptr) return ESP_ERR_INVALID_ARG;
+    ExpanderLcdIo* context = ToContext(io);
+    std::lock_guard<std::mutex> guard(context->mutex);
+    if (context->tx_unit == nullptr) return ESP_ERR_INVALID_STATE;
+    return enabled ? parlio_tx_unit_enable(context->tx_unit) : parlio_tx_unit_disable(context->tx_unit);
+}

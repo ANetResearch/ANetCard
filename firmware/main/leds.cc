@@ -35,7 +35,7 @@ esp_err_t CreateStrip(int gpio, Strip* strip) {
     encoder.bit1 = {.duration0 = 9, .level0 = 1, .duration1 = 3, .level1 = 0};
     encoder.flags.msb_first = 1;
     ESP_RETURN_ON_ERROR(rmt_new_bytes_encoder(&encoder, &strip->encoder), kTag, "encoder");
-    return rmt_enable(strip->channel);
+    return ESP_OK;
 }
 
 esp_err_t Send(Strip& strip, const uint8_t* rgb, int count) {
@@ -46,9 +46,14 @@ esp_err_t Send(Strip& strip, const uint8_t* rgb, int count) {
         grb[3 * i + 1] = std::min(rgb[3 * i + 0], kLedChannelLimit);
         grb[3 * i + 2] = std::min(rgb[3 * i + 2], kLedChannelLimit);
     }
+    // The channel is enabled only around a transmission: an enabled RMT channel
+    // holds a power management lock and keeps the chip out of light sleep.
+    ESP_RETURN_ON_ERROR(rmt_enable(strip.channel), kTag, "enable");
     rmt_transmit_config_t config{};
-    ESP_RETURN_ON_ERROR(rmt_transmit(strip.channel, strip.encoder, grb, 3 * count, &config), kTag, "tx");
-    return rmt_tx_wait_all_done(strip.channel, 100);
+    esp_err_t result = rmt_transmit(strip.channel, strip.encoder, grb, 3 * count, &config);
+    if (result == ESP_OK) result = rmt_tx_wait_all_done(strip.channel, 100);
+    rmt_disable(strip.channel);
+    return result;
 }
 
 }  // namespace
