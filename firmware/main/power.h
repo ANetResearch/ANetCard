@@ -28,11 +28,12 @@ struct Callbacks {
     void (*on_sleep)();
     // After the panel is awake, before the first frame (UI task).
     void (*on_wake)(Reason reason);
-    // PWR B held 0.8 s, screen on or off (UI task).
-    void (*on_capture_key)();
     // Every key event outside the hardware check, before the pages
-    // (UI task); true when consumed. screen_on is false while the panel is dark.
+    // (UI task); true when consumed. screen_on is false while the panel is
+    // dark; keys it does not consume wake the screen.
     bool (*on_key)(const hw::KeyEvent& event, bool screen_on);
+    // Every UI loop iteration, screen on or off (UI task).
+    void (*on_tick)(int64_t now);
 };
 
 void Init(const Callbacks& callbacks);
@@ -50,6 +51,8 @@ void Touch();
 void ConsoleActivity();
 // "HC power ..." summary and the power-management lock table.
 void PrintStats();
+int64_t OnMicros();       // total screen-on time since boot
+uint32_t WakeCount();     // screen wakes since boot, all reasons
 const char* ReasonName(Reason reason);
 
 }  // namespace power

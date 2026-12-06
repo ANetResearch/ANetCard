@@ -1,0 +1,28 @@
+menu "ANet light node (anetlite)"
+
+    config ANETLITE_SHA256_PSA
+        bool "SHA-256 through PSA Crypto (mbedTLS)"
+        default y
+        help
+            Runs the incremental SHA-256 (message digests, HMAC, HKDF, content
+            identifiers) through the PSA Crypto API of mbedTLS, which uses the
+            SHA accelerator where the target has one. The registration proof
+            of work always uses the portable compression function, because it
+            hashes from a saved midstate.
+
+    config ANETLITE_OPTIMIZE_SIZE
+        bool "Optimise the protocol code for size"
+        default y
+        help
+            Compiles the protocol code with -Os. SHA-256 (the proof of work) and
+            Monocypher (X25519, Ed25519) keep the project's optimisation level
+            (-O2), as their speed matters.
+
+    config ANETLITE_IDF_GLUE
+        bool "ESP-IDF glue (esp_http_client transport, NVS storage, clock, random)"
+        default y
+        help
+            Builds anetlite_idf.h: HttpTransport (esp_http_client, certificate
+            bundle), NvsStorage, SystemClock and HwRandom.
+
+endmenu

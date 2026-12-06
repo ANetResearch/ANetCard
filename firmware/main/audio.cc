@@ -27,7 +27,7 @@ namespace {
 
 constexpr char kTag[] = "audio";
 constexpr int kBlockFrames = 800;  // 50 ms
-constexpr float kDacVolumeDb = -18.0f;
+float dac_volume_db = -6.0f;   // set by the product (voice::SetVolume)
 constexpr float kMicGainDb = 30.0f;
 
 i2s_chan_handle_t tx = nullptr;
@@ -141,7 +141,7 @@ esp_err_t AudioInit() {
     ESP_RETURN_ON_FALSE(dac, ESP_FAIL, kTag, "ES8311");
     ESP_RETURN_ON_FALSE(dac->set_fs(dac, &format) == ESP_CODEC_DEV_OK &&
                             dac->enable(dac, true) == ESP_CODEC_DEV_OK &&
-                            dac->set_vol(dac, kDacVolumeDb) == ESP_CODEC_DEV_OK,
+                            dac->set_vol(dac, dac_volume_db) == ESP_CODEC_DEV_OK,
                         ESP_FAIL, kTag, "ES8311 start");
 
     audio_codec_i2c_cfg_t adc_i2c{};
@@ -178,7 +178,7 @@ esp_err_t AudioPower(bool on) {
         // The codecs need running clocks before they leave standby.
         vTaskDelay(pdMS_TO_TICKS(2));
         dac->enable(dac, true);
-        dac->set_vol(dac, kDacVolumeDb);
+        dac->set_vol(dac, dac_volume_db);
         adc->enable(adc, true);
         adc->set_mic_gain(adc, kMicGainDb);
     } else {
@@ -206,6 +206,16 @@ esp_err_t AudioPlayStream(const int16_t* samples, size_t count) {
     }
     return ESP_OK;
 }
+
+esp_err_t AudioSetVolume(float db) {
+    dac_volume_db = std::clamp(db, -60.0f, 0.0f);
+    if (!AudioPowered()) return ESP_OK;
+    return dac->set_vol(dac, dac_volume_db) == ESP_CODEC_DEV_OK ? ESP_OK : ESP_FAIL;
+}
+
+float AudioVolume() { return dac_volume_db; }
+
+uint32_t AudioUnderruns() { return send_overflows.load(std::memory_order_relaxed); }
 
 esp_err_t AudioPlayStop() {
     if (!AudioPowered()) return ESP_OK;

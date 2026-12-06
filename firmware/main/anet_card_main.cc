@@ -4,6 +4,8 @@
 
 #include <esp_app_desc.h>
 #include <esp_log.h>
+#include <esp_ota_ops.h>
+#include <sdkconfig.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -51,5 +53,12 @@ extern "C" void app_main(void) {
     // the CPU held; it waits until the animation has finished.
     const bool animated = bootanim::WaitBoot();
     Report("wifi", hw::NetInit());
+#if CONFIG_ANETCARD_HEALTH_CHECK
+    // The health check image is installed over USB only; it confirms itself so
+    // that a rollback never brings back an image the user replaced.
+    esp_ota_mark_app_valid_cancel_rollback();
+    app::Run(animated);
+#else
     card::Run(animated);
+#endif
 }

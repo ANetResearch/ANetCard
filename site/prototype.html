@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ANet Card · 双卡原型</title>
+<title>ANet Card · 交互原型</title>
 <link rel="icon" href="smiley.svg">
 <link rel="stylesheet" href="site.css">
 <style>
-  .stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; margin: 26px 0 18px;
-    align-items: start; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); gap: 28px; margin: 26px 0 18px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .device { position: relative; transition: transform 0.5s cubic-bezier(.3,.7,.2,1); }
-  .stage.tap .device.left { transform: translateX(34px) rotate(-1.5deg); }
-  .stage.tap .device.right { transform: translateX(-34px) rotate(1.5deg); }
+  .stage.tap #devL { transform: translateX(26px) rotate(-1.5deg); }
+  .stage.tap #devR { transform: translateX(-26px) rotate(1.5deg); }
   .owner { font-size: 13px; color: var(--muted); margin: 0 0 8px 6px; display: flex; gap: 8px; align-items: center; }
   .owner b { color: var(--text); font-size: 15px; }
   .body { background: linear-gradient(180deg, #1A1C20, #121418); border: 1px solid #2A2E35; border-radius: 30px;
@@ -19,44 +19,70 @@
   .device.buzz .body { animation: buzz 0.09s linear 6; }
   @keyframes buzz { 0% { transform: translate(0,0) } 25% { transform: translate(-2px,1px) } 50% { transform: translate(2px,-1px) }
     75% { transform: translate(-1px,-1px) } 100% { transform: translate(0,0) } }
-  .lcd { position: relative; aspect-ratio: 320 / 172; background: #000; border-radius: 6.25% / 11.63%; overflow: hidden;
-    border: 1px solid #000; }
-  .lcd .bar { position: absolute; left: 6%; right: 6%; top: 5%; height: auto; display: flex; justify-content: space-between;
+  .lcd { position: relative; aspect-ratio: 320 / 172; background: #000; border-radius: 6.25% / 11.63%; overflow: hidden; border: 1px solid #000; }
+  .lcd .bar { position: absolute; left: 6%; right: 6%; top: 5%; display: flex; justify-content: space-between;
     font-size: 11px; color: var(--faint); letter-spacing: 0.02em; }
+  .lcd .island { position: absolute; left: 50%; top: 3.5%; transform: translateX(-50%); background: #1C1F24; color: var(--text);
+    border-radius: 999px; padding: 2px 10px; font-size: 11px; white-space: nowrap; display: none; }
+  .lcd .island.on { display: block; }
   .lcd .face { position: absolute; left: 6%; top: 21%; width: 30%; aspect-ratio: 1; }
   .lcd .face video { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
   .lcd .face video.on { display: block; }
-  .lcd .text { position: absolute; left: 40%; right: 6%; top: 22%; }
-  .lcd .title { font-size: 17px; font-weight: 700; line-height: 1.3; }
-  .lcd .sub { font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
-  .lcd .list { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
-  .lcd .list div { padding: 1px 0; }
+  .lcd .text { position: absolute; left: 40%; right: 6%; top: 21%; }
+  .lcd .title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .lcd .title.code { font-size: 26px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+  .lcd .sub { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.45; }
+  .lcd .list { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .lcd .list div { padding: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lcd .list div.sel { color: var(--text); }
   .lcd .list div.sel::before { content: "› "; color: var(--logo-red); }
-  .lcd .hint { position: absolute; left: 6%; right: 6%; bottom: 6%; font-size: 11px; color: var(--faint);
-    display: flex; justify-content: space-between; }
+  .lcd .foot { position: absolute; left: 40%; right: 6%; bottom: 17%; font-size: 10.5px; color: var(--faint); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .lcd .tiles { position: absolute; left: 40%; right: 5%; top: 21%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .lcd .tiles div { position: relative; background: #17191D; border-radius: 9px; padding: 7px 8px 6px; font-size: 12px; color: var(--text); min-height: 30px; }
+  .lcd .tiles div.sel { box-shadow: 0 0 0 2px var(--text); }
+  .lcd .tiles div i { position: absolute; right: 6px; top: 5px; background: var(--logo-red); color: #fff; font-style: normal;
+    font-size: 10px; border-radius: 999px; padding: 0 5px; }
+  .lcd .dots { position: absolute; left: 0; right: 0; bottom: 5.5%; display: flex; gap: 5px; justify-content: center; }
+  .lcd .dots span { width: 6px; height: 6px; border-radius: 3px; background: #3A3F47; }
+  .lcd .dots span.on { width: 14px; background: var(--text); }
+  .lcd .hint { position: absolute; left: 6%; right: 6%; bottom: 5.5%; font-size: 11px; color: var(--faint); display: flex; justify-content: space-between; }
   .lcd .rec { color: var(--logo-red); }
   .keys { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding: 0 8px; }
   .dpad { display: grid; grid-template-columns: repeat(3, 18px); grid-template-rows: repeat(3, 18px); gap: 2px; }
   .dpad span { background: #23262D; border-radius: 4px; }
-  .dpad span:nth-child(1), .dpad span:nth-child(3), .dpad span:nth-child(5), .dpad span:nth-child(7), .dpad span:nth-child(9) { background: transparent; }
+  .dpad span:nth-child(odd) { background: transparent; }
   .ab { display: flex; gap: 12px; }
   .key { width: 38px; height: 38px; border-radius: 50%; background: #23262D; color: var(--muted); display: grid;
-    place-items: center; font-weight: 800; font-size: 13px; border: 1px solid #2E323A; transition: all 0.15s; cursor: default; }
+    place-items: center; font-weight: 800; font-size: 13px; border: 1px solid #2E323A; transition: all 0.15s; }
   .key.press { background: var(--text); color: #000; transform: scale(0.92); box-shadow: 0 0 0 4px rgba(255,255,255,0.12); }
   .key.hold { background: var(--logo-red); color: #fff; box-shadow: 0 0 0 6px rgba(233,48,36,0.18); }
-  .link { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); width: 64px; height: 60px; pointer-events: none; }
-  .link .wave { position: absolute; top: 50%; left: 0; width: 100%; height: 2px; background: transparent; }
-  .link.nfc .wave { background: repeating-linear-gradient(90deg, var(--muted) 0 6px, transparent 6px 12px);
-    animation: dash 0.6s linear infinite; }
-  .link.haptic .wave { height: 22px; top: calc(50% - 11px);
-    background: radial-gradient(circle at 10% 50%, var(--logo-red) 0 3px, transparent 4px),
-                radial-gradient(circle at 40% 50%, var(--logo-red) 0 3px, transparent 4px),
-                radial-gradient(circle at 70% 50%, var(--logo-red) 0 3px, transparent 4px);
-    animation: pulse 0.5s steps(3) infinite; }
-  .link .label { position: absolute; top: -16px; width: 140px; left: -38px; text-align: center; font-size: 11px; color: var(--muted); }
-  @keyframes dash { to { background-position: 12px 0; } }
-  @keyframes pulse { 0% { opacity: 0.3; transform: translateX(-6px) } 100% { opacity: 1; transform: translateX(6px) } }
+  /* the person's Mac: ANet Local */
+  .mac { background: #0F1114; border: 1px solid #2A2E35; border-radius: 14px; overflow: hidden; min-height: 54px; }
+  .mac .head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #1E2127; font-size: 12px; color: var(--muted); }
+  .mac .head img { width: 16px; height: 16px; }
+  .mac .head b { color: var(--text); font-weight: 600; }
+  .mac .head .state { margin-left: auto; font-size: 11px; }
+  .mac .main { padding: 10px 12px 12px; font-size: 12.5px; }
+  .mac .main .mt { font-weight: 600; font-size: 13.5px; }
+  .mac .main .ms { color: var(--muted); margin-top: 2px; }
+  .mac .main .code { font-size: 26px; font-weight: 700; letter-spacing: 0.1em; margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+  .mac .rows { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+  .mac .rows span:nth-child(odd) { color: var(--muted); white-space: nowrap; }
+  .mac .rows span:nth-child(even) { text-align: right; }
+  .mac .btns { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+  .mac .btns span { border: 1px solid #2E323A; border-radius: 8px; padding: 3px 10px; font-size: 12px; }
+  .mac .btns span.pri { background: var(--text); color: #000; border-color: var(--text); }
+  .mac.idle .main { color: var(--faint); font-size: 12px; }
+  /* the path a step uses */
+  .route { position: sticky; top: 90px; margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .route .hop { width: 120px; text-align: center; font-size: 12px; color: var(--faint); border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 6px; background: var(--card); transition: all 0.25s; }
+  .route .hop.on { color: var(--text); border-color: #3A3F47; background: #1A1D22; }
+  .route .hop.net { border-style: dashed; }
+  .route .wire { width: 2px; height: 22px; background: var(--line); transition: background 0.25s; }
+  .route .wire.on { background: var(--logo-red); }
+  .route .label { margin-top: 12px; font-size: 11.5px; color: var(--muted); text-align: center; min-height: 32px; width: 140px; }
   .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 14px; }
   .btn { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 8px 14px;
     font: inherit; font-size: 14px; cursor: pointer; }
@@ -67,33 +93,48 @@
   .tabs button { background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 999px;
     padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
   .tabs button.on { background: var(--text); color: #000; border-color: var(--text); }
+  .tag { font-size: 11px; margin-left: 6px; border-radius: 999px; padding: 1px 7px; border: 1px solid; white-space: nowrap; }
+  .tag.st-ok { color: #6FCF8E; border-color: rgba(111,207,142,0.45); }
+  .tag.st-part { color: #E5B95C; border-color: rgba(229,185,92,0.45); }
+  .tag.st-plan { color: var(--faint); border-color: var(--line); }
+  .tabs button.on .tag { background: #fff; }
+  .notes .impl { display: flex; gap: 10px; align-items: baseline; font-size: 13.5px; color: var(--muted); padding-bottom: 10px;
+    margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .notes .impl .tag { margin-left: 0; flex: none; }
   .narration { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-height: 84px; }
   .narration .step { color: var(--faint); font-size: 12px; letter-spacing: 0.08em; margin-bottom: 4px; }
   .progress { display: flex; gap: 4px; margin-top: 12px; }
   .progress i { flex: 1; height: 3px; background: var(--line); border-radius: 2px; }
   .progress i.on { background: var(--text); }
-  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; gap: 26px; } .link { display: none; }
-    .stage.tap .device.left, .stage.tap .device.right { transform: none; } }
+  .notes { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+  .notes h3 { margin: 0 0 6px; font-size: 14px; }
+  .notes ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+  @media (max-width: 960px) { .stage { grid-template-columns: 1fr; } .route { position: static; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    .route .wire { width: 14px; height: 2px; } .route .hop { width: auto; padding: 5px 8px; } .stage.tap #devL, .stage.tap #devR { transform: none; } }
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap bar">
   <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
-  <nav><a href="index.html">素材</a><a href="design.html">设计方案</a><a href="prototype.html" class="on">双卡原型</a>
+  <nav><a href="index.html">素材</a><a href="design.html">设计方案</a><a href="interaction.html">交互 PRD</a><a href="services.html">服务拆分</a><a href="anet-local.html">ANet Local</a><a href="prototype.html" class="on">交互原型</a><a href="flash.html">固件刷写</a>
     <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
 </div></header>
 <main class="wrap">
   <div class="hero" style="padding-bottom: 4px">
-    <div class="eyebrow">ANet Card · 双卡原型 v0.3</div>
-    <h1>两个人，两张卡</h1>
-    <p class="lead">按步骤演示两位持卡人之间的四个场景：当面认识、会议中的悄悄话、Agent 之间约事、会后合并整理。
-      屏幕内容按卡片的 320 × 172 圆角屏绘制，状态动画取自品牌笑脸状态集。交互依据见 <a href="design.html#social">设计方案</a>。</p>
+    <div class="eyebrow">ANet Card · 交互原型 v0.6 · 草案 · 2026-12-06</div>
+    <h1>两个人、两张卡、两台 Mac</h1>
+    <p class="lead">按步骤演示 ANet Card 与 ANet Local 共同完成的交互：连接自己的 Mac、主页、问答与打断、添加好友、语音与文字消息、
+      把任务交给对方的 Agent、共享 Mac 的能力、卡片上的 ANet 信息，以及离家时经 ANet 连接。中间一栏标出每一步经过的路径。
+      屏幕按卡片的 320 × 172 圆角屏绘制；按键名称：侧面 A、B，正面 Start、Select。规则与验收标准见 <a href="interaction.html#anet">交互 PRD</a>。</p>
+    <p class="lead" style="font-size:15px">本页是设计稿，多数场景尚未在固件中实现。每个场景标注当前固件的实现情况：
+      <span class="tag st-ok">已实现</span><span class="tag st-part">部分实现</span><span class="tag st-part">实验</span><span class="tag st-plan">设计</span>；
+      未实现部分按 <a href="interaction.html#ambitious">进取方案</a> 的 P1–P4 阶段实施。</p>
   </div>
   <div class="tabs" id="tabs"></div>
   <div class="stage" id="stage">
-    <div class="device left" id="devL"></div>
-    <div class="link" id="link"><div class="label" id="linkLabel"></div><div class="wave"></div></div>
-    <div class="device right" id="devR"></div>
+    <div class="col"><div class="device" id="devL"></div><div class="mac" id="macL"></div></div>
+    <div class="route" id="route"></div>
+    <div class="col"><div class="device" id="devR"></div><div class="mac" id="macR"></div></div>
   </div>
   <div class="controls">
     <button class="btn" id="prev">上一步</button>
@@ -102,80 +143,247 @@
     <span class="muted" style="font-size:13px">键盘：← → 切换步骤</span>
   </div>
   <div class="narration"><div class="step" id="stepNo"></div><div id="narr"></div><div class="progress" id="prog"></div></div>
+  <div class="notes" id="notes"></div>
 </main>
-<footer><div class="wrap">ANet Card · 双卡原型 v0.3 · 原型用于评审交互，不代表最终视觉细节。</div></footer>
+<footer><div class="wrap">ANet Card · 交互原型 v0.6 · 草案。原型用于评审交互，不代表最终视觉细节。</div></footer>
 <script>
+const STATUS_CLASS = { "已实现": "ok", "部分实现": "part", "实验": "part", "设计": "plan" };
 const STATES = ["happy","searching","waiting","confused","listening","thinking","speaking","success","error","sleeping"];
-const PEOPLE = { L: { name: "林", id: "lin.anet" }, R: { name: "陈", id: "chen.anet" } };
+const PEOPLE = { L: { name: "林", id: "林的卡 · 8FB4", mac: "林的 MacBook" }, R: { name: "陈", id: "陈的卡 · AA74", mac: "陈的 MacBook" } };
+const HOPS = [["cL", "林的卡"], ["mL", "林的 Mac"], ["net", "ANet 网络"], ["mR", "陈的 Mac"], ["cR", "陈的卡"]];
+const IDLE = { s: "sleeping", t: "待机", sub: "收件箱 0", hint: ["", ""] };
 
-// Each step: narration, effects, and the screen of each card.
-// screen: { s: state, t: title, sub, list: [..], sel, hint: [left, right], top: status text, rec }
-// fx: tap | nfc | haptic | buzzL | buzzR ; keys: { L: "A"|"Ahold"|"B", R: ... }
+// A step: n (narration), keys {L,R: "A"|"Ahold"|"B"|"AB"}, fx [tap, buzzL, buzzR], route {on: [hop ids], label},
+// L/R: card screen {s, t, code, sub, list, sel, hint, rec, island, foot}, ML/MR: Mac {t, sub, code, rows, btns, state}.
 const SCENES = [
-  { name: "碰一碰，认识", steps: [
-    { n: "林和陈第一次见面。两张卡都在待机，屏幕显示休眠的笑脸。",
-      L: { s: "sleeping", t: "待机", sub: "收件箱 2 · 已完成 1", hint: ["A 打开", ""] },
-      R: { s: "sleeping", t: "待机", sub: "收件箱 0", hint: ["A 打开", ""] } },
-    { n: "两人把卡背靠背碰一下。卡片发现对方，开始交换 ANet 身份。", fx: ["tap", "nfc"],
-      L: { s: "searching", t: "发现附近的卡", sub: "保持相碰", hint: ["", "B 取消"] },
-      R: { s: "searching", t: "发现附近的卡", sub: "保持相碰", hint: ["", "B 取消"] } },
-    { n: "身份交换完成。为了证明两张卡确实贴在一起，林的卡用振动发送一个两字节确认码，陈的卡用运动传感器接收。", fx: ["tap", "haptic", "buzzL"],
-      L: { s: "waiting", t: "发送确认码", sub: "振动 · 4F 2A", hint: ["", "B 取消"] },
-      R: { s: "listening", t: "接收确认码", sub: "请保持贴合", hint: ["", "B 取消"] } },
-    { n: "确认码一致。两张卡显示对方的名字与 ANet 身份，等待各自确认。", fx: ["buzzL", "buzzR"],
-      L: { s: "happy", t: "认识陈？", sub: "chen.anet · 确认码一致", hint: ["A 保存", "B 取消"] },
-      R: { s: "happy", t: "认识林？", sub: "lin.anet · 确认码一致", hint: ["A 保存", "B 取消"] } },
-    { n: "双方按 A 确认。联系人保存在卡上与各自的 ANet 节点中，之后可以把事情交给对方的 Agent。", keys: { L: "A", R: "A" },
-      L: { s: "success", t: "已保存联系人", sub: "陈 · chen.anet", hint: ["A 完成", ""] },
-      R: { s: "success", t: "已保存联系人", sub: "林 · lin.anet", hint: ["A 完成", ""] } },
+  { name: "连接我的 Mac", status: "已实现", impl: "固件与 ANet Local 均已实现，8FB4 实测双方核对六位代码后配对成功。新卡片经局域网广播寻找 Mac，需要先在 Mac 上允许 ANet Local 访问本地网络。", notes: [
+      "卡片只与用户自己的 Mac 通信；Mac 上的 ANet Local 代表用户在 ANet 中的身份。",
+      "六位代码由双方公钥与共享密钥推导，中间人会使两边的代码不同；请求密钥由密钥派生得到，从不在网络上传输。",
+      "卡片已设置过网关地址时直接握手；新卡片经局域网广播寻找，需要 Mac 允许 ANet Local 访问本地网络。",
+      "配对窗口默认 3 分钟，到期自动关闭；Mac 端可随时撤销某张卡片。"], steps: [
+    { n: "林在 Mac 菜单栏打开 ANet Local，点击“开放配对”。配对窗口开放 3 分钟。",
+      L: IDLE, R: IDLE, route: { on: ["mL"], label: "" },
+      ML: { t: "配对已开放", sub: "剩余 2:59 · 等待卡片发起", rows: [["ANet 节点", "运行中"], ["卡片网关", "10.7.7.62:47300"]], btns: ["关闭配对"] } },
+    { n: "林在卡上同时按住 A 与 B。卡片短—短—长振动，进入配对，寻找 ANet 网关。", keys: { L: "AB" }, fx: ["buzzL"],
+      L: { s: "searching", t: "正在寻找 ANet 网关", sub: "在 Mac 的 ANet Local 中开放配对。需连接同一网络。", hint: ["", "B 取消"] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "局域网发现" },
+      ML: { t: "配对已开放", sub: "剩余 2:41 · 等待卡片发起", btns: ["关闭配对"] } },
+    { n: "双方交换公钥，各自算出同一个六位代码。卡片与 Mac 同时显示。", fx: [],
+      L: { s: "waiting", t: "482 913", code: true, sub: "在 林的 MacBook 上核对此代码并确认", hint: ["", "B 取消"] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "X25519 交换公钥" },
+      ML: { t: "配对请求 · ANet Card 8FB4", code: "482 913", sub: "请核对卡片屏幕上的配对码", btns: ["拒绝", "确认配对"], state: "需要确认" } },
+    { n: "林在 Mac 上确认。卡片保存派生密钥与网关编号，显示已连接。", fx: ["buzzL"],
+      L: { s: "success", t: "已连接 Mac", sub: "林的 MacBook · 之后的问答与消息都经由这台 Mac", hint: ["A 完成", ""] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "派生密钥签名的请求" },
+      ML: { t: "已配对", sub: "ANet Card 8FB4 · 刚刚", rows: [["ANet Card", "1 / 1 在线"], ["共享范围", "仅本人卡片"]] } },
   ]},
-  { name: "贴一贴，悄悄话", steps: [
+  { name: "主页：首屏与其他屏", status: "设计", impl: "当前固件的主页为单屏四格：收件箱、记录、随口问、设置。", notes: [
+      "主页分为多屏。首屏放最常用的四项，其余功能放在后面的屏；功能不删除，只调整位置。",
+      "首屏默认：消息、记录、联系人、待办（选择依据见交互 PRD“主页”一节）。第二屏：随口问、今日、ANet 网络、设置。",
+      "方向键在四格之间移动；焦点在右列时按 ▶ 翻到下一屏，在左列时按 ◀ 回到上一屏；底部圆点表示所在屏。",
+      "卡片在本机统计各项的打开次数，只在 ANet Local 中显示，不上传；用户可在 ANet Local 中调整首屏。顺序不自动变化，以免打乱操作习惯。"], steps: [
+    { n: "首屏：左侧是笑脸与状态，右侧是最常用的四项。消息上的数字是未读数。",
+      L: { s: "happy", t: "", tiles: [["消息", "2"], "记录", "联系人", "待办"], tsel: 0, dots: [2, 0] }, R: IDLE, route: { on: [], label: "" } },
+    { n: "焦点移到右列后按 ▶，翻到第二屏。",
+      L: { s: "happy", t: "", tiles: ["随口问", "今日", "ANet 网络", "设置"], tsel: 0, dots: [2, 1] }, R: IDLE, route: { on: [], label: "" } },
+    { n: "在 ANet Local 中可以查看各项的使用次数，并调整首屏。",
+      L: { s: "happy", t: "", tiles: [["消息", "2"], "记录", "联系人", "待办"], tsel: 1, dots: [2, 0] }, R: IDLE, route: { on: ["mL"], label: "" },
+      ML: { t: "卡片 · 8FB4 · 主页", sub: "首屏四项，拖动调整", rows: [["消息", "本周 41 次"], ["记录", "本周 12 次"], ["联系人", "本周 9 次"], ["待办", "本周 7 次"]] } },
+  ]},
+  { name: "问答与打断", status: "部分实现", impl: "已实现：B 停止并返回、A 打断、朗读回答设置（默认关闭）、熄屏时间与自动锁定。未实现：逐句显示与朗读、应答来源（进取方案 P1）；当前回答在整段生成后一次显示。", notes: [
+      "目标时延：松开 A 后 0.3 s 内进入“思考中”；进取方案中由 Mac 逐句合成，第一句在 1.5 s 内开始朗读。",
+      "文字随声音逐句出现，最多领先一句，不再出现“文字早已显示、声音还在后面”的错位。",
+      "回答期间：轻按 A 打断并继续聆听；轻按 B 停止并返回（0.2 s 内停声，本轮不再出声，语音页不会被推回）；▲▼ 音量；◀▶ 翻页。",
+      "“朗读回答”默认关闭：回答只显示文字并轻振一次，逐句出现；可在设置中改为始终或仅熄屏时。用户主动要求听的内容（语音消息、播报消息）不受影响。",
+      "卡片只显示应答的节点（如“林的 MacBook”或“ANet 网络”），不显示模型服务商。"], steps: [
+    { n: "林按住 A 问：“下午的评审会需要准备什么？”卡片立即显示聆听状态。", keys: { L: "Ahold" },
+      L: { s: "listening", t: "正在听", sub: "“下午的评审会需要准备什么？”", hint: ["松开发送", "B 取消"] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "音频流向自己的 Mac" },
+      ML: { t: "运行中", sub: "语音识别 · 本机", state: "运行中" } },
+    { n: "松开后卡片进入思考。识别与对话在林的 Mac 上完成，按服务设置选择本机模型或云端模型。",
+      L: { s: "thinking", t: "思考中", sub: "“下午的评审会需要准备什么？”", foot: "林的 MacBook · 本机识别 0.4 s", hint: ["", "B 停止"] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "识别、检索记忆、对话" },
+      ML: { t: "运行中", sub: "对话模型 · 处理中", state: "运行中" } },
+    { n: "回答逐句出现在屏幕上，卡片轻振一次。“朗读回答”默认关闭，因此不出声；◀ ▶ 翻页。",
+      L: { s: "happy", t: "需要准备三项。", sub: "一是上周的测试报告，二是下一阶段的排期……", foot: "由 林的 MacBook 应答 · 首句 0.9 s", hint: ["按住 A 追问", "B 返回"] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "逐句推送文字" } },
+    { n: "若在设置中打开朗读，第一句写好就开始朗读，文字随声音逐句出现，最多领先一句。",
+      L: { s: "speaking", t: "需要准备三项。", sub: "一是上周的测试报告，二是下一阶段的排期……", foot: "由 林的 MacBook 应答 · 首句 1.1 s", hint: ["A 打断", "B 停止"] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "逐句合成，局域网推送音频" } },
+    { n: "林按 B。声音在 0.2 s 内停止，卡片回到主页，本轮不再出声。", keys: { L: "B" },
+      L: { s: "happy", t: "主页", sub: "收件箱 2 · 联系人 3", hint: ["按住 A 说话", ""] },
+      R: IDLE, route: { on: [], label: "" } },
+    { n: "设置中的默认值：朗读回答关闭，熄屏时间 1 分钟，自动锁定为熄屏 5 分钟后。◀ ▶ 调整，重启后保留。",
+      L: { s: "happy", t: "设置", list: ["朗读回答　‹ 关闭 ›", "熄屏时间　‹ 1 分钟 ›", "自动锁定　‹ 熄屏 5 分钟后 ›", "ANet 网关　林的 MacBook"], sel: 0, hint: ["◀ ▶ 调整", "B 返回"] },
+      R: IDLE, route: { on: [], label: "" },
+      ML: { t: "卡片 · 8FB4", sub: "设置与 Mac 同步", rows: [["朗读回答", "关闭"], ["熄屏时间", "1 分钟"]] } },
+  ]},
+  { name: "碰一碰，加好友", status: "设计", impl: "NFC 卡间通信尚未建立，振动确认码处于实验阶段。当前可用的是同一网络下两张卡同时按住 A 与 B 的卡片配对与呼叫，尚不是 ANet 好友（P2）。", notes: [
+      "好友是一个 ANet 身份（对方的节点），不是一张卡；对方的任何一张卡都能收到消息。",
+      "添加方式：卡片碰一碰（NFC 交换身份，振动确认码证明贴合）；同一网络下同时按住 A 与 B；在 Mac 的“联系人”中输入对方的 ANet 身份。",
+      "添加好友后，双方节点互相加入允许名单；“共享范围”新增“好友”一档。",
+      "好友可以发消息与任务；能否使用你的 Mac 能力由你在 ANet Local 中逐项决定。"], steps: [
+    { n: "林和陈第一次见面。两人把卡背靠背碰一下，卡片经 NFC 交换 ANet 身份。", fx: ["tap"],
+      L: { s: "searching", t: "发现附近的卡", sub: "保持相碰", hint: ["", "B 取消"] },
+      R: { s: "searching", t: "发现附近的卡", sub: "保持相碰", hint: ["", "B 取消"] }, route: { on: ["cL", "cR"], label: "NFC 交换身份" } },
+    { n: "林的卡用振动发送确认码，陈的卡用运动传感器接收，证明两张卡确实贴在一起。", fx: ["tap", "buzzL"],
+      L: { s: "waiting", t: "发送确认码", sub: "振动 · 4F 2A", hint: ["", "B 取消"] },
+      R: { s: "listening", t: "接收确认码", sub: "请保持贴合", hint: ["", "B 取消"] }, route: { on: ["cL", "cR"], label: "振动通道" } },
+    { n: "确认码一致。两张卡显示对方的名字，等待各自确认。", fx: ["buzzL", "buzzR"],
+      L: { s: "happy", t: "加陈为好友？", sub: "陈的 MacBook · 身份 …7c2e", hint: ["A 添加", "B 取消"] },
+      R: { s: "happy", t: "加林为好友？", sub: "林的 MacBook · 身份 …q2wb", hint: ["A 添加", "B 取消"] }, route: { on: [], label: "" } },
+    { n: "双方按 A。卡片把对方交给各自的 Mac：联系人写入节点，双方互相加入允许名单。", keys: { L: "A", R: "A" },
+      L: { s: "success", t: "已添加好友", sub: "陈 · 可以互发消息与任务", hint: ["A 发消息", ""] },
+      R: { s: "success", t: "已添加好友", sub: "林 · 可以互发消息与任务", hint: ["A 发消息", ""] },
+      route: { on: ["cL", "mL", "net", "mR", "cR"], label: "双方节点互加允许名单" },
+      ML: { t: "联系人 · 新增", sub: "陈 · 身份 …7c2e", rows: [["消息与任务", "允许"], ["共享能力", "无"]] },
+      MR: { t: "联系人 · 新增", sub: "林 · 身份 …q2wb", rows: [["消息与任务", "允许"], ["共享能力", "无"]] } },
+  ]},
+  { name: "语音消息", status: "设计", impl: "未实现（P2）。", notes: [
+      "入口：联系人页选中对方后按住 A；或在消息会话中按住 A 回复。录音最长 60 秒，松开即发送，B 取消。",
+      "路径：卡片把音频交给自己的 Mac；Mac 识别文字、存储音频，经 ANet 端到端密封发给对方节点；对方节点推给对方的卡片。",
+      "对方的 Mac 离线时，消息留在发送方节点并重试，最长 7 天；对方卡片离线时，消息在对方 Mac 等待。",
+      "状态：发送中、已送达（对方节点）、已读（对方卡片打开）。卡片上显示状态，不显示技术细节。",
+      "收到消息：卡片振动一次，灯岛显示“林 · 语音 0:06”；打开后 A 播放，文字同时显示。"], steps: [
+    { n: "林在联系人中选中“陈”，按住 A 说：“晚上一起吃饭吗？”", keys: { L: "Ahold" },
+      L: { s: "listening", t: "给陈的语音", sub: "0:04 · “晚上一起吃饭吗？”", hint: ["松开发送", "B 取消"] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "录音交给自己的 Mac" } },
+    { n: "松开即发送。林的 Mac 识别文字，经 ANet 发给陈的节点。", fx: [],
+      L: { s: "waiting", t: "发送中", sub: "给陈 · 语音 0:04", hint: ["", ""] },
+      R: IDLE, route: { on: ["cL", "mL", "net", "mR"], label: "端到端密封 · 存储转发" },
+      ML: { t: "消息 · 发送中", sub: "给 陈 · 语音 0:04" } },
+    { n: "陈的卡振动一次，灯岛显示来信。林的卡显示已送达。", fx: ["buzzR"],
+      L: { s: "success", t: "已送达", sub: "给陈 · 语音 0:04", hint: ["", ""] },
+      R: { s: "happy", t: "林发来语音", sub: "0:04 · “晚上一起吃饭吗？”", island: "林 · 语音 0:04", hint: ["A 播放", "按住 A 回复"] },
+      route: { on: ["mR", "cR"], label: "推送到陈的卡" }, MR: { t: "消息 · 新", sub: "来自 林 · 语音 0:04" } },
+    { n: "陈按 A 播放，文字同时显示。林的卡显示已读。", keys: { R: "A" },
+      L: { s: "success", t: "已读", sub: "给陈 · 语音 0:04", hint: ["", ""] },
+      R: { s: "speaking", t: "林", sub: "“晚上一起吃饭吗？”", foot: "语音 0:04 · 播放中", hint: ["按住 A 回复", "B 返回"] },
+      route: { on: ["cR", "mR", "net", "mL", "cL"], label: "已读回执" } },
+    { n: "陈按住 A 回复：“七点，老地方。”林的卡收到。", keys: { R: "Ahold" }, fx: ["buzzL"],
+      L: { s: "happy", t: "陈回复了语音", sub: "0:02 · “七点，老地方。”", island: "陈 · 语音 0:02", hint: ["A 播放", "按住 A 回复"] },
+      R: { s: "success", t: "已送达", sub: "给林 · 语音 0:02", hint: ["", ""] },
+      route: { on: ["cR", "mR", "net", "mL", "cL"], label: "端到端密封 · 存储转发" } },
+  ]},
+  { name: "文字与快捷回复", status: "设计", impl: "未实现（P2）。", notes: [
+      "不便说话时用快捷短语：◀ ▶ 选择，A 发送。短语在 ANet Local 中编辑并同步到卡片，默认四条。",
+      "“说一句，发文字”：在会话中按住 A 说话，卡片先显示识别文字，A 以文字发送，B 取消。",
+      "会议录音进行中也可以回复，录音不受影响。"], steps: [
+    { n: "陈在开会，收到林的文字消息。按 A 打开会话。", fx: ["buzzR"],
+      L: { s: "success", t: "已送达", sub: "给陈 · “资料发你邮箱了”", hint: ["", ""] },
+      R: { s: "happy", t: "林", sub: "“资料发你邮箱了”", island: "林 · 消息", rec: true, hint: ["A 打开", "B 稍后"] },
+      route: { on: ["cL", "mL", "net", "mR", "cR"], label: "文字消息" } },
+    { n: "陈用 ◀ ▶ 选择快捷短语，录音不受影响。", keys: { R: "A" },
+      L: { s: "success", t: "已送达", sub: "给陈 · “资料发你邮箱了”", hint: ["", ""] },
+      R: { s: "thinking", t: "回复林", list: ["会后回你", "收到，谢谢", "稍等", "按住 A 说一句"], sel: 1, rec: true, hint: ["A 发送", "B 返回"] }, route: { on: [], label: "" } },
+    { n: "陈按 A 发送。林的卡显示回复，陈的卡回到录音页。", keys: { R: "A" }, fx: ["buzzL"],
+      L: { s: "happy", t: "陈", sub: "“收到，谢谢”", island: "陈 · 消息", hint: ["A 打开", ""] },
+      R: { s: "listening", t: "录音中", sub: "42:10 · 标记 2", rec: true, hint: ["A 标记", "B 结束"] },
+      route: { on: ["cR", "mR", "net", "mL", "cL"], label: "文字消息" } },
+  ]},
+  { name: "把事交给对方的 Agent", status: "设计", impl: "未实现（P3）。当前卡片的待办只保存在本机。", notes: [
+      "卡片先复述理解的结果（对象、时间、事项），A 确认后才委派；B 修改。",
+      "委派后可以熄屏离开；任务在双方节点之间进行，需要对方回答时只打扰对方一次。",
+      "任务状态：已委派、处理中、需要你、完成、失败；结果进入双方的消息。详情可在 ANet Local 的“任务”中查看。"], steps: [
+    { n: "林按住 A 说：“约陈下周二聊合同。”", keys: { L: "Ahold" },
+      L: { s: "listening", t: "正在听", sub: "“约陈下周二聊合同”", hint: ["松开发送", "B 取消"] }, R: IDLE, route: { on: ["cL", "mL"], label: "" } },
+    { n: "林的 Mac 识别出这是交给对方 Agent 的事，卡片复述对象与事项，等待确认。",
+      L: { s: "thinking", t: "交给陈的日程助手？", sub: "下周二 · 合同 · 约一小时", hint: ["A 确认", "B 修改"] }, R: IDLE, route: { on: ["cL", "mL"], label: "" } },
+    { n: "林确认后熄屏离开。林的节点经 ANet 联系陈的节点；陈的卡收到一个需要他回答的请求。", keys: { L: "A" }, fx: ["buzzR"],
+      L: { s: "waiting", t: "已委派", sub: "陈的日程助手处理中 · 可熄屏", hint: ["", ""] },
+      R: { s: "confused", t: "林的助手询问", sub: "下周二 15:00 是否方便？", island: "林 · 任务", hint: ["按住 A 回答", "B 稍后"] },
+      route: { on: ["mL", "net", "mR", "cR"], label: "A2A 任务 · 需要对方回答" },
+      ML: { t: "任务 · 进行中", sub: "约陈下周二聊合同" }, MR: { t: "任务 · 需要你", sub: "来自 林 · 下周二 15:00？" } },
+    { n: "陈按住 A 回答：“改到四点。”回答回到同一个任务。", keys: { R: "Ahold" },
+      L: { s: "waiting", t: "已委派", sub: "处理中", hint: ["", ""] },
+      R: { s: "listening", t: "正在听", sub: "“改到四点”", hint: ["松开发送", "B 取消"] }, route: { on: ["cR", "mR"], label: "" } },
+    { n: "两边的助手确认时间，结果进入双方的消息，卡片振动提示。", fx: ["buzzL", "buzzR"],
+      L: { s: "success", t: "已约好", sub: "周二 16:00 · 与陈 · 合同", hint: ["A 查看", ""] },
+      R: { s: "success", t: "已确认", sub: "周二 16:00 · 与林 · 合同", hint: ["A 查看", ""] },
+      route: { on: ["cL", "mL", "net", "mR", "cR"], label: "任务完成" },
+      ML: { t: "任务 · 完成", sub: "周二 16:00 · 与陈" }, MR: { t: "任务 · 完成", sub: "周二 16:00 · 与林" } },
+  ]},
+  { name: "共享 Mac 的能力", status: "部分实现", impl: "ANet Local 已提供按服务设置共享范围（关闭、仅本人、指定用户、所有人）。“好友”一档与卡片上的应答来源未实现（P2、P3）。", notes: [
+      "ANet 是网络基础设施：每台 Mac 的能力都可以按服务逐项开放给好友、指定用户或所有人。",
+      "被调用时，对方只拿到结果；个人记忆与录音存储不能对外开放。",
+      "卡片显示应答来源（“由 林的 MacBook 应答 · 好友共享”）；提供方在 ANet Local 的用量中看到调用者与次数。"], steps: [
+    { n: "林在 ANet Local 的“服务”中，把“录音整理”的共享范围设为“好友”。",
+      L: IDLE, R: IDLE, route: { on: ["mL"], label: "" },
+      ML: { t: "服务 · 录音整理", sub: "共享范围：好友", rows: [["引擎", "本机大模型"], ["好友", "陈 等 3 人"]] } },
+    { n: "陈出差，Mac 合着盖。陈对卡说：“把刚才的会议整理成待办。”陈的节点在好友共享中找到林的服务。", keys: { R: "Ahold" },
+      L: IDLE,
+      R: { s: "thinking", t: "整理中", sub: "会议录音 18:20", foot: "由 林的 MacBook 应答 · 好友共享", hint: ["", "B 取消"] },
+      route: { on: ["cR", "mR", "net", "mL"], label: "陈的节点调用林的服务" },
+      ML: { t: "运行中", sub: "录音整理 · 调用者 陈", state: "运行中" }, MR: { t: "合盖 · 节点在线", sub: "转发到好友共享" } },
+    { n: "结果回到陈的卡。林的 Mac 记录了这次调用。", fx: ["buzzR"],
+      L: IDLE,
+      R: { s: "success", t: "整理好了", sub: "3 项待办 · 第 2 项缺负责人", hint: ["A 查看", ""] },
+      route: { on: ["mL", "net", "mR", "cR"], label: "只返回结果" },
+      ML: { t: "用量 · 今天", rows: [["录音整理", "陈 · 1 次"], ["对话模型", "本人 · 42 次"]] } },
+  ]},
+  { name: "卡片上的 ANet", status: "部分实现", impl: "已实现：设置中的“ANet 网关”一行。未实现：ANet 网络页、连接图标、最近应答（P3）。", notes: [
+      "设置 → ANet 网络：我的节点、网关状态、今日调用（本机 / 好友 / 网络）、好友在线数。",
+      "最近应答：每次调用的能力、应答节点与耗时，用户可以看到数据去了哪里。",
+      "主页状态栏增加连接图标：局域网直连、ANet 中继、离线三种状态；离线时问答提示“Mac 未连接”。",
+      "卡片上只出现节点与用户的名字，不出现模型服务商。"], steps: [
+    { n: "林在设置中打开“ANet 网络”。",
+      L: { s: "happy", t: "ANet 网络", list: ["我的节点　林的 MacBook · 在线", "连接方式　局域网直连 · 12 ms", "今日调用　42 · 本机 38 · 网络 4", "好友　　　3 · 在线 2"], sel: 0, hint: ["A 详情", "B 返回"] },
+      R: IDLE, route: { on: ["cL", "mL", "net"], label: "" } },
+    { n: "最近应答：能力、应答节点与耗时。",
+      L: { s: "happy", t: "最近应答", list: ["意图识别 · 本机 · 39 ms", "对话 · 本机 · 1.1 s", "录音整理 · ANet 网络 · 6.2 s", "语音合成 · 本机 · 0.3 s"], sel: 2, hint: ["", "B 返回"] },
+      R: IDLE, route: { on: ["cL", "mL", "net"], label: "" } },
+  ]},
+  { name: "离家时：经 ANet", status: "设计", impl: "未实现（P4）。当前卡片离开家中网络时直接连接云端服务。", hops: [["cL", "林的卡 · 离家"], ["netH", "ANet hub 中继"], ["mL", "林的 Mac"], ["netP", "ANet 网络能力"]], notes: [
+      "连接顺序与 Tailscale 相同：能直连就直连，不能直连时经中继。卡片依次尝试：同一网络直连自己的 Mac → ANet 直连（随 ANet 直连传输提供）→ ANet hub 中继。",
+      "经 hub 中继时，内容在卡片上封装给自己的 Mac，hub 只搬运信封，不能读取。Mac 的 ANet 节点每秒取一次信。",
+      "自己的 Mac 离线时，按用户在 ANet Local 中的授权，调用 ANet 网络上提供的同类能力；卡片注明应答来源。未授权时只提示“Mac 离线”，录音与消息在本机排队。",
+      "离家时的问答比在家多约 1–2 s（估计，待实测）；消息与任务不受影响。"], steps: [
+    { n: "林在咖啡馆，卡片连着手机热点。卡片找不到同一网络里的 Mac，自动改走 ANet。状态栏显示“ANet 中继”。",
+      L: { s: "happy", t: "主页", sub: "ANet 中继 · 林的 MacBook 在线", hint: ["按住 A 说话", ""] }, R: IDLE, route: { on: ["cL", "netH", "mL"], label: "握手：经 hub 中继" },
+      ML: { t: "运行中", sub: "林的卡 · 经 ANet 中继连接" } },
+    { n: "林按住 A 提问。录音封装后经 hub 送到林的 Mac，回答原路返回。",
+      L: { s: "happy", t: "周五前交付。", sub: "报价单由陈负责，测试报告由你负责。", foot: "由 林的 MacBook 应答 · 经 ANet 中继 · 2.3 s", hint: ["按住 A 追问", "B 返回"] },
+      R: IDLE, route: { on: ["cL", "netH", "mL"], label: "封装信封，hub 只搬运" },
+      ML: { t: "运行中", sub: "对话 · 来自 林的卡（ANet 中继）" } },
+    { n: "林的 Mac 合盖断网。卡片按授权改用 ANet 网络上的对话能力，并注明来源。",
+      L: { s: "happy", t: "可以。", sub: "从这里步行到会议地点约十二分钟。", foot: "由 ANet 网络应答 · 林的 Mac 离线", hint: ["按住 A 追问", "B 返回"] },
+      R: IDLE, hops: [["cL", "林的卡 · 离家"], ["netH", "ANet hub 中继"], ["netP", "ANet 网络能力"], ["mL", "林的 Mac · 离线"]],
+      route: { on: ["cL", "netH", "netP"], label: "按授权调用网络能力" },
+      ML: { t: "离线", sub: "合盖，未连接网络", state: "离线" } },
+    { n: "林回到家。卡片发现同一网络里的 Mac，切回直连，离家期间排队的录音自动上传。",
+      L: { s: "success", t: "已回到局域网", sub: "林的 MacBook · 直连 · 上传 1 段录音", hint: ["", ""] },
+      R: IDLE, route: { on: ["cL", "mL"], label: "局域网直连" } },
+  ]},
+  { name: "贴一贴，悄悄话", status: "实验", impl: "振动通道单卡自环可解码大部分符号，两张卡之间尚未调通；录音中的悄悄话界面未实现。", notes: [
+      "不经过网络：短语编号通过振动传递，旁人看不到。", "录音进行中也可以使用，录音不受影响。"], steps: [
     { n: "会议进行中，两人都在录音。屏幕把空间让给时长和标记数。",
       L: { s: "listening", t: "录音中", sub: "12:40 · 标记 2", rec: true, hint: ["A 标记", "B 结束"] },
-      R: { s: "listening", t: "录音中", sub: "12:38 · 标记 1", rec: true, hint: ["A 标记", "B 结束"] } },
-    { n: "林不便说话，长按 A 打开悄悄话，从预设短语中选择一句。录音不受影响。", keys: { L: "Ahold" },
+      R: { s: "listening", t: "录音中", sub: "12:38 · 标记 1", rec: true, hint: ["A 标记", "B 结束"] }, route: { on: [], label: "" } },
+    { n: "林不便说话，在悄悄话中选择一句。", keys: { L: "A" },
       L: { s: "thinking", t: "悄悄话", list: ["稍后单聊", "我同意", "需要资料", "帮我记一下"], sel: 0, rec: true, hint: ["A 发送", "B 返回"] },
-      R: { s: "listening", t: "录音中", sub: "12:52 · 标记 1", rec: true, hint: ["A 标记", "B 结束"] } },
-    { n: "林把卡贴在陈的卡上。短语编号通过振动传过去，不经过网络，也不会被旁人看到。", fx: ["tap", "haptic", "buzzL"],
+      R: { s: "listening", t: "录音中", sub: "12:52 · 标记 1", rec: true, hint: ["A 标记", "B 结束"] }, route: { on: [], label: "" } },
+    { n: "林把卡贴在陈的卡上。短语编号通过振动传过去。", fx: ["tap", "buzzL"],
       L: { s: "waiting", t: "贴近陈的卡", sub: "振动发送 · 短语 1", rec: true, hint: ["", "B 取消"] },
-      R: { s: "listening", t: "接收中", sub: "请保持贴合", rec: true, hint: ["", ""] } },
+      R: { s: "listening", t: "接收中", sub: "请保持贴合", rec: true, hint: ["", ""] }, route: { on: ["cL", "cR"], label: "振动通道" } },
     { n: "陈的卡振动一下，显示这句话。双方继续录音。", fx: ["buzzR"],
       L: { s: "success", t: "已送达", sub: "稍后单聊", rec: true, hint: ["A 标记", "B 结束"] },
-      R: { s: "happy", t: "林：稍后单聊", sub: "10:41 · 贴卡收到", rec: true, hint: ["A 好的", "B 忽略"] } },
+      R: { s: "happy", t: "林：稍后单聊", sub: "10:41 · 贴卡收到", rec: true, hint: ["A 好的", "B 忽略"] }, route: { on: [], label: "" } },
   ]},
-  { name: "Agent 之间约事", steps: [
-    { n: "林按住 A 说：“约陈下周二聊合同。”卡片立即显示聆听状态。", keys: { L: "Ahold" },
-      L: { s: "listening", t: "正在听", sub: "“约陈下周二聊合同”", hint: ["松开发送", "B 取消"] },
-      R: { s: "sleeping", t: "待机", sub: "收件箱 0", hint: ["A 打开", ""] } },
-    { n: "林的卡识别出这是要交给 Agent 的事，列出接收方和要发送的内容，等待林确认。",
-      L: { s: "thinking", t: "交给日程助手？", sub: "对象：陈 · 下周二 · 合同", hint: ["A 确认", "B 修改"] },
-      R: { s: "sleeping", t: "待机", sub: "收件箱 0", hint: ["A 打开", ""] } },
-    { n: "林确认后把卡放回口袋。林的日程助手经 ANet 联系陈的助手；陈的卡收到一个需要他回复的请求。", keys: { L: "A" }, fx: ["buzzR"],
-      L: { s: "waiting", t: "已委派", sub: "日程助手处理中 · 可熄屏", hint: ["", ""] },
-      R: { s: "confused", t: "林的助手询问", sub: "下周二 15:00 是否方便？", hint: ["按住 A 回复", "B 稍后"] } },
-    { n: "陈按住 A 回一句：“改到四点。”回复回到同一个任务里。", keys: { R: "Ahold" },
-      L: { s: "waiting", t: "已委派", sub: "日程助手处理中", hint: ["", ""] },
-      R: { s: "listening", t: "正在听", sub: "“改到四点”", hint: ["松开发送", "B 取消"] } },
-    { n: "两边的助手确认时间。结果回到两张卡的收件箱，卡片振动提示。", fx: ["buzzL", "buzzR"],
-      L: { s: "success", t: "已约好", sub: "周二 16:00 · 与陈 · 合同", hint: ["A 查看", ""] },
-      R: { s: "success", t: "已确认", sub: "周二 16:00 · 与林 · 合同", hint: ["A 查看", ""] } },
-  ]},
-  { name: "并肩记录，合并整理", steps: [
+  { name: "并肩记录，合并整理", status: "部分实现", impl: "单卡记录、标记与整理已实现；两张卡之间的合并未实现。", notes: [
+      "合并需要对方同意，只共享本场标记与对应片段。", "整理在发起人的 Mac 或其选择的服务上完成，结果回到双方。"], steps: [
     { n: "两人录同一场会，各自在听到关键决定时按 A 标记。", keys: { L: "A", R: "A" },
       L: { s: "listening", t: "录音中", sub: "41:05 · 标记 3", rec: true, hint: ["A 标记", "B 结束"] },
-      R: { s: "listening", t: "录音中", sub: "40:58 · 标记 2", rec: true, hint: ["A 标记", "B 结束"] } },
-    { n: "散会后，林按住 A 说：“把我们俩的标记整理成待办。”卡片找到同场的陈，合并两人的标记。", keys: { L: "Ahold" },
+      R: { s: "listening", t: "录音中", sub: "40:58 · 标记 2", rec: true, hint: ["A 标记", "B 结束"] }, route: { on: [], label: "" } },
+    { n: "散会后，林按住 A 说：“把我们俩的标记整理成待办。”陈的卡收到合并请求。", keys: { L: "Ahold" },
       L: { s: "searching", t: "合并标记", sub: "林 3 处 + 陈 2 处", hint: ["A 确认", "B 取消"] },
-      R: { s: "waiting", t: "林发起合并整理", sub: "共享本场标记？", hint: ["A 同意", "B 拒绝"] } },
-    { n: "陈同意共享。会议助手开始整理，两人都可以离开。", keys: { R: "A" },
-      L: { s: "waiting", t: "会议助手处理中", sub: "已上传 · 可熄屏", hint: ["", ""] },
-      R: { s: "waiting", t: "会议助手处理中", sub: "已上传 · 可熄屏", hint: ["", ""] } },
-    { n: "结果回到两张卡：三项待办，其中第 2 项缺负责人。", fx: ["buzzL", "buzzR"],
-      L: { s: "success", t: "整理好了", sub: "3 项待办 · 第 2 项缺负责人", hint: ["A 查看", ""] },
-      R: { s: "confused", t: "认领第 2 项？", sub: "整理报价单 · 周五前", hint: ["A 认领", "B 跳过"] } },
-    { n: "陈按 A 认领。林的卡收到更新；点一下即可回听对应的标记处。", keys: { R: "A" }, fx: ["buzzL"],
+      R: { s: "waiting", t: "林发起合并整理", sub: "共享本场标记？", hint: ["A 同意", "B 拒绝"] }, route: { on: ["mL", "net", "mR", "cR"], label: "请求对方同意" } },
+    { n: "陈同意。林的 Mac 整理，两人都可以离开。", keys: { R: "A" },
+      L: { s: "waiting", t: "整理中", sub: "林的 MacBook · 可熄屏", hint: ["", ""] },
+      R: { s: "waiting", t: "整理中", sub: "林的 MacBook · 可熄屏", hint: ["", ""] }, route: { on: ["cR", "mR", "net", "mL"], label: "标记与片段送往林的 Mac" },
+      ML: { t: "任务 · 合并整理", sub: "林 3 处 + 陈 2 处", state: "运行中" } },
+    { n: "结果回到两张卡：三项待办，其中第 2 项缺负责人。陈认领。", fx: ["buzzL", "buzzR"], keys: { R: "A" },
       L: { s: "happy", t: "陈认领了第 2 项", sub: "3 项待办均有负责人", hint: ["A 回听", ""] },
-      R: { s: "success", t: "已认领", sub: "整理报价单 · 周五前", hint: ["A 回听", ""] } },
+      R: { s: "success", t: "已认领", sub: "整理报价单 · 周五前", hint: ["A 回听", ""] }, route: { on: ["mL", "net", "mR", "cR"], label: "结果回到双方" } },
   ]},
 ];
 
@@ -184,9 +392,13 @@ function buildDevice(side) {
   const vids = STATES.map(s => `<video data-s="${s}" src="media/status/clear/${s}.mp4" poster="media/status/still/${s}.png" muted loop playsinline preload="auto"></video>`).join("");
   return `<div class="owner"><b>${p.name}</b><span>${p.id}</span></div>
     <div class="body"><div class="lcd">
-      <div class="bar"><span class="top"></span><span>Wi‑Fi · 82%</span></div>
+      <div class="bar"><span class="top"></span><span class="net"></span></div>
+      <div class="island"></div>
       <div class="face">${vids}</div>
       <div class="text"><div class="title"></div><div class="sub"></div><div class="list"></div></div>
+      <div class="tiles"></div>
+      <div class="foot"></div>
+      <div class="dots"></div>
       <div class="hint"><span class="h0"></span><span class="h1"></span></div>
     </div>
     <div class="keys"><div class="dpad">${"<span></span>".repeat(9)}</div>
@@ -194,9 +406,19 @@ function buildDevice(side) {
 }
 
 const devs = { L: document.getElementById("devL"), R: document.getElementById("devR") };
+const macs = { L: document.getElementById("macL"), R: document.getElementById("macR") };
 devs.L.innerHTML = buildDevice("L");
 devs.R.innerHTML = buildDevice("R");
+let routeHops = null;
+function buildRoute(hops) {
+  if (routeHops === hops) return;
+  routeHops = hops;
+  document.getElementById("route").innerHTML = hops.map(([id, label], i) =>
+    (i ? `<div class="wire" data-w="${i}"></div>` : "") + `<div class="hop${id.startsWith("net") ? " net" : ""}" data-h="${id}">${label}</div>`).join("") +
+    `<div class="label" id="routeLabel"></div>`;
+}
 let scene = 0, step = 0, timer = null;
+const esc = (t) => String(t ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
 function paint(side, sc) {
   const d = devs[side];
@@ -205,35 +427,75 @@ function paint(side, sc) {
     v.classList.toggle("on", on);
     if (on) { v.play().catch(() => {}); } else { v.pause(); }
   });
-  d.querySelector(".title").textContent = sc.t || "";
+  const title = d.querySelector(".title");
+  title.textContent = sc.t || "";
+  title.classList.toggle("code", !!sc.code);
   d.querySelector(".sub").textContent = sc.sub || "";
-  d.querySelector(".list").innerHTML = (sc.list || []).map((x, i) => `<div class="${i === sc.sel ? "sel" : ""}">${x}</div>`).join("");
+  d.querySelector(".list").innerHTML = (sc.list || []).map((x, i) => `<div class="${i === sc.sel ? "sel" : ""}">${esc(x)}</div>`).join("");
+  d.querySelector(".foot").textContent = sc.foot || "";
+  d.querySelector(".text").style.display = sc.tiles ? "none" : "";
+  d.querySelector(".tiles").innerHTML = (sc.tiles || []).map((x, i) => {
+    const [name, badge] = Array.isArray(x) ? x : [x, ""];
+    return `<div class="${i === sc.tsel ? "sel" : ""}">${esc(name)}${badge ? `<i>${esc(badge)}</i>` : ""}</div>`;
+  }).join("");
+  d.querySelector(".dots").innerHTML = sc.dots ? Array.from({ length: sc.dots[0] }, (_, i) => `<span class="${i === sc.dots[1] ? "on" : ""}"></span>`).join("") : "";
   d.querySelector(".h0").textContent = (sc.hint || [])[0] || "";
   d.querySelector(".h1").textContent = (sc.hint || [])[1] || "";
-  const top = d.querySelector(".top");
-  top.innerHTML = sc.rec ? '<span class="rec">● REC</span>' : PEOPLE[side].name + " 的卡";
+  const island = d.querySelector(".island");
+  island.textContent = sc.island || "";
+  island.classList.toggle("on", !!sc.island);
+  d.querySelector(".top").innerHTML = sc.rec ? '<span class="rec">● REC</span>' : esc(PEOPLE[side].name + "的卡");
+  d.querySelector(".net").textContent = "ANet ● · 82%";
+}
+
+function paintMac(side, m) {
+  const el = macs[side];
+  const head = `<div class="head"><img src="smiley.svg" alt=""><b>ANet Local</b><span>${esc(PEOPLE[side].mac)}</span>
+    <span class="state">${esc((m && m.state) || "运行中")}</span></div>`;
+  if (!m) { el.className = "mac idle"; el.innerHTML = head + `<div class="main">菜单栏中运行</div>`; return; }
+  el.className = "mac";
+  const rows = (m.rows || []).map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("");
+  const btns = (m.btns || []).map((b, i, a) => `<span class="${i === a.length - 1 && a.length > 1 ? "pri" : ""}">${esc(b)}</span>`).join("");
+  el.innerHTML = head + `<div class="main"><div class="mt">${esc(m.t)}</div>${m.code ? `<div class="code">${esc(m.code)}</div>` : ""}` +
+    (m.sub ? `<div class="ms">${esc(m.sub)}</div>` : "") + (rows ? `<div class="rows">${rows}</div>` : "") +
+    (btns ? `<div class="btns">${btns}</div>` : "") + `</div>`;
+}
+
+function paintRoute(r) {
+  const on = new Set((r && r.on) || []);
+  document.querySelectorAll("#route .hop").forEach(h => h.classList.toggle("on", on.has(h.dataset.h)));
+  const ids = routeHops.map(h => h[0]);
+  document.querySelectorAll("#route .wire").forEach(w => {
+    const i = +w.dataset.w;
+    // A wire is lit when both ends are in the path (cL–cR directly lights all wires only through the middle hops).
+    const direct = on.has("cL") && on.has("cR") && on.size === 2;
+    w.classList.toggle("on", direct || (on.has(ids[i - 1]) && on.has(ids[i])));
+  });
+  document.getElementById("routeLabel").textContent = (r && r.label) || "";
 }
 
 function render() {
   const sc = SCENES[scene], st = sc.steps[step];
-  paint("L", st.L); paint("R", st.R);
+  paint("L", st.L || IDLE); paint("R", st.R || IDLE);
+  paintMac("L", st.ML); paintMac("R", st.MR);
+  buildRoute(st.hops || sc.hops || HOPS);
+  paintRoute(st.route);
   const fx = st.fx || [];
-  const stage = document.getElementById("stage"), link = document.getElementById("link");
-  stage.classList.toggle("tap", fx.includes("tap"));
-  link.className = "link" + (fx.includes("nfc") ? " nfc" : "") + (fx.includes("haptic") ? " haptic" : "");
-  document.getElementById("linkLabel").textContent = fx.includes("haptic") ? "振动通道" : fx.includes("nfc") ? "NFC" : "";
+  document.getElementById("stage").classList.toggle("tap", fx.includes("tap"));
   for (const side of ["L", "R"]) {
     const d = devs[side];
     d.classList.remove("buzz"); void d.offsetWidth;
     if (fx.includes("buzz" + side)) d.classList.add("buzz");
     const k = (st.keys || {})[side];
-    d.querySelector(".ka").classList.toggle("press", k === "A");
+    d.querySelector(".ka").classList.toggle("press", k === "A" || k === "AB");
     d.querySelector(".ka").classList.toggle("hold", k === "Ahold");
-    d.querySelector(".kb").classList.toggle("press", k === "B");
+    d.querySelector(".kb").classList.toggle("press", k === "B" || k === "AB");
   }
   document.getElementById("stepNo").textContent = `场景 ${scene + 1} · 第 ${step + 1} / ${sc.steps.length} 步`;
   document.getElementById("narr").textContent = st.n;
   document.getElementById("prog").innerHTML = sc.steps.map((_, i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("");
+  document.getElementById("notes").innerHTML = `<div class="impl"><span class="tag st-${STATUS_CLASS[sc.status]}">${esc(sc.status)}</span>` +
+    `<span>当前固件：${esc(sc.impl)}</span></div><h3>设计要点</h3><ul>${sc.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
   document.querySelectorAll("#tabs button").forEach((b, i) => b.classList.toggle("on", i === scene));
 }
 
@@ -245,15 +507,26 @@ function go(delta) {
   render();
 }
 
-document.getElementById("tabs").innerHTML = SCENES.map((s, i) => `<button data-i="${i}">${i + 1}. ${s.name}</button>`).join("");
+document.getElementById("tabs").innerHTML = SCENES.map((s, i) =>
+  `<button data-i="${i}">${i + 1}. ${esc(s.name)}<span class="tag st-${STATUS_CLASS[s.status]}">${esc(s.status)}</span></button>`).join("");
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { scene = +b.dataset.i; step = 0; render(); });
 document.getElementById("next").onclick = () => go(1);
 document.getElementById("prev").onclick = () => go(-1);
 document.getElementById("auto").onclick = (e) => {
   if (timer) { clearInterval(timer); timer = null; e.target.textContent = "自动播放"; return; }
-  e.target.textContent = "停止"; timer = setInterval(() => go(1), 3800);
+  e.target.textContent = "停止"; timer = setInterval(() => go(1), 4200);
 };
 document.addEventListener("keydown", e => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+// Deep links: #s<scene>-<step>, e.g. #s4-3.
+function fromHash() {
+  const m = location.hash.match(/^#s(\d+)(?:-(\d+))?$/);
+  if (!m) return false;
+  scene = Math.max(0, Math.min(SCENES.length - 1, +m[1] - 1));
+  step = Math.max(0, Math.min(SCENES[scene].steps.length - 1, +(m[2] || 1) - 1));
+  return true;
+}
+window.addEventListener("hashchange", () => { if (fromHash()) render(); });
+fromHash();
 render();
 </script>
 </body>

@@ -16,16 +16,19 @@
 #include <esp_timer.h>
 #include <nvs.h>
 
-// mbedTLS allocations (CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC). The one large
-// buffer of a connection, the 16 KB record buffer, comes from a fixed pool so
-// heap fragmentation can never refuse it; everything else uses the heap.
+// mbedTLS allocations (CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC). The record buffer of
+// a connection (up to 16 KB, sized per record with dynamic buffers) comes from
+// a fixed pool so heap fragmentation can never refuse it: any allocation of
+// 4 KB or more takes the pool while it is free. Record buffers are allocated
+// one at a time (freed before the next record), so they never wait for it.
+// Everything else uses the heap.
 namespace {
 alignas(8) uint8_t tls_pool[17 * 1024 + 512];
 std::atomic<bool> tls_pool_used{false};
 
 void* PoolCalloc(size_t n, size_t size) {
     const size_t bytes = n * size;
-    if (bytes > 8192 && bytes <= sizeof(tls_pool)) {
+    if (bytes >= 4096 && bytes <= sizeof(tls_pool)) {
         bool expected = false;
         if (tls_pool_used.compare_exchange_strong(expected, true)) {
             std::memset(tls_pool, 0, bytes);

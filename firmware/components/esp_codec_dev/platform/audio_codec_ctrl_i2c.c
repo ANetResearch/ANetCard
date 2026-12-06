@@ -1,3 +1,5 @@
+#include <stdbool.h>
+#include <stdint.h>
 /*
  * SPDX-FileCopyrightText: 2023 Espressif Systems (Shanghai) CO LTD
  *
@@ -69,6 +71,11 @@ static bool _i2c_ctrl_is_open(const audio_codec_ctrl_if_t *ctrl)
 }
 
 #ifdef USE_IDF_I2C_MASTER
+/* Shared-bus lock provided by the application (ANet Card: the NFC controller
+ * must not see other traffic while it emulates a tag). Weak no-op default. */
+__attribute__((weak)) bool anet_i2c_lock(uint32_t timeout_ms) { (void)timeout_ms; return true; }
+__attribute__((weak)) void anet_i2c_unlock(void) {}
+
 static int _i2c_master_read_reg(i2c_ctrl_t *i2c_ctrl, int addr, int addr_len, void *data, int data_len)
 {
     uint8_t addr_data[2] = {0};
@@ -78,7 +85,11 @@ static int _i2c_master_read_reg(i2c_ctrl_t *i2c_ctrl, int addr, int addr_len, vo
     } else {
         addr_data[0] = addr & 0xff;
     }
+    if (!anet_i2c_lock(3000)) {
+        return ESP_CODEC_DEV_READ_FAIL;
+    }
     int ret = i2c_master_transmit_receive(i2c_ctrl->dev_handle, addr_data, addr_len, data, data_len, DEFAULT_I2C_TRANS_TIMEOUT);
+    anet_i2c_unlock();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Fail to read from dev %x", i2c_ctrl->addr);
     }
@@ -103,7 +114,11 @@ static int _i2c_master_write_reg(i2c_ctrl_t *i2c_ctrl, int addr, int addr_len, v
         while (i < len) {
             write_data[i++] = *(w++);
         }
+        if (!anet_i2c_lock(3000)) {
+            return ESP_CODEC_DEV_WRITE_FAIL;
+        }
         ret = i2c_master_transmit(i2c_ctrl->dev_handle, write_data, len, DEFAULT_I2C_TRANS_TIMEOUT);
+        anet_i2c_unlock();
     }
     if (ret != 0) {
         ESP_LOGE(TAG, "Fail to write to dev %x", i2c_ctrl->addr);

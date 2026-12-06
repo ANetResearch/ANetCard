@@ -1,0 +1,186 @@
+/* ANet Local theme (proposal). Structure and neutral values: anet-relay web/src/styles/theme.css ("ANet Graphite v1").
+   Accent: Agent Network UI palette, ANet brand standard v1.1 (2026-12-02). The logo red #E93024 is never used here.
+   Import order (src/styles/index.css):
+     @import "tailwindcss";
+     @layer theme, base, components, utilities, motion;
+     @import "tw-animate-css";
+     @import "@fontsource-variable/inter/wght.css";
+     @import "@fontsource-variable/jetbrains-mono/wght.css";
+     @import "./theme.css";
+     @import "./motion.css";
+     @custom-variant dark (&:is(.dark *));
+   No relative colour syntax (oklch(from ...)) is used, so the file works on WebKit releases before Safari 18. */
+@layer theme {
+  :root {
+    /* primitives: cool grey, hue ~262 (relay values; OKLCH in comments) */
+    --g950: #0A0B0D; /* oklch(0.149 0.005 264.5) */  --g900: #111214; /* oklch(0.182 0.004 264.5) */
+    --g850: #16181B; /* oklch(0.208 0.007 258.4) */  --g800: #1D1F23; /* oklch(0.239 0.008 264.4) */
+    --g700: #2A2D32; /* oklch(0.296 0.010 260.7) */  --g600: #3E4249; /* oklch(0.378 0.013 261.7) */
+    --g500: #5C616A; /* oklch(0.491 0.016 262.3) */  --g400: #81868F; /* oklch(0.619 0.015 262.4) */
+    --g300: #A7ABB3; /* oklch(0.740 0.012 264.5) */  --g200: #CACDD3; /* oklch(0.848 0.009 264.5) */
+    --g100: #E4E6E9; /* oklch(0.924 0.005 258.3) */  --g50:  #F2F3F5; /* oklch(0.964 0.003 264.5) */
+    --white: #FBFBFC; /* oklch(0.988 0.001 286.4) */
+    /* relay reds, destructive only (not brand colours) */
+    --r700: #B4241B; /* oklch(0.501 0.181 29.0) */   --r400: #FF5242; /* oklch(0.677 0.212 29.1) */
+    /* Agent Network UI red (brand page: light #E60000 / #CC0000, dark #FF4D4D / #FF6B6B) */
+    --anet-red: #E60000; /* oklch(0.581 0.238 29.2) */  --anet-red-hover: #CC0000; /* oklch(0.531 0.218 29.2) */
+    --anet-red-dk: #FF4D4D; /* oklch(0.673 0.215 25.0) */ --anet-red-dk-hover: #FF6B6B; /* oklch(0.712 0.181 22.8) */
+
+    /* semantic: light (follows macOS Light appearance) */
+    --background: var(--g50);   --foreground: var(--g900);
+    --card: var(--white);       --card-foreground: var(--g900);   /* relay used g50; white separates L1 from L0 */
+    --popover: var(--white);    --popover-foreground: var(--g900);
+    --primary: var(--g900);     --primary-foreground: var(--g50);
+    --secondary: var(--g100);   --secondary-foreground: var(--g900);
+    --muted: var(--g100);       --muted-foreground: var(--g500);  /* 5.6:1 on g50 */
+    --accent: var(--g100);      --accent-foreground: var(--g900);
+    --destructive: var(--r700);
+    --border: oklch(0.149 0.005 264.5 / 12%);
+    --input: oklch(0.149 0.005 264.5 / 16%);
+    --ring: var(--g400);
+    --chart-1: var(--g900); --chart-2: var(--g500); --chart-3: var(--g400); --chart-4: var(--g300); --chart-5: var(--anet-red);
+    --sidebar: var(--g50); --sidebar-foreground: var(--g900);
+    --sidebar-primary: var(--g900); --sidebar-primary-foreground: var(--g50);
+    --sidebar-accent: var(--g100); --sidebar-accent-foreground: var(--g900);
+    --sidebar-border: oklch(0.149 0.005 264.5 / 12%); --sidebar-ring: var(--g400);
+    --brand: var(--anet-red); --brand-hover: var(--anet-red-hover); --brand-foreground: #FFFFFF; /* 4.65:1 */
+    --brand-text: var(--anet-red-hover);  /* 5.7:1 on white; #E60000 is only 4.3:1 on g50 */
+    --cap: var(--g500);
+    --overlay: oklch(0.149 0.005 264.5 / 32%);
+    --radius: 0.45rem;  /* 7.2 px */
+    --l3-shadow: 0 8px 24px oklch(0 0 0 / 0.18);  /* relay dark value is 0.35; light value is a proposal */
+
+    /* lieflat roles (relay ui lf.css, precomputed; hero moved from logo red to the UI red) */
+    --lf-bg: var(--card); --lf-txt: var(--g900);
+    --lf-lab: oklch(0.149 0.005 264.5 / 0.72); --lf-mut: oklch(0.149 0.005 264.5 / 0.60);
+    --lf-faint: oklch(0.149 0.005 264.5 / 0.32); --lf-floor: oklch(0.149 0.005 264.5 / 0.24);
+    --lf-grid: oklch(0.149 0.005 264.5 / 0.12); --lf-track: oklch(0.149 0.005 264.5 / 0.08);
+    --lf-data: var(--g900); --lf-data2: var(--g500); --lf-faintdata: var(--g300);
+    --lf-ramp-1: var(--g300); --lf-ramp-2: var(--g400); --lf-ramp-3: var(--g500); --lf-ramp-4: var(--g600); --lf-ramp-5: var(--g900);
+    --lf-hero: var(--anet-red); --lf-hero-text: var(--anet-red-hover); --lf-halo: oklch(0.988 0.001 286.4 / 0.92);
+  }
+
+  /* semantic: dark (relay product default, follows macOS Dark appearance) */
+  .dark {
+    --background: var(--g950);  --foreground: var(--g50);
+    --card: var(--g900);        --card-foreground: var(--g50);
+    --popover: var(--g850);     --popover-foreground: var(--g50);
+    --primary: var(--g50);      --primary-foreground: var(--g900);
+    --secondary: var(--g800);   --secondary-foreground: var(--g50);
+    --muted: var(--g800);       --muted-foreground: var(--g300);  /* 8.1:1 on g900 */
+    --accent: var(--g800);      --accent-foreground: var(--g50);
+    --destructive: var(--r400);
+    --border: oklch(1 0 0 / 8%);
+    --input: oklch(1 0 0 / 12%);
+    --ring: var(--g400);
+    --chart-1: var(--g50); --chart-2: var(--g300); --chart-3: var(--g400); --chart-4: var(--g500); --chart-5: var(--anet-red-dk);
+    --sidebar: var(--g900); --sidebar-foreground: var(--g200);
+    --sidebar-primary: var(--g50); --sidebar-primary-foreground: var(--g900);
+    --sidebar-accent: var(--g800); --sidebar-accent-foreground: var(--g50);
+    --sidebar-border: oklch(1 0 0 / 8%); --sidebar-ring: var(--g400);
+    --brand: var(--anet-red-dk); --brand-hover: var(--anet-red-dk-hover);
+    --brand-foreground: var(--g950);  /* white on #FF4D4D is 3.3:1; g950 is 6.0:1 */
+    --brand-text: var(--anet-red-dk);  /* 5.7:1 on g900 */
+    --cap: var(--g400);  /* relay uses g500 (3.0:1 on g900, below AA); g400 is 5.1:1 */
+    --overlay: oklch(0.149 0.005 264.5 / 60%);
+    --l3-shadow: 0 8px 24px oklch(0 0 0 / 0.35);
+
+    --lf-txt: var(--g50);
+    --lf-lab: oklch(1 0 0 / 0.72); --lf-mut: oklch(1 0 0 / 0.56); --lf-faint: oklch(1 0 0 / 0.24);
+    --lf-floor: oklch(1 0 0 / 0.16); --lf-grid: oklch(1 0 0 / 0.08); --lf-track: oklch(1 0 0 / 0.06);
+    --lf-data: var(--g50); --lf-data2: var(--g300); --lf-faintdata: var(--g500);
+    --lf-ramp-1: var(--g500); --lf-ramp-2: var(--g400); --lf-ramp-3: var(--g300); --lf-ramp-4: var(--g200); --lf-ramp-5: var(--g50);
+    --lf-hero: var(--anet-red-dk); --lf-hero-text: var(--anet-red-dk); --lf-halo: oklch(0.182 0.004 264.5 / 0.92);
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "PingFang SC", "Hiragino Sans GB", -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, "PingFang SC", monospace;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary); --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent); --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border); --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand: var(--brand); --color-brand-hover: var(--brand-hover); --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text); --color-overlay: var(--overlay);
+  --color-lf-txt: var(--lf-txt); --color-lf-lab: var(--lf-lab); --color-lf-mut: var(--lf-mut); --color-lf-grid: var(--lf-grid);
+  --color-lf-data: var(--lf-data); --color-lf-data2: var(--lf-data2); --color-lf-hero: var(--lf-hero);
+  --radius-sm: calc(var(--radius) * 0.6); --radius-md: calc(var(--radius) * 0.8); --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4); --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+@theme {
+  /* relay type scale (02 §2.2). zh-CN: never below 11 px for Chinese text (hud-cap is for digits and Latin only) */
+  --text-hud-kpi: 1.375rem;    --text-hud-kpi--line-height: 1.75rem;    --text-hud-kpi--letter-spacing: -0.02em;
+  --text-hud-title: 0.8125rem; --text-hud-title--line-height: 1.125rem; --text-hud-title--letter-spacing: -0.01em;
+  --text-ed-value: 0.75rem;    --text-ed-value--line-height: 1rem;
+  --text-hud-sub: 0.6875rem;   --text-hud-sub--line-height: 1rem;
+  --text-hud-cap: 0.625rem;    --text-hud-cap--line-height: 0.75rem;    --text-hud-cap--letter-spacing: 0.08em;
+  --text-ed-title: 1rem;       --text-ed-title--line-height: 1.375rem;  --text-ed-title--letter-spacing: -0.02em;
+  --shadow-pop: 0 4px 12px -2px rgb(0 0 0 / 0.45);
+  --shadow-sm: 0 0 0 0 transparent; --shadow-md: var(--shadow-pop); --shadow-lg: var(--shadow-pop); --shadow-xl: var(--shadow-pop);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { @apply font-sans; color-scheme: light; font-variant-numeric: tabular-nums lining-nums; }
+  html.dark { color-scheme: dark; }
+  html, body, #root { height: 100%; }
+  body { @apply bg-background text-foreground antialiased; overflow: hidden; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  input, textarea, [data-selectable] { user-select: text; -webkit-user-select: text; }
+  .font-mono, code, kbd, samp { font-feature-settings: "zero" 1; }
+}
+
+@layer components {
+  .cap { font-size: var(--text-hud-sub); line-height: 1rem; font-weight: 560; color: var(--cap); }  /* zh: no uppercase, no tracking */
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "zero" 1; }
+  .l1 { background: var(--card); border: 1px solid var(--border); }
+  .l2 { background: var(--muted); border: 1px solid var(--border); }
+  .l3 { background: var(--popover); border: 1px solid var(--border); box-shadow: var(--l3-shadow); }
+
+  /* morphicons icons (relay icons.css): 16 px inline, 20 px in buttons, 1.5 px non-scaling stroke */
+  :where(svg[data-icon]) { width: 1rem; height: 1rem; flex-shrink: 0; }
+  svg[data-icon] { stroke-width: 1.5px; overflow: visible; }
+  svg[data-icon] path { vector-effect: non-scaling-stroke; transform-box: view-box; transform-origin: 50% 50%; }
+
+  /* lieflat marks (relay lf.css) */
+  .lf-svg { display: block; contain: layout style; overflow: visible; }
+  .lf-svg text { font-family: var(--font-sans); font-variant-numeric: tabular-nums lining-nums; }
+  .lf-floor { stroke: var(--lf-floor); stroke-width: .6; }
+  .lf-grid { stroke: var(--lf-grid); stroke-width: 1; }
+  .lf-ref { stroke: var(--lf-mut); stroke-width: 1; stroke-dasharray: 4 3; }
+  .lf-line { fill: none; stroke: var(--lf-data); stroke-width: 1.5; stroke-linejoin: round; }
+  .lf-line-faint { fill: none; stroke: var(--lf-faintdata); stroke-width: .65; }
+  .lf-solid { fill: var(--lf-data); } .lf-solid2 { fill: var(--lf-data2); } .lf-track { fill: var(--lf-track); }
+  .lf-hollow { fill: var(--lf-bg); stroke: var(--lf-data); stroke-width: 1; }
+  .lf-hero { fill: var(--lf-hero); stroke: var(--lf-hero); }
+  .lf-value { font-weight: 800; fill: var(--lf-txt); } .lf-label { fill: var(--lf-lab); } .lf-axis { fill: var(--lf-mut); }
+  .lf-halo { paint-order: stroke; stroke: var(--lf-halo); stroke-width: 3px; stroke-linejoin: round; }
+
+}
+
+/* lieflat table.log on the shadcn Table (relay lf.css; lieflat report-10). In the utilities layer: the shadcn Table parts
+   carry utility classes (text-foreground, border-b, hover:bg-muted/50, text-left) that a components-layer rule cannot override. */
+@layer utilities {
+  [data-lf-table] [data-slot="table-head"] { border-bottom: 1px solid var(--foreground); color: var(--lf-mut); font-weight: 600; }
+  [data-lf-table] [data-slot="table-row"] { border-bottom: 1px dotted var(--border); }
+  [data-lf-table] [data-slot="table-row"]:hover { background: transparent; }
+  [data-lf-table] [data-slot="table-row"] { border-bottom-style: dotted; }
+  [data-lf-table] thead [data-slot="table-row"] { border-bottom: 0; }
+  [data-lf-table] [data-slot="table-head"] { font-size: 11px; }
+  [data-lf-table] [data-slot="table-row"][data-selected] { background: var(--muted); box-shadow: inset 2px 0 0 var(--foreground); }
+  [data-lf-table] [data-num] { text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+  [data-lf-table] [data-hot] { color: var(--lf-hero-text); font-weight: 800; }
+  [data-lf-table] tfoot [data-slot="table-row"] { border-top: 1px solid var(--foreground); border-bottom: 0; font-weight: 700; }
+}

@@ -16,6 +16,15 @@ namespace hw {
 // I2C bus, PCA9557 safe state, amplifier safe state. Call first.
 esp_err_t BoardInit();
 i2c_master_bus_handle_t I2cBus();
+// The level of the console UART's RX line: the USB serial bridge holds it high
+// while it is powered. Whether it falls on battery depends on how the bridge is
+// supplied; measured before it is relied on (see the power console line).
+bool UartRxHigh();
+// Bus lock: every driver takes it around a transaction; NFC holds it for a session.
+bool I2cLock(uint32_t timeout_ms);
+void I2cUnlock();
+void I2cNfcSession(bool active);   // set by the NFC module while it holds the bus
+bool I2cNfcActive();
 bool I2cPresent(uint8_t address);
 esp_err_t I2cReadRegister(uint8_t address, uint8_t reg, uint8_t* value);
 
@@ -29,6 +38,9 @@ int ProbeI2cDevices(I2cDevice out[5]);
 
 // Motor: bounded ERM pulse (hardware limit 120 ms per pulse).
 esp_err_t MotorPulse(uint32_t milliseconds);
+// Direct drive for the haptic link's modulation; the caller keeps every
+// on-period inside the 120 ms limit.
+esp_err_t MotorDrive(bool on);
 
 // Battery: ADC pin millivolts and derived cell voltage (divider ratio 2/3).
 esp_err_t BatteryRead(int* adc_mv, int* battery_mv);
@@ -58,6 +70,8 @@ bool InputNextEvent(KeyEvent* event, uint32_t timeout_ms);
 uint32_t InputKeysDown();
 int InputDpadMillivolts();
 void InputInject(uint32_t key);        // simulated press+release (serial console)
+void InputSimulate(uint32_t key);      // a short press as if by hand: goes through the gestures
+void InputSimulateEdge(uint32_t key, bool pressed, uint32_t held_ms);   // one edge, through the gestures
 const char* KeyName(uint32_t key);
 void InputFlush();
 // Called from the key scan after every event (wakes the UI task).
@@ -65,6 +79,10 @@ using InputHook = void (*)();
 void InputSetHook(InputHook hook);
 // Key scan period: 5 ms while the screen is on, slower in standby.
 esp_err_t InputSetPollPeriod(uint32_t period_us);
+// Logical key layout: when set, PWR A and A, and PWR B and B, exchange roles
+// (the product shell); the hardware check reads the keys as labelled.
+void InputSetSwap(bool swap);
+bool InputSwapped();
 
 // -------------------------------------------------------------- display ----
 constexpr int kScreenWidth = 320;
@@ -118,6 +136,11 @@ esp_err_t AudioRecordStream(BlockCallback block, void* context);
 // full); AudioPlayStop drains the queue and switches the amplifier off.
 esp_err_t AudioPlayStream(const int16_t* samples, size_t count);
 esp_err_t AudioPlayStop();
+// Speaker volume as DAC attenuation in dB (0 = full scale); kept across power cycles of the codec.
+esp_err_t AudioSetVolume(float db);
+float AudioVolume();
+// I2S transmit underflows since boot (the DMA ran out of samples).
+uint32_t AudioUnderruns();
 // Stress workload: continuous full-duplex streaming (soft melody out, both
 // microphones in) on its own task. DMA underruns and overruns are counted
 // from the I2S driver events.
@@ -161,31 +184,6 @@ esp_err_t ImuFastMode(bool enable);
 // Standby: accelerometer only at the 21 Hz low-power rate, gyroscope off.
 esp_err_t ImuLowPowerMode(bool enable);
 esp_err_t ImuReadAccel(float* ax, float* ay, float* az);
-
-// ------------------------------------------------------------------ nfc ----
-struct NfcTarget {
-    uint8_t uid[10];
-    uint8_t uid_length;
-    uint16_t atqa;
-    uint8_t sak;
-};
-esp_err_t NfcInit(uint8_t* ic, uint8_t* version, uint8_t* revision);
-// Looks for one ISO14443A target for up to timeout_ms.
-esp_err_t NfcFindTag(NfcTarget* target, uint32_t timeout_ms);
-esp_err_t NfcNtagRead(uint8_t page, uint8_t out[16]);
-esp_err_t NfcNtagWrite(uint8_t page, const uint8_t data[4]);
-esp_err_t NfcRelease();
-// PN532 power-down until the next host command (about 10 uA instead of mA).
-esp_err_t NfcPowerDown();
-// Card-to-card exchange over NFC-DEP (106 kbps passive).
-// Initiator sends `request` and receives `response`. Target waits for an
-// initiator, receives `request`, then sends `response`. Both poll `cancel`.
-using CancelFn = bool (*)(void* context);
-esp_err_t NfcLinkInitiator(const uint8_t* request, size_t request_len, uint8_t* response,
-                           size_t* response_len, uint32_t timeout_ms, CancelFn cancel,
-                           void* context);
-esp_err_t NfcLinkTarget(uint8_t* request, size_t* request_len, const uint8_t* response,
-                        size_t response_len, uint32_t timeout_ms, CancelFn cancel, void* context);
 
 // -------------------------------------------------------------- storage ----
 struct StorageReport {

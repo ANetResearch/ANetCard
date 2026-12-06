@@ -30,7 +30,6 @@ constexpr int64_t kMotionSettleUs = 1500000;     // ignore the put-down after th
 constexpr int kPocketWakes = 3;                  // unconfirmed pick-ups in a row
 constexpr int64_t kPocketWindowUs = 120000000;
 constexpr int64_t kPocketPauseUs = 180000000;
-constexpr uint32_t kCaptureHoldMs = 800;
 constexpr int64_t kConsoleAwakeUs = 15000000;
 
 Callbacks callbacks{};
@@ -53,7 +52,6 @@ const char* keep_owners[8] = {};
 
 // Keys pressed while off are swallowed until their release.
 uint32_t swallow = 0;
-bool capture_fired = false;
 
 // Motion wake.
 float base_x = 0, base_y = 0, base_z = 0;
@@ -140,6 +138,7 @@ void SetScreen(bool screen_on, Reason reason) {
 }
 
 bool Tick(int64_t now) {
+    if (callbacks.on_tick) callbacks.on_tick(now);
     const int request = wake_request.exchange(-1);
     if (!on && request >= 0) {
         const auto reason = static_cast<Reason>(request);
@@ -152,19 +151,8 @@ bool Tick(int64_t now) {
         SetScreen(true, reason);
         return true;
     }
-    if (!on) return false;
-    // PWR B held: silent capture toggle, without waiting for the release.
-    static int64_t pwr_b_since = 0;
-    if (!diagnostics && (hw::InputKeysDown() & hw::kKeyPwrB) && !(swallow & hw::kKeyPwrB)) {
-        if (!pwr_b_since) pwr_b_since = now;
-        if (!capture_fired && now - pwr_b_since >= kCaptureHoldMs * 1000LL) {
-            capture_fired = true;
-            if (callbacks.on_capture_key) callbacks.on_capture_key();
-        }
-    } else {
-        pwr_b_since = 0;
-    }
     bool sleep = sleep_request.exchange(false);
+    if (!on) return false;   // already dark: a sleep request has nothing left to do
     ui::Page* top = ui::TopPage();
     const uint32_t timeout = top ? top->IdleTimeoutMs() : 0;
     if (!sleep && timeout && !keep_mask && ui::Job() != ui::JobState::kRunning &&
@@ -195,43 +183,21 @@ bool Key(const hw::KeyEvent& event) {
         unconfirmed_wakes = 0;
     }
     if (swallow & event.key) {
-        if (!event.pressed) {
-            swallow &= ~event.key;
-            // PWR B pressed in the dark: a hold toggles a silent capture and
-            // leaves the screen off; a tap wakes it.
-            if (event.key == hw::kKeyPwrB && !on) {
-                if (event.held_ms >= kCaptureHoldMs) {
-                    if (callbacks.on_capture_key) callbacks.on_capture_key();
-                } else {
-                    RequestWake(Reason::kKey);
-                }
-            }
-        }
+        if (!event.pressed) swallow &= ~event.key;
         return true;
     }
     if (!on) {
-        if (!event.pressed) return true;
-        if (event.key == hw::kKeyPwrB) {
-            swallow |= event.key;
-            return true;
-        }
+        // The product reads its gestures in the dark (a silent capture must
+        // not light the screen); any other key wakes it.
         if (callbacks.on_key && callbacks.on_key(event, false)) return true;
+        if (!event.pressed) return true;
         swallow |= event.key;
         RequestWake(Reason::kKey);
         return true;
     }
     last_activity = now;
     if (diagnostics) return false;
-    if (callbacks.on_key && callbacks.on_key(event, true)) return true;
-    if (event.key == hw::kKeyPwrA) {
-        if (!event.pressed) RequestSleep();
-        return true;
-    }
-    if (event.key == hw::kKeyPwrB) {
-        if (event.pressed) capture_fired = false;
-        return true;  // handled by the hold timer in Tick
-    }
-    return false;
+    return callbacks.on_key && callbacks.on_key(event, true);
 }
 
 void FrameShown() {
@@ -303,6 +269,14 @@ void Init(const Callbacks& cb) {
 }
 
 bool ScreenOn() { return on; }
+
+int64_t OnMicros() { return on_us + (on ? esp_timer_get_time() - state_since : 0); }
+
+uint32_t WakeCount() {
+    uint32_t total = 0;
+    for (uint32_t w : wakes) total += w;
+    return total;
+}
 
 void RequestWake(Reason reason) {
     wake_request.store(static_cast<int>(reason));

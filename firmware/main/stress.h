@@ -69,6 +69,7 @@ struct BackgroundStats {
     uint32_t imu_late;          // more than 1.5 ms after its deadline
     uint32_t imu_max_late_us;
     uint32_t imu_errors;
+    uint32_t imu_bus_busy;      // skipped while NFC held the shared I2C bus
     uint32_t nfc_polls;
     uint32_t nfc_errors;
     uint32_t nfc_tags;

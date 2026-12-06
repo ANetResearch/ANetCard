@@ -280,6 +280,7 @@ void Push(Page* page, bool animate) {
         top->Leave();
     }
     stack[depth++] = page;
+    gfx::TrimCache();
     std::printf("HC ui push=%s depth=%d\n", page->Name(), depth);
     page->Enter();
     scroll_owner = page;
@@ -328,7 +329,9 @@ void Pop(bool animate) {
     if (depth <= 1 || popping) return;
     if (!animate) {
         Top()->Leave();
+        Top()->Removed();
         --depth;
+        gfx::TrimCache();
         std::printf("HC ui pop depth=%d\n", depth);
         transition.Snap(0.0f);
         peek.Snap(0.0f);
@@ -352,8 +355,10 @@ void Pop(bool animate) {
 void PopToRoot() {
     while (depth > 1) {
         Top()->Leave();
+        Top()->Removed();
         --depth;
     }
+    gfx::TrimCache();
     popping = false;
     leaving = nullptr;
     transition.Snap(0.0f);
@@ -432,9 +437,12 @@ void RequestCancel() { cancel_flag.store(true); }
 
 void SetCommandHandler(CommandHandler handler) { command_handler = handler; }
 
+// Console lines for the UI task (room for a command and an AID).
+constexpr size_t kCommandSize = 96;
+
 void PostCommand(const char* command) {
     if (!commands) return;
-    char item[64];
+    char item[kCommandSize];
     std::snprintf(item, sizeof(item), "%s", command);
     xQueueSend(commands, item, 0);
 }
@@ -512,7 +520,7 @@ void DrawHeader(const char* title, const char* right) {
 void Run(Page* root, Page* first) {
     ui_task = xTaskGetCurrentTaskHandle();
     job_signal = xSemaphoreCreateBinary();
-    commands = xQueueCreate(8, 64);
+    commands = xQueueCreate(8, kCommandSize);
     stack[0] = root;
     depth = 1;
     scroll_owner = root;
@@ -527,12 +535,13 @@ void Run(Page* root, Page* first) {
     if (pending_toast[0]) Toast(pending_toast, pending_toast_failure);
     int64_t last = esp_timer_get_time();
     while (true) {
+        gfx::ServiceCache();
         const int64_t now = esp_timer_get_time();
         const float dt = std::clamp((now - last) / 1e6f, 0.0f, 0.05f);
         last = now;
 
         const bool screen_on = !power || power->tick(now);
-        char command[64];
+        char command[kCommandSize];
         while (commands && xQueueReceive(commands, command, 0) == pdTRUE) {
             if (command_handler) command_handler(command);
             full_redraw = true;
@@ -568,7 +577,9 @@ void Run(Page* root, Page* first) {
         animating |= transition.Step(dt, kPage.response, kPage.damping);
         if (popping && transition.value >= transition.target && transition.velocity == 0.0f) {
             leaving->Leave();
+            leaving->Removed();
             --depth;
+            gfx::TrimCache();
             std::printf("HC ui pop depth=%d\n", depth);
             popping = false;
             leaving = nullptr;

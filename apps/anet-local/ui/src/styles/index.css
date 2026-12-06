@@ -1,0 +1,14 @@
+/* Style entry. `motion` is declared after `utilities`, so the transitions.dev mapping overrides tw-animate and duration
+   utilities without !important (brief §5; relay styles/index.css). */
+@import "tailwindcss";
+@layer theme, base, components, utilities, motion;
+@import "tw-animate-css";
+@import "./shadcn-tailwind.css";
+@import "./fonts.css";
+@import "./theme.css";
+@import "./motion.css";
+@import "./motion-ext.css";
+@import "./app.css";
+
+@custom-variant dark (&:is(.dark *));
+@source not "../../public";

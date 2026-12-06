@@ -4,7 +4,10 @@
 #include "hw.h"
 #include "hw_internal.h"
 
+#include <algorithm>
 #include <cstring>
+
+#include <esp_heap_caps.h>
 
 #include <esp_check.h>
 #include <esp_lcd_panel_ops.h>
@@ -29,6 +32,23 @@ esp_lcd_panel_io_handle_t io = nullptr;
 esp_lcd_panel_handle_t panel = nullptr;
 SemaphoreHandle_t lock = nullptr;
 
+void ClearToBlack() {
+    constexpr int kRows = 8;
+    constexpr size_t kBytes = static_cast<size_t>(kScreenWidth) * kRows * 2;
+    void* black = heap_caps_calloc(1, kBytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!black) return;
+    const int x0 = YAKA_LCD_VIEW_GAP_X;
+    const int y0 = YAKA_LCD_VIEW_GAP_Y;
+    if (hi_yaka_lcd_begin_pixels(io, x0, y0, x0 + kScreenWidth - 1, y0 + kScreenHeight - 1) == ESP_OK) {
+        for (int y = 0; y < kScreenHeight; y += kRows) {
+            const int rows = std::min(kRows, kScreenHeight - y);
+            if (hi_yaka_lcd_write_pixels(io, black, static_cast<size_t>(kScreenWidth) * rows * 2) != ESP_OK) break;
+        }
+        hi_yaka_lcd_end_pixels(io);
+    }
+    heap_caps_free(black);
+}
+
 }  // namespace
 
 esp_err_t DisplayInit() {
@@ -52,6 +72,10 @@ esp_err_t DisplayInit() {
     ESP_RETURN_ON_ERROR(esp_lcd_panel_mirror(panel, false, true), kTag, "mirror");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_set_gap(panel, YAKA_LCD_VIEW_GAP_X, YAKA_LCD_VIEW_GAP_Y), kTag, "gap");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_invert_color(panel, true), kTag, "invert");
+    // After power-on the panel memory holds noise, and the first frames of a
+    // boot animation only redraw what changes: clear the view to black before
+    // the display is switched on, so the first thing ever shown is black.
+    ClearToBlack();
     ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(panel, true), kTag, "display on");
     ESP_LOGI(kTag, "ST7789 ready %dx%d sclk=%d", kScreenWidth, kScreenHeight, kSclkHz);
     return ESP_OK;

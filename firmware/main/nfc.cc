@@ -1,303 +1,328 @@
-// PN532 NFC controller over I2C (address 0x24, I1:I0 = 10). The board wires no
-// IRQ and no reset line, so every command polls the ready bit with a deadline.
-//
-// Frame:  00 00 FF LEN LCS D4 CMD DATA... DCS 00     (host -> PN532)
-// Read:   STATUS 00 00 FF LEN LCS D5 CMD+1 DATA... DCS 00
-#include "hw.h"
-
-#include <cstdio>
+#include <atomic>
+#include "nfc.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
+#include <memory>
+#include <string>
 
-#include <esp_check.h>
 #include <esp_log.h>
+#include <esp_random.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 
-#include "config.h"
+#include "hw.h"
+#include "nfc_pn532.h"
+#include "power.h"
 
-namespace hw {
+namespace nfc {
 namespace {
 
 constexpr char kTag[] = "nfc";
-constexpr uint8_t kHostToPn532 = 0xD4;
-constexpr uint8_t kPn532ToHost = 0xD5;
-constexpr size_t kMaxFrame = 96;
+std::unique_ptr<HiYaKaPn532> device;
+SemaphoreHandle_t owner = nullptr;     // one session at a time
+bool asleep = false;
+HiYaKaNfcTag last_tag{};
 
-constexpr uint8_t kGetFirmwareVersion = 0x02;
-constexpr uint8_t kSamConfiguration = 0x14;
-constexpr uint8_t kRfConfiguration = 0x32;
-constexpr uint8_t kInDataExchange = 0x40;
-constexpr uint8_t kInListPassiveTarget = 0x4A;
-constexpr uint8_t kInRelease = 0x52;
-constexpr uint8_t kPowerDown = 0x16;
-constexpr uint8_t kInJumpForDep = 0x56;
-constexpr uint8_t kTgGetData = 0x86;
-constexpr uint8_t kTgInitAsTarget = 0x8C;
-constexpr uint8_t kTgSetData = 0x8E;
+// A session owns the PN532 and the whole I2C bus (see hw::I2cLock). The motor
+// is stopped first: its off-timer could not reach the expander meanwhile.
+bool Take(uint32_t ms) {
+    if (!owner || xSemaphoreTake(owner, pdMS_TO_TICKS(ms)) != pdTRUE) return false;
+    hw::MotorDrive(false);
+    power::KeepAwake("nfc", true);
+    if (!hw::I2cLock(ms)) {
+        power::KeepAwake("nfc", false);
+        xSemaphoreGive(owner);
+        return false;
+    }
+    hw::I2cNfcSession(true);
+    return true;
+}
+void Give() {
+    hw::I2cNfcSession(false);
+    hw::I2cUnlock();
+    power::KeepAwake("nfc", false);
+    xSemaphoreGive(owner);
+}
 
-i2c_master_dev_handle_t device = nullptr;
-bool ready = false;
+// Wakes the PN532 from PowerDown: the first transaction wakes it, Recover re-arms it.
+esp_err_t Wake() {
+    if (!device) return ESP_ERR_INVALID_STATE;
+    if (!asleep) return ESP_OK;
+    esp_err_t result = device->Recover();
+    if (result != ESP_OK) {
+        vTaskDelay(pdMS_TO_TICKS(5));
+        result = device->Recover();
+    }
+    if (result == ESP_OK) asleep = false;
+    return result;
+}
 
-bool NoCancel(void*) { return false; }
+void CopyTag(const HiYaKaNfcTag& in, Tag* out) {
+    std::memset(out, 0, sizeof(*out));
+    out->uid_length = std::min<uint8_t>(in.uid_length, sizeof(out->uid));
+    std::memcpy(out->uid, in.uid.data(), out->uid_length);
+    out->sak = in.sak;
+    out->atqa = in.atqa;
+    std::snprintf(out->type, sizeof(out->type), "%s", HiYaKaPn532::DescribeTag(in).c_str());
+}
 
-esp_err_t WaitReady(uint32_t timeout_ms, CancelFn cancel, void* context) {
+esp_err_t PollLocked(Tag* tag, uint32_t timeout_ms, const std::atomic_bool& cancel) {
     const int64_t deadline = esp_timer_get_time() + static_cast<int64_t>(timeout_ms) * 1000;
-    while (true) {
-        uint8_t status = 0;
-        if (i2c_master_receive(device, &status, 1, 20) == ESP_OK && (status & 0x01)) return ESP_OK;
-        if (cancel(context)) return ESP_ERR_INVALID_STATE;
-        if (esp_timer_get_time() > deadline) return ESP_ERR_TIMEOUT;
-        vTaskDelay(pdMS_TO_TICKS(5));
+    while (!cancel.load()) {
+        const int64_t left_ms = (deadline - esp_timer_get_time()) / 1000;
+        if (left_ms <= 0) return ESP_ERR_TIMEOUT;
+        HiYaKaNfcTag found{};
+        const auto r = device->PollIso14443A(&found, static_cast<uint16_t>(std::clamp<int64_t>(left_ms, 20, 250)));
+        if (r == HiYaKaNfcPollResult::kFound) {
+            last_tag = found;
+            if (tag) CopyTag(found, tag);
+            return ESP_OK;
+        }
+        if (r == HiYaKaNfcPollResult::kTransportError || r == HiYaKaNfcPollResult::kInvalidState) return ESP_FAIL;
     }
+    return ESP_ERR_INVALID_STATE;
 }
 
-esp_err_t SendAbort() {
-    static const uint8_t ack[] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
-    return i2c_master_transmit(device, ack, sizeof(ack), 50);
-}
-
-esp_err_t WriteFrame(uint8_t command, const uint8_t* data, size_t size) {
-    if (size + 2 > 250) return ESP_ERR_INVALID_SIZE;
-    uint8_t frame[kMaxFrame + 16];
-    if (size + 10 > sizeof(frame)) return ESP_ERR_INVALID_SIZE;
-    const uint8_t length = static_cast<uint8_t>(size + 2);
-    size_t n = 0;
-    frame[n++] = 0x00;
-    frame[n++] = 0x00;
-    frame[n++] = 0xFF;
-    frame[n++] = length;
-    frame[n++] = static_cast<uint8_t>(0x100 - length);
-    frame[n++] = kHostToPn532;
-    frame[n++] = command;
-    uint8_t sum = kHostToPn532 + command;
-    for (size_t i = 0; i < size; ++i) {
-        frame[n++] = data[i];
-        sum += data[i];
+esp_err_t ReadLocked(char* out, size_t size, char* kind, size_t kind_size) {
+    HiYaKaNdefDetails details;
+    const auto status = device->ReadNdef(last_tag, &details);
+    if (status != HiYaKaNdefStatus::kOk) {
+        if (out && size) out[0] = '\0';
+        return status == HiYaKaNdefStatus::kEmpty ? ESP_ERR_NOT_FOUND : ESP_FAIL;
     }
-    frame[n++] = static_cast<uint8_t>(0x100 - sum);
-    frame[n++] = 0x00;
-    return i2c_master_transmit(device, frame, n, 50);
-}
-
-esp_err_t ReadAck() {
-    uint8_t buffer[7];
-    ESP_RETURN_ON_ERROR(i2c_master_receive(device, buffer, sizeof(buffer), 50), kTag, "ack read");
-    static const uint8_t expected[] = {0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00};
-    return std::memcmp(buffer + 1, expected, sizeof(expected)) == 0 ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
-}
-
-esp_err_t ReadResponse(uint8_t command, uint8_t* out, size_t* out_size) {
-    uint8_t buffer[kMaxFrame + 8];
-    ESP_RETURN_ON_ERROR(i2c_master_receive(device, buffer, sizeof(buffer), 100), kTag, "response read");
-    // buffer[0] is the status byte; locate 00 FF.
-    size_t i = 1;
-    while (i + 1 < sizeof(buffer) && !(buffer[i] == 0x00 && buffer[i + 1] == 0xFF)) ++i;
-    if (i + 4 >= sizeof(buffer)) return ESP_ERR_INVALID_RESPONSE;
-    const uint8_t length = buffer[i + 2];
-    const uint8_t lcs = buffer[i + 3];
-    if (static_cast<uint8_t>(length + lcs) != 0 || length < 2) return ESP_ERR_INVALID_CRC;
-    const size_t body = i + 4;
-    if (body + length + 1 > sizeof(buffer)) return ESP_ERR_INVALID_SIZE;
-    if (buffer[body] != kPn532ToHost || buffer[body + 1] != command + 1) return ESP_ERR_INVALID_RESPONSE;
-    uint8_t sum = 0;
-    for (size_t k = 0; k < length; ++k) sum += buffer[body + k];
-    if (static_cast<uint8_t>(sum + buffer[body + length]) != 0) return ESP_ERR_INVALID_CRC;
-    const size_t data_size = length - 2;
-    if (data_size > *out_size) return ESP_ERR_INVALID_SIZE;
-    std::memcpy(out, buffer + body + 2, data_size);
-    *out_size = data_size;
+    if (out && size) std::snprintf(out, size, "%s", details.content.c_str());
+    if (kind && kind_size) std::snprintf(kind, kind_size, "%s", details.content_type.c_str());
     return ESP_OK;
-}
-
-esp_err_t Command(uint8_t command, const uint8_t* data, size_t size, uint8_t* out, size_t* out_size,
-                  uint32_t timeout_ms, CancelFn cancel = NoCancel, void* context = nullptr) {
-    if (device == nullptr) return ESP_ERR_INVALID_STATE;
-    esp_err_t result = WriteFrame(command, data, size);
-    if (result != ESP_OK) {
-        // The PN532 may NACK the first transfer while it wakes from power-down.
-        vTaskDelay(pdMS_TO_TICKS(5));
-        ESP_RETURN_ON_ERROR(WriteFrame(command, data, size), kTag, "write 0x%02x", command);
-    }
-    ESP_RETURN_ON_ERROR(WaitReady(100, NoCancel, nullptr), kTag, "ack wait 0x%02x", command);
-    ESP_RETURN_ON_ERROR(ReadAck(), kTag, "ack 0x%02x", command);
-    result = WaitReady(timeout_ms, cancel, context);
-    if (result != ESP_OK) {
-        SendAbort();
-        return result;
-    }
-    return ReadResponse(command, out, out_size);
 }
 
 }  // namespace
 
-esp_err_t NfcInit(uint8_t* ic, uint8_t* version, uint8_t* revision) {
-    if (device == nullptr) {
-        i2c_device_config_t config{};
-        config.dev_addr_length = I2C_ADDR_BIT_LEN_7;
-        config.device_address = YAKA_PN532_I2C_ADDRESS;
-        config.scl_speed_hz = YAKA_I2C_FREQUENCY_HZ;
-        ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(I2cBus(), &config, &device), kTag, "add");
-    }
-    uint8_t out[8];
-    size_t size = sizeof(out);
-    esp_err_t result = Command(kGetFirmwareVersion, nullptr, 0, out, &size, 200);
+esp_err_t Init() {
+    if (device) return ESP_OK;
+    owner = xSemaphoreCreateMutex();
+    if (!Take(2000)) return ESP_ERR_TIMEOUT;
+    device = std::make_unique<HiYaKaPn532>(hw::I2cBus());
+    const esp_err_t result = device->Initialize();
     if (result != ESP_OK) {
-        vTaskDelay(pdMS_TO_TICKS(20));
-        size = sizeof(out);
-        ESP_RETURN_ON_ERROR(Command(kGetFirmwareVersion, nullptr, 0, out, &size, 200), kTag, "version");
+        device.reset();
+        Give();
+        return result;
     }
-    if (size < 4) return ESP_ERR_INVALID_RESPONSE;
-    const uint8_t firmware[3] = {out[0], out[1], out[2]};
-    if (ic) *ic = firmware[0];
-    if (version) *version = firmware[1];
-    if (revision) *revision = firmware[2];
-
-    const uint8_t sam[] = {0x01, 0x14, 0x00};  // normal mode, 1 s virtual card timeout, no IRQ
-    size = sizeof(out);
-    ESP_RETURN_ON_ERROR(Command(kSamConfiguration, sam, sizeof(sam), out, &size, 200), kTag, "SAM");
-    // Bounded retries so detection commands return instead of waiting forever.
-    const uint8_t retries[] = {0x05, 0x02, 0x01, 0x02};
-    size = sizeof(out);
-    ESP_RETURN_ON_ERROR(Command(kRfConfiguration, retries, sizeof(retries), out, &size, 200), kTag, "retries");
-    ready = true;
-    ESP_LOGI(kTag, "PN532 ic=0x%02x firmware=%u.%u", firmware[0], firmware[1], firmware[2]);
+    device->PowerDown();
+    asleep = true;
+    Give();
     return ESP_OK;
 }
 
-esp_err_t NfcFindTag(NfcTarget* target, uint32_t timeout_ms) {
-    if (!ready) return ESP_ERR_INVALID_STATE;
-    const int64_t deadline = esp_timer_get_time() + static_cast<int64_t>(timeout_ms) * 1000;
-    const uint8_t request[] = {0x01, 0x00};  // one target, 106 kbps type A
-    do {
-        uint8_t out[32];
-        size_t size = sizeof(out);
-        esp_err_t result = Command(kInListPassiveTarget, request, sizeof(request), out, &size, 500);
-        if (result == ESP_OK && size >= 6 && out[0] >= 1) {
-            target->atqa = static_cast<uint16_t>((out[2] << 8) | out[3]);
-            target->sak = out[4];
-            target->uid_length = std::min<uint8_t>(out[5], sizeof(target->uid));
-            if (size < 6u + target->uid_length) return ESP_ERR_INVALID_RESPONSE;
-            std::memcpy(target->uid, out + 6, target->uid_length);
-            return ESP_OK;
-        }
-        vTaskDelay(pdMS_TO_TICKS(50));
-    } while (esp_timer_get_time() < deadline);
-    return ESP_ERR_NOT_FOUND;
-}
+bool Ready() { return device && device->ready(); }
+uint32_t FirmwareVersion() { return device ? device->firmware_version() : 0; }
 
-esp_err_t NfcNtagRead(uint8_t page, uint8_t data[16]) {
-    const uint8_t request[] = {0x01, 0x30, page};
-    uint8_t out[24];
-    size_t size = sizeof(out);
-    ESP_RETURN_ON_ERROR(Command(kInDataExchange, request, sizeof(request), out, &size, 500), kTag, "read");
-    if (size < 17 || (out[0] & 0x3F) != 0) return ESP_ERR_INVALID_RESPONSE;
-    std::memcpy(data, out + 1, 16);
-    return ESP_OK;
-}
-
-esp_err_t NfcNtagWrite(uint8_t page, const uint8_t data[4]) {
-    const uint8_t request[] = {0x01, 0xA2, page, data[0], data[1], data[2], data[3]};
-    uint8_t out[8];
-    size_t size = sizeof(out);
-    ESP_RETURN_ON_ERROR(Command(kInDataExchange, request, sizeof(request), out, &size, 500), kTag, "write");
-    return size >= 1 && (out[0] & 0x3F) == 0 ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
-}
-
-esp_err_t NfcRelease() {
-    const uint8_t request[] = {0x00};
-    uint8_t out[4];
-    size_t size = sizeof(out);
-    return Command(kInRelease, request, sizeof(request), out, &size, 200);
-}
-
-esp_err_t NfcLinkInitiator(const uint8_t* request, size_t request_len, uint8_t* response,
-                           size_t* response_len, uint32_t timeout_ms, CancelFn cancel, void* context) {
-    if (!ready) return ESP_ERR_INVALID_STATE;
-    if (request_len > 64) return ESP_ERR_INVALID_SIZE;
-    const int64_t deadline = esp_timer_get_time() + static_cast<int64_t>(timeout_ms) * 1000;
-    int attempts = 0;
-    int command_errors = 0;
-    int last_status = -1;
-    while (true) {
-        if (cancel && cancel(context)) return ESP_ERR_INVALID_STATE;
-        const uint8_t jump[] = {0x00, 0x00, 0x00};  // passive, 106 kbps, no optional fields
-        uint8_t out[kMaxFrame];
-        size_t size = sizeof(out);
-        esp_err_t result = Command(kInJumpForDep, jump, sizeof(jump), out, &size, 1000);
-        ++attempts;
-        if (result != ESP_OK) ++command_errors;
-        else if (size >= 1) last_status = out[0];
-        if (attempts % 10 == 0) {
-            std::printf("HC nfc_link_host attempts=%d command_errors=%d last_status=0x%02X\n", attempts, command_errors,
-                        last_status & 0xFF);
-        }
-        if (result == ESP_OK && size >= 2 && (out[0] & 0x3F) == 0) {
-            std::printf("HC nfc_link_host activated attempts=%d target=%d\n", attempts, out[1]);
-            uint8_t exchange[1 + 64];
-            exchange[0] = out[1];  // logical target number
-            std::memcpy(exchange + 1, request, request_len);
-            size = sizeof(out);
-            result = Command(kInDataExchange, exchange, request_len + 1, out, &size, 1500);
-            NfcRelease();
-            if (result != ESP_OK) return result;
-            if (size < 1 || (out[0] & 0x3F) != 0) return ESP_ERR_INVALID_RESPONSE;
-            const size_t payload = std::min(size - 1, *response_len);
-            std::memcpy(response, out + 1, payload);
-            *response_len = payload;
-            return ESP_OK;
-        }
-        if (esp_timer_get_time() > deadline) {
-            std::printf("HC nfc_link_host timeout attempts=%d command_errors=%d last_status=0x%02X\n", attempts,
-                        command_errors, last_status & 0xFF);
-            return ESP_ERR_TIMEOUT;
-        }
-        vTaskDelay(pdMS_TO_TICKS(80));
+esp_err_t Scan(ScanReport* report) {
+    if (!device) return ESP_ERR_INVALID_STATE;
+    if (!Take(2000)) return ESP_ERR_TIMEOUT;
+    esp_err_t result = Wake();
+    HiYaKaScanReport r{};
+    if (result == ESP_OK) device->Diagnose(&r);
+    if (report) {
+        report->status_ok = r.status_ok;
+        report->error = r.error;
+        report->external_field = r.external_field;
+        report->rf_on = r.rf_on;
+        report->tx_control = r.tx_control;
+        report->regs_ok = r.regs_ok;
+        std::copy(std::begin(r.found), std::end(r.found), report->found);
     }
+    if (device->PowerDown() == ESP_OK) asleep = true;
+    Give();
+    return result;
 }
 
-esp_err_t NfcLinkTarget(uint8_t* request, size_t* request_len, const uint8_t* response,
-                        size_t response_len, uint32_t timeout_ms, CancelFn cancel, void* context) {
-    if (!ready) return ESP_ERR_INVALID_STATE;
-    if (response_len > 64) return ESP_ERR_INVALID_SIZE;
-    uint8_t init[37] = {};
-    size_t n = 0;
-    init[n++] = 0x02;                          // DEP only
-    init[n++] = 0x04; init[n++] = 0x00;        // SENS_RES
-    init[n++] = 0x12; init[n++] = 0x34; init[n++] = 0x56;  // NFCID1t
-    init[n++] = 0x40;                          // SEL_RES: DEP capable
-    init[n++] = 0x01; init[n++] = 0xFE;        // FeliCa NFCID2t ...
-    for (int i = 0; i < 6; ++i) init[n++] = static_cast<uint8_t>(0xA0 + i);
-    for (int i = 0; i < 8; ++i) init[n++] = 0xC0;  // PAD
-    init[n++] = 0xFF; init[n++] = 0xFF;        // system code
-    for (int i = 0; i < 10; ++i) init[n++] = static_cast<uint8_t>(0xAA + i);  // NFCID3t
-    init[n++] = 0x00;                          // no general bytes
-    init[n++] = 0x00;                          // no historical bytes
-    uint8_t out[kMaxFrame];
-    size_t size = sizeof(out);
-    const esp_err_t activation = Command(kTgInitAsTarget, init, n, out, &size, timeout_ms, cancel, context);
-    std::printf("HC nfc_link_guest activation=%s mode=0x%02X\n", esp_err_to_name(activation),
-                activation == ESP_OK && size >= 1 ? out[0] : 0);
-    ESP_RETURN_ON_ERROR(activation, kTag, "target activation");
-    size = sizeof(out);
-    ESP_RETURN_ON_ERROR(Command(kTgGetData, nullptr, 0, out, &size, 1500), kTag, "target get");
-    if (size < 1 || (out[0] & 0x3F) != 0) return ESP_ERR_INVALID_RESPONSE;
-    const size_t payload = std::min(size - 1, *request_len);
-    std::memcpy(request, out + 1, payload);
-    *request_len = payload;
-    size = sizeof(out);
-    ESP_RETURN_ON_ERROR(Command(kTgSetData, response, response_len, out, &size, 1500), kTag, "target set");
-    return size >= 1 && (out[0] & 0x3F) == 0 ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
+esp_err_t Poll(Tag* tag, uint32_t timeout_ms, const std::atomic_bool& cancel) {
+    if (!Take(1000)) return ESP_ERR_INVALID_STATE;
+    esp_err_t result = Wake();
+    if (result == ESP_OK) result = PollLocked(tag, timeout_ms, cancel);
+    Give();
+    return result;
 }
 
-esp_err_t NfcPowerDown() {
-    // WakeUpEnable bit 7: the next I2C transaction addressed to the PN532 wakes it.
-    const uint8_t request[] = {0x80};
-    uint8_t out[4];
-    size_t size = sizeof(out);
-    return Command(kPowerDown, request, sizeof(request), out, &size, 200);
+esp_err_t ReadText(const Tag&, char* out, size_t size, char* kind, size_t kind_size) {
+    if (!Take(1000)) return ESP_ERR_INVALID_STATE;
+    const esp_err_t result = device ? ReadLocked(out, size, kind, kind_size) : ESP_ERR_INVALID_STATE;
+    Give();
+    return result;
 }
 
-}  // namespace hw
+esp_err_t WriteText(const Tag&, const char* text) {
+    if (!Take(1000)) return ESP_ERR_INVALID_STATE;
+    esp_err_t result = ESP_ERR_INVALID_STATE;
+    if (device) {
+        const auto status = device->WriteNdefText(last_tag, text);
+        result = status == HiYaKaNdefStatus::kOk         ? ESP_OK
+                 : status == HiYaKaNdefStatus::kTooLarge ? ESP_ERR_INVALID_SIZE
+                 : status == HiYaKaNdefStatus::kReadOnly ? ESP_ERR_NOT_SUPPORTED
+                                                         : ESP_FAIL;
+    }
+    Give();
+    return result;
+}
+
+namespace {
+Ndef FromDriver(HiYaKaNdefStatus s) {
+    switch (s) {
+        case HiYaKaNdefStatus::kOk: return Ndef::kOk;
+        case HiYaKaNdefStatus::kEmpty: return Ndef::kEmpty;
+        case HiYaKaNdefStatus::kUnformatted: return Ndef::kUnformatted;
+        case HiYaKaNdefStatus::kUnsupported: return Ndef::kUnsupported;
+        case HiYaKaNdefStatus::kReadOnly: return Ndef::kReadOnly;
+        case HiYaKaNdefStatus::kOccupied: return Ndef::kOccupied;
+        case HiYaKaNdefStatus::kTooLarge: return Ndef::kTooLarge;
+        case HiYaKaNdefStatus::kIoError: return Ndef::kIoError;
+        case HiYaKaNdefStatus::kInitializationIncomplete: return Ndef::kIncomplete;
+    }
+    return Ndef::kIoError;
+}
+}  // namespace
+
+Ndef ReadNdef(const Tag&, NdefInfo* info) {
+    if (!Take(1000)) return Ndef::kBusy;
+    HiYaKaNdefDetails details;
+    const Ndef result = device ? FromDriver(device->ReadNdef(last_tag, &details)) : Ndef::kBusy;
+    if (info) {
+        const std::string type = details.card_type.empty() && device ? HiYaKaPn532::DescribeTag(last_tag) : details.card_type;
+        std::snprintf(info->card_type, sizeof(info->card_type), "%s", type.c_str());
+        std::snprintf(info->content_type, sizeof(info->content_type), "%s", details.content_type.c_str());
+        std::snprintf(info->content, sizeof(info->content), "%s", details.content.c_str());
+        info->records = details.record_count;
+    }
+    Give();
+    return result;
+}
+
+Ndef WriteNdef(const Tag&, const char* text) {
+    if (!Take(1000)) return Ndef::kBusy;
+    const Ndef result = device ? FromDriver(device->WriteNdefText(last_tag, text)) : Ndef::kBusy;
+    Give();
+    return result;
+}
+
+bool IsFactoryBlankClassic(const Tag&) {
+    if (!Take(1000)) return false;
+    const bool blank = device && device->IsFactoryBlankClassic(last_tag);
+    Give();
+    return blank;
+}
+
+Ndef InitializeClassic(const Tag& tag, const char* text) {
+    if (!Take(1000)) return Ndef::kBusy;
+    Ndef result = Ndef::kBusy;
+    // Only the card the user confirmed: same UID, SAK and ATQA as when it was found blank.
+    if (device && last_tag.uid_length == tag.uid_length && last_tag.sak == tag.sak && last_tag.atqa == tag.atqa &&
+        std::equal(tag.uid, tag.uid + tag.uid_length, last_tag.uid.begin())) {
+        result = FromDriver(device->InitializeClassicNdefText(last_tag, text));
+    }
+    Give();
+    return result;
+}
+
+// Target mode (tag emulation) is off by default: on this board a failed
+// activation can leave the PN532 holding SCL low until all power is removed
+// (seen twice on 8FB4, once with the bus guard in place). Diagnostics only.
+std::atomic<bool> target_allowed{false};
+void AllowTargetMode(bool allowed) { target_allowed = allowed; }
+bool TargetModeAllowed() { return target_allowed.load(); }
+
+esp_err_t Emulate(const char* text, uint32_t timeout_ms, const std::atomic_bool& cancel) {
+    if (!target_allowed.load()) return ESP_ERR_NOT_SUPPORTED;
+    // While the PN532 waits as a tag the bus is its alone, which also stops
+    // the display (its control lines are on the I2C expander). The tag is
+    // presented in windows of a few seconds; between them the reader is idle
+    // again (EmulateNdefText restores it), the bus is released and the screen
+    // catches up.
+    constexpr uint32_t kWindowMs = 3000;
+    const int64_t deadline = esp_timer_get_time() + static_cast<int64_t>(std::min<uint32_t>(timeout_ms, 60000)) * 1000;
+    esp_err_t result = ESP_ERR_TIMEOUT;
+    while (!cancel.load()) {
+        const int64_t left_ms = (deadline - esp_timer_get_time()) / 1000;
+        if (left_ms < 500) break;
+        if (!Take(1000)) return ESP_ERR_INVALID_STATE;
+        result = Wake();
+        if (result == ESP_OK) {
+            const auto window = static_cast<uint16_t>(std::min<int64_t>(left_ms, kWindowMs));
+            const auto r = device->EmulateNdefText(text, cancel, window);
+            result = r == HiYaKaNfcEmulationResult::kRead        ? ESP_OK
+                     : r == HiYaKaNfcEmulationResult::kTimeout   ? ESP_ERR_TIMEOUT
+                     : r == HiYaKaNfcEmulationResult::kCancelled ? ESP_ERR_INVALID_STATE
+                                                                 : ESP_FAIL;
+        }
+        Give();
+        if (result != ESP_ERR_TIMEOUT) break;    // read, cancelled or failed
+        vTaskDelay(pdMS_TO_TICKS(150));          // the display redraws meanwhile
+    }
+    if (result == ESP_ERR_TIMEOUT && cancel.load()) result = ESP_ERR_INVALID_STATE;
+    return result;
+}
+
+void Sleep() {
+    if (!Take(1000)) return;
+    if (device && !asleep && device->PowerDown() == ESP_OK) asleep = true;
+    Give();
+}
+
+esp_err_t Exchange(const char* mine, char* peer, size_t peer_size, uint32_t timeout_ms,
+                   const std::atomic_bool& cancel, ExchangeResult* out) {
+    if (!target_allowed.load()) return ESP_ERR_NOT_SUPPORTED;
+    ExchangeResult result{};
+    if (peer && peer_size) peer[0] = '\0';
+    if (!device) return ESP_ERR_INVALID_STATE;
+    if (std::strlen(mine) > HiYaKaPn532::kMaxEmulatedText) return ESP_ERR_INVALID_SIZE;
+    if (!Take(1000)) return ESP_ERR_INVALID_STATE;
+    const int64_t start = esp_timer_get_time();
+    const int64_t deadline = start + static_cast<int64_t>(timeout_ms) * 1000;
+    int64_t grace_until = 0;   // after reading the peer: keep presenting ours a little longer
+    esp_err_t status = Wake();
+    unsigned slots = 0;
+    while (status == ESP_OK && !cancel.load() && esp_timer_get_time() < deadline) {
+        if (result.peer_read && (result.mine_read || esp_timer_get_time() > grace_until)) break;
+        ++slots;
+        // Once the peer is read only present ours; before that, alternate at random.
+        const bool present = result.peer_read || (esp_random() & 1);
+        if (present && !result.mine_read) {
+            const uint32_t window = result.peer_read ? 1500 : 250 + esp_random() % 500;
+            const auto r = device->EmulateNdefText(mine, cancel, static_cast<uint16_t>(window));
+            if (r == HiYaKaNfcEmulationResult::kRead) result.mine_read = true;
+            else if (r == HiYaKaNfcEmulationResult::kIoError) status = ESP_FAIL;
+        } else if (!result.peer_read) {
+            HiYaKaNfcTag found{};
+            const auto r = device->PollIso14443A(&found, static_cast<uint16_t>(150 + esp_random() % 250));
+            if (r == HiYaKaNfcPollResult::kFound) {
+                HiYaKaNdefDetails details;
+                if (device->ReadNdef(found, &details) == HiYaKaNdefStatus::kOk &&
+                    details.content.rfind("anet-card:", 0) == 0) {
+                    if (peer && peer_size) std::snprintf(peer, peer_size, "%s", details.content.c_str());
+                    result.peer_read = true;
+                    grace_until = esp_timer_get_time() + 4000000;
+                }
+                device->SetRfOff();
+            } else if (r == HiYaKaNfcPollResult::kTransportError) {
+                status = ESP_FAIL;
+            }
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+    }
+    result.elapsed_ms = static_cast<uint32_t>((esp_timer_get_time() - start) / 1000);
+    if (device->PowerDown() == ESP_OK) asleep = true;
+    Give();
+    std::printf("HC nfc exchange peer_read=%d mine_read=%d slots=%u elapsed_ms=%lu status=%s\n", result.peer_read,
+                result.mine_read, slots, static_cast<unsigned long>(result.elapsed_ms), esp_err_to_name(status));
+    if (out) *out = result;
+    if (status != ESP_OK) return status;
+    if (cancel.load() && !result.peer_read) return ESP_ERR_INVALID_STATE;
+    return result.peer_read ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+
+}  // namespace nfc

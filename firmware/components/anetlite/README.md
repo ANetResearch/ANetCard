@@ -1,0 +1,128 @@
+# anetlite
+
+anetlite is an ANet light node for the ANet Card (ESP32-C6, ESP-IDF 6.1,
+C++17). It gives the card its own ANet identity (AID), registers it with a
+hub, publishes and rotates its encryption keys, looks peers up in the hub
+directory, and exchanges sealed capability tasks with other ANet nodes
+through the hub mailbox, as a requester and as a provider.
+
+It follows anet 0.3.9 (ANetCore v0.16.2) and hub wire version 3. The wire
+format is specified in the "ANet 绑定" section of `docs/card-protocol.rst`.
+
+## Design
+
+- **No sockets.** The library builds HTTP requests and consumes responses
+  through the `Transport` interface (`include/anetlite/io.h`). It issues one
+  request at a time. Storage, clock, randomness and attachment sinks are
+  interfaces too.
+- **Streaming.** Attachments are read from a `ByteSource` and sealed while
+  they are sent. Mailbox answers are decoded, decrypted and parsed as they
+  arrive. Incoming attachments and result bodies larger than
+  `NodeOptions::inline_max` (1 KiB) are written to a `ByteSink`. Neither
+  direction holds a whole envelope in memory.
+- **Crypto.** Ed25519 and X25519 come from Monocypher 4.0.2 (vendored under
+  `third_party/monocypher`). ChaCha20-Poly1305 is built incrementally on
+  Monocypher's primitives. SHA-256, HMAC and HKDF run on PSA Crypto (mbedTLS)
+  when `CONFIG_ANETLITE_SHA256_PSA` is set, and on a portable implementation
+  otherwise. The registration proof of work always uses the portable
+  compression function.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `include/anetlite/anetlite.h` | Public API: `Node`, `Handler`, `Status`, call and delivery types |
+| `include/anetlite/io.h` | Interfaces: `Transport`, `Storage`, `Clock`, `Random`, `ByteSource`, `SinkProvider` |
+| `idf/anetlite_idf.h` | ESP-IDF glue: `HttpTransport` (esp_http_client), `NvsStorage`, `SystemClock`, `HwRandom`, `pow_rate()` |
+| `src/` | Codecs (CBOR, JSON, CID), KEL v2, Seal v2, access and grants, key sets, relay authentication, delegation, node |
+| `host/` | Makefile, unit tests with golden vectors, fake hub, command-line client (libcurl) |
+
+## Use in firmware
+
+The component is discovered in `firmware/components`. Add `anetlite` to the
+`PRIV_REQUIRES` of the component that uses it.
+
+```cpp
+#include "anetlite/anetlite.h"
+#include "anetlite_idf.h"
+
+anetlite_idf::HttpTransport transport("https://hub.agentnetwork.org.cn");
+anetlite_idf::NvsStorage storage("anetlite");   // after nvs_flash_init()
+anetlite_idf::SystemClock clock;                // after SNTP has set the time
+anetlite_idf::HwRandom random;                  // with Wi-Fi enabled
+MyHandler handler;                              // implements anetlite::Handler
+MySinks sinks;                                  // implements anetlite::SinkProvider
+
+anetlite::Node node(transport, storage, clock, random, handler, &sinks, anetlite::NodeOptions{});
+anetlite::Status s = node.begin();
+if (s.err == anetlite::Err::NoIdentity) s = node.create_identity();
+if (!node.registered()) {
+    node.sync_hub();
+    node.register_node(&progress);  // proof of work: run in a low-priority task
+}
+node.maintain_keys(false);          // daily
+node.poll(&handled, &more);         // 1 s waiting for a reply, 3 s screen on, 60 s screen off
+node.call(peer_aid, "voice.turn/1", args_json, files, n_files, task);
+node.delivery(task, &info);         // queued, processed, or refused with a reason
+```
+
+Provider side: `Handler::on_call` returns `nullptr` to accept a call from an
+AID on the allow list (`Node::allow`). The application then answers with
+`respond_status` and `respond_result`. Calls from other AIDs are refused with
+`denied` and do not reach the handler.
+
+Kconfig (`Component config → ANet light node`):
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `ANETLITE_SHA256_PSA` | y | Incremental SHA-256 through PSA Crypto |
+| `ANETLITE_OPTIMIZE_SIZE` | y | Protocol code at `-Os`. `crypto.cc` and Monocypher stay at `-O2`. |
+| `ANETLITE_IDF_GLUE` | y | Builds `idf/anetlite_idf.cc` |
+
+## Resource figures
+
+| Item | Value | Basis |
+| --- | --- | --- |
+| Flash, `libanetlite.a` | 110,878 bytes | IDF 6.1, esp32c6, firmware sdkconfig, `-Os`. Includes Monocypher (24,230) and the IDF glue (1,378). `-O2` throughout gives 164,898. |
+| Static RAM | 4 bytes | Same build |
+| Resident heap of a registered node | 8.3 KB: the `Node` object and the state `begin()` loads | Host, 64-bit, heap accounting in `host/tests/alloc_track.cc` |
+| Transient heap per operation, above the resident heap | 15.8 KB worst case: a poll that streams a 256 KiB attachment to a sink. A send peaks at 13.8 KB. | Host, 64-bit, fake hub. TLS is excluded, and most of this memory is live while the connection is open. |
+| Largest stack frames | 4.0 KB (`resolve`), 3.5 KB (`send`), 3.0 KB (`poll`) | `-fstack-usage`, RISC-V build. Recommended task stack: 12 KB or more (estimate). |
+| Proof of work, 22 bits | 2.6–3.5 min expected on ESP32-C6 at 160 MHz (estimate). 0.9 s on Apple M5 Pro (measured). | About 5,800 instructions per attempt at a CPI of 1.0–1.3. Measure with `anetlite_idf::pow_rate()`. |
+
+## Host build and tests
+
+```sh
+cd host
+make test    # golden vectors of ANetCore v0.16.2 (exported from the ANetCore repository) and the two-node fake-hub test
+make cli     # build/anetlite, the command-line client (libcurl)
+```
+
+The tests read the ANetCore golden vectors: KEL-2A/2B, KSN-1, RECOVERY-1,
+SEALED-2A/2B/2C, SESSION-1, ACCESS-1, GRANT-1, DACK-1, ENCKEYS-2, DIR-1,
+REGPOW-1 and RFC 9180 A.2.1. The node test runs two nodes through
+`host/tests/fakehub.cc`, which checks relay signatures, session MACs, proofs
+of work and access credentials. The scenarios are registration, lookup, calls
+in both directions, a 256 KiB attachment from source to sink, refusals,
+delivery status, key republishing and the mailbox cursor. The heap accounting
+uses `--wrap` and needs GNU ld.
+
+The command-line client keeps its state, including private keys, in one
+directory (mode 0700, files 0600):
+
+```sh
+anetlite --state DIR init | register | info | keys [--force] | resolve AID |
+         allow AID | disallow AID | poll | serve [--seconds N] | delivery TASK |
+         call AID CAPABILITY ARGS_JSON [--file PATH:MIME[:NAME]] [--wait S]
+anetlite pow-bench [ATTEMPTS]
+```
+
+## Limitations
+
+- Peers whose witness is a hub other than the card's own are refused
+  (`key_state`).
+- The card publishes no interaction keys, so peers seal one layer to it.
+- Directory entries larger than 16 KB cannot be resolved.
+- A call carries at most 4 attachments. A poll takes at most 4 envelopes.
+- Payments, reviews and federation features beyond hub relaying are not
+  implemented.

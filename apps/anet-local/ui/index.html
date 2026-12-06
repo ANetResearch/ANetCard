@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN" data-motion="full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="color-scheme" content="light dark" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'" />
+    <title>ANet Local</title>
+    <!-- First paint: the appearance class (prefers-color-scheme follows the view's effectiveAppearance) and the window
+         background are set before any stylesheet arrives, so the opaque panel never flashes. Colours: theme.css g50 / g950. -->
+    <style>
+      html { background: #F2F3F5; }
+      html.dark { background: #0A0B0D; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+    </style>
+    <script>
+      (function () {
+        var mq = window.matchMedia('(prefers-color-scheme: dark)');
+        var apply = function () { document.documentElement.classList.toggle('dark', mq.matches); };
+        apply();
+        if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
+        var r = (window.__ANET_LOCAL__ && window.__ANET_LOCAL__.route) || location.hash.replace(/^#/, '') || '/panel';
+        document.documentElement.dataset.surface = r.indexOf('/settings') === 0 ? 'settings' : 'panel';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

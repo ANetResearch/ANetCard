@@ -256,7 +256,7 @@ def render_fonts() -> None:
     cjk = {
         "Title": (CJK_BOLD, 17, used),
         "Ui": (CJK_REGULAR, 15, used | gb2312_level1()),
-        "Small": (CJK_REGULAR, 12, used),
+        "Small": (CJK_REGULAR, 12, used | gb2312_level1()),   # user text (names, messages) shows in small type
     }
     charsets = {"Clock": "0123456789:-"}
     header = [
@@ -296,6 +296,103 @@ def render_fonts() -> None:
     header += ["#ifdef __cplusplus", "}", "#endif", ""]
     (OUT / "fonts.h").write_text("\n".join(header))
     (OUT / "fonts.c").write_text("\n".join(body))
+
+
+# ------------------------------------------------------------ read font ----
+# The reading face for answers and transcripts: Archivo and Noto Sans CJK SC at
+# 20 px with the GB2312 level-1 set. Too large for the app image, it lives in
+# the "fonts" data partition (subtype 0x42) and is mapped at boot (readfont.cc).
+#   header  "AFNT", u32 version, u8 height, u8 ascent, u8 cjk ascent, u8 0,
+#           u32 cjk count, u32 offsets of: ASCII glyphs (127 x 8 bytes),
+#           ASCII bitmap (8-bit alpha), CJK glyphs (count x 12 bytes),
+#           CJK bitmap (4-bit alpha), u32 total size
+READ_SIZE = 20
+READ_PARTITION = 0x100000
+
+
+def render_read_font() -> None:
+    import struct
+    latin = archivo(18, 520, 100)
+    cjk_face = ImageFont.truetype(CJK_REGULAR, READ_SIZE, index=CJK_FACE)
+    ascent, descent = latin.getmetrics()
+    c_ascent, c_descent = cjk_face.getmetrics()
+    # One line box for both faces: Chinese sets the height.
+    ascent = max(ascent, READ_SIZE)
+    height = max(ascent + descent, READ_SIZE + 6)
+    symbol_font = ImageFont.truetype(SYMBOL_FONT, 15)
+    ascii_glyphs, ascii_bitmap = [], bytearray()
+    for code in range(0, 127):
+        ch, face = None, latin
+        if 32 <= code <= 126:
+            ch = chr(code)
+        elif code in SYMBOLS:
+            ch, face = SYMBOLS[code], symbol_font
+        if ch is None:
+            ascii_glyphs.append((0, 0, 0, 0))
+            continue
+        left, _, right, _ = face.getbbox(ch, anchor="ls")
+        advance = round(face.getlength(ch))
+        width = max(0, right - left)
+        image = Image.new("L", (max(1, width), height), 0)
+        if width:
+            ImageDraw.Draw(image).text((-left, ascent), ch, font=face, fill=255, anchor="ls")
+            ascii_glyphs.append((len(ascii_bitmap), width, advance, left))
+            ascii_bitmap += bytes(pixels(image))
+        else:
+            ascii_glyphs.append((len(ascii_bitmap), 0, advance, 0))
+    codes = sorted(c for c in source_characters() | gb2312_level1()
+                   if 126 < c <= 0xFFFF and cjk_face.getmask(chr(c)).getbbox() is not None)
+    cjk_glyphs, cjk_bitmap = [], bytearray()
+    for code in codes:
+        ch = chr(code)
+        left, top, right, bottom = cjk_face.getbbox(ch, anchor="ls")
+        width, gh = max(0, right - left), max(0, bottom - top)
+        image = Image.new("L", (max(1, width), max(1, gh)), 0)
+        ImageDraw.Draw(image).text((-left, -top), ch, font=cjk_face, fill=255, anchor="ls")
+        offset = len(cjk_bitmap)
+        data = list(pixels(image))
+        for row in range(gh):
+            line = data[row * width:(row + 1) * width]
+            for col in range(0, width, 2):
+                hi = (line[col] + 8) // 17
+                lo = (line[col + 1] + 8) // 17 if col + 1 < width else 0
+                cjk_bitmap.append((min(hi, 15) << 4) | min(lo, 15))
+        cjk_glyphs.append((code, width, gh, left, -top, round(cjk_face.getlength(ch)), offset))
+
+    def align(buf: bytearray) -> None:
+        while len(buf) % 4:
+            buf.append(0)
+
+    head_size = 4 + 4 + 4 + 4 + 4 * 4 + 4
+    body = bytearray()
+    off_ascii = head_size
+    for offset, width, advance, left in ascii_glyphs:
+        body += struct.pack("<IBBbx", offset, width, advance, left)
+    off_ascii_bitmap = head_size + len(body)
+    body += ascii_bitmap
+    align(body)
+    off_cjk = head_size + len(body)
+    for code, width, gh, left, top, advance, offset in cjk_glyphs:
+        body += struct.pack("<HBBbbBxI", code, width, gh, left, top, advance, offset)
+    off_cjk_bitmap = head_size + len(body)
+    body += cjk_bitmap
+    align(body)
+    total = head_size + len(body)
+    head = b"AFNT" + struct.pack("<IBBBxI", 1, height, ascent, ascent, len(cjk_glyphs))
+    head += struct.pack("<IIIII", off_ascii, off_ascii_bitmap, off_cjk, off_cjk_bitmap, total)
+    blob = head + body
+    assert len(head) == head_size and len(blob) == total and total <= READ_PARTITION, (len(head), total)
+    out = ROOT / "build" / "readfont.bin"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(blob)
+    # Preview: a sample paragraph.
+    sample = "西湖位于浙江省杭州市西部，面积约 6.4 平方公里。ANet Card 2026"
+    preview = Image.new("L", (300, height * 2 + 8), 0)
+    d = ImageDraw.Draw(preview)
+    d.text((4, 4), sample[:14], font=cjk_face, fill=255)
+    d.text((4, 4 + height), sample[14:], font=cjk_face, fill=255)
+    preview.save(PREVIEW / "font_read.png")
+    print(f"readfont.bin {total} bytes, {len(cjk_glyphs)} CJK glyphs, height {height}, ascent {ascent}")
 
 
 # ------------------------------------------------------------------ icons ----
@@ -522,6 +619,7 @@ def main() -> None:
         (OUT / f"{name}.rgb565").write_bytes(to_rgb565_be(image))
         print(f"{name}: {image.width}x{image.height}")
     render_fonts()
+    render_read_font()
     render_icons()
     print(f"fonts: {OUT / 'fonts.c'}")
 

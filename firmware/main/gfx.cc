@@ -1,6 +1,7 @@
 #include "gfx.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -50,28 +51,61 @@ bool ToScreen(int& x, int& y, int& w, int& h) {
     return !r.Empty();
 }
 
-// Anti-aliased quarter-circle coverage, one table per radius, computed once.
-// The ESP32-C6 has no FPU: per-pixel sqrt in software made every rounded
-// tile cost milliseconds.
+// Anti-aliased quarter-circle coverage tables. The ESP32-C6 has no FPU: per-pixel
+// sqrt in software made every rounded tile cost milliseconds. Small radii (the
+// tiles, chips and dots of every page; at most 1.5 KB in all) are kept for good.
+// Larger radii come and go with animations (the pairing ripples sweep 8..42 px):
+// caching each for good leaked about 25 KB after one pairing, so they share a few
+// least-recently-used slots, released by TrimCache() when the page changes.
 constexpr int kMaxTableRadius = 64;
-uint8_t* corner_tables[kMaxTableRadius + 1] = {};
+constexpr int kKeptRadius = 16;
+constexpr int kLargeSlots = 4;
+uint8_t* corner_tables[kKeptRadius + 1] = {};
+struct LargeTable {
+    int radius;
+    uint8_t* table;
+    uint32_t used;
+};
+LargeTable large_tables[kLargeSlots] = {};
+uint32_t large_clock = 0;
 
+uint8_t* BuildTable(int radius) {
+    auto* table = static_cast<uint8_t*>(heap_caps_malloc(radius * radius, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    if (!table) return nullptr;
+    for (int dy = 0; dy < radius; ++dy) {
+        for (int dx = 0; dx < radius; ++dx) {
+            const float ex = radius - (dx + 0.5f);
+            const float ey = radius - (dy + 0.5f);
+            const float a = radius - std::sqrt(ex * ex + ey * ey) + 0.5f;
+            table[dy * radius + dx] = a <= 0 ? 0 : a >= 1 ? 255 : static_cast<uint8_t>(a * 255);
+        }
+    }
+    return table;
+}
+
+// The returned table stays valid until another radius above kKeptRadius has
+// been requested kLargeSlots times (RoundOutline alternates two radii per
+// pixel, which two slots already hold) or TrimCache() runs.
 const uint8_t* CornerTable(int radius) {
     if (radius <= 0 || radius > kMaxTableRadius) return nullptr;
-    if (!corner_tables[radius]) {
-        auto* table = static_cast<uint8_t*>(heap_caps_malloc(radius * radius, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-        if (!table) return nullptr;
-        for (int dy = 0; dy < radius; ++dy) {
-            for (int dx = 0; dx < radius; ++dx) {
-                const float ex = radius - (dx + 0.5f);
-                const float ey = radius - (dy + 0.5f);
-                const float a = radius - std::sqrt(ex * ex + ey * ey) + 0.5f;
-                table[dy * radius + dx] = a <= 0 ? 0 : a >= 1 ? 255 : static_cast<uint8_t>(a * 255);
-            }
-        }
-        corner_tables[radius] = table;
+    if (radius <= kKeptRadius) {
+        if (!corner_tables[radius]) corner_tables[radius] = BuildTable(radius);
+        return corner_tables[radius];
     }
-    return corner_tables[radius];
+    LargeTable* victim = &large_tables[0];
+    for (LargeTable& slot : large_tables) {
+        if (slot.table && slot.radius == radius) {
+            slot.used = ++large_clock;
+            return slot.table;
+        }
+        if (!slot.table) victim = &slot;
+        else if (victim->table && slot.used < victim->used) victim = &slot;
+    }
+    std::free(victim->table);
+    victim->table = BuildTable(radius);
+    victim->radius = radius;
+    victim->used = ++large_clock;
+    return victim->table;
 }
 
 // Coverage of a pixel against a rounded rectangle, 0..255.
@@ -120,12 +154,33 @@ esp_err_t Init() {
 
 Color* Framebuffer() { return frame; }
 
+std::atomic<bool> trim_requested{false};
+
+void TrimCache() { trim_requested.store(true); }
+
+void ServiceCache() {
+    if (!trim_requested.exchange(false)) return;
+    for (LargeTable& slot : large_tables) {
+        std::free(slot.table);
+        slot = {};
+    }
+}
+
 void SetOrigin(int x, int y) {
     origin_x = x;
     origin_y = y;
 }
 
 void SetClip(const Rect& r) { clip = Intersect(r, {0, 0, kWidth, kHeight}); }
+
+Rect saved_clip = {0, 0, kWidth, kHeight};
+
+void ClipLocal(const Rect& r) {
+    saved_clip = clip;
+    clip = Intersect(clip, {r.x + origin_x, r.y + origin_y, r.w, r.h});
+}
+
+void UnclipLocal() { clip = saved_clip; }
 
 void ResetView() {
     origin_x = origin_y = 0;
@@ -351,6 +406,54 @@ int TextWrap(const anet_font_t& font, int x, int y, int width, const char* text,
         if (line_end == p && *p && *p != '\n' && used == 0) break;  // a glyph wider than the line
     }
     return lines;
+}
+
+namespace {
+
+bool NoLineStart(uint32_t c) {
+    switch (c) {
+        case ',': case '.': case ';': case ':': case '!': case '?': case ')': case ']': case '}':
+        case 0xFF0C: case 0x3002: case 0x3001: case 0xFF1B: case 0xFF1A: case 0xFF1F: case 0xFF01:
+        case 0xFF09: case 0x300B: case 0x300D: case 0x300F: case 0x3011: case 0x3015: case 0x201D:
+        case 0x2019: case 0x2026: case 0x00B7: case 0xFF05:
+            return true;
+        default:
+            return false;
+    }
+}
+
+}  // namespace
+
+int Wrap(const anet_font_t& font, int width, const char* text, Span* lines, int max_lines) {
+    int count = 0;
+    const char* p = text;
+    while (*p && count < max_lines) {
+        while (*p == ' ') ++p;
+        const char* begin = p;
+        int w = 0;
+        while (*p && *p != '\n') {
+            const char* probe = p;
+            const uint32_t code = NextCodePoint(probe);
+            const int advance = Advance(font, code);
+            if (w + advance > width && p != begin) {
+                if (NoLineStart(code)) p = probe;   // hang the punctuation
+                break;
+            }
+            w += advance;
+            p = probe;
+        }
+        lines[count++] = {static_cast<uint16_t>(begin - text), static_cast<uint16_t>(p - text)};
+        if (*p == '\n') ++p;
+    }
+    return count;
+}
+
+int TextSpan(const anet_font_t& font, int x, int y, const char* text, const Span& line, Color color) {
+    char buffer[192];
+    const size_t n = std::min<size_t>(line.end - line.begin, sizeof(buffer) - 1);
+    std::memcpy(buffer, text + line.begin, n);
+    buffer[n] = '\0';
+    return Text(font, x, y, buffer, color);
 }
 
 void TextCentered(const anet_font_t& font, int center_x, int y, const char* text, Color color) {

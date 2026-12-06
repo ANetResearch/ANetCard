@@ -1,0 +1,246 @@
+/* ANet Local motion (proposal). Source: transitions.dev skills/transitions-dev (free tier; commercial use permitted,
+   no redistribution as a transitions library; keep this attribution comment). Selectors marked [relay] are the
+   anet-relay web/src/styles/motion/base-ui.css adaptations of the same recipes to shadcn base-mira data-slots.
+   Layer: declare `@layer theme, base, components, utilities, motion;` before importing, so these rules override
+   tw-animate-css and Tailwind duration utilities without !important. */
+
+/* ---- shared tokens: transitions.dev _root.css (verbatim values) ---- */
+:root {
+  --duration-stagger: 40ms; --duration-micro: 80ms; --duration-quick: 150ms; --duration-fast: 250ms;
+  --duration-medium: 350ms; --duration-slow: 400ms; --duration-very-slow: 500ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in-out: ease-in-out; --ease-out: ease-out;
+  --ease-linear: linear; --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --distance-micro: 4px; --distance-small: 6px; --distance-base: 8px; --distance-medium: 12px;
+  --scale-large: 0.96; --scale-medium: 0.97; --scale-small: 0.98; --scale-tiny: 0.99;
+  --blur-small: 2px; --blur-medium: 3px;
+  /* 05 Menu dropdown */
+  --dropdown-open-dur: 250ms; --dropdown-close-dur: 150ms; --dropdown-pre-scale: 0.97; --dropdown-closing-scale: 0.99;
+  --dropdown-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 06 Modal */
+  --modal-open-dur: 250ms; --modal-close-dur: 150ms; --modal-scale: 0.96; --modal-scale-close: 0.96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 08 Page side-by-side (blur not used on full-page surfaces, relay ADR-029) */
+  --page-slide-dur: 250ms; --page-fade-dur: 250ms; --page-slide-distance: 8px;
+  --page-slide-ease: cubic-bezier(0.22, 1, 0.36, 1); --page-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 16 Tabs sliding */
+  --tabs-dur: 250ms; --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 17 Tooltip */
+  --tt-in-dur: 150ms; --tt-out-dur: 50ms; --tt-scale: 0.98; --tt-in-ease: ease-out; --tt-out-ease: ease-out;
+  /* 18 Texts reveal (+ cap on the total stagger, relay --stagger-cap) */
+  --stagger-dur: 500ms; --stagger-distance: 12px; --stagger-stagger: 40ms; --stagger-blur: 3px;
+  --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1); --stagger-cap: 300ms;
+  /* 27 Toggle: travel matches the base-mira Switch (28 px track, 14 px thumb, translate calc(100% - 2px)) */
+  --toggle-dur: 350ms; --toggle-travel: 12px; --toggle-ov1: 1px; --toggle-ov2: 0px; --toggle-track: 0ms;
+  --toggle-ease: cubic-bezier(0.34, 1.35, 0.64, 1);
+  /* 36 Number subtle change */
+  --subtle-dur: 455ms; --subtle-distance: 0.14em; --subtle-blur: 0.042em; --subtle-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 04 Text states swap */
+  --text-swap-dur: 150ms; --text-swap-translate-y: 4px; --text-swap-blur: 2px; --text-swap-ease: ease-in-out;
+  /* 28 Thinking states (colours re-pointed at theme tokens, as relay does) */
+  --think-hold: 2000ms; --think-swap: 150ms; --think-gap: 50ms; --think-distance: 8px; --think-blur: 2px;
+  --think-shimmer: 2000ms; --think-base: var(--muted-foreground); --think-highlight: var(--foreground);
+  --think-ease: ease-in-out;
+}
+
+/* ---- E1 popover open: 05 Menu dropdown on the popover page root (verbatim) ---- */
+.t-dropdown {
+  transform-origin: top left;
+  transform: scale(var(--dropdown-pre-scale));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--dropdown-open-dur) var(--dropdown-ease),
+    opacity   var(--dropdown-open-dur) var(--dropdown-ease);
+  will-change: transform, opacity;
+}
+.t-dropdown[data-origin="top-right"]     { transform-origin: top right; }
+.t-dropdown[data-origin="top-center"]    { transform-origin: top center; }
+.t-dropdown.is-open { transform: scale(1); opacity: 1; pointer-events: auto; }
+.t-dropdown.is-closing {
+  transform: scale(var(--dropdown-closing-scale));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--dropdown-close-dur) var(--dropdown-ease),
+    opacity   var(--dropdown-close-dur) var(--dropdown-ease);
+}
+@media (prefers-reduced-motion: reduce) { .t-dropdown { transition: none !important; } }
+
+@layer motion {
+  /* in-app anchored popups (Select, DropdownMenu, Popover): 05 [relay] */
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="select-content"],
+      [data-slot="combobox-content"], [data-slot="context-menu-content"]) {
+    animation: none;
+    transform-origin: var(--transform-origin);
+    transition-property: transform, opacity;
+    transition-duration: var(--dropdown-open-dur);
+    transition-timing-function: var(--dropdown-ease);
+    &[data-starting-style] { opacity: 0; transform: scale(var(--dropdown-pre-scale)); }
+    &[data-ending-style]   { opacity: 0; transform: scale(var(--dropdown-closing-scale)); transition-duration: var(--dropdown-close-dur); }
+    &[data-instant]        { transition-duration: 0s; }
+  }
+  /* confirmations (AlertDialog, Dialog): 06 [relay] */
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+    animation: none; transform-origin: center;
+    transition-property: transform, opacity;
+    transition-duration: var(--modal-open-dur); transition-timing-function: var(--modal-ease);
+    &[data-starting-style] { opacity: 0; transform: scale(var(--modal-scale)); }
+    &[data-ending-style]   { opacity: 0; transform: scale(var(--modal-scale-close)); transition-duration: var(--modal-close-dur); }
+  }
+  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
+    animation: none; background-color: var(--overlay);
+    transition: opacity var(--duration-quick) var(--ease-smooth-out);
+    &:is([data-starting-style], [data-ending-style]) { opacity: 0; }
+  }
+  /* tooltips: 17 [relay] */
+  [data-slot="tooltip-content"] {
+    animation: none; transform-origin: var(--transform-origin);
+    transition-property: transform, opacity;
+    transition-duration: var(--tt-in-dur); transition-timing-function: var(--tt-in-ease);
+    &:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(var(--tt-scale)); }
+    &[data-ending-style] { transition-duration: var(--tt-out-dur); transition-timing-function: var(--tt-out-ease); }
+    &[data-instant] { transition-duration: 0s; }
+  }
+
+  /* ---- E2 switching tabs or pages: 16 Tabs sliding on Tabs.Indicator + 08 Page side-by-side on panels [relay] ---- */
+  [data-slot="tabs-indicator"] {
+    position: absolute; left: 0; top: 0; z-index: 0;
+    width: var(--active-tab-width); height: var(--active-tab-height);
+    translate: var(--active-tab-left) var(--active-tab-top);
+    border-radius: var(--radius-md); background: var(--background);
+    transition: translate var(--tabs-dur) var(--tabs-ease), width var(--tabs-dur) var(--tabs-ease);
+  }
+  :where(.dark) [data-slot="tabs-indicator"]:not([data-variant="line"]) {
+    background: color-mix(in oklab, var(--input) 30%, transparent); box-shadow: inset 0 0 0 1px var(--input);
+  }
+  [data-slot="tabs-indicator"][data-variant="line"] {
+    height: 2px; border-radius: 0; background: var(--foreground); box-shadow: none;
+    translate: var(--active-tab-left) calc(var(--active-tab-top) + var(--active-tab-height) + 3px);
+  }
+  [data-slot="tabs-list"]:has(> [data-slot="tabs-indicator"]) > [data-slot="tabs-trigger"] {
+    z-index: 1; transition: color var(--tabs-dur) var(--tabs-ease);
+    &[data-active] { background: transparent; border-color: transparent; }
+  }
+  [data-slot="tabs-panels"] { display: grid; }
+  [data-slot="tabs-panels"] > [data-slot="tabs-content"] { grid-area: 1 / 1; }
+  [data-slot="tabs-content"] {
+    transition: opacity var(--page-fade-dur) var(--page-fade-ease), transform var(--page-slide-dur) var(--page-slide-ease);
+    &:is([data-starting-style], [data-ending-style]) { opacity: 0; }
+    &[data-starting-style][data-activation-direction="right"] { transform: translateX(var(--page-slide-distance)); }
+    &[data-starting-style][data-activation-direction="left"]  { transform: translateX(calc(var(--page-slide-distance) * -1)); }
+    &[data-ending-style][data-activation-direction="right"]   { transform: translateX(calc(var(--page-slide-distance) * -1)); }
+    &[data-ending-style][data-activation-direction="left"]    { transform: translateX(var(--page-slide-distance)); }
+  }
+
+  /* ---- E4 toggle switching: 27 Toggle keyframes on the base-mira Switch (data-init set on first interaction) ---- */
+  [data-slot="switch"] { transition: background-color var(--toggle-track) var(--toggle-ease); }
+  [data-slot="switch"][data-size="sm"] { --toggle-travel: 10px; }
+  [data-slot="switch"][data-init] > [data-slot="switch-thumb"][data-checked]   { animation: t-toggle-on var(--toggle-dur) var(--toggle-ease) both; }
+  [data-slot="switch"][data-init] > [data-slot="switch-thumb"][data-unchecked] { animation: t-toggle-off var(--toggle-dur) var(--toggle-ease) both; }
+}
+@keyframes t-toggle-on {
+  0% { translate: 0 0; }
+  55% { translate: calc(var(--toggle-travel) + var(--toggle-ov1)) 0; }
+  80% { translate: calc(var(--toggle-travel) - var(--toggle-ov2)) 0; }
+  100% { translate: var(--toggle-travel) 0; }
+}
+@keyframes t-toggle-off {
+  0% { translate: var(--toggle-travel) 0; }
+  55% { translate: calc(0px - var(--toggle-ov1)) 0; }
+  80% { translate: var(--toggle-ov2) 0; }
+  100% { translate: 0 0; }
+}
+
+/* ---- E3 list items appearing: 18 Texts reveal, one line per row, index in --i.
+   Changes from the snippet: `display: block` removed (unlayered, it would override a row's Tailwind `flex`);
+   per-row delay from --i, capped at --stagger-cap. ---- */
+.t-stagger-line {
+  opacity: 0;
+  transform: translateY(var(--stagger-distance));
+  filter: blur(var(--stagger-blur));
+  transition:
+    opacity   var(--stagger-dur) var(--stagger-ease),
+    transform var(--stagger-dur) var(--stagger-ease),
+    filter    var(--stagger-dur) var(--stagger-ease);
+  transition-delay: min(calc(var(--stagger-stagger) * var(--i, 0)), var(--stagger-cap));
+  will-change: transform, opacity, filter;
+}
+.t-stagger.is-shown .t-stagger-line { opacity: 1; transform: translateY(0); filter: blur(0); }
+.t-stagger.is-hiding .t-stagger-line {
+  opacity: 0; transform: translateY(0); filter: blur(0);
+  transition: opacity 200ms ease, transform 0s linear, filter 0s linear;
+  transition-delay: 0s;
+}
+
+/* ---- E5 number counting up: 36 Number subtle change (verbatim) ---- */
+.t-subtle-number { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.t-subtle-slot { position: relative; display: inline-block; }
+.t-subtle-new { display: inline-block; }
+.t-subtle-old { position: absolute; inset: 0; text-align: center; pointer-events: none; }
+.t-subtle-number.is-animating .t-subtle-new { animation: t-subtle-in var(--subtle-dur) var(--subtle-ease) both; }
+.t-subtle-number.is-animating .t-subtle-old { animation: t-subtle-out var(--subtle-dur) var(--subtle-ease) both; }
+@keyframes t-subtle-in {
+  from { transform: translateY(calc(var(--subtle-distance) * var(--subtle-dir, 1))); opacity: 0; filter: blur(var(--subtle-blur)); }
+}
+@keyframes t-subtle-out {
+  to { transform: translateY(calc(var(--subtle-distance) * var(--subtle-dir, 1) * -1)); opacity: 0; filter: blur(var(--subtle-blur)); }
+}
+
+/* ---- E6 status change: 04 Text states swap (verbatim) ---- */
+.t-text-swap {
+  display: inline-block;
+  transform: translateY(0); filter: blur(0); opacity: 1;
+  transition:
+    transform var(--text-swap-dur) var(--text-swap-ease),
+    filter    var(--text-swap-dur) var(--text-swap-ease),
+    opacity   var(--text-swap-dur) var(--text-swap-ease);
+  will-change: transform, filter, opacity;
+}
+.t-text-swap.is-exit { transform: translateY(calc(var(--text-swap-translate-y) * -1)); filter: blur(var(--text-swap-blur)); opacity: 0; }
+.t-text-swap.is-enter-start { transform: translateY(var(--text-swap-translate-y)); filter: blur(var(--text-swap-blur)); opacity: 0; transition: none; }
+
+/* ---- E7 model starting: 28 Thinking states (verbatim except text-align: left, the documented left-edge option) ---- */
+.t-think { position: relative; display: inline-block; text-align: left; }
+.t-think-sizer { display: block; visibility: hidden; white-space: nowrap; }
+.t-think-text {
+  position: absolute; top: 0; left: 0; right: 0; display: block;
+  color: var(--think-base); white-space: nowrap;
+  transform: translateY(0); filter: blur(0); opacity: 1;
+  transition:
+    transform var(--think-swap) var(--think-ease),
+    filter var(--think-swap) var(--think-ease),
+    opacity var(--think-swap) var(--think-ease);
+  will-change: transform, filter, opacity;
+}
+.t-think-text::before {
+  content: attr(data-text);
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 0%, transparent 40%, var(--think-highlight) 50%, transparent 60%, transparent 100%);
+  background-size: 400% 100%; background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent;
+  animation: t-think-shimmer var(--think-shimmer) linear infinite;
+}
+@keyframes t-think-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+.t-think-text.is-exit { transform: translateY(calc(var(--think-distance) * -1)); filter: blur(var(--think-blur)); opacity: 0; }
+.t-think-text.is-enter-start { transition: none; transform: translateY(var(--think-distance)); filter: blur(var(--think-blur)); opacity: 0; }
+
+/* ---- reduced motion: every guard the snippets ship, plus the Base UI parts ---- */
+@media (prefers-reduced-motion: reduce) {
+  .t-stagger-line { transition: none !important; }
+  [data-slot="switch-thumb"] { animation: none !important; }
+  .t-subtle-number .t-subtle-new { animation: none !important; }
+  .t-subtle-number .t-subtle-old { display: none; }
+  .t-text-swap { transition: none !important; }
+  .t-think-text { transition: none !important; transform: none !important; filter: none !important; }
+  .t-think-text::before { display: none !important; }
+}
+@layer motion {
+  /* Base UI parts: no !important (Base UI writes an inline `transition: none` on the first frame) [relay] */
+  @media (prefers-reduced-motion: reduce) {
+    :is([data-slot$="-content"], [data-slot$="-overlay"], [data-slot="tabs-indicator"], [data-slot="tabs-trigger"],
+        [data-slot="switch"], [data-slot="switch-thumb"]) {
+      transition-duration: 0s; transition-delay: 0s;
+    }
+  }
+}

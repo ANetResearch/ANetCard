@@ -1,58 +1,204 @@
-# ANet Card Firmware
+<!-- GitHub renders a single README per repository. Keep README.md and README.zh-CN.md in step. -->
+<p align="right">
+  <strong>English</strong> | <a href="./README.zh-CN.md" hreflang="zh-CN">简体中文</a>
+</p>
 
-ANet Card 是基于 HiYaKa ESP32-C6 开发板的随身 ANet 入口。卡片负责交互、采音、录音落盘和联网；语音识别、问答与语音合成由卡片直接调用 MiniMax 接口完成，Agent 任务将通过 [ANet](https://github.com/ANetResearch/ANet) 接入 Agent 网络。
+<p align="center">
+  <img src="assets/readme/banner.jpg" alt="ANet Card" width="100%">
+</p>
 
-当前版本为**产品固件 0.3.0**：锁屏与主页、按住 A 说话、随口问、静默记录（TF 卡存档、转写与摘要）、待办与提醒、灵动岛状态，以及熄屏浅睡眠与体感唤醒。逐模组硬件检测与压力基准保留在“设置 → 硬件检测”中。交互、语音流程、功耗与内存取舍见 `docs/product.rst`。
+<p align="center">
+  <strong>A pocket entry point to ANet, the agent network.</strong>
+</p>
 
-## 目录
+<p align="center">
+  <a href="https://github.com/ANetResearch/ANetCard/releases"><img alt="Firmware 0.4.1" src="https://img.shields.io/badge/firmware-0.4.1-E93024?style=flat-square"></a>
+  <a href="https://anetresearch.github.io/ANetCard/flash.html"><img alt="Web flasher" src="https://img.shields.io/badge/web%20flasher-Chrome%20%7C%20Edge-0D0D0F?style=flat-square"></a>
+  <a href="docs/index.rst"><img alt="Documentation" src="https://img.shields.io/badge/docs-Sphinx-0D0D0F?style=flat-square"></a>
+  <a href="https://anetresearch.github.io/ANetCard/"><img alt="Project site" src="https://img.shields.io/badge/site-GitHub%20Pages-0D0D0F?style=flat-square"></a>
+  <img alt="ESP32-C6, ESP-IDF 6.1" src="https://img.shields.io/badge/ESP32--C6-ESP--IDF%206.1-3A3F47?style=flat-square">
+</p>
 
-| 路径 | 内容 |
-|---|---|
-| `firmware/` | ESP-IDF 6.1 工程（目标 ESP32-C6，16 MiB Flash，无 PSRAM） |
-| `firmware/main/` | 应用、界面与各模组驱动 |
-| `firmware/components/hiyaka_board/` | 引自 ChatChatTech/yaka mGBA 分支的板级代码（MIT，来源见 `NOTICE.md`） |
-| `firmware/components/esp_codec_dev/` | Espressif esp_codec_dev 1.6.2（Apache 2.0） |
-| `assets/` | ANet 品牌素材（笑脸、Agent Network 徽标、配色）与 Archivo 字体（OFL） |
-| `tools/` | 素材生成、开机动画与状态动画编码、容器构建、远端烧录与串口日志脚本 |
-| `tools/brand/` | ANet 品牌字形脚本与 ANet Card 字标、图形标 |
-| `site/` | 素材预览站点中的产品设计方案与双卡原型页面 |
-| `docs/` | Sphinx 文档（Read the Docs 布局） |
-| `upstream/` | 本地参考检出（yaka、ANet、品牌页），不纳入版本库 |
+<p align="center">
+  <a href="https://anetresearch.github.io/ANetCard/flash.html">Web flasher</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="https://github.com/ANetResearch/ANetCard/releases">Releases</a>
+</p>
 
-## 构建与烧录
+# ANet Card
+
+**ANet Card** is a pocket device that serves as a personal entry point to [ANet](https://github.com/ANetResearch/ANet), an agent network. Built on the HiYaKa ESP32-C6 board in C/C++ on ESP-IDF 6.1, it operates as a light ANet node with its own on-device identity. It answers spoken questions, keeps spoken to-dos and reminders, records silently with transcription and a summary afterwards, and exchanges end-to-end sealed text and voice messages with other cards. On the local network it pairs with **ANet Local**, a macOS menu-bar app that turns the user's own Mac into a personal capability node and gateway for the card.
+
+## Latest news
+
+- **2026-12-06** · Firmware **0.4.1**: signed over-the-air updates with automatic rollback, a browser-based [web flasher](https://anetresearch.github.io/ANetCard/flash.html), and a separate hardware check image. See [docs/ota.rst](docs/ota.rst).
+- **2026-12-06** · Card-to-card text and voice messages through the ANet hub, with signed delivery receipts; contacts are added in person. See [docs/card-protocol.rst](docs/card-protocol.rst).
+- **2026-12-05** · Product firmware 0.3.0: lock screen and home, hold-to-talk voice, silent recording with summaries, to-dos and reminders. See [docs/product.rst](docs/product.rst).
+- **2026-12-05** · Hardware check firmware 0.2.0: guided module checks and a stress benchmark. See [docs/hardware-check.rst](docs/hardware-check.rst).
+
+## When to use ANet Card
+
+- **Voice away from a desk.** Hold A to talk or tap A to ask; the card answers in speech, keeps spoken to-dos and reminders, and records silently to the TF card for transcription and a summary afterwards.
+- **Direct card-to-card messaging.** Text, quick phrases and voice messages are exchanged with up to 32 contacts verified in person; messages from anyone else are rejected.
+- **The user's own Mac as the back end.** Pairing with ANet Local syncs settings, contacts and the home layout, and serves voice turns from a machine the user controls.
+- **Installation and recovery from a browser.** The product or hardware check firmware is written from desktop Chrome or Edge, with no tools to install.
+- **Incoming inspection and diagnostics.** The hardware check firmware runs automatic, guided and stress tests, with every result also printed on the serial port.
+
+## Key capabilities
+
+| Capability | What it does | Why it matters |
+|---|---|---|
+| **Voice** | Hold-to-talk and tap-to-ask questions answered in speech; spoken to-dos and reminders; silent recording to the TF card with transcription and a summary afterwards. | Every frequent action works one-handed with the screen off; the screen is for confirming and reading. |
+| **Card-to-card messages** | Text, quick phrases and voice messages relayed through the ANet hub, sealed end to end, with signed delivery receipts; undelivered messages are retried. | Message content is protected in transit, and the sender knows when a message has arrived. |
+| **Contacts in person** | Two cards on the same network discover each other and show the same four-digit code; both users confirm. Up to 32 contacts. | A card accepts tasks and messages only from its contacts and its owner's own node. |
+| **ANet identity** | Each card generates its own ANet identity (AID) on first boot. The `anetlite` light node (Ed25519, X25519) seals tasks and uses the hub mailbox. | The private key never leaves the card. |
+| **ANet Local** | A macOS menu-bar app that pairs with the card (six-digit code), acts as its gateway on the local network, syncs name, home layout, quick phrases, settings and contacts, and serves capabilities such as `voice.turn/1`. | Personal services run on hardware the user controls. |
+| **Signed OTA updates** | A/B application partitions. Every image carries an ECDSA P-256 signature (Secure Boot V2 signature block) that the card verifies before switching; a new version must pass a self-check or the card returns to the previous one. | An image signed with another key is never installed over the network, and a failed update rolls back on its own. Settings, contacts, messages and identity are kept. |
+| **Web flasher** | Writes the product or hardware check image from desktop Chrome or Edge over Web Serial (esptool-js 0.7.1, served with the site): SHA-256 per file, MD5 per partition, identical partitions skipped, every written partition verified. | No tools to install. The NVS and store partitions are never written. |
+| **Hardware check firmware** | Automatic checks (I²C bus, battery, IMU, NFC controller, audio codecs, TF card, Wi-Fi), guided checks (display, buttons, vibration, lights, speaker, microphones, motion), a 35-second stress benchmark and a per-module view. | Repeatable incoming inspection and fault diagnosis, with results on screen and on the serial port. |
+
+## Architecture
+
+<p align="center">
+  <img src="assets/readme/architecture.svg" alt="ANet Card architecture: the card talks to ANet Local on the user's Mac over the local network, to other cards through the ANet hub, and receives updates from ANet Local or GitHub Pages" width="100%">
+</p>
+
+ANet Card runs ESP-IDF 6.1 firmware on an ESP32-C6 and acts as a light ANet node whose private key never leaves the device. On the local network it pairs with ANet Local on the user's Mac and sends signed requests to sync its state or to use the Mac's services, such as voice turns. Between cards, messages are sealed end to end and relayed through the ANet hub mailbox with signed delivery receipts; a card accepts them only from confirmed contacts and its owner's node. Updates come from ANet Local first and otherwise from the project's HTTPS update source on GitHub Pages; the web flasher writes over USB.
+
+Details: [card network protocol](docs/card-protocol.rst) · [ANet Local](docs/anet-local.rst) · [service split](docs/services.rst) · [firmware structure](docs/architecture.rst).
+
+## Quick start
+
+### Option A: Web flasher (recommended)
+
+1. Open the **[web flasher](https://anetresearch.github.io/ANetCard/flash.html)** in desktop Chrome or Microsoft Edge.
+2. Connect the card with a USB data cable. On macOS the CH34x serial driver may be required ([docs/bringup.rst](docs/bringup.rst)).
+3. Choose the product firmware (应用固件) or the hardware check firmware (硬件检测固件), then select **连接卡片并刷写** (connect and flash).
+
+The flasher checks every file against the release manifest (SHA-256), skips partitions that already match (MD5), verifies each written partition and restarts the card. It never writes the NVS or store partitions: settings, Wi-Fi networks, contacts, messages and the card's identity are kept.
+
+### Option B: esptool
+
+With the files of a [release](https://github.com/ANetResearch/ANetCard/releases) in the current directory:
 
 ```sh
-python3 tools/gen_assets.py      # 仅在修改品牌素材或字体后需要
-tools/build.sh                   # 在固定 ESP-IDF 6.1 容器中构建
-tools/flash_remote.sh            # 复制到接板的 Mac、烧录并抓取启动日志
+esptool --chip esp32c6 --baud 460800 write-flash \
+  0x0 bootloader.bin  0x8000 partition-table.bin  0x10000 ota_data_initial.bin \
+  0x20000 anet-card-app-0.4.1.bin \
+  0x7b0000 bootanim.bin  0xb60000 uianim.bin  0xc20000 readfont.bin
 ```
 
-存在 `build/bootanim.bin` 与 `build/uianim.bin` 时，`tools/flash_remote.sh` 同时把开机动画包烧录到 `bootanim` 分区（0x320000）、把笑脸状态动画包烧录到 `uianim` 分区（0xA20000），见 `docs/boot-animation.rst`。状态动画包由 `tools/make_uianim.py` 生成。
+For the hardware check firmware, write `anet-card-health-0.4.1.bin` at `0x20000` instead. The offsets are listed in the release's `flash.json` ([docs/ota.rst](docs/ota.rst)).
 
-MiniMax 密钥与 Wi-Fi 凭据只通过串口写入卡片 NVS，不进入版本库，见 `docs/product.rst` 的“配置”一节。
+### Option C: Build from source
 
-`tools/flash_remote.sh` 默认通过 SSH 访问 `100.114.12.111`，串口默认取第一个 `/dev/cu.wchusbserial*`，可分别用 `ANETCARD_HOST` 与 `ANETCARD_PORT` 覆盖。两张卡时，第二张用 `ANETCARD_REUSE=1 ANETCARD_PORT=/dev/cu.wchusbserial110` 直接烧录已上传的镜像。Mac 端的准备步骤见 `docs/bringup.rst`。
+Requirements: Docker (the build runs in a pinned ESP-IDF 6.1 container) and an image signing key.
 
-## 硬件检测
+```sh
+git clone https://github.com/ANetResearch/ANetCard.git
+cd ANetCard
 
-开机默认运行诊断流程：先自动检测 I²C 总线、电池、姿态传感器、NFC、音频编解码器、TF 卡和 Wi-Fi，再引导操作者完成显示、按键、振动、灯光、扬声器、麦克风和姿态七项检测，随后可运行约 35 秒的压力基准，最后给出结果汇总。流程结束或按 B 返回后进入模块模式：两屏便当网格，每个模组可单独检测，包括双卡 NFC 互读互写与触觉链路（马达发送、加速度计接收）。开机时播放选定的开机动画（主页 `Boot` 磁贴中选择），Motion 页提供两步方向校准。
+# Every image is signed (ECDSA P-256). tools/build.sh reads the key from
+# ~/.config/anetcard/signing/ota-signing-key.pem, or from $ANETCARD_SIGNING_DIR.
+mkdir -p ~/.config/anetcard/signing
+espsecure generate-signing-key --version 2 --scheme ecdsa256 ~/.config/anetcard/signing/ota-signing-key.pem
+chmod 600 ~/.config/anetcard/signing/ota-signing-key.pem
 
-界面参照 [lilt](https://github.com/chhongzh/lilt) 的交互语言（弹簧动画、反色焦点、按下反馈与松开触发、页面推入、返回预览、加载点与提示条），采用 ANet 品牌配色，并为圆角玻璃保留安全区。
+tools/build.sh                              # product firmware        -> build/firmware
+ANETCARD_VARIANT=health tools/build.sh      # hardware check firmware -> build/health
+tools/release_firmware.sh                   # both images, manifests and the Pages mirror
+```
 
-| 按键 | 作用 |
+- **Signing key.** The key never enters the repository, logs or documentation; keep an offline backup. A card installs an over-the-air update only when it is signed with the same key as the firmware it runs. Serial and web flashing do not check the signature, so a card can always be moved to a new key by flashing it.
+- **Assets.** `python3 tools/gen_assets.py` regenerates the display assets and the reading-font partition (`build/readfont.bin`); the display assets only change with brand assets or fonts. The boot and interface animation packs (`build/bootanim.bin`, `build/uianim.bin`) come from `tools/make_bootanim.py` and `tools/make_uianim.py` ([docs/boot-animation.rst](docs/boot-animation.rst)). A release contains all asset partitions.
+- **Flashing a build.** `tools/flash_remote.sh` copies the build to a Mac attached to the board over SSH, flashes it and captures the boot log (`ANETCARD_HOST`, `ANETCARD_PORT`; `ANETCARD_VARIANT=health` for the hardware check firmware). See [docs/bringup.rst](docs/bringup.rst).
+- **Releases.** `tools/release_firmware.sh --publish` also creates the GitHub Release `v<version>`. Publishing the site (`tools/publish_site.sh`) is a separate step.
+- **Configuration.** The MiniMax key and Wi-Fi credentials are written to the card's NVS over the serial console only and never enter the repository ([docs/product.rst](docs/product.rst), section 配置).
+
+## Hardware
+
+ANet Card runs on the HiYaKa ESP32-C6 board ([ChatChatTech/yaka](https://github.com/ChatChatTech/yaka)).
+
+| Component | Part |
 |---|---|
-| 方向键 | 移动焦点 |
-| A / PWR A | 确认（松开时触发） |
-| B / PWR B | 返回（按下预览，松开返回）；任务运行中为取消 |
+| SoC | ESP32-C6 (RISC-V, 2.4 GHz Wi-Fi), about 450 KB internal RAM, no PSRAM |
+| Flash | 16 MB |
+| Display | 320 × 172 colour display behind rounded glass |
+| Audio | ES8311 codec and speaker; ES7210 dual microphones |
+| Motion | QMI8658A IMU |
+| NFC | PN532 controller |
+| Storage | TF (microSD) card slot |
+| Feedback | status light, chain of five LEDs, vibration motor |
+| Input | eight buttons: direction pad, A, B, Start, Select |
+| Power and USB | battery; USB serial through a CH34x bridge |
 
-压力基准 `ANETCARD-STRESS/1` 同时运行 TF 视频播放、全双工音频、1 kHz 姿态采样、NFC 轮询、Wi-Fi 扫描与灯光马达，输出帧率、音频欠载、传感器迟到、CPU 占比、堆余量、温升与压降，并追加到 TF 卡的 `ANETCARD/BENCH.CSV`，用于比较各版本固件的调度效果。详见 `docs/benchmark.rst`。
+NFC tap-to-exchange between cards is not available on current boards; contacts are added over the local network ([docs/interaction.rst](docs/interaction.rst)).
 
-串口命令（115200 波特）：`wifi <ssid> <password>`、`wifi-clear`、`key <...>`、`run <page> [action]`、`hsend <text>`、`hrecv [秒]`、`stats`、`report`、`coredump`、`coredump-erase`、`reboot`。每项结果以 `HC ...` 行输出。
+## Repository layout
 
-## 素材与设计
+| Path | Contents |
+|---|---|
+| `firmware/` | ESP-IDF 6.1 project (ESP32-C6, 16 MiB flash, no PSRAM) |
+| `firmware/main/` | Application, interface and module drivers |
+| `firmware/components/anetlite/` | ANet light node: identity, hub mailbox, sealed tasks |
+| `firmware/components/hiyaka_board/` | Board support from the ChatChatTech/yaka `mGBA` branch (MIT; provenance in `NOTICE.md`) |
+| `firmware/components/esp_codec_dev/` | Espressif esp_codec_dev 1.6.2 (Apache 2.0) |
+| `firmware/components/pn532/` | jef-sure/pn532 0.8.2 NFC driver (MIT, vendored) |
+| `apps/anet-local/` | ANet Local, the macOS menu-bar app |
+| `assets/` | ANet brand assets (smiley, Agent Network logo, colours), Archivo font (OFL), README artwork |
+| `tools/` | Build, release, flashing, asset and animation tools |
+| `tools/brand/` | ANet brand letterform scripts; ANet Card wordmark and mark |
+| `site/` | Project site: web flasher, product design, interaction prototype |
+| `docs/` | Sphinx documentation (Read the Docs layout) |
+| `upstream/` | Local reference checkouts (yaka, ANet, brand pages); not part of the repository |
 
-[anetresearch.github.io/ANetCard](https://anetresearch.github.io/ANetCard/) 发布开机动画、笑脸状态动画（清晰版与像素版）、ANet Card 标志、产品设计方案与双卡交互原型。生成与发布流程见 `docs/brand.rst`。
+## Documentation
 
-## 许可
+The documentation is written in Chinese and built with Sphinx in the Read the Docs layout (`.readthedocs.yaml`).
 
-ANet Card 新增代码的许可待定。`firmware/components/hiyaka_board/` 沿用 MIT，`firmware/components/esp_codec_dev/` 沿用 Apache 2.0，Archivo 字体沿用 SIL OFL 1.1；ANet 标志与品牌素材的使用遵循 ANet 品牌规范。
+| Topic | Document |
+|---|---|
+| Product firmware: interaction, voice, recording, power, memory | [docs/product.rst](docs/product.rst) |
+| Firmware updates and web flashing | [docs/ota.rst](docs/ota.rst) |
+| Hardware check firmware | [docs/hardware-check.rst](docs/hardware-check.rst) |
+| Stress benchmark | [docs/benchmark.rst](docs/benchmark.rst) |
+| Bring-up and the build-to-board link | [docs/bringup.rst](docs/bringup.rst) |
+| Interaction design | [docs/interaction.rst](docs/interaction.rst) |
+| Card network protocol | [docs/card-protocol.rst](docs/card-protocol.rst) |
+| ANet Local | [docs/anet-local.rst](docs/anet-local.rst) |
+| ANet access | [docs/anet.rst](docs/anet.rst) |
+| Service split: thin terminal and ANet services | [docs/services.rst](docs/services.rst) |
+| Firmware structure | [docs/architecture.rst](docs/architecture.rst) |
+| Boot animation | [docs/boot-animation.rst](docs/boot-animation.rst) |
+| Brand | [docs/brand.rst](docs/brand.rst) |
+
+The [project site](https://anetresearch.github.io/ANetCard/) presents the boot animations, smiley status animations, ANet Card marks, the product design and the two-card interaction prototype; [docs/brand.rst](docs/brand.rst) describes how they are generated and published.
+
+To build the HTML locally:
+
+```sh
+python3 -m pip install -r docs/requirements.txt
+sphinx-build -W docs docs/_build/html
+```
+
+## Contributing
+
+Issues and pull requests are welcome. The licence of new code has not been decided yet, so please open an issue to discuss substantial changes before starting work.
+
+- Build both images (`tools/build.sh` and `ANETCARD_VARIANT=health tools/build.sh`) before submitting.
+- Changes to drivers or scheduling should be checked on a board with the hardware check firmware and compared with the stress benchmark ([docs/benchmark.rst](docs/benchmark.rst)).
+- Keep `docs/` in step with the code; the documentation build treats warnings as errors.
+- Signing keys, service keys and Wi-Fi credentials never enter the repository.
+
+## Acknowledgements and notices
+
+- Board support in `firmware/components/hiyaka_board/` is imported from the HiYaKa repository [ChatChatTech/yaka](https://github.com/ChatChatTech/yaka) (branch `mGBA`, release `mgba-v0.2.0-preview`); provenance and changes are recorded in [`NOTICE.md`](firmware/components/hiyaka_board/NOTICE.md).
+- [esp_codec_dev](https://components.espressif.com/components/espressif/esp_codec_dev) 1.6.2 by Espressif.
+- [jef-sure/pn532](https://components.espressif.com/components/jef-sure/pn532) 0.8.2, vendored unmodified.
+- [Monocypher](https://monocypher.org) 4.0.2 (BSD-2-Clause or CC0), vendored in `anetlite`.
+- [esptool-js](https://github.com/espressif/esptool-js) 0.7.1 (Apache-2.0), served with the web flasher.
+- The interface follows the interaction language of [lilt](https://github.com/chhongzh/lilt).
+
+**Licence.** The licence of the new ANet Card code is undecided. `firmware/components/hiyaka_board/` remains under MIT, `firmware/components/esp_codec_dev/` under Apache 2.0, and the Archivo font under SIL OFL 1.1. Use of the ANet logo and brand assets follows the ANet brand guidelines.

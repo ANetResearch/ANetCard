@@ -1,11 +1,20 @@
-# ANet Card layout (16 MiB flash). OTA slots are added when the product layout
-# is frozen; recordings live on the TF card. bootanim holds the boot-animation
-# pack (tools/make_bootanim.py, subtype 0x40); uianim the smiley status
-# animations for the lock screen and the island (tools/make_uianim.py, 0x41).
+# ANet Card layout (16 MiB flash), 0.4: two OTA app slots with rollback.
+# nvs (settings, Wi-Fi, keys), fonts and store keep the offsets of the 0.3
+# layout, so moving to this layout over USB keeps a card's settings, contacts,
+# messages and ANet identity. bootanim holds the boot-animation pack
+# (tools/make_bootanim.py, subtype 0x40); uianim the smiley status animations
+# for the lock screen and the island (tools/make_uianim.py, 0x41); fonts the
+# 20 px reading face (tools/gen_assets.py, 0x42). store is a FAT volume with
+# wear levelling for contacts, messages, voice clips and the node's state.
+# App slots are 3.75 MiB (the 0.4 image is about 3.0 MiB).
 # Name,   Type, SubType, Offset,   Size,
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,
-factory,  app,  factory, 0x10000,  0x300000,
-coredump, data, coredump,0x310000, 0x10000,
-bootanim, data, 0x40,    0x320000, 0x700000,
-uianim,   data, 0x41,    0xA20000, 0x200000,
+otadata,  data, ota,     0x10000,  0x2000,
+ota_0,    app,  ota_0,   0x20000,  0x3C0000,
+ota_1,    app,  ota_1,   0x3E0000, 0x3C0000,
+coredump, data, coredump,0x7A0000, 0x10000,
+bootanim, data, 0x40,    0x7B0000, 0x3B0000,
+uianim,   data, 0x41,    0xB60000, 0xC0000,
+fonts,    data, 0x42,    0xC20000, 0x100000,
+store,    data, fat,     0xD20000, 0x2E0000,

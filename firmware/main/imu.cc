@@ -44,11 +44,17 @@ void ToDevice(const float in[3], float out[3]) {
 
 esp_err_t Write(uint8_t reg, uint8_t value) {
     const uint8_t frame[2] = {reg, value};
-    return i2c_master_transmit(device, frame, sizeof(frame), 50);
+    if (!I2cLock(I2cNfcActive() ? 0 : 200)) return ESP_ERR_NOT_FINISHED;
+    const esp_err_t result = i2c_master_transmit(device, frame, sizeof(frame), 50);
+    I2cUnlock();
+    return result;
 }
 
 esp_err_t Read(uint8_t reg, uint8_t* data, size_t size) {
-    return i2c_master_transmit_receive(device, &reg, 1, data, size, 50);
+    if (!I2cLock(I2cNfcActive() ? 0 : 200)) return ESP_ERR_NOT_FINISHED;
+    const esp_err_t result = i2c_master_transmit_receive(device, &reg, 1, data, size, 50);
+    I2cUnlock();
+    return result;
 }
 
 }  // namespace
@@ -120,9 +126,11 @@ void ImuSetCalibration(const ImuCalibration& value) { calibration = value; }
 ImuCalibration ImuGetCalibration() { return calibration; }
 
 esp_err_t ImuReadRaw(ImuSample* sample) {
+    if (I2cNfcActive()) return ESP_ERR_NOT_FINISHED;
     if (device == nullptr || sample == nullptr) return ESP_ERR_INVALID_STATE;
     uint8_t raw[14];
-    ESP_RETURN_ON_ERROR(Read(kTempL, raw, sizeof(raw)), kTag, "data");
+    const esp_err_t read = Read(kTempL, raw, sizeof(raw));
+    if (read != ESP_OK) return read;
     auto word = [&](int index) { return static_cast<int16_t>(raw[index] | (raw[index + 1] << 8)); };
     sample->temperature_c = word(0) / 256.0f;
     sample->ax = word(2) / kAccelLsbPerG;
@@ -135,6 +143,7 @@ esp_err_t ImuReadRaw(ImuSample* sample) {
 }
 
 esp_err_t ImuReadAccel(float* ax, float* ay, float* az) {
+    if (I2cNfcActive()) return ESP_ERR_NOT_FINISHED;   // the bus belongs to NFC for now
     if (device == nullptr) return ESP_ERR_INVALID_STATE;
     uint8_t raw[6];
     ESP_RETURN_ON_ERROR(Read(0x35, raw, sizeof(raw)), kTag, "accel");
@@ -163,8 +172,12 @@ void ImuCorrect(const ImuSample& raw, ImuSample* sample) {
 }
 
 esp_err_t ImuRead(ImuSample* sample) {
+    // No logging here: callers read at up to 1 kHz, and while NFC holds the
+    // shared bus every read returns ESP_ERR_NOT_FINISHED; a log line per call
+    // blocks on the UART and starves the idle task (task watchdog).
     ImuSample raw;
-    ESP_RETURN_ON_ERROR(ImuReadRaw(&raw), kTag, "raw");
+    const esp_err_t result = ImuReadRaw(&raw);
+    if (result != ESP_OK) return result;
     ImuCorrect(raw, sample);
     return ESP_OK;
 }

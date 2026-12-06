@@ -7,6 +7,22 @@ config ANETCARD_HUB_HEALTH_URL
         HTTPS endpoint used by the chain probe to confirm that the card can
         reach the ANet public hub through Wi-Fi.
 
+config ANETCARD_OTA_URL
+    string "Update manifest on the web"
+    default "https://anetresearch.github.io/ANetCard/firmware/ota.json"
+    help
+        Manifest of the latest release (firmware/main/ota.h), used when the
+        paired Mac is not reachable. Image files are named relative to it.
+
+config ANETCARD_HEALTH_CHECK
+    bool "Hardware health check image"
+    default n
+    help
+        Builds the hardware health check instead of the product firmware: the
+        card boots straight into the diagnostic flow (app::Run). Used by the
+        web flasher and for incoming inspection; built by
+        ANETCARD_VARIANT=health tools/build.sh.
+
 config ANETCARD_WIFI_CONNECT_TIMEOUT_MS
     int "Wi-Fi connection timeout (ms)"
     default 20000

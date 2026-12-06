@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ANet Card · 固件刷写</title>
+<meta name="description" content="通过桌面版 Chrome 或 Edge 的 Web Serial 为 ANet Card 写入应用固件或硬件检测固件，逐项校验完整性，保留卡片数据。">
+<meta name="theme-color" content="#0D0D0F">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ANet Card · 固件刷写">
+<meta property="og:description" content="在浏览器中为 ANet Card 写入应用固件或硬件检测固件，逐项校验完整性，保留卡片数据。">
+<meta property="og:url" content="https://anetresearch.github.io/ANetCard/flash.html">
+<meta property="og:image" content="https://anetresearch.github.io/ANetCard/flash/media/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="smiley.svg">
+<link rel="preload" href="flash/media/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="flash/flash.css">
+</head>
+<body>
+<canvas id="voxels" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+
+<header class="top" id="top-bar">
+  <div class="wrap bar">
+    <a class="brand" href="index.html" title="ANet Card 项目站点">
+      <img src="smiley.svg" alt="ANet" width="27" height="27"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card" width="129" height="14">
+    </a>
+    <nav aria-label="页面导航">
+      <a class="anchor" href="#firmware">固件</a>
+      <a class="anchor" href="#flash">刷写</a>
+      <a class="anchor" href="#integrity">完整性</a>
+      <a class="anchor" href="#updates">更新</a>
+      <a href="https://github.com/ANetResearch/ANetCard/tree/main/docs">文档<span class="ext" aria-hidden="true">↗</span></a>
+      <a href="https://github.com/ANetResearch/ANetCard">GitHub<span class="ext" aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <picture class="hero-media">
+      <source media="(max-width: 720px)" srcset="flash/media/hero-tall.webp" width="828" height="1242">
+      <img src="flash/media/hero-wide.webp" alt="" width="1536" height="1024" fetchpriority="high">
+    </picture>
+    <div class="wrap hero-inner">
+      <p class="kicker"><span class="vox" aria-hidden="true"></span>ANet Card · 固件部署与维护</p>
+      <h1 id="hero-title">ANet Card <span class="tail">固件刷写</span></h1>
+      <p class="lead">基于 Web Serial 在浏览器中为 ANet Card（ESP32-C6）写入应用固件或硬件检测固件。无需安装软件，仅写入目标分区，设置与数据保持不变。</p>
+      <div class="actions">
+        <a class="btn primary cta-flash" href="#flash">开始刷写</a>
+        <a class="btn primary cta-release" href="#firmware">查看发布内容</a>
+        <a class="btn ghost" href="https://github.com/ANetResearch/ANetCard/releases">发布归档<span class="ext" aria-hidden="true">↗</span></a>
+      </div>
+      <p class="desk-note">刷写需使用桌面版 Chrome 或 Microsoft Edge。</p>
+    </div>
+    <div class="wrap">
+      <dl class="spec">
+        <div><dt>发布版本</dt><dd id="spec-version">0.4.1</dd></div>
+        <div><dt>目标芯片</dt><dd>ESP32-C6 · <span id="spec-flash">16MB</span></dd></div>
+        <div><dt>映像签名</dt><dd>ECDSA P-256</dd></div>
+        <div><dt>默认速率</dt><dd>460800 bps</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="block" id="firmware" aria-labelledby="firmware-title">
+    <div class="wrap">
+      <div class="head">
+        <p class="index"><span>01</span>Firmware</p>
+        <h2 id="firmware-title">选择固件</h2>
+        <p class="intro" id="release">正在读取发布信息。</p>
+      </div>
+      <div class="choices">
+        <label class="choice on" data-variant="app">
+          <input type="radio" name="variant" value="app" checked>
+          <span class="media"><img src="flash/media/app.webp" alt="" width="1152" height="720" loading="lazy"></span>
+          <span class="body">
+            <span class="pick" aria-hidden="true"></span>
+            <b>应用固件</b>
+            <span class="summary">日常使用的产品固件，提供语音交互、卡片间消息与 ANet 身份。</span>
+            <span class="points">
+              <span>语音问答、待办提醒与 TF 卡静默录音转写</span>
+              <span>卡片间文字与语音消息，附签名送达回执</span>
+              <span>当面添加联系人，四位码双向核对</span>
+              <span>本机生成 ANet 身份，私钥始终留存于卡片</span>
+              <span>与 ANet Local 配对，同步设置与联系人</span>
+            </span>
+            <small id="size-app">—</small>
+          </span>
+        </label>
+        <label class="choice" data-variant="health">
+          <input type="radio" name="variant" value="health">
+          <span class="media"><img src="flash/media/health.webp" alt="" width="1152" height="720" loading="lazy"></span>
+          <span class="body">
+            <span class="pick" aria-hidden="true"></span>
+            <b>硬件检测固件</b>
+            <span class="summary">开机即进入硬件检测流程，用于来料检验与故障诊断。</span>
+            <span class="points">
+              <span>自动检测 I²C 总线、电池、IMU、NFC、音频、TF 卡与 Wi-Fi</span>
+              <span>引导检测屏幕、按键、振动、灯光、扬声器与麦克风</span>
+              <span>可选约 35 秒全模块并发压力测试</span>
+              <span>支持单项复测，检测结果同步输出至串口</span>
+            </span>
+            <small id="size-health">—</small>
+          </span>
+        </label>
+      </div>
+      <p class="fine">两种固件均写入引导程序、分区表、启动选择、应用分区与资源分区；设置、Wi-Fi、联系人、消息与卡片身份所在的 NVS 和存储分区不会被写入或擦除。已与发布版本一致的分区将被跳过。</p>
+    </div>
+  </section>
+
+  <section class="block" id="flash" aria-labelledby="flash-title">
+    <div class="wrap">
+      <div class="head">
+        <p class="index"><span>02</span>Flash</p>
+        <h2 id="flash-title">刷写</h2>
+        <p class="intro">浏览器基于 Web Serial 与卡片通信，按分区比对并写入固件，无需安装本地软件。</p>
+      </div>
+      <ol class="steps">
+        <li><span class="n">01</span><b>下载与校验</b><span>读取发布清单，下载固件文件并逐一校验 SHA-256 摘要。</span></li>
+        <li><span class="n">02</span><b>连接设备</b><span>经 USB 串口连接卡片并确认芯片型号，默认速率 460800 bps。</span></li>
+        <li><span class="n">03</span><b>比对与写入</b><span>读取芯片分区 MD5 并跳过一致分区，写入其余分区后回读校验。</span></li>
+        <li><span class="n">04</span><b>重新启动</b><span>全部分区校验通过后，卡片自动重新启动并运行新固件。</span></li>
+      </ol>
+
+      <div class="console" id="console" data-state="idle">
+        <div class="console-bar">
+          <span class="lamp" aria-hidden="true"></span>
+          <span class="console-name">刷写控制台</span>
+          <span class="console-target" id="target">应用固件</span>
+        </div>
+        <div class="console-body">
+          <div id="unsupported" class="notice" hidden>
+            <p>当前浏览器不支持 Web Serial。固件刷写需在桌面版 Chrome 或 Microsoft Edge 中进行；本页仍可查阅发布内容，发布文件可从 GitHub Releases 下载。</p>
+            <a class="btn ghost small" href="https://github.com/ANetResearch/ANetCard/releases">GitHub Releases<span class="ext" aria-hidden="true">↗</span></a>
+          </div>
+          <div class="run">
+            <button id="start" class="btn primary" disabled>连接卡片并刷写</button>
+            <label class="baud">传输速率
+              <select id="baud">
+                <option value="460800" selected>460800（推荐）</option>
+                <option value="921600">921600</option>
+                <option value="115200">115200（兼容）</option>
+              </select></label>
+          </div>
+          <div class="state" id="state" role="status" aria-live="polite">请用 USB 数据线连接卡片，然后选择上方的固件。</div>
+          <div class="bar-track"><div id="progress"></div></div>
+          <div class="table-wrap">
+            <table class="parts">
+              <caption>所选固件写入的分区</caption>
+              <thead><tr><th>分区</th><th>地址</th><th>大小</th><th>状态</th></tr></thead>
+              <tbody id="parts"></tbody>
+            </table>
+          </div>
+          <details class="log"><summary>技术日志</summary><pre id="log"></pre></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="integrity" aria-labelledby="integrity-title">
+    <div class="wrap split">
+      <figure class="plate"><img src="flash/media/integrity.webp" alt="" width="1200" height="800" loading="lazy"></figure>
+      <div>
+        <div class="head">
+          <p class="index"><span>03</span>Integrity</p>
+          <h2 id="integrity-title">完整性与数据保全</h2>
+          <p class="intro">网络更新在切换前验证签名，并在自检未通过时回滚；网页刷写逐项校验写入内容。两者均不触及用户数据分区。</p>
+        </div>
+        <dl class="facts">
+          <div><dt>映像签名</dt><dd>每个应用映像附带 ECDSA P-256 签名块（Secure Boot V2）。网络更新在切换前验证签名，以其他密钥签名的映像不予安装。</dd></div>
+          <div><dt>自检与回滚</dt><dd>A/B 双应用分区。新版本重新启动后须通过存储与网络自检；未通过、重启或崩溃时，卡片回到上一版本。</dd></div>
+          <div><dt>用户数据保留</dt><dd>网络更新与网页刷写不写入 NVS 及存储分区，设置、Wi-Fi、联系人、消息与 ANet 身份均保留。</dd></div>
+          <div><dt>刷写全程校验</dt><dd>下载阶段核对清单 SHA-256，写入前比对分区 MD5，写入后回读校验各目标分区；不执行整片擦除。</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="block band" id="updates" aria-labelledby="updates-title">
+    <img class="band-media" src="flash/media/network.webp" alt="" width="1536" height="1024" loading="lazy">
+    <div class="wrap">
+      <div class="head">
+        <p class="index"><span>04</span>Updates</p>
+        <h2 id="updates-title">更新途径</h2>
+        <p class="intro">自 0.4 版起，卡片可经三种途径获取新版本，按网络条件与使用场景选用。</p>
+      </div>
+      <div class="channels">
+        <article><span class="n">A</span><h3>ANet Local</h3><p>已配对的卡片优先通过局域网内的 macOS 菜单栏应用 ANet Local 获取更新。</p></article>
+        <article><span class="n">B</span><h3>网页更新源</h3><p>未连接 ANet Local 时，卡片通过 HTTPS 从项目网页更新源获取固件。</p></article>
+        <article><span class="n">C</span><h3>网页刷写</h3><p>经 USB 串口直接写入，用于首次安装、切换硬件检测固件、设备恢复或无法联网更新的场景。</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="requirements" aria-labelledby="requirements-title">
+    <div class="wrap split even">
+      <div>
+        <div class="head">
+          <p class="index"><span>05</span>Requirements</p>
+          <h2 id="requirements-title">使用要求</h2>
+        </div>
+        <ul class="reqs">
+          <li>桌面版 Chrome 或 Microsoft Edge 浏览器（支持 Web Serial）。连接时页面将请求串口访问权限。</li>
+          <li>具备数据传输功能的 USB 连接线。</li>
+          <li>macOS 系统可能需预先安装 CH34x 串口驱动。</li>
+          <li>刷写前请关闭其他占用同一串口的程序，例如串口监视器。</li>
+          <li>刷写中断时重新执行即可，已写入且一致的分区将被跳过。</li>
+        </ul>
+      </div>
+      <aside class="downloads">
+        <h3>发布文件</h3>
+        <p>固件映像、资源分区与校验和同时归档于 GitHub Releases。</p>
+        <a class="btn ghost" href="https://github.com/ANetResearch/ANetCard/releases">GitHub Releases<span class="ext" aria-hidden="true">↗</span></a>
+        <ul class="links">
+          <li><a id="sums" href="https://github.com/ANetResearch/ANetCard/releases">SHA256SUMS.txt</a></li>
+          <li><a href="https://github.com/ANetResearch/ANetCard/blob/main/docs/ota.rst">固件更新与网页刷写说明</a></li>
+          <li><a href="https://github.com/ANetResearch/ANetCard/blob/main/docs/hardware-check.rst">硬件检测固件说明</a></li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <img src="smiley.svg" alt="ANet" width="22" height="22"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card" width="111" height="12">
+      <p>ANet Research · ANet Card 固件 <span id="foot-version">0.4.1</span></p>
+    </div>
+    <nav class="foot-links" aria-label="站点链接">
+      <a href="index.html">项目站点</a>
+      <a href="https://github.com/ANetResearch/ANetCard/tree/main/docs">文档</a>
+      <a href="https://github.com/ANetResearch/ANetCard">源代码</a>
+      <a href="https://github.com/ANetResearch/ANetCard/releases">发布归档</a>
+    </nav>
+  </div>
+  <div class="wrap foot-note">本页使用 esptool-js 0.7.1（Apache-2.0，随站点提供，不依赖第三方 CDN）；字体 Archivo（SIL Open Font License 1.1）。</div>
+</footer>
+
+<script src="flash/voxel.js" defer></script>
+<script type="module" src="flash/flash.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# The hardware health check image (tools/build.sh with ANETCARD_VARIANT=health):
+# the same layout, signing and settings as the product firmware, booting into
+# the diagnostic flow.
+CONFIG_ANETCARD_HEALTH_CHECK=y

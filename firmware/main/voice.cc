@@ -21,11 +21,17 @@
 #include <freertos/task.h>
 #include <nvs.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
+#include "anet.h"
 #include "app.h"
+#include "fx.h"
 #include "hw.h"
+#include "json.h"
 #include "mm.h"
 #include "power.h"
+#include "store.h"
+#include "turn.h"
 
 namespace voice {
 namespace {
@@ -56,7 +62,7 @@ struct Utterance {
     uint32_t start_ms;
 };
 
-enum class JobKind : uint8_t { kUtterance, kSummary, kAsk, kSay, kWarm };
+enum class JobKind : uint8_t { kUtterance, kSummary, kAsk, kSay, kWarm, kMessage, kPlay };
 
 struct Job {
     JobKind kind;
@@ -70,15 +76,31 @@ Status status{};
 std::atomic<Mode> mode{Mode::kIdle};
 std::atomic<bool> recording{false};
 std::atomic<bool> stop_request{false};
+// Set by Stop() (B: "stop and go back"), cleared by the next thing the user
+// starts. While set, nothing of the dismissed turn is spoken: an answer that
+// was still being written when B was pressed stays silent.
+std::atomic<bool> dismissed{false};
+std::atomic<uint8_t> readout{static_cast<uint8_t>(Readout::kNever)};   // default: text only
 std::atomic<bool> utter_open{false};
 std::atomic<bool> replying{false};
 std::atomic<bool> busy{false};
 std::atomic<bool> abort_reply{false};
 std::atomic<bool> always_capture{false};
+std::atomic<bool> ring_busy{false};      // the upload storage holds an answer
 SemaphoreHandle_t start_signal = nullptr;
 QueueHandle_t jobs = nullptr;
 StreamBufferHandle_t up_stream = nullptr;
 StreamBufferHandle_t archive_stream = nullptr;
+// Voice message: the recorder fills up_stream, the worker writes the file.
+std::atomic<bool> message_open{false};
+std::atomic<int> message_blocks{0};
+std::atomic<uint32_t> message_written{0};
+char message_path[48] = "";
+SemaphoreHandle_t message_done = nullptr;
+// The upload stream's storage doubles as the answer's playback ring: the card
+// is half duplex, so it never uploads while an answer plays.
+alignas(4) uint8_t up_storage[kUpBytes + 1];
+StaticStreamBuffer_t up_stream_struct;
 Notify notify_cb = nullptr;
 Changed changed_cb = nullptr;
 
@@ -94,7 +116,11 @@ float floor_db = -60.0f;
 int speech_run = 0;
 int silence_run = 0;
 int utter_blocks = 0;
-uint8_t* preroll = nullptr;   // mu-law ring
+uint8_t* preroll = nullptr;   // mu-law ring, allocated for a session
+// The upload storage is lent to the ANet node's cycles while voice is idle
+// (as their task stack); voice asks for it back and waits for it.
+std::atomic<bool> lent{false};
+std::atomic<bool> lend_wanted{false};
 int preroll_pos = 0;
 bool preroll_full = false;
 
@@ -311,6 +337,15 @@ bool OnBlock(const int16_t* samples, size_t count, float peak_dbfs, void*) {
         }
         return true;
     }
+    if (m == Mode::kMessage) {
+        if (!message_open.load()) return false;
+        PushUp(samples, count);
+        if (++message_blocks >= kMaxUtteranceBlocks) {
+            message_open = false;
+            return false;
+        }
+        return true;
+    }
     // Half duplex: the card does not listen to its own answer, nor open a
     // conversation turn while the last one is still being answered.
     if (replying.load() || (m == Mode::kConversation && busy.load() && !utter_open)) {
@@ -449,7 +484,15 @@ void RecorderTask(void*) {
         listen_heard = false;
         last_speech = 0;
         stop_request = false;
-        if (!up_stream || !preroll) {
+        if (lent.load()) {
+            const int64_t t0 = esp_timer_get_time();
+            lend_wanted = true;
+            for (int i = 0; i < 2000 && lent.load(); ++i) vTaskDelay(pdMS_TO_TICKS(10));
+            std::printf("HC voice waited for the lent buffer ms=%lld returned=%d\n", (esp_timer_get_time() - t0) / 1000,
+                        !lent.load());
+        }
+        if (!preroll) preroll = static_cast<uint8_t*>(std::malloc(kPrerollSamples));
+        if (!up_stream || !preroll || lent.load()) {
             std::printf("HC voice no memory for a session heap_free=%u\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
             SetNote("内存不足");
             SetMode(Mode::kIdle);
@@ -459,7 +502,19 @@ void RecorderTask(void*) {
         UpdateWifiPower();
         const Mode started = mode.load();
         if (started == Mode::kCapture) archive_open_request = true;
-        if (started == Mode::kTalk) OpenUtterance(Mode::kTalk, false);
+        if (started == Mode::kMessage) {
+            for (int i = 0; i < 50 && ring_busy.load(); ++i) vTaskDelay(pdMS_TO_TICKS(10));
+            xStreamBufferReset(up_stream);
+            Job job{};
+            job.kind = JobKind::kMessage;
+            xQueueSend(jobs, &job, pdMS_TO_TICKS(100));
+        }
+        if (started == Mode::kTalk) {
+            // Talking over an answer: the ring in the upload storage is free
+            // once the player has stopped (abort_reply is already set).
+            for (int i = 0; i < 50 && ring_busy.load(); ++i) vTaskDelay(pdMS_TO_TICKS(10));
+            OpenUtterance(Mode::kTalk, false);
+        }
         const esp_err_t result = hw::AudioRecordStream(OnBlock, nullptr);
         CloseUtterance();
         if (archive_on.exchange(false)) archive_close_request = true;
@@ -478,6 +533,8 @@ void RecorderTask(void*) {
             xQueueSend(jobs, &job, pdMS_TO_TICKS(100));
         }
         if (pending()) continue;
+        std::free(preroll);   // 4.8 KB back while idle
+        preroll = nullptr;
         hw::AudioPower(false);
         SetMode(Mode::kIdle);
         UpdateWifiPower();
@@ -511,7 +568,106 @@ void Remember(bool user, const char* text) {
     history_at = esp_timer_get_time();
 }
 
+// ------------------------------------------------------------ playback ----
+// Answers arrive far faster than real time, but each 16 KB TLS record must be
+// complete before it decrypts, and the I2S queue holds only 60 ms: written
+// straight to I2S, every record boundary was an audible gap. The worker now
+// fills a ring (in the upload storage) and a player task plays from it after
+// a short prebuffer, rebuffering briefly if the ring ever runs dry.
+constexpr uint32_t kRingSamples = kUpBytes / sizeof(int16_t);          // 512 ms
+constexpr uint32_t kPrebufferSamples = 16 * 320;                        // 320 ms
+constexpr uint32_t kRebufferSamples = 16 * 200;
+constexpr uint32_t kPlayChunk = 240;                                    // 15 ms
+
+int16_t* const ring = reinterpret_cast<int16_t*>(up_storage);
+std::atomic<uint32_t> ring_head{0};      // samples written (monotonic)
+std::atomic<uint32_t> ring_tail{0};      // samples played
+std::atomic<bool> ring_ended{false};     // the stream is complete
+std::atomic<bool> play_done{true};
+TaskHandle_t player_task = nullptr;
+uint32_t play_underruns = 0;
+int volume_level = 8;
+
+void PlayerTask(void*) {
+    while (true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        bool started = false;
+        play_underruns = 0;
+        uint32_t i2s_before = 0;
+        bool first = true;
+        while (!abort_reply.load()) {
+            const uint32_t head = ring_head.load();
+            uint32_t tail = ring_tail.load();
+            const uint32_t avail = head - tail;
+            const bool ended = ring_ended.load();
+            if (!started) {
+                const uint32_t want = play_underruns ? kRebufferSamples : kPrebufferSamples;
+                if (avail >= want || (ended && avail)) {
+                    started = true;
+                } else if (ended) {
+                    break;
+                } else {
+                    vTaskDelay(pdMS_TO_TICKS(5));
+                    continue;
+                }
+            }
+            if (avail == 0) {
+                if (ended) break;
+                ++play_underruns;
+                started = false;
+                continue;
+            }
+            const uint32_t at = tail % kRingSamples;
+            const uint32_t n = std::min({avail, kPlayChunk, kRingSamples - at});
+            int peak = 0;
+            for (uint32_t i = 0; i < n; ++i) peak = std::max(peak, std::abs(static_cast<int>(ring[at + i])));
+            hw::AudioPlayStream(ring + at, n);
+            if (first) {
+                first = false;
+                i2s_before = hw::AudioUnderruns();
+            }
+            tail += n;
+            ring_tail.store(tail);
+            Lock();
+            status.played_ms = tail / 16;
+            status.play_level = std::min(1.0f, peak / 16384.0f);
+            Unlock();
+        }
+        Lock();
+        status.play_level = 0.0f;
+        Unlock();
+        std::printf("HC voice play ms=%lu rebuffers=%lu i2s_underflows=%lu aborted=%d heap_free=%u heap_largest=%u\n",
+                    static_cast<unsigned long>(ring_tail.load() / 16), static_cast<unsigned long>(play_underruns),
+                    static_cast<unsigned long>(hw::AudioUnderruns() - i2s_before), abort_reply.load(),
+                    heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        play_done = true;
+    }
+}
+
+// Producer side (worker task): waits for room, so the network read follows
+// playback once the ring is full.
 bool SpeakSink(const int16_t* samples, size_t count, void*) {
+    while (count) {
+        if (abort_reply.load()) return false;
+        const uint32_t head = ring_head.load();
+        const uint32_t space = kRingSamples - (head - ring_tail.load());
+        if (space == 0) {
+            vTaskDelay(pdMS_TO_TICKS(8));
+            continue;
+        }
+        const uint32_t at = head % kRingSamples;
+        const uint32_t n = std::min({static_cast<uint32_t>(count), space, kRingSamples - at});
+        std::memcpy(ring + at, samples, n * sizeof(int16_t));
+        ring_head.store(head + n);
+        samples += n;
+        count -= n;
+    }
+    return true;
+}
+
+// Direct playback, for the rare answer that must not take the upload storage
+// (a console "say" during a capture).
+bool DirectSink(const int16_t* samples, size_t count, void*) {
     if (abort_reply.load()) return false;
     hw::AudioPlayStream(samples, count);
     return true;
@@ -519,18 +675,71 @@ bool SpeakSink(const int16_t* samples, size_t count, void*) {
 
 void SpeakText(const char* text) {
     if (!text[0]) return;
+    // Reset first, then look: a Stop() after the look sets abort_reply again.
     abort_reply = false;
+    if (dismissed.load()) {
+        std::printf("HC voice speak skipped reason=dismissed\n");
+        return;
+    }
     replying = true;
+    Lock();
+    status.played_ms = 0;
+    status.total_ms = 0;
+    Unlock();
     NotifyChanged();
     const bool was_powered = hw::AudioPowered();
     hw::AudioPower(true);
-    const esp_err_t result = mm::Speak(text, SpeakSink, nullptr);
+    const bool use_ring = player_task && !lent.load() && !utter_open.load() && mode.load() != Mode::kCapture &&
+                          xStreamBufferIsEmpty(up_stream);
+    esp_err_t result;
+    if (use_ring) {
+        ring_busy = true;
+        ring_head = 0;
+        ring_tail = 0;
+        ring_ended = false;
+        play_done = false;
+        xTaskNotifyGive(player_task);
+        result = mm::Speak(text, SpeakSink, nullptr);
+        Lock();
+        status.total_ms = ring_head.load() / 16;
+        Unlock();
+        ring_ended = true;
+        NotifyChanged();
+        while (!play_done.load()) vTaskDelay(pdMS_TO_TICKS(10));
+        xStreamBufferReset(up_stream);
+        ring_busy = false;
+    } else {
+        result = mm::Speak(text, DirectSink, nullptr);
+    }
     hw::AudioPlayStop();
     if (!was_powered && !recording.load()) hw::AudioPower(false);
     replying = false;
     last_speech = esp_timer_get_time();   // the follow-up window starts after the answer
-    if (result != ESP_OK && result != ESP_ERR_INVALID_STATE) SetNote("语音播放失败");
+    if (result != ESP_OK && result != ESP_ERR_INVALID_STATE) {
+        SetNote("语音播放失败");
+        fx::Play(fx::Cue::kError);
+    } else if (result == ESP_OK) {
+        fx::Play(fx::Cue::kAnswered);
+    }
     NotifyChanged();
+}
+
+// Answers follow the readout setting; what the user asked to hear (a message
+// read aloud, the volume sample) is always spoken.
+void SpeakAnswer(const char* text) {
+    const Readout r = static_cast<Readout>(readout.load());
+    if (r == Readout::kNever || (r == Readout::kScreenOff && power::ScreenOn())) {
+        std::printf("HC voice speak skipped reason=readout_%s\n", r == Readout::kNever ? "off" : "screen_on");
+        fx::Play(fx::Cue::kAnswered);
+        last_speech = esp_timer_get_time();   // the follow-up window starts when the answer appears
+        return;
+    }
+    SpeakText(text);
+}
+
+float VolumeDb(int level) {
+    static constexpr float kDb[] = {-30, -26, -22, -18, -15, -12, -9, -6, -3, 0};
+    return kDb[std::clamp(level, kVolumeMin, kVolumeMax) - kVolumeMin];
 }
 
 // Copies the value after "NAME:" (or the full-width colon) on its own line.
@@ -599,6 +808,10 @@ constexpr char kRouterPrompt[] =
     "当前模式：%s。";
 
 void Route(const char* transcript, Mode m, uint16_t seq_no) {
+    if (dismissed.load()) {
+        std::printf("HC voice route skipped reason=dismissed seq=%u\n", seq_no);
+        return;
+    }
     if (history_count && esp_timer_get_time() - history_at > kHistoryTtlUs) history_count = 0;
     char now[40];
     FormatNow(now, sizeof(now));
@@ -626,6 +839,7 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
     if (result != ESP_OK) {
         std::free(answer);
         SetNote(hw::NetConnected() ? "语音服务暂时不可用" : "网络未连接");
+        fx::Play(fx::Cue::kError);
         return;
     }
     // First line: the decision.
@@ -643,7 +857,7 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
     Unlock();
     if (std::strcmp(decision, "capture") == 0 && listen) {
         SetMode(Mode::kCapture);
-        hw::MotorPulse(20);
+        fx::Play(fx::Cue::kCaptureChosen);
     } else if (std::strcmp(decision, "todo") == 0) {
         char title[72], detail[160], due[40], say[200];
         Field(body, "TITLE", title, sizeof(title));
@@ -654,11 +868,12 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
         if (!say[0]) std::snprintf(say, sizeof(say), "%s", "好的，记下了。");
         Lock();
         std::snprintf(status.reply, sizeof(status.reply), "%s", say);
+        ++status.reply_id;
         Unlock();
         Remember(true, transcript);
         Remember(false, say);
         if (m == Mode::kListen) SetMode(Mode::kConversation);
-        SpeakText(say);
+        SpeakAnswer(say);
     } else if (std::strcmp(decision, "ignore") == 0 || std::strcmp(decision, "capture") == 0) {
         if (m == Mode::kTalk) SetNote("没有听清");
         if (m == Mode::kListen) {
@@ -670,12 +885,13 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
         const char* reply = std::strcmp(decision, "conversation") == 0 ? body : answer;
         Lock();
         std::snprintf(status.reply, sizeof(status.reply), "%s", reply);
+        ++status.reply_id;
         Unlock();
         std::printf("HC voice reply text=\"%s\"\n", reply);
         Remember(true, transcript);
         Remember(false, reply);
         if (m == Mode::kListen) SetMode(Mode::kConversation);
-        SpeakText(reply);
+        SpeakAnswer(reply);
     }
     std::free(answer);
 }
@@ -710,8 +926,267 @@ void AppendCapture(const char* text, uint32_t at_ms) {
     }
 }
 
+// Asks the ANet intent service (intent.classify) about the utterance while
+// the router answers it. The reading is recorded and logged next to the
+// router's decision; it does not change the routing yet.
+void OnIntent(esp_err_t result, const anet::Result& r, void* arg) {
+    const auto seq = static_cast<uint16_t>(reinterpret_cast<uintptr_t>(arg));
+    char kind[12] = "";
+    char where[12] = "";
+    double p = 0;
+    if (result == ESP_OK) {
+        const json::Value v = json::Parse(r.output, r.output_len);
+        v.Get("mode").Str(kind, sizeof(kind));
+        v.Get("p").Num(&p);
+        double phone = 0;
+        v.Path("where.phone").Num(&phone);
+        std::snprintf(where, sizeof(where), "%s", phone >= 0.5 ? "phone" : "computer");
+        Lock();
+        std::snprintf(status.intent, sizeof(status.intent), "%s", kind);
+        status.intent_p = static_cast<float>(p);
+        status.intent_seq = seq;
+        Unlock();
+    }
+    std::printf("HC voice intent seq=%u result=%s mode=%s p=%.3f where=%s provider=\"%s\" ms=%d\n", seq,
+                esp_err_to_name(result), kind[0] ? kind : "-", p, where[0] ? where : "-", r.provider, r.elapsed_ms);
+}
+
+void ClassifyOnAnet(const char* text, uint16_t seq) {
+    if (!anet::Configured()) return;
+    char escaped[300];
+    char args[340];
+    if (json::Escape(text, escaped, sizeof(escaped)) < 0) return;
+    std::snprintf(args, sizeof(args), "{\"text\":\"%s\"}", escaped);
+    const esp_err_t result = anet::Submit("intent.classify", args, 8000, 1024, OnIntent,
+                                          reinterpret_cast<void*>(static_cast<uintptr_t>(seq)));
+    if (result != ESP_OK) std::printf("HC voice intent seq=%u skipped=%s\n", seq, esp_err_to_name(result));
+}
+
+// ------------------------------------------------- LAN voice turn (L) ----
+// With a paired, reachable gateway the whole turn runs on the user's Mac:
+// the card streams µ-law while it records and shows (and, with readout on,
+// plays) the answer as it arrives.
+
+uint8_t utter_buffer[2048];
+
+struct LanTurn {
+    Utterance u;
+    char transcript[400];
+    char decision[16];
+    bool audio_started;
+    bool use_ring;
+    bool replied;
+    bool failed;
+};
+LanTurn lan{};
+
+bool WantReadout() {
+    const Readout r = static_cast<Readout>(readout.load());
+    return !dismissed.load() && (r == Readout::kAlways || (r == Readout::kScreenOff && !power::ScreenOn()));
+}
+
+void LanAsr(const char* text) {
+    std::snprintf(lan.transcript, sizeof(lan.transcript), "%s", text);
+    Lock();
+    std::snprintf(status.transcript, sizeof(status.transcript), "%s", text);
+    status.note[0] = '\0';
+    Unlock();
+    std::printf("HC voice transcript seq=%u mode=%s text=\"%s\" path=lan\n", lan.u.seq, ModeName(lan.u.mode), text);
+    if (!text[0]) {
+        if (lan.u.mode == Mode::kTalk) SetNote("没有听清");
+        if (lan.u.mode == Mode::kListen) {
+            listen_heard = false;
+            last_speech = esp_timer_get_time();
+        }
+    } else {
+        SetNote("思考中");
+    }
+    NotifyChanged();
+}
+
+void LanRoute(const char* decision) {
+    std::snprintf(lan.decision, sizeof(lan.decision), "%s", decision);
+    std::printf("HC voice decision=%s seq=%u path=lan\n", decision, lan.u.seq);
+    const bool listen = lan.u.mode == Mode::kListen;
+    if (std::strcmp(decision, "capture") == 0 && listen) {
+        SetNote("");
+        SetMode(Mode::kCapture);
+        fx::Play(fx::Cue::kCaptureChosen);
+        BeginCaptureText(lan.u.session);
+        AppendCapture(lan.transcript, lan.u.start_ms);
+    } else if (std::strcmp(decision, "ignore") == 0 || std::strcmp(decision, "capture") == 0) {
+        SetNote(lan.u.mode == Mode::kTalk ? "没有听清" : "");
+        if (listen) {
+            listen_heard = false;
+            last_speech = esp_timer_get_time();
+        }
+    } else if (listen) {
+        SetMode(Mode::kConversation);
+    }
+}
+
+// Copies text without leading and trailing white space (ASCII and the ideographic space).
+void Trimmed(const char* in, char* out, size_t size) {
+    while (*in == ' ' || *in == '\n' || *in == '\t' || std::strncmp(in, "\u3000", 3) == 0) in += static_cast<unsigned char>(*in) >= 0x80 ? 3 : 1;
+    size_t n = std::min(std::strlen(in), size - 1);
+    std::memcpy(out, in, n);
+    out[n] = '\0';
+    while (n && (out[n - 1] == ' ' || out[n - 1] == '\n' || out[n - 1] == '\t')) out[--n] = '\0';
+    while (n >= 3 && std::strcmp(out + n - 3, "\u3000") == 0) out[n -= 3] = '\0';
+}
+
+void LanTodo(const char* raw_title, const char* raw_detail, uint32_t due, const char* say) {
+    char title[72], detail[160];
+    Trimmed(raw_title, title, sizeof(title));
+    Trimmed(raw_detail, detail, sizeof(detail));
+    AddTodo(title, detail[0] ? detail : lan.transcript, due);
+    Lock();
+    std::snprintf(status.reply, sizeof(status.reply), "%s", say[0] ? say : "好的，记下了。");
+    ++status.reply_id;
+    status.note[0] = '\0';
+    Unlock();
+    lan.replied = true;
+    NotifyChanged();
+}
+
+void LanSentence(int index, const char* text) {
+    std::printf("HC voice sentence i=%d text=\"%s\"\n", index, text);
+    Lock();
+    if (index == 0 || !lan.replied) {
+        std::snprintf(status.reply, sizeof(status.reply), "%s", text);
+        ++status.reply_id;
+    } else {
+        const size_t used = std::strlen(status.reply);
+        // Whole sentences only: one that does not fit is left out.
+        if (used + std::strlen(text) + 1 < sizeof(status.reply)) {
+            std::snprintf(status.reply + used, sizeof(status.reply) - used, "%s", text);
+        }
+    }
+    status.note[0] = '\0';
+    Unlock();
+    lan.replied = true;
+    NotifyChanged();
+}
+
+void LanAudioBegin(int) {
+    if (lan.audio_started || !WantReadout()) return;
+    lan.audio_started = true;
+    abort_reply = false;
+    replying = true;
+    Lock();
+    status.played_ms = 0;
+    status.total_ms = 0;
+    Unlock();
+    hw::AudioPower(true);
+    lan.use_ring = player_task && !lent.load() && !utter_open.load() && mode.load() != Mode::kCapture &&
+                   xStreamBufferIsEmpty(up_stream);
+    if (lan.use_ring) {
+        ring_busy = true;
+        ring_head = 0;
+        ring_tail = 0;
+        ring_ended = false;
+        play_done = false;
+        xTaskNotifyGive(player_task);
+    }
+    NotifyChanged();
+}
+
+bool LanAudio(const int16_t* pcm, size_t count) {
+    if (!lan.audio_started) return true;   // readout off: the audio is skipped
+    if (abort_reply.load() || dismissed.load()) return false;
+    const bool ok = lan.use_ring ? SpeakSink(pcm, count, nullptr) : DirectSink(pcm, count, nullptr);
+    if (lan.use_ring) {
+        Lock();
+        status.total_ms = ring_head.load() / 16;
+        Unlock();
+    }
+    return ok;
+}
+
+void LanDone(const char*, const char*, int, int) {}
+
+void LanError(const char*, const char* message) {
+    lan.failed = true;
+    SetNote(message && message[0] ? message : "本地节点暂时不可用");
+}
+
+// Ends playback (if any) after the answer stream closed.
+void LanFinishAudio() {
+    if (!lan.audio_started) return;
+    if (lan.use_ring) {
+        ring_ended = true;
+        while (!play_done.load()) vTaskDelay(pdMS_TO_TICKS(10));
+        xStreamBufferReset(up_stream);
+        ring_busy = false;
+    }
+    hw::AudioPlayStop();
+    if (!recording.load()) hw::AudioPower(false);
+    replying = false;
+}
+
+constexpr turn::Events kLanEvents = {LanAsr, LanRoute, LanTodo, LanSentence, LanAudioBegin,
+                                     LanAudio, nullptr, LanDone, LanError};
+
+const char* TurnMode(Mode m) {
+    return m == Mode::kTalk ? "talk" : m == Mode::kListen ? "listen" : "conversation";
+}
+
+void LanResult(esp_err_t result) {
+    LanFinishAudio();
+    last_speech = esp_timer_get_time();   // the follow-up window starts with the answer
+    if (lan.failed || result != ESP_OK) {
+        if (!lan.failed) SetNote("本地节点暂时不可用");
+        fx::Play(fx::Cue::kError);
+    } else if (lan.replied) {
+        Remember(true, lan.transcript);
+        Lock();
+        char reply[sizeof(status.reply)];
+        std::snprintf(reply, sizeof(reply), "%s", status.reply);
+        Unlock();
+        Remember(false, reply);
+        fx::Play(fx::Cue::kAnswered);
+    }
+    NotifyChanged();
+}
+
+// Returns false when the gateway could not be opened (the direct path then
+// takes the utterance, which is still in the upload buffer).
+bool LanUtterance(const Utterance& u) {
+    if (asr.Active()) asr.Abort();   // the direct connection is not needed
+    lan = {};
+    lan.u = u;
+    SetNote("正在识别");
+    turn::Upload upload;
+    if (upload.Begin(TurnMode(u.mode), WantReadout(), u.session) != ESP_OK) return false;
+    esp_err_t result = ESP_OK;
+    size_t sent = 0;
+    while (true) {
+        const size_t n = xStreamBufferReceive(up_stream, utter_buffer, sizeof(utter_buffer), pdMS_TO_TICKS(60));
+        if (n && result == ESP_OK) {
+            result = upload.Write(utter_buffer, n);
+            sent += n;
+        }
+        if (!utter_open.load() && xStreamBufferIsEmpty(up_stream)) break;
+    }
+    std::printf("HC voice lan upload bytes=%u result=%s\n", static_cast<unsigned>(sent), esp_err_to_name(result));
+    if (result == ESP_OK) result = upload.Finish(kLanEvents);
+    else upload.Abort();
+    LanResult(result);
+    return true;
+}
+
+void LanText(const char* text) {
+    lan = {};
+    lan.u.mode = Mode::kTalk;
+    lan.u.session = session;
+    std::snprintf(lan.transcript, sizeof(lan.transcript), "%s", text);
+    SetNote("思考中");
+    LanResult(turn::Text(text, "talk", WantReadout(), session, kLanEvents));
+}
+
 void ProcessUtterance(const Utterance& u) {
-    static uint8_t buffer[2048];
+    if (u.mode != Mode::kCapture && mode.load() != Mode::kCapture && turn::Available() && LanUtterance(u)) return;
+    uint8_t* buffer = utter_buffer;
     SetNote("正在识别");
     if (asr.Active() && esp_timer_get_time() - asr_warm_at > kWarmUs) asr.Abort();
     mm::Transcriber& transcriber = asr;
@@ -720,7 +1195,7 @@ void ProcessUtterance(const Utterance& u) {
                        : asr.Active()        ? ESP_OK
                                              : transcriber.Begin();
     while (true) {
-        const size_t n = xStreamBufferReceive(up_stream, buffer, sizeof(buffer), pdMS_TO_TICKS(60));
+        const size_t n = xStreamBufferReceive(up_stream, buffer, sizeof(utter_buffer), pdMS_TO_TICKS(60));
         if (n && result == ESP_OK) result = transcriber.Write(buffer, n);
         if (!utter_open.load() && xStreamBufferIsEmpty(up_stream)) break;
     }
@@ -731,6 +1206,7 @@ void ProcessUtterance(const Utterance& u) {
     if (capture && capture_session != u.session) BeginCaptureText(u.session);
     if (result != ESP_OK) {
         SetNote(!mm::Configured() ? "未配置语音服务" : !hw::NetConnected() ? "网络未连接" : "识别失败");
+        if (!capture) fx::Play(fx::Cue::kError);
         if (capture) ++capture_segments;
         return;
     }
@@ -753,6 +1229,7 @@ void ProcessUtterance(const Utterance& u) {
         AppendCapture(text, u.start_ms);
         return;
     }
+    ClassifyOnAnet(text, u.seq);
     // A listen utterance that arrives after the first one was classified
     // follows that decision.
     const Mode now_mode = mode.load();
@@ -865,6 +1342,67 @@ void CheckReminders() {
     }
 }
 
+// Drains the recording into the message file while it is being recorded.
+void WriteMessage() {
+    store::Pin(true);
+    FILE* f = std::fopen(message_path, "wb");
+    uint32_t written = 0;
+    bool ok = f != nullptr;
+    while (true) {
+        const size_t n = xStreamBufferReceive(up_stream, utter_buffer, sizeof(utter_buffer), pdMS_TO_TICKS(60));
+        if (n && ok) {
+            ok = std::fwrite(utter_buffer, 1, n, f) == n;
+            written += n;
+        }
+        if (!message_open.load() && !recording.load() && xStreamBufferIsEmpty(up_stream)) break;
+    }
+    if (f) ok = std::fclose(f) == 0 && ok;
+    if (!ok) unlink(message_path);
+    store::Pin(false);
+    message_written = ok ? written : 0;
+    std::printf("HC voice message bytes=%lu ok=%d\n", static_cast<unsigned long>(written), ok);
+    xSemaphoreGive(message_done);
+}
+
+int16_t MuLawExpand(uint8_t u) {
+    u = ~u;
+    const int t = (((u & 0x0F) << 3) + 0x84) << ((u & 0x70) >> 4);
+    return static_cast<int16_t>((u & 0x80) ? 0x84 - t : t - 0x84);
+}
+
+// Plays a voice message file (µ-law, 16 kHz).
+void PlayMessage(const char* path) {
+    store::Pin(true);
+    FILE* f = std::fopen(path, "rb");
+    if (!f) {
+        store::Pin(false);
+        SetNote("语音文件不存在");
+        return;
+    }
+    abort_reply = false;
+    replying = true;
+    NotifyChanged();
+    const bool was_powered = hw::AudioPowered();
+    hw::AudioPower(true);
+    int16_t pcm[512];
+    uint8_t* raw = utter_buffer;
+    size_t total = 0;
+    while (!abort_reply.load()) {
+        const size_t n = std::fread(raw, 1, sizeof(pcm) / sizeof(pcm[0]), f);
+        if (n == 0) break;
+        for (size_t i = 0; i < n; ++i) pcm[i] = MuLawExpand(raw[i]);
+        hw::AudioPlayStream(pcm, n);
+        total += n;
+    }
+    std::fclose(f);
+    store::Pin(false);
+    hw::AudioPlayStop();
+    if (!was_powered && !recording.load()) hw::AudioPower(false);
+    replying = false;
+    std::printf("HC voice message play ms=%u aborted=%d\n", static_cast<unsigned>(total / 16), abort_reply.load());
+    NotifyChanged();
+}
+
 void WorkerTask(void*) {
     while (true) {
         Job job;
@@ -890,10 +1428,17 @@ void WorkerTask(void*) {
                     Lock();
                     std::snprintf(status.transcript, sizeof(status.transcript), "%s", job.text);
                     Unlock();
-                    Route(job.text, Mode::kTalk, 0);
+                    if (turn::Available()) LanText(job.text);
+                    else Route(job.text, Mode::kTalk, 0);
                     break;
                 case JobKind::kSay:
                     SpeakText(job.text);
+                    break;
+                case JobKind::kMessage:
+                    WriteMessage();
+                    break;
+                case JobKind::kPlay:
+                    PlayMessage(job.text);
                     break;
             }
             busy = utter_open.load() || uxQueueMessagesWaiting(jobs) > 0;
@@ -918,29 +1463,36 @@ const char* ModeName(Mode m) {
         case Mode::kListen: return "listen";
         case Mode::kConversation: return "conversation";
         case Mode::kCapture: return "capture";
+        case Mode::kMessage: return "message";
     }
     return "?";
 }
 
 void Init() {
+    if (!message_done) message_done = xSemaphoreCreateBinary();
     if (mutex) return;
     mm::Init();
     mutex = xSemaphoreCreateMutex();
     file_lock = xSemaphoreCreateMutex();
     start_signal = xSemaphoreCreateBinary();
     jobs = xQueueCreate(4, sizeof(Job));
-    up_stream = xStreamBufferCreate(kUpBytes, 1);
-    preroll = static_cast<uint8_t*>(std::malloc(kPrerollSamples));
+    up_stream = xStreamBufferCreateStatic(kUpBytes, 1, up_storage, &up_stream_struct);
     nvs_handle_t handle;
     if (nvs_open(kNamespace, NVS_READONLY, &handle) == ESP_OK) {
         uint8_t always = 0;
         nvs_get_u8(handle, "capture_on", &always);
         always_capture = always;
+        uint8_t level = 0;
+        if (nvs_get_u8(handle, "volume", &level) == ESP_OK) volume_level = std::clamp<int>(level, kVolumeMin, kVolumeMax);
+        uint8_t r = 0;
+        if (nvs_get_u8(handle, "readout", &r) == ESP_OK && r <= static_cast<uint8_t>(Readout::kNever)) readout = r;
         nvs_close(handle);
     }
+    hw::AudioSetVolume(VolumeDb(volume_level));
     xTaskCreate(RecorderTask, "voice_rec", 4096, nullptr, 6, nullptr);
     xTaskCreate(WorkerTask, "voice_work", 8192, nullptr, 5, nullptr);
     xTaskCreate(ArchiveTask, "voice_tf", 4096, nullptr, 4, nullptr);
+    xTaskCreate(PlayerTask, "voice_play", 3072, nullptr, 7, &player_task);
     std::printf("HC voice init configured=%d always_capture=%d heap_free=%u heap_largest=%u\n", mm::Configured(),
                 always_capture.load(), heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                 heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
@@ -949,7 +1501,22 @@ void Init() {
 
 bool Configured() { return mm::Configured(); }
 
+void SetVolume(int level) {
+    volume_level = std::clamp(level, kVolumeMin, kVolumeMax);
+    hw::AudioSetVolume(VolumeDb(volume_level));
+    nvs_handle_t handle;
+    if (nvs_open(kNamespace, NVS_READWRITE, &handle) == ESP_OK) {
+        nvs_set_u8(handle, "volume", static_cast<uint8_t>(volume_level));
+        nvs_commit(handle);
+        nvs_close(handle);
+    }
+    std::printf("HC voice volume level=%d db=%.0f\n", volume_level, VolumeDb(volume_level));
+}
+
+int Volume() { return volume_level; }
+
 void TalkBegin() {
+    dismissed = false;
     if (mode.load() == Mode::kCapture) {
         // A deliberate press during a capture marks the moment; the capture
         // itself is never interrupted.
@@ -969,7 +1536,35 @@ void TalkEnd() {
     if (mode.load() == Mode::kTalk) CloseUtterance();
 }
 
+bool MessageBegin(const char* path) {
+    if (!message_done || mode.load() == Mode::kCapture || !up_stream) return false;
+    dismissed = false;
+    if (replying.load()) abort_reply = true;
+    if (recording.load()) {
+        stop_request = true;
+        for (int i = 0; i < 300 && recording.load(); ++i) vTaskDelay(pdMS_TO_TICKS(10));
+        if (recording.load()) return false;
+    }
+    std::snprintf(message_path, sizeof(message_path), "%s", path);
+    message_blocks = 0;
+    message_written = 0;
+    xSemaphoreTake(message_done, 0);
+    message_open = true;
+    hw::AudioPower(true);
+    Start(Mode::kMessage);
+    return true;
+}
+
+uint32_t MessageEnd() {
+    if (!message_open.exchange(false) && mode.load() != Mode::kMessage) return 0;
+    // The recorder sees message_open fall within one block; the worker then
+    // flushes the rest of the stream and closes the file.
+    if (xSemaphoreTake(message_done, pdMS_TO_TICKS(3000)) != pdTRUE) return 0;
+    return message_written.load() ? message_blocks.load() * kBlockMs : 0;
+}
+
 void Listen() {
+    dismissed = false;
     if (recording.load()) return;
     Start(Mode::kListen);
 }
@@ -978,15 +1573,11 @@ void ToggleCapture(bool silent) {
     if (mode.load() == Mode::kCapture && recording.load()) {
         std::printf("HC voice capture end silent=%d\n", silent);
         stop_request = true;
-        if (silent) {
-            hw::MotorPulse(25);
-            vTaskDelay(pdMS_TO_TICKS(120));
-            hw::MotorPulse(25);
-        }
+        fx::Play(fx::Cue::kCaptureEnd);
         return;
     }
     std::printf("HC voice capture start silent=%d\n", silent);
-    if (silent) hw::MotorPulse(30);
+    fx::Play(fx::Cue::kCaptureStart);
     Start(Mode::kCapture);
 }
 
@@ -1013,13 +1604,43 @@ void Mark() {
         xSemaphoreGive(file_lock);
     }
     std::printf("HC voice mark at_ms=%lu\n", static_cast<unsigned long>(at));
-    hw::MotorPulse(20);
+    fx::Play(fx::Cue::kMark);
     NotifyChanged();
 }
 
 void Stop() {
+    dismissed = true;
     abort_reply = true;
     if (recording.load()) stop_request = true;
+    std::printf("HC voice stop requested replying=%d mode=%s\n", replying.load(), ModeName(mode.load()));
+}
+
+void Hush() {
+    if (!replying.load()) return;
+    abort_reply = true;
+    std::printf("HC voice hush\n");
+}
+
+bool Dismissed() { return dismissed.load(); }
+
+void SetReadout(Readout r) {
+    readout = static_cast<uint8_t>(r);
+    nvs_handle_t handle;
+    if (nvs_open(kNamespace, NVS_READWRITE, &handle) == ESP_OK) {
+        nvs_set_u8(handle, "readout", static_cast<uint8_t>(r));
+        nvs_commit(handle);
+        nvs_close(handle);
+    }
+}
+
+Readout GetReadout() { return static_cast<Readout>(readout.load()); }
+
+void Interrupt() {
+    if (!replying.load()) return;
+    // A talk turn would end with its answer; as a conversation it listens on.
+    if (mode.load() == Mode::kTalk) SetMode(Mode::kConversation);
+    abort_reply = true;
+    std::printf("HC voice interrupt\n");
 }
 
 Mode Current() { return mode.load(); }
@@ -1037,17 +1658,19 @@ Status Get() {
 void PrintStatus() {
     const Status s = Get();
     std::printf("HC voice status mode=%s speech=%d replying=%d busy=%d archive=%d level_db=%.1f elapsed_ms=%lu "
-                "speech_ms=%lu segments=%d marks=%d dropped=%lu always=%d configured=%d note=\"%s\" heap_free=%u "
-                "heap_largest=%u heap_min=%u\n",
+                "speech_ms=%lu segments=%d marks=%d dropped=%lu always=%d configured=%d note=\"%s\" intent=%s "
+                "intent_p=%.3f intent_seq=%u heap_free=%u heap_largest=%u heap_min=%u\n",
                 ModeName(s.mode), s.speech, s.replying, s.busy, s.archive, s.level_db,
                 static_cast<unsigned long>(s.elapsed_ms), static_cast<unsigned long>(s.speech_ms), s.segments, s.marks,
                 static_cast<unsigned long>(s.dropped_blocks), always_capture.load(), mm::Configured(), s.note,
-                heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                s.intent[0] ? s.intent : "-", s.intent_p, s.intent_seq, heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
                 heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
 }
 
 void Prepare() {
-    if (mode.load() == Mode::kCapture || !mm::Configured()) return;
+    // Utterances go to ANet Local first when it is reachable: a warm cloud
+    // connection would only hold memory (and the hub cycle's TLS room).
+    if (mode.load() == Mode::kCapture || !mm::Configured() || turn::Available()) return;
     esp_wifi_set_ps(WIFI_PS_NONE);
     Job job{};
     job.kind = JobKind::kWarm;
@@ -1055,13 +1678,42 @@ void Prepare() {
 }
 
 void Ask(const char* text) {
+    dismissed = false;
     Job job{};
     job.kind = JobKind::kAsk;
     std::snprintf(job.text, sizeof(job.text), "%s", text);
     xQueueSend(jobs, &job, 0);
 }
 
+uint8_t* BorrowIdle(size_t* size) {
+    if (recording.load() || replying.load() || busy.load() || ring_busy.load() || mode.load() != Mode::kIdle ||
+        uxQueueMessagesWaiting(jobs) > 0) {
+        return nullptr;
+    }
+    bool expected = false;
+    if (!lent.compare_exchange_strong(expected, true)) return nullptr;
+    lend_wanted = false;
+    if (size) *size = kUpBytes;
+    return up_storage;
+}
+
+void ReturnIdle() {
+    lend_wanted = false;
+    lent = false;
+}
+
+bool LendWanted() { return lend_wanted.load(); }
+
+bool PlayFile(const char* path) {
+    if (!jobs || recording.load() || replying.load()) return false;
+    Job job{};
+    job.kind = JobKind::kPlay;
+    std::snprintf(job.text, sizeof(job.text), "%s", path);
+    return xQueueSend(jobs, &job, 0) == pdTRUE;
+}
+
 void Say(const char* text) {
+    dismissed = false;
     Job job{};
     job.kind = JobKind::kSay;
     std::snprintf(job.text, sizeof(job.text), "%s", text);

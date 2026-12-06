@@ -138,6 +138,7 @@ void MarkRead(const char* id) {
 
 Summary Summarize() {
     Summary s{};
+    Lock();
     for (uint32_t i = 0; i < store.count; ++i) {
         const Task& t = store.items[i];
         if (t.status == Status::kWorking) ++s.working;
@@ -146,8 +147,10 @@ Summary Summarize() {
         if (t.status == Status::kTodo) {
             ++s.todo;
             if (t.due && !t.fired && (!s.next_due || t.due < s.next_due)) s.next_due = t.due;
+            if (t.fired && t.unread) ++s.fired;
         }
     }
+    Unlock();
     return s;
 }
 

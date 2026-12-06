@@ -39,6 +39,10 @@ HiYaKaPca9557::~HiYaKaPca9557() {
     }
 }
 
+// Shared-bus lock provided by the application (weak no-op default).
+extern "C" __attribute__((weak)) bool anet_i2c_lock(uint32_t) { return true; }
+extern "C" __attribute__((weak)) void anet_i2c_unlock(void) {}
+
 esp_err_t HiYaKaPca9557::WriteRegisterLocked(uint8_t reg, uint8_t value) {
     if (device_ == nullptr) {
         return ESP_ERR_INVALID_STATE;
@@ -46,7 +50,11 @@ esp_err_t HiYaKaPca9557::WriteRegisterLocked(uint8_t reg, uint8_t value) {
     const uint8_t data[] = {reg, value};
     esp_err_t result = ESP_FAIL;
     for (int attempt = 1; attempt <= kRegisterWriteAttempts; ++attempt) {
+        if (!anet_i2c_lock(3000)) {
+            return ESP_ERR_TIMEOUT;
+        }
         result = i2c_master_transmit(device_, data, sizeof(data), 100);
+        anet_i2c_unlock();
         if (result == ESP_OK) {
             return ESP_OK;
         }
@@ -68,7 +76,12 @@ esp_err_t HiYaKaPca9557::ReadRegisterLocked(uint8_t reg, uint8_t* value) {
     if (device_ == nullptr || value == nullptr) {
         return ESP_ERR_INVALID_ARG;
     }
-    return i2c_master_transmit_receive(device_, &reg, 1, value, 1, 100);
+    if (!anet_i2c_lock(3000)) {
+        return ESP_ERR_TIMEOUT;
+    }
+    const esp_err_t result = i2c_master_transmit_receive(device_, &reg, 1, value, 1, 100);
+    anet_i2c_unlock();
+    return result;
 }
 
 esp_err_t HiYaKaPca9557::WriteOutputLocked(uint8_t output) {

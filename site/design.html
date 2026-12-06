@@ -17,7 +17,7 @@
 <body>
 <header class="top"><div class="wrap bar">
   <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
-  <nav><a href="index.html">素材</a><a href="design.html" class="on">设计方案</a><a href="prototype.html">双卡原型</a>
+  <nav><a href="index.html">素材</a><a href="design.html" class="on">设计方案</a><a href="interaction.html">交互 PRD</a><a href="services.html">服务拆分</a><a href="anet-local.html">ANet Local</a><a href="prototype.html">交互原型</a><a href="flash.html">固件刷写</a>
     <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
 </div></header>
 
@@ -114,7 +114,7 @@
     <div class="callout"><strong>为什么用振动确认：</strong>NFC 或蓝牙可以被远距离中继，但两张卡之间的振动只能在物理接触时传过去。
       交换身份后，发起方用振动发送一个两字节的确认码，对方用运动传感器解出并回传；码一致才保存联系人。
       这让“当面认识”在技术上可验证。当前固件已在两张卡之间实测传送文本，单字节附带 4 位校验。</div>
-    <p>完整的双卡交互可以在 <a href="prototype.html">双卡原型</a> 中逐步演示。</p>
+    <p>完整的双卡交互可以在 <a href="prototype.html">交互原型</a> 中逐步演示。</p>
   </section>
 
   <section id="architecture">
@@ -135,6 +135,9 @@
 
   <section id="interaction">
     <div class="section-head"><h2>交互与状态</h2></div>
+    <div class="callout"><strong>已更新：</strong>按键语法、灯光与振动语言、配对方式以 <a href="interaction.html">交互设计 PRD v0.4</a> 为准。
+      当前按键名称：A、B 为侧面主键（原称 PWR A、PWR B），A 说话，B 返回与锁定；Start、Select 为正面两键（原称 A、B），用于确认与返回。
+      下表保留为 v0.3 方案记录。</div>
     <table>
       <tr><th>按键</th><th>首页</th><th>录音中</th><th>收到请求时</th></tr>
       <tr><td>A（按住）</td><td>说话，松手发送</td><td>—</td><td>语音回复</td></tr>

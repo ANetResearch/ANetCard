@@ -40,6 +40,7 @@ void MarkRead(const char* id);
 // Counts for the lock screen.
 struct Summary {
     int working, ask, done_unread, todo;
+    int fired;           // reminders that went off and are not yet read
     uint32_t next_due;   // earliest pending reminder, 0 for none
 };
 Summary Summarize();

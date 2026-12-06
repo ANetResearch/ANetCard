@@ -48,6 +48,9 @@ public:
     virtual const char* Name() const = 0;
     virtual void Enter() {}
     virtual void Leave() {}
+    // Popped off the stack (after Leave). Pages free what they only need while open;
+    // Leave alone is not enough, since a covered page is still drawn during slides.
+    virtual void Removed() {}
     // Per-frame logic. Return true when the page content changed.
     virtual bool Update(float dt) { return false; }
     // Draws in page coordinates; the runtime applies slide and scroll offsets.

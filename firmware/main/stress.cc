@@ -17,6 +17,7 @@
 #include <freertos/task.h>
 
 #include "gfx.h"
+#include "nfc.h"
 
 namespace stress {
 namespace {
@@ -128,21 +129,25 @@ void ImuTask(void*) {
         if (late > 1500) stats.imu_late++;
         stats.imu_max_late_us = std::max(stats.imu_max_late_us, late);
         hw::ImuSample sample;
-        if (hw::ImuRead(&sample) == ESP_OK) stats.imu_samples++;
+        const esp_err_t result = hw::ImuRead(&sample);
+        if (result == ESP_OK) stats.imu_samples++;
+        else if (result == ESP_ERR_NOT_FINISHED) stats.imu_bus_busy++;
         else stats.imu_errors++;
     }
-    hw::ImuFastMode(false);
+    // NFC may still hold the shared bus for a moment: the sensor must not be
+    // left in its unfiltered 1 kHz mode.
+    for (int attempt = 0; attempt < 50 && hw::ImuFastMode(false) != ESP_OK; ++attempt) vTaskDelay(pdMS_TO_TICKS(20));
     Finish();
 }
 
 void NfcTask(void*) {
     while (background_run.load()) {
-        hw::NfcTarget target;
-        const esp_err_t result = hw::NfcFindTag(&target, 50);
+        static const std::atomic_bool kNever{false};
+        nfc::Tag target;
+        const esp_err_t result = nfc::Poll(&target, 50, kNever);
         stats.nfc_polls++;
         if (result == ESP_OK) {
             stats.nfc_tags++;
-            hw::NfcRelease();
         } else if (result != ESP_ERR_NOT_FOUND && result != ESP_ERR_TIMEOUT) {
             stats.nfc_errors++;
         }
@@ -258,8 +263,13 @@ float TemperatureC() {
     return celsius;
 }
 
+// Whether VideoPrepare found a card: without one, VideoStart does not try to
+// mount again (a missing card costs a 4 s timeout on the UI task).
+bool card_present = false;
+
 esp_err_t VideoPrepare(volatile int* percent) {
     esp_err_t result = hw::StorageMount();
+    card_present = result == ESP_OK;
     if (result != ESP_OK) return result;
     struct stat info;
     if (stat(kVideoPath, &info) == 0 && info.st_size == static_cast<off_t>(kFrameBytes * kVideoFrames)) {
@@ -294,7 +304,7 @@ esp_err_t VideoPrepare(volatile int* percent) {
 esp_err_t VideoStart() {
     if (reader) return ESP_ERR_INVALID_STATE;
     video_file = nullptr;
-    if (hw::StorageMount() == ESP_OK) {
+    if (card_present && hw::StorageMount() == ESP_OK) {
         video_file = fopen(kVideoPath, "rb");
         if (!video_file) hw::StorageUnmount();
     }

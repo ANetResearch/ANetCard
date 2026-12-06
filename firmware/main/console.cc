@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <cmath>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -67,7 +68,7 @@ void Handle(char* line) {
     if (command == nullptr) return;
     if (strcasecmp(command, "help") == 0) {
         std::printf("commands: wifi <ssid> <password> | wifi-list | wifi-clear | key <up|down|left|right|a|b|pwra|pwrb> | "
-                    "run <page> [action] | hsend <text> | hrecv [seconds] | stats | report | coredump | coredump-erase | "
+                    "run <page> [action] | imu [samples] | hsend <text> | hrecv [seconds] | stats | report | coredump | coredump-erase | "
                     "reboot\n"
                     "product: mmkey <key> | mmvoice <id> | ask <text> | say <text> | talk [s] | listen | capture | mark | vstop | vstatus | always on|off | "
                     "sleep | wake | power | time | shot | unlock | task list|clear|notify id|status|title|detail\n");
@@ -102,6 +103,42 @@ void Handle(char* line) {
                     stats.frames, stats.flushed_pixels / 1000, stats.last_flush_us,
                     heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
                     heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    } else if (strcasecmp(command, "imu") == 0) {
+        // imu [samples]: the mean of raw (sensor frame) and corrected (device
+        // frame) readings, 20 ms apart, with the stored calibration; for the
+        // calibration record (docs/hardware-check.rst).
+        char* count = NextToken(&cursor);
+        const int n = std::clamp(count ? std::atoi(count) : 50, 1, 500);
+        double raw[6] = {}, cor[6] = {}, temp = 0, norm = 0;
+        int ok = 0;
+        for (int i = 0; i < n; ++i) {
+            hw::ImuSample r{}, c{};
+            if (hw::ImuReadRaw(&r) == ESP_OK) {
+                hw::ImuCorrect(r, &c);
+                const float rv[6] = {r.ax, r.ay, r.az, r.gx, r.gy, r.gz};
+                const float cv[6] = {c.ax, c.ay, c.az, c.gx, c.gy, c.gz};
+                for (int k = 0; k < 6; ++k) {
+                    raw[k] += rv[k];
+                    cor[k] += cv[k];
+                }
+                temp += r.temperature_c;
+                norm += std::sqrt(c.ax * c.ax + c.ay * c.ay + c.az * c.az);
+                ++ok;
+            }
+            vTaskDelay(pdMS_TO_TICKS(20));
+        }
+        if (ok) {
+            for (int k = 0; k < 6; ++k) {
+                raw[k] /= ok;
+                cor[k] /= ok;
+            }
+        }
+        const hw::ImuCalibration cal = hw::ImuGetCalibration();
+        std::printf("HC imu samples=%d/%d raw_a=%.3f,%.3f,%.3f raw_w=%.2f,%.2f,%.2f a=%.3f,%.3f,%.3f w=%.2f,%.2f,%.2f "
+                    "norm=%.3f temp=%.1f cal_valid=%d map=%d,%d,%d bias=%.2f,%.2f,%.2f scale=%.4f\n",
+                    ok, n, raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], cor[0], cor[1], cor[2], cor[3], cor[4],
+                    cor[5], ok ? norm / ok : 0.0, ok ? temp / ok : 0.0, cal.valid, cal.map[0], cal.map[1], cal.map[2],
+                    cal.gyro_bias[0], cal.gyro_bias[1], cal.gyro_bias[2], cal.accel_scale);
     } else if (strcasecmp(command, "coredump") == 0) {
         app::PrintCrash();
     } else if (strcasecmp(command, "coredump-erase") == 0) {
@@ -136,6 +173,28 @@ void Handle(char* line) {
             }
         }
         std::printf("console: key %s\n", found ? name : "unknown");
+    } else if (strcasecmp(command, "tap") == 0) {
+        // tap a|b: a short press of the main key as the product reads it (after the key swap).
+        char* name = NextToken(&cursor);
+        uint32_t key = 0;
+        if (name && strcasecmp(name, "a") == 0) key = hw::kKeyActA;
+        else if (name && strcasecmp(name, "b") == 0) key = hw::kKeyActB;
+        if (key) hw::InputSimulate(key);
+        std::printf("console: tap %s\n", key ? name : "unknown");
+    } else if (strcasecmp(command, "hold") == 0) {
+        // hold a|b [ms]: a long press as if by hand (default 2000 ms), through the gestures.
+        char* name = NextToken(&cursor);
+        char* ms_text = NextToken(&cursor);
+        uint32_t key = 0;
+        if (name && strcasecmp(name, "a") == 0) key = hw::kKeyActA;
+        else if (name && strcasecmp(name, "b") == 0) key = hw::kKeyActB;
+        const uint32_t ms = ms_text ? static_cast<uint32_t>(std::atoi(ms_text)) : 2000;
+        if (key) {
+            hw::InputSimulateEdge(key, true, 0);
+            vTaskDelay(pdMS_TO_TICKS(ms));
+            hw::InputSimulateEdge(key, false, ms);
+        }
+        std::printf("console: hold %s %lu ms\n", key ? name : "unknown", static_cast<unsigned long>(ms));
     } else if (strcasecmp(command, "wifi-list") == 0) {
         char ssids[hw::kMaxNetworks][33];
         const int n = hw::NetSavedNetworks(ssids, hw::kMaxNetworks);

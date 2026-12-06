@@ -34,6 +34,7 @@ constexpr Color kGray200 = Rgb(0xE4, 0xE6, 0xE9);
 constexpr Color kRed400 = Rgb(0xFE, 0x6E, 0x5D);
 constexpr Color kRed500 = Rgb(0xE9, 0x30, 0x24);
 constexpr Color kRed600 = Rgb(0xC9, 0x24, 0x1B);
+constexpr Color kGreen500 = Rgb(0x2F, 0xC4, 0x6B);   // messages and other people
 constexpr Color kPureRed = Rgb(0xFF, 0x00, 0x00);
 constexpr Color kPureGreen = Rgb(0x00, 0xFF, 0x00);
 constexpr Color kPureBlue = Rgb(0x00, 0x00, 0xFF);
@@ -56,9 +57,18 @@ Color* Framebuffer();
 // Translation and clipping, in screen pixels.
 void SetOrigin(int x, int y);
 void SetClip(const Rect& clip);
+// Narrows the clip to a rectangle in the current origin's coordinates (a page
+// drawing inside a slide); UnclipLocal() restores the previous clip.
+void ClipLocal(const Rect& clip);
+void UnclipLocal();
 void ResetView();
 
 void Clear(Color color);
+// Asks for the coverage tables of large radii (animations) to be released; the
+// next draw rebuilds what it needs. Any task may ask (page changes do); the
+// render task frees them in ServiceCache(), between frames.
+void TrimCache();
+void ServiceCache();
 void Fill(int x, int y, int w, int h, Color color);
 // Anti-aliased rounded rectangle.
 void RoundFill(int x, int y, int w, int h, int radius, Color color);
@@ -78,6 +88,16 @@ int TextFit(const anet_font_t& font, int x, int y, const char* text, int max_wid
 // Returns the number of lines drawn.
 int TextWrap(const anet_font_t& font, int x, int y, int width, const char* text, Color color, int max_lines,
              int line_height);
+// Line breaks for a paragraph: [begin, end) byte offsets of each line. Lines
+// break between any two characters, except that closing punctuation never
+// starts a line (it hangs into the margin instead); a newline forces a break.
+struct Span {
+    uint16_t begin;
+    uint16_t end;
+};
+int Wrap(const anet_font_t& font, int width, const char* text, Span* lines, int max_lines);
+// Draws text[begin, end).
+int TextSpan(const anet_font_t& font, int x, int y, const char* text, const Span& line, Color color);
 void TextCentered(const anet_font_t& font, int center_x, int y, const char* text, Color color);
 void TextRight(const anet_font_t& font, int right_x, int y, const char* text, Color color);
 // 8-bit alpha mask tinted with color.

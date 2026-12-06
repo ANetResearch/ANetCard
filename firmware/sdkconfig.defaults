@@ -79,3 +79,24 @@ CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC=y
 # these data rates.
 # CONFIG_MBEDTLS_HARDWARE_AES is not set
 # CONFIG_MBEDTLS_HARDWARE_SHA is not set
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=2048
+
+# RAM while a voice message is uploaded to the hub (TLS session, mounted store
+# and the clip file at once): open files share the volume's 4 KB sector
+# buffer instead of one each, and TCP queues at most two segments unsent.
+# CONFIG_FATFS_PER_FILE_CACHE is not set
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=2880
+
+# Updates over the air (firmware/main/ota.cc): two app slots (partitions.csv),
+# rollback to the previous image unless the new one passes its self-check,
+# and only images signed with the ANet Card update key (ECDSA P-256, Secure
+# Boot V2 format) are accepted. Every build is signed: a running image checks
+# an update against the key in its own signature block. The key stays outside
+# the repository; tools/build.sh mounts it at /signing.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_ECDSA_V2_SCHEME=y
+CONFIG_SECURE_BOOT_ECDSA_KEY_LEN_256_BITS=y
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="/signing/ota-signing-key.pem"

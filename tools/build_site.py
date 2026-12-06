@@ -4,7 +4,12 @@
 Pages:
   index.html       assets: boot animations, smiley status animations, ANet Card marks, display assets
   design.html      product design proposal          (site/design.html, copied)
+  interaction.html interaction design PRD           (site/interaction.html, copied)
+  services.html    service split: thin terminal and ANet services (site/services.html, copied)
+  anet-local.html  ANet Local, the macOS menu bar app (site/anet-local.html and site/media/anet-local, copied)
   prototype.html   two-card interactive prototype   (site/prototype.html, copied)
+  flash.html       web flasher (site/flash.html, site/flash, site/vendor, copied; firmware/ from
+                   tools/release_firmware.sh)
 
 Inputs:
   --bootanim DIR   make_bootanim.py output (--preview DIR --stats DIR/stats.json)
@@ -12,10 +17,11 @@ Inputs:
   --status DIR     make_status.py output
   build/brand/     tools/brand/anet_card.py output
   build/preview/   gen_assets.py previews
+  --shots DIR      device screenshots for interaction.html: lock.png, voice.png, pair.png
 Media lives only on the gh-pages branch, never in the code history.
 
 Usage:
-  tools/build_site.py --bootanim DIR --sources DIR --status DIR [--out build/site]
+  tools/build_site.py --bootanim DIR --sources DIR --status DIR [--shots DIR] [--out build/site]
   GH_TOKEN_FILE=... tools/publish_site.sh
 """
 from __future__ import annotations
@@ -30,18 +36,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Round 2 boot animations, described for the page.
+# Boot animations, described for the page: Fade (programmatic) and the ten round-2 clips, all in black, white
+# and signal red (tools/make_bootanim.py).
 DESCRIPTIONS = {
-    "Pixels": "红白方形像素自屏幕边缘迸入，落定为标志。",
-    "Streams": "发光的光流自中心螺旋收拢，缠绕成标志。",
-    "Scanlines": "水平扫描线从两侧交替滑入，锁定成形。",
-    "Network": "红色节点与白色连线组成的星座向内收缩为标志。",
-    "Dust": "红白微尘自右侧飘来，凝聚为标志。",
-    "Glitch": "块状噪点与色彩分离逐步收敛为干净画面；过程中出现少量青色。",
-    "Vortex": "一点光闪亮后展开为漩涡，收束为标志。",
-    "Shards": "光的碎片从观者身后涌入，拼合为标志。",
+    "Fade": "笑脸与字标自黑屏平稳渐显，约 1.4 秒后完整呈现；由程序生成。",
+    "Pixels": "红色像素块自屏幕边缘涌入，落定为标志。",
+    "Streams": "红色光流自中心螺旋收拢，缠绕成标志。",
+    "Scanlines": "红色扫描线从两侧交替滑入，锁定成形。",
+    "Network": "红色节点自四周向内收拢，汇聚为标志。",
+    "Dust": "红色微尘自右侧飘来，凝聚为标志。",
+    "Glitch": "红色块状噪点与错位条带逐步收敛为标志。",
+    "Vortex": "一点红光闪亮后展开为漩涡，收束为标志。",
+    "Shards": "红色碎片从观者身后涌入，拼合为标志。",
     "Liquid": "红色液态金属自下方升起，凝固为标志。",
-    "Tiles": "方块沿对角线依次翻转，揭示标志；过程中出现灰色方块纹理。",
+    "Tiles": "标志沿对角线逐块显现。",
 }
 
 DISPLAY_ASSETS = [
@@ -63,7 +71,7 @@ def header(active: str) -> str:
         return f'<a href="{href}"{" class=\"on\"" if href == active else ""}>{label}</a>'
     return f"""<header class="top"><div class="wrap bar">
   <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
-  <nav>{link("index.html", "素材")}{link("design.html", "设计方案")}{link("prototype.html", "双卡原型")}
+  <nav>{link("index.html", "素材")}{link("design.html", "设计方案")}{link("interaction.html", "交互 PRD")}{link("services.html", "服务拆分")}{link("anet-local.html", "ANet Local")}{link("prototype.html", "双卡原型")}{link("flash.html", "固件刷写")}
     <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
 </div></header>"""
 
@@ -77,12 +85,20 @@ def web_clip(src: Path, dst: Path) -> None:
                     "-an", str(dst)], check=True)
 
 
-def build(bootanim: Path, sources: Path, status: Path, out: Path) -> None:
+SHOTS = ("lock.png", "voice.png", "pair.png")
+
+
+def build(bootanim: Path, sources: Path, status: Path, out: Path, shots: Path | None = None) -> None:
     stats = json.loads((bootanim / "stats.json").read_text())
     states = json.loads((status / "status.json").read_text())
+    # The firmware mirror (tools/release_firmware.sh) survives a rebuild.
+    kept = out.parent / f".{out.name}-firmware"
+    if (out / "firmware").exists():
+        shutil.rmtree(kept, ignore_errors=True)
+        shutil.move(str(out / "firmware"), kept)
     if out.exists():
         shutil.rmtree(out)
-    for sub in ("media/bootanim", "media/source", "media/display", "media/status", "fonts", "brand"):
+    for sub in ("media/bootanim", "media/source", "media/display", "media/status", "media/interaction", "fonts", "brand"):
         (out / sub).mkdir(parents=True)
     shutil.copy(ROOT / "assets" / "fonts" / "Archivo[wdth,wght].ttf", out / "fonts" / "Archivo.ttf")
     shutil.copy(ROOT / "assets" / "fonts" / "Archivo-Italic[wdth,wght].ttf", out / "fonts" / "Archivo-Italic.ttf")
@@ -90,8 +106,26 @@ def build(bootanim: Path, sources: Path, status: Path, out: Path) -> None:
     shutil.copy(ROOT / "assets" / "brand" / "anet-smiley-dark.svg", out / "smiley.svg")
     for f in (ROOT / "build" / "brand").iterdir():
         shutil.copy(f, out / "brand" / f.name)
-    for page in ("site.css", "design.html", "prototype.html"):
+    for page in ("site.css", "design.html", "interaction.html", "services.html", "anet-local.html", "prototype.html",
+                 "flash.html"):
         shutil.copy(ROOT / "site" / page, out / page)
+    # The web flasher's scripts; the firmware itself is mirrored into
+    # out/firmware by tools/release_firmware.sh and kept across rebuilds.
+    for folder in ("flash", "vendor"):
+        shutil.copytree(ROOT / "site" / folder, out / folder, dirs_exist_ok=True)
+    if kept.exists():
+        shutil.move(str(kept), out / "firmware")
+    # Screenshots of the ANet Local app, taken from the real app (anetlocal snapshot action).
+    app_shots = ROOT / "site" / "media" / "anet-local"
+    if app_shots.is_dir():
+        (out / "media" / "anet-local").mkdir(parents=True, exist_ok=True)
+        for f in app_shots.iterdir():
+            shutil.copy(f, out / "media" / "anet-local" / f.name)
+    for shot in SHOTS:
+        if shots is not None and (shots / shot).exists():
+            shutil.copy(shots / shot, out / "media" / "interaction" / shot)
+        else:
+            print(f"warning: no screenshot {shot}; interaction.html will show an empty frame")
     shutil.copytree(status, out / "media" / "status", dirs_exist_ok=True)
     (out / ".nojekyll").write_text("")
 
@@ -157,7 +191,7 @@ def build(bootanim: Path, sources: Path, status: Path, out: Path) -> None:
     <div class="eyebrow">ANet Card Firmware · 素材</div>
     <h1>开机动画、状态动画与品牌标志</h1>
     <p class="lead">本页集中展示 ANet Card 使用的动画与图形素材，供评审与选定。开机动画预览按卡片屏幕的实际分辨率与刷新时序生成；
-      产品设计与双卡交互见 <a href="design.html">设计方案</a> 与 <a href="prototype.html">双卡原型</a>。</p>
+      产品设计、交互规范、服务拆分、Mac 端应用与交互演示见 <a href="design.html">设计方案</a>、<a href="interaction.html">交互 PRD</a>、<a href="services.html">服务拆分</a>、<a href="anet-local.html">ANet Local</a> 与 <a href="prototype.html">交互原型</a>。</p>
     <dl class="facts">
       <div><dt>开机动画</dt><dd>{len(stats["animations"])} 个 · 第二轮</dd></div>
       <div><dt>状态动画</dt><dd>{len(states)} 个 × 2 套</dd></div>
@@ -168,8 +202,9 @@ def build(bootanim: Path, sources: Path, status: Path, out: Path) -> None:
 
   <section id="bootanim">
     <div class="section-head"><h2>开机动画 · 第二轮</h2>
-      <p>每个动画从黑屏开始，以 ANet 笑脸与 ANet Card 字标收束。素材由 Seedance 2.5 以结尾画面为首帧生成“消散”，倒放后得到“汇聚”，
-        因此结尾与品牌标志逐像素一致。</p></div>
+      <p>每个动画先保持约 0.3 秒全黑，再以 ANet 笑脸与 ANet Card 字标收束。Fade 由程序生成；其余十个的素材由 Seedance 2.5
+        以结尾画面为首帧生成“消散”，倒放后得到“汇聚”。全程只使用黑、白与标志红三种颜色，没有灰色与中间色（Fade 的渐显过程除外）；
+        白色只出现在标志的白色部分，其余发光区域一律为红色。结尾画面为品牌结尾画面的三色版本。</p></div>
     <p class="note">运动部分以 2×2 像素块渲染，结尾聚焦为全分辨率。屏幕只刷新发生变化的区域；预览时序取自编码器的屏幕传输模型，
       该模型与实机测得的每帧耗时相差不超过 5%。第一轮候选已由本轮替换。选定时请注明编号或名称；卡上可在主页“Boot”中预览并设为开机动画。</p>
     <div class="grid">{''.join(cards)}</div>
@@ -233,9 +268,10 @@ def main() -> None:
     parser.add_argument("--bootanim", type=Path, required=True)
     parser.add_argument("--sources", type=Path, required=True)
     parser.add_argument("--status", type=Path, required=True)
+    parser.add_argument("--shots", type=Path)
     parser.add_argument("--out", type=Path, default=ROOT / "build" / "site")
     args = parser.parse_args()
-    build(args.bootanim, args.sources, args.status, args.out)
+    build(args.bootanim, args.sources, args.status, args.out, args.shots)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600" role="img" aria-label="ANet Card architecture">
+<title>ANet Card architecture</title>
+<defs><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#A1A5AA"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E93024"/></marker></defs>
+<rect x="0.5" y="0.5" width="999" height="599" rx="14" fill="#0D0D0F" stroke="#2A2E35"/>
+<rect x="40" y="36" width="920" height="96" rx="10" fill="#121418" stroke="#E93024" stroke-width="1.5"/>
+<text x="60" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="start">ANet hub</text>
+<text x="60" y="98" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" font-weight="400" fill="#6F747A" text-anchor="start">hub.agentnetwork.org.cn</text>
+<text x="940" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="end">Directory · mailbox relay · sealed tasks</text>
+<text x="940" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#6F747A" text-anchor="end">Other ANet nodes and capability providers</text>
+<rect x="40" y="214" width="250" height="186" rx="10" fill="#121418" stroke="#E93024" stroke-width="1.5"/>
+<text x="58" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start">ANet Card</text>
+<text x="58" y="264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#6F747A" text-anchor="start">ESP32-C6 · ESP-IDF 6.1</text>
+<rect x="58" y="286" width="5" height="5" fill="#E93024"/>
+<text x="72" y="293" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Voice · messages · contacts</text>
+<rect x="58" y="308" width="5" height="5" fill="#E93024"/>
+<text x="72" y="315" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">anetlite light node · own AID</text>
+<rect x="58" y="330" width="5" height="5" fill="#E93024"/>
+<text x="72" y="337" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Signed A/B OTA with rollback</text>
+<rect x="58" y="352" width="5" height="5" fill="#E93024"/>
+<text x="72" y="359" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">NVS + store: settings, identity</text>
+<rect x="420" y="214" width="300" height="186" rx="10" fill="#121418" stroke="#3A3F47" stroke-width="1"/>
+<text x="438" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start">ANet Local</text>
+<text x="438" y="264" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#6F747A" text-anchor="start">macOS menu-bar app on the user&#x27;s Mac</text>
+<rect x="438" y="286" width="5" height="5" fill="#3A3F47"/>
+<text x="452" y="293" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Card gateway · port 47300</text>
+<rect x="438" y="308" width="5" height="5" fill="#3A3F47"/>
+<text x="452" y="315" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">voice.turn/1 · llm.chat/1 · …</text>
+<rect x="438" y="330" width="5" height="5" fill="#3A3F47"/>
+<text x="452" y="337" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">State sync · firmware mirror</text>
+<rect x="438" y="352" width="5" height="5" fill="#3A3F47"/>
+<text x="452" y="359" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">anet daemon (ANet node)</text>
+<rect x="760" y="214" width="200" height="118" rx="10" fill="#121418" stroke="#E93024" stroke-width="1.5"/>
+<text x="778" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start">Contact&#x27;s ANet Card</text>
+<rect x="778" y="266" width="5" height="5" fill="#E93024"/>
+<text x="792" y="273" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Added in person</text>
+<rect x="778" y="288" width="5" height="5" fill="#E93024"/>
+<text x="792" y="295" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Four-digit code check</text>
+<rect x="40" y="470" width="230" height="92" rx="10" fill="#121418" stroke="#3A3F47" stroke-width="1"/>
+<text x="58" y="500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start">Desktop Chrome / Edge</text>
+<rect x="58" y="522" width="5" height="5" fill="#3A3F47"/>
+<text x="72" y="529" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Web flasher · Web Serial</text>
+<rect x="420" y="470" width="300" height="114" rx="10" fill="#121418" stroke="#3A3F47" stroke-width="1"/>
+<text x="438" y="500" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="start">GitHub Pages</text>
+<rect x="438" y="522" width="5" height="5" fill="#3A3F47"/>
+<text x="452" y="529" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Web update source · ota.json</text>
+<rect x="438" y="544" width="5" height="5" fill="#3A3F47"/>
+<text x="452" y="551" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="400" fill="#A1A5AA" text-anchor="start">Web flasher · flash.html</text>
+<path d="M130 136V210" fill="none" stroke="#E93024" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text x="142" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#A1A5AA" text-anchor="start">HTTPS · sealed tasks</text>
+<path d="M860 136V210" fill="none" stroke="#E93024" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<text x="848" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#A1A5AA" text-anchor="end">sealed messages · signed receipts</text>
+<path d="M570 136V210" fill="none" stroke="#A1A5AA" stroke-width="1.4" stroke-dasharray="5 5" marker-start="url(#aw)" marker-end="url(#aw)"/>
+<text x="558" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#6F747A" text-anchor="end">ANet node · tasks via hub</text>
+<path d="M294 300H416" fill="none" stroke="#A1A5AA" stroke-width="1.6" marker-start="url(#aw)" marker-end="url(#aw)"/>
+<text x="355" y="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#A1A5AA" text-anchor="middle">LAN · signed HTTP</text>
+<text x="355" y="320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="11" font-weight="400" fill="#6F747A" text-anchor="middle">pairing · sync · voice</text>
+<path d="M570 466V404" fill="none" stroke="#A1A5AA" stroke-width="1.4" stroke-dasharray="5 5" marker-end="url(#aw)"/>
+<text x="582" y="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#6F747A" text-anchor="start">update check every 6 h</text>
+<path d="M450 466V442H262V404" fill="none" stroke="#A1A5AA" stroke-width="1.4" stroke-dasharray="5 5" marker-end="url(#aw)"/>
+<text x="290" y="432" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#6F747A" text-anchor="start">OTA fallback · HTTPS</text>
+<path d="M145 466V404" fill="none" stroke="#A1A5AA" stroke-width="1.4" stroke-dasharray="5 5" marker-end="url(#aw)"/>
+<text x="157" y="432" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#6F747A" text-anchor="start">USB · Web Serial</text>
+<line x1="760" y1="486" x2="794" y2="486" stroke="#E93024" stroke-width="2"/>
+<text x="806" y="490" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#A1A5AA" text-anchor="start">ANet traffic, sealed end to end</text>
+<line x1="760" y1="514" x2="794" y2="514" stroke="#A1A5AA" stroke-width="1.6"/>
+<text x="806" y="518" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#A1A5AA" text-anchor="start">Local network</text>
+<line x1="760" y1="542" x2="794" y2="542" stroke="#A1A5AA" stroke-width="1.4" stroke-dasharray="5 5"/>
+<text x="806" y="546" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="400" fill="#A1A5AA" text-anchor="start">Updates and flashing</text>
+</svg>

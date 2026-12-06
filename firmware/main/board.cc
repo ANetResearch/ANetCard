@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdio>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 #include <driver/gpio.h>
 #include <esp_log.h>
@@ -44,6 +47,18 @@ uint32_t stable = 0;
 std::array<int64_t, 8> pressed_at{};
 InputHook input_hook = nullptr;
 uint32_t poll_period_us = 5000;
+std::atomic<bool> swap_keys{false};
+
+// Product layout: PWR A and PWR B take the roles of A and B and the reverse.
+uint32_t Swap(uint32_t keys) {
+    constexpr uint32_t kPairs = kKeyPwrA | kKeyPwrB | kKeyActA | kKeyActB;
+    uint32_t out = keys & ~kPairs;
+    if (keys & kKeyPwrA) out |= kKeyActA;
+    if (keys & kKeyActA) out |= kKeyPwrA;
+    if (keys & kKeyPwrB) out |= kKeyActB;
+    if (keys & kKeyActB) out |= kKeyPwrB;
+    return out;
+}
 
 void PostEvent(uint32_t key, bool pressed, uint32_t held_ms, bool injected = false) {
     if (key_queue == nullptr) return;
@@ -65,6 +80,7 @@ void PollKeys(void*) {
         }
     }
     dpad_mv.store(millivolts, std::memory_order_relaxed);
+    if (swap_keys.load(std::memory_order_relaxed)) keys = Swap(keys);
     if (keys != candidate) {
         candidate = keys;
         stable_samples = 1;
@@ -92,11 +108,35 @@ void PollKeys(void*) {
 
 HiYaKaPca9557* internal::Expander() { return expander; }
 
+// ------------------------------------------------------------ bus lock ----
+// The PN532 holds SCL low if another device is addressed while it waits as an
+// emulated tag, and only a power cycle releases it (the board has no PN532
+// reset). NFC sessions therefore take the bus for their whole length; every
+// other driver takes the same lock around each transaction.
+SemaphoreHandle_t i2c_lock = nullptr;
+std::atomic<bool> nfc_holds_bus{false};
+
+bool I2cLock(uint32_t timeout_ms) {
+    if (!i2c_lock) return true;
+    return xSemaphoreTakeRecursive(i2c_lock, timeout_ms == UINT32_MAX ? portMAX_DELAY : pdMS_TO_TICKS(timeout_ms)) == pdTRUE;
+}
+void I2cUnlock() {
+    if (i2c_lock) xSemaphoreGiveRecursive(i2c_lock);
+}
+void I2cNfcSession(bool active) { nfc_holds_bus = active; }
+bool I2cNfcActive() { return nfc_holds_bus.load(); }
+
 esp_err_t BoardInit() {
     // The amplifier enable is active high; keep it off until audio is stable.
     gpio_set_level(static_cast<gpio_num_t>(YAKA_AUDIO_PA_ENABLE_GPIO), 0);
     gpio_set_direction(static_cast<gpio_num_t>(YAKA_AUDIO_PA_ENABLE_GPIO), GPIO_MODE_OUTPUT);
 
+    if (!i2c_lock) i2c_lock = xSemaphoreCreateRecursiveMutex();
+    // A bus already held low at boot is the PN532 (see the bus lock above).
+    gpio_set_direction(YAKA_I2C_SCL_GPIO, GPIO_MODE_INPUT);
+    if (gpio_get_level(YAKA_I2C_SCL_GPIO) == 0) {
+        std::printf("HC i2c stuck scl=0: the NFC controller holds the bus; remove all power to recover\n");
+    }
     i2c_master_bus_config_t config{};
     config.i2c_port = YAKA_I2C_PORT;
     config.sda_io_num = YAKA_I2C_SDA_GPIO;
@@ -141,7 +181,12 @@ esp_err_t I2cReadRegister(uint8_t address, uint8_t reg, uint8_t* value) {
     i2c_master_dev_handle_t device = nullptr;
     esp_err_t result = i2c_master_bus_add_device(bus, &config, &device);
     if (result != ESP_OK) return result;
-    result = i2c_master_transmit_receive(device, &reg, 1, value, 1, 50);
+    if (I2cLock(500)) {
+        result = i2c_master_transmit_receive(device, &reg, 1, value, 1, 50);
+        I2cUnlock();
+    } else {
+        result = ESP_ERR_TIMEOUT;
+    }
     i2c_master_bus_rm_device(device);
     return result;
 }
@@ -166,6 +211,15 @@ int ProbeI2cDevices(I2cDevice out[5]) {
         present += out[i].present;
     }
     return present;
+}
+
+void InputSetSwap(bool swap) { swap_keys.store(swap, std::memory_order_relaxed); }
+bool InputSwapped() { return swap_keys.load(std::memory_order_relaxed); }
+
+esp_err_t MotorDrive(bool on) {
+    if (expander == nullptr) return ESP_ERR_INVALID_STATE;
+    if (!on && motor_timer) esp_timer_stop(motor_timer);   // a pending pulse end is moot
+    return expander->SetOutputBit(YAKA_PCA9557_MOTOR_BIT, on);
 }
 
 esp_err_t MotorPulse(uint32_t milliseconds) {
@@ -251,12 +305,25 @@ bool InputNextEvent(KeyEvent* event, uint32_t timeout_ms) {
     return xQueueReceive(key_queue, event, pdMS_TO_TICKS(timeout_ms)) == pdTRUE;
 }
 
-uint32_t InputKeysDown() { return keys_down.load(std::memory_order_relaxed); }
+std::atomic<uint32_t> simulated_down{0};   // console "hold": keys held as if by hand
+uint32_t InputKeysDown() { return keys_down.load(std::memory_order_relaxed) | simulated_down.load(); }
 int InputDpadMillivolts() { return dpad_mv.load(std::memory_order_relaxed); }
 
 void InputInject(uint32_t key) {
     PostEvent(key, true, 0, true);
     PostEvent(key, false, 80, true);
+}
+
+void InputSimulate(uint32_t key) {
+    // As if pressed by hand: the gesture layer sees it (InputInject bypasses it).
+    PostEvent(key, true, 0, false);
+    PostEvent(key, false, 80, false);
+}
+
+void InputSimulateEdge(uint32_t key, bool pressed, uint32_t held_ms) {
+    if (pressed) simulated_down.fetch_or(key);
+    else simulated_down.fetch_and(~key);
+    PostEvent(key, pressed, held_ms, false);
 }
 
 void InputFlush() {
@@ -277,4 +344,13 @@ const char* KeyName(uint32_t key) {
     }
 }
 
+bool UartRxHigh() { return gpio_get_level(GPIO_NUM_17) != 0; }
+
 }  // namespace hw
+
+// Hooks for the vendored drivers (weak no-op defaults live in those components).
+extern "C" bool anet_i2c_lock(uint32_t timeout_ms) {
+    // While NFC holds the bus other drivers fail fast instead of blocking their task.
+    return hw::I2cLock(hw::I2cNfcActive() ? 0 : timeout_ms);
+}
+extern "C" void anet_i2c_unlock(void) { hw::I2cUnlock(); }

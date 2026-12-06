@@ -1,0 +1,150 @@
+/* ANet Local motion, part 2. Everything here is either a transitions.dev recipe already adapted by anet-relay
+   (web/src/styles/motion/{tokens,base-ui}.css: 16 Tabs sliding on the ToggleGroup indicator, 21 Accordion on
+   Collapsible, 22 Toast) or the lieflat chart entrance (templates/basics-gallery.html: .draw / .fade / .pop).
+   Values are relay's token values. The app setting "reduce motion" (ui.reduceMotion) sets html[data-motion="reduced"],
+   which mirrors every prefers-reduced-motion guard of motion.css. */
+
+/* Tailwind utilities used by the shadcn sources (duration-fast, ease-smooth-out) [relay tokens.css] */
+@theme static {
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --blur-small: 2px;
+  --blur-medium: 3px;
+  --transition-duration-stagger: var(--duration-stagger);
+  --transition-duration-micro: var(--duration-micro);
+  --transition-duration-quick: var(--duration-quick);
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-medium: var(--duration-medium);
+  --transition-duration-slow: var(--duration-slow);
+}
+
+:root {
+  --duration-instant: 0s;
+  /* 21 Accordion expand [relay] */
+  --acc-expand: 250ms; --acc-collapse: 250ms; --acc-chevron: 250ms; --acc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 22 Toast open / close + 32 banner stacking [relay] */
+  --toast-open: 350ms; --toast-close: 250ms; --toast-distance: 16px; --toast-scale: 0.97;
+  --toast-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --stack-peek: 12px; --stack-depth-scale: 0.06; --stack-depth-fade: 0.4;
+  /* lieflat chart entrance (brief §4: draw-in 900 ms on --ease-smooth-out, dot stagger 12 ms, bar stagger 100 ms) */
+  --duration-chart-enter: 900ms;
+  /* layers (relay layout.css) */
+  --z-dialog: 70; --z-popover: 80; --z-toast: 90;
+}
+
+@layer motion {
+  /* 16 Tabs sliding on the single-select ToggleGroup indicator [relay] */
+  [data-slot="toggle-group-indicator"] {
+    position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+    border-radius: var(--radius-md);
+    background: var(--muted);
+    box-shadow: inset 0 0 0 1px var(--input);
+    transition: translate var(--tabs-dur) var(--tabs-ease), width var(--tabs-dur) var(--tabs-ease), height var(--tabs-dur) var(--tabs-ease);
+    &[data-hidden] { opacity: 0; }
+    &[data-instant] { transition-duration: var(--duration-instant); }
+  }
+  :where(.dark) [data-slot="toggle-group-indicator"] { background: var(--g700); box-shadow: none; }
+  [data-slot="toggle-group"][data-indicator] > [data-slot="toggle-group-item"] {
+    z-index: 1;
+    transition: color var(--tabs-dur) var(--tabs-ease);
+    &[data-pressed] { background: transparent; color: var(--foreground); }
+    &:not([data-pressed]) { color: var(--muted-foreground); }
+  }
+
+  /* 08 Page side-by-side on vertical tabs: the same recipe on the Y axis (the settings sidebar is a vertical list) */
+  [data-slot="tabs-content"] {
+    &[data-starting-style][data-activation-direction="down"] { transform: translateY(var(--page-slide-distance)); }
+    &[data-starting-style][data-activation-direction="up"]   { transform: translateY(calc(var(--page-slide-distance) * -1)); }
+    &[data-ending-style][data-activation-direction="down"]   { transform: translateY(calc(var(--page-slide-distance) * -1)); }
+    &[data-ending-style][data-activation-direction="up"]     { transform: translateY(var(--page-slide-distance)); }
+  }
+  [data-slot="tabs-indicator"][data-orientation="vertical"],
+  [data-orientation="vertical"] > [data-slot="tabs-indicator"] {
+    transition: translate var(--tabs-dur) var(--tabs-ease), height var(--tabs-dur) var(--tabs-ease);
+  }
+
+  /* 21 Accordion on Collapsible panels: height variable, never blurred [relay] */
+  [data-slot="collapsible-content"] {
+    animation: none;
+    overflow: hidden;
+    height: var(--collapsible-panel-height);
+    transition: height var(--acc-expand) var(--acc-ease);
+    &:is([data-starting-style], [data-ending-style]) { height: 0; }
+    &[data-ending-style] { transition-duration: var(--acc-collapse); }
+  }
+  [data-slot="collapsible-chevron"] { transition: transform var(--acc-chevron) var(--acc-ease); transform-origin: center; }
+  [data-panel-open] [data-slot="collapsible-chevron"] { transform: scaleY(-1); }
+
+  /* 22 Toast: transform and opacity only [relay] */
+  [data-slot="toast"] {
+    --peek: var(--stack-peek);
+    --scale: calc(max(0, 1 - (var(--toast-index) * var(--stack-depth-scale))));
+    transition: transform var(--toast-open) var(--toast-ease), opacity var(--toast-open) var(--toast-ease);
+    &:not([data-expanded], [data-starting-style], [data-ending-style], [data-limited]) {
+      opacity: calc(1 - min(var(--toast-index), 2) * var(--stack-depth-fade) * 0.5);
+    }
+    &[data-limited] { opacity: 0; }
+    &[data-starting-style] { opacity: 0; transform: translateY(var(--toast-distance)) scale(var(--toast-scale)); }
+    &[data-ending-style] { transition-duration: var(--toast-close); }
+    &[data-ending-style]:not([data-limited]):not([data-swipe-direction]) {
+      opacity: 0;
+      transform: translateY(calc(var(--toast-distance) - (var(--toast-index) * var(--peek)) - (var(--shrink) * var(--height))))
+                 scale(calc(var(--scale) * var(--toast-scale)));
+    }
+  }
+  [data-slot="toast-content"] { transition-duration: var(--toast-close); transition-timing-function: var(--toast-ease); }
+
+  /* a closing modal never takes the next input [relay] */
+  :is([data-slot$="-overlay"], [data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-ending-style] { pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is([data-slot="toast"], [data-slot="toggle-group-indicator"], [data-slot="collapsible-content"], [data-slot="collapsible-chevron"]) {
+      transition-duration: var(--duration-instant);
+    }
+  }
+}
+
+/* lieflat entrance, once on mount (relay lf.css): hairline draw-in, mark fade, dot pop */
+@layer components {
+  .lf-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lf-draw var(--duration-chart-enter) var(--ease-smooth-out) forwards; }
+  .lf-fade { animation: lf-fade var(--duration-fast) var(--ease-smooth-out) backwards; }
+  .lf-pop { animation: lf-pop var(--duration-fast) var(--ease-bounce) backwards; transform-box: fill-box; transform-origin: center; }
+  @keyframes lf-draw { to { stroke-dashoffset: 0; } }
+  @keyframes lf-fade { from { opacity: 0; } }
+  @keyframes lf-pop { from { opacity: 0; transform: scale(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    .lf-draw, .lf-fade, .lf-pop { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+  }
+}
+
+/* App setting "reduce motion": the same guards as the media queries above and in motion.css */
+html[data-motion="reduced"] {
+  .t-dropdown, .t-stagger-line, .t-text-swap { transition: none !important; }
+  [data-slot="switch-thumb"] { animation: none !important; }
+  .t-subtle-number .t-subtle-new { animation: none !important; }
+  .t-subtle-number .t-subtle-old { display: none; }
+  .t-think-text { transition: none !important; transform: none !important; filter: none !important; }
+  .t-think-text::before { display: none !important; }
+  .lf-draw, .lf-fade, .lf-pop { animation: none !important; stroke-dasharray: none; stroke-dashoffset: 0; }
+  .t-stagger-line { opacity: 1; transform: none; filter: none; }
+}
+@layer motion {
+  html[data-motion="reduced"] :is([data-slot$="-content"], [data-slot$="-overlay"], [data-slot="tabs-indicator"],
+      [data-slot="tabs-trigger"], [data-slot="switch"], [data-slot="switch-thumb"], [data-slot="toast"],
+      [data-slot="toggle-group-indicator"], [data-slot="collapsible-chevron"]) {
+    transition-duration: 0s; transition-delay: 0s;
+  }
+}
+
+/* Motion off (verification snapshots; a hidden page): nothing animates, everything shows its end state. Base UI
+   clears data-starting-style and unmounts data-ending-style elements on an animation frame, and a window that is not
+   on screen gets none: so an entering element is shown as entered, and a leaving one is hidden at once. */
+html[data-motion="off"] {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  [data-starting-style] { opacity: 1 !important; transform: none !important; translate: none !important; scale: none !important; }
+  [data-ending-style] { visibility: hidden !important; }
+  .t-stagger-line { opacity: 1 !important; transform: none !important; filter: none !important; }
+  .lf-draw, .lf-fade, .lf-pop { stroke-dasharray: none; stroke-dashoffset: 0; opacity: 1; }
+  .t-subtle-number .t-subtle-old { display: none; }
+  .t-think-text::before { display: none !important; }
+}

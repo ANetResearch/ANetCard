@@ -36,6 +36,7 @@
 #include "gfx.h"
 #include "haptic.h"
 #include "hw.h"
+#include "nfc.h"
 #include "stress.h"
 #include "ui.h"
 
@@ -88,7 +89,6 @@ char device_id[5] = "0000";
 bool audio_ok = false;
 bool nfc_ok = false;
 bool imu_ok = false;
-uint32_t link_counter = 0;
 char crash_summary[96] = "No crash record";
 bool crash_present = false;
 
@@ -592,7 +592,7 @@ private:
         gfx::TextCentered(kFontTitle, gfx::kWidth / 2, 56, text, gfx::kWhite);
         gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 84, "Raise the radius until no red remains visible.",
                           gfx::kGray300);
-        gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 102, "\x01 \x02  Adjust     A  Save     B  Cancel",
+        gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 102, "\x01 \x02  Adjust     Start  Save     Select  Cancel",
                           gfx::kGray400);
     }
 
@@ -720,8 +720,9 @@ protected:
         const KeyBox boxes[] = {
             {hw::kKeyUp, {58, 34, 40, 28}, "\x01"},     {hw::kKeyLeft, {14, 66, 40, 28}, "\x03"},
             {hw::kKeyRight, {102, 66, 40, 28}, "\x04"}, {hw::kKeyDown, {58, 98, 40, 28}, "\x02"},
-            {hw::kKeyPwrA, {154, 40, 56, 26}, "PWR A"},  {hw::kKeyPwrB, {154, 94, 56, 26}, "PWR B"},
-            {hw::kKeyActB, {222, 76, 40, 40}, "B"},      {hw::kKeyActA, {266, 48, 40, 40}, "A"},
+            // As on the board: Start and Select between the D-pad and A/B.
+            {hw::kKeyActA, {154, 40, 56, 26}, "Start"},  {hw::kKeyActB, {154, 94, 56, 26}, "Select"},
+            {hw::kKeyPwrB, {222, 76, 40, 40}, "B"},      {hw::kKeyPwrA, {266, 48, 40, 40}, "A"},
         };
         const uint32_t down = hw::InputKeysDown();
         for (const KeyBox& box : boxes) {
@@ -730,7 +731,7 @@ protected:
             const Color fill = is_down ? gfx::kWhite : (was_seen ? gfx::kGray700 : gfx::kGray900);
             const Color text = is_down ? gfx::kCarbon : (was_seen ? gfx::kWhite : gfx::kGray400);
             gfx::RoundFill(box.r.x, box.r.y, box.r.w, box.r.h, box.r.w == box.r.h ? box.r.w / 2 : 9, fill);
-            const anet_font_t& font = box.r.w > 44 ? kFontSmall : kFontUi;
+            const anet_font_t& font = gfx::TextWidth(kFontUi, box.label) > box.r.w - 8 ? kFontSmall : kFontUi;
             gfx::TextCentered(font, box.r.x + box.r.w / 2, box.r.y + (box.r.h - font.height) / 2, box.label, text);
         }
         char info[48];
@@ -742,7 +743,7 @@ protected:
             gfx::RoundFill(60, 148, 200, 4, 2, gfx::kGray800);
             gfx::RoundFill(60, 148, std::max(4, w), 4, 2, gfx::kRed500);
         } else {
-            gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 142, "Press every key once. Hold B for 2 s to finish.",
+            gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 142, "Press every key once. Hold Select for 2 s to finish.",
                               gfx::kGray400);
         }
     }
@@ -1386,7 +1387,7 @@ struct NfcOutcome {
     bool failure = false;
 };
 
-void FormatUid(const hw::NfcTarget& target, char* out, size_t size) {
+void FormatUid(const nfc::Tag& target, char* out, size_t size) {
     size_t n = 0;
     out[0] = '\0';
     for (int i = 0; i < target.uid_length && n + 3 < size; ++i) {
@@ -1394,42 +1395,80 @@ void FormatUid(const hw::NfcTarget& target, char* out, size_t size) {
     }
 }
 
-bool IsNtag(const hw::NfcTarget& target) { return target.sak == 0x00 && target.atqa == 0x0044; }
+// Cancel from the page (Select) for the NFC calls, which take an atomic flag.
+std::atomic_bool nfc_cancel{false};
 
-bool CancelHook(void*) { return ui::CancelRequested(); }
-
-esp_err_t WaitForTag(hw::NfcTarget* target) {
-    const int64_t deadline = esp_timer_get_time() + 20000000;
+// The YaKa NFC test (ChatChatTech/yaka, sync/hi-yaka-v3): a tag is searched
+// for 10 s in 250 ms polls, and every outcome of the driver is reported.
+esp_err_t WaitForTag(nfc::Tag* target) {
+    nfc_cancel = false;
+    const int64_t deadline = esp_timer_get_time() + 10000000;
     while (esp_timer_get_time() < deadline) {
         if (ui::CancelRequested()) return ESP_ERR_INVALID_STATE;
-        if (hw::NfcFindTag(target, 400) == ESP_OK) return ESP_OK;
+        if (nfc::Poll(target, 250, nfc_cancel) == ESP_OK) return ESP_OK;
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
     return ESP_ERR_NOT_FOUND;
+}
+
+// Mirrors ui::CancelRequested into the flag while a long NFC call runs.
+void WatchCancel(void*) {
+    while (!nfc_cancel.load()) {
+        if (ui::CancelRequested()) nfc_cancel = true;
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    vTaskDelete(nullptr);
+}
+
+const char* NdefReason(nfc::Ndef status, bool writing, bool initializing = false) {
+    switch (status) {
+        case nfc::Ndef::kOk: return writing ? "Written and read back." : "";
+        case nfc::Ndef::kEmpty: return "The tag holds no NDEF content.";
+        case nfc::Ndef::kUnformatted: return "The tag is not formatted for NDEF.";
+        case nfc::Ndef::kUnsupported:
+            return writing ? "Writing is not supported for this tag type." : "Reading is not supported for this tag type.";
+        case nfc::Ndef::kReadOnly: return "The tag is read-only or write-protected.";
+        case nfc::Ndef::kOccupied:
+            return initializing ? "Not confirmed blank; nothing was written." : "The tag already holds content; nothing was written.";
+        case nfc::Ndef::kTooLarge: return "The content exceeds the tag's capacity.";
+        case nfc::Ndef::kIoError: return writing ? "Writing or reading back failed." : "Reading failed.";
+        case nfc::Ndef::kIncomplete: return "Writing was interrupted; the tag may be partly initialised.";
+        case nfc::Ndef::kBusy: return "The NFC controller is busy.";
+    }
+    return "Unknown result.";
+}
+
+const char* NdefName(nfc::Ndef status) {
+    static const char* const kNames[] = {"ok", "empty", "unformatted", "unsupported", "read_only",
+                                         "occupied", "too_large", "io_error", "incomplete", "busy"};
+    return kNames[static_cast<int>(status)];
 }
 
 class NfcPage : public TestPage {
 public:
     NfcPage() : TestPage("NFC", kNfc) {
-        SetActions({{"Read tag", "read", kIconNfc}, {"Write tag", "write", nullptr}, {"Link: host", "host", nullptr},
-                    {"Link: guest", "guest", nullptr}});
+        SetActions({{"Read tag", "read", kIconNfc}, {"Write tag", "write", nullptr}, {"Emulate", "emulate", nullptr},
+                    {"Diagnose", "diagnose", nullptr}});
     }
     void Activate(int index) override {
         if (!nfc_ok) {
             ui::Toast("PN532 did not respond", true);
             return;
         }
-        if (index == 1) {
-            dialog.Open("Write tag", "Pages 4 to 11 of an NTAG21x tag are overwritten with an NDEF text record.",
-                        "Write", [](void* page) { static_cast<NfcPage*>(page)->Start(WriteJob, 1); }, this);
-            return;
-        }
-        if (index == 0) Start(ReadJob, 0);
-        else Start(index == 2 ? HostJob : GuestJob, index);
-        Show("Working", false, index == 0 ? "Hold a tag or card near the antenna." :
-             "Start the other role on the second card,", index >= 2 ? "then hold the cards back to back." : "",
-             "B cancels.");
+        static constexpr esp_err_t (*kJobs[])(void*) = {ReadJob, WriteJob, EmulateJob, DiagnoseJob};
+        Start(kJobs[index], index);
+        static const char* const kHints[][2] = {
+            {"Hold a tag or card near the antenna.", "Searching for 10 seconds."},
+            {"Hold an empty NDEF tag near the antenna.", "Tags with content are not overwritten."},
+            {"This card presents an NDEF text tag;", "read it with a phone. Power off fully if the card stops responding."},
+            {"Reading the controller status and polling", "ISO 14443A, ISO 14443B and FeliCa."},
+        };
+        Show("Working", false, kHints[index][0], kHints[index][1], "Select cancels.");
     }
-    bool Update(float) override { return Busy(); }
+    bool Update(float) override {
+        if (!Busy() && confirm_pending_.exchange(false)) ConfirmInitialize();
+        return Busy();
+    }
 
 protected:
     Rect ActionRect(int index) const override {
@@ -1461,134 +1500,159 @@ private:
         ui::RequestFullRedraw();
     }
 
+    // "ATQA 0044  SAK 00  UID 7 B", as the YaKa test shows it.
+    static void Fields(const nfc::Tag& t, char* out, size_t size) {
+        std::snprintf(out, size, "ATQA %04X  SAK %02X  UID %u B", t.atqa, t.sak, t.uid_length);
+    }
+
+    static bool Found(NfcPage* page, esp_err_t result) {
+        if (result == ESP_OK) return true;
+        nfc::Sleep();
+        page->Show(result == ESP_ERR_INVALID_STATE ? "Cancelled" : "No tag", result != ESP_ERR_INVALID_STATE,
+                   result == ESP_ERR_INVALID_STATE ? "The search was cancelled." : "No tag was detected within 10 seconds.",
+                   "Diagnose shows whether the reader transmits.");
+        std::printf("HC nfc_read result=%s\n", result == ESP_ERR_INVALID_STATE ? "cancelled" : "no_tag");
+        return false;
+    }
+
     static esp_err_t ReadJob(void* context) {
         auto* page = static_cast<NfcPage*>(context);
-        hw::NfcTarget target{};
-        esp_err_t result = WaitForTag(&target);
-        if (result != ESP_OK) {
-            page->Show(result == ESP_ERR_INVALID_STATE ? "Cancelled" : "No tag", result != ESP_ERR_INVALID_STATE,
-                       "No tag was detected within 20 seconds.");
-            return result;
-        }
-        char uid[40];
+        nfc::Tag target{};
+        if (!Found(page, WaitForTag(&target))) return ESP_ERR_NOT_FOUND;
+        nfc::NdefInfo info{};
+        const nfc::Ndef status = nfc::ReadNdef(target, &info);
+        nfc::Sleep();
+        char uid[40], fields[48];
         FormatUid(target, uid, sizeof(uid));
-        char meta[64];
-        std::snprintf(meta, sizeof(meta), "ATQA %04X  SAK %02X  %s", target.atqa, target.sak,
-                      IsNtag(target) ? "NTAG21x" : (target.sak == 0x08 ? "MIFARE 1K" : "ISO 14443A"));
-        char text[64] = "";
-        if (IsNtag(target)) {
-            uint8_t buffer[32] = {};
-            if (hw::NfcNtagRead(4, buffer) == ESP_OK && hw::NfcNtagRead(8, buffer + 16) == ESP_OK &&
-                buffer[0] == 0x03 && buffer[1] > 7 && buffer[5] == 'T') {
-                const int lang = buffer[6] & 0x3F;
-                const int length = std::clamp<int>(buffer[4] - 1 - lang, 0, 24);
-                std::snprintf(text, sizeof(text), "Text \"%.*s\"", length, buffer + 7 + lang);
-            } else {
-                std::snprintf(text, sizeof(text), "No NDEF text record");
-            }
+        Fields(target, fields, sizeof(fields));
+        const char* type = info.card_type[0] ? info.card_type : target.type;
+        std::printf("HC nfc_read uid=%s atqa=%04X sak=%02X type=\"%s\" ndef=%s records=%u content_type=\"%s\"\n", uid,
+                    target.atqa, target.sak, type, NdefName(status), info.records, info.content_type);
+        SetResult(kNfc, Status::kPass, "Tag read: %s", type);
+        char head[64], body[64];
+        if (status == nfc::Ndef::kOk) {
+            if (info.records > 1) std::snprintf(head, sizeof(head), "%s, %u records", type, info.records);
+            else std::snprintf(head, sizeof(head), "%s %s", type, info.content_type);
+            std::snprintf(body, sizeof(body), "%s", info.content);
+        } else {
+            std::snprintf(head, sizeof(head), "%s", type);
+            std::snprintf(body, sizeof(body), "%s", NdefReason(status, false));
         }
-        hw::NfcRelease();
-        std::printf("HC nfc_read uid=%s atqa=%04X sak=%02X\n", uid, target.atqa, target.sak);
-        SetResult(kNfc, Status::kPass, "Tag read: %s", uid);
-        char line[64];
-        std::snprintf(line, sizeof(line), "UID %s", uid);
-        page->Show("Tag read", false, line, meta, text);
+        page->Show("Tag read", false, head, body, fields);
         return ESP_OK;
     }
 
     static esp_err_t WriteJob(void* context) {
         auto* page = static_cast<NfcPage*>(context);
-        page->Show("Working", false, "Hold a writable NTAG21x tag near the antenna.", "", "B cancels.");
-        hw::NfcTarget target{};
-        esp_err_t result = WaitForTag(&target);
-        if (result != ESP_OK) {
-            page->Show(result == ESP_ERR_INVALID_STATE ? "Cancelled" : "No tag", result != ESP_ERR_INVALID_STATE,
-                       "No tag was detected within 20 seconds.");
-            return result;
-        }
-        if (!IsNtag(target)) {
-            hw::NfcRelease();
-            page->Show("Not written", true, "This tag is not an NTAG21x.", "Writing is limited to NTAG21x tags.");
-            return ESP_ERR_NOT_SUPPORTED;
-        }
+        nfc::Tag target{};
+        if (!Found(page, WaitForTag(&target))) return ESP_ERR_NOT_FOUND;
         char text[24];
         std::snprintf(text, sizeof(text), "ANet Card %s", device_id);
-        const auto text_len = static_cast<uint8_t>(std::strlen(text));
-        uint8_t ndef[32] = {};
-        size_t n = 0;
-        ndef[n++] = 0x03;
-        ndef[n++] = static_cast<uint8_t>(3 + text_len + 1 + 3);
-        ndef[n++] = 0xD1;
-        ndef[n++] = 0x01;
-        ndef[n++] = static_cast<uint8_t>(text_len + 3);
-        ndef[n++] = 'T';
-        ndef[n++] = 0x02;
-        ndef[n++] = 'e';
-        ndef[n++] = 'n';
-        std::memcpy(ndef + n, text, text_len);
-        n += text_len;
-        ndef[n++] = 0xFE;
-        const size_t pages = (n + 3) / 4;
-        for (size_t p = 0; p < pages && result == ESP_OK; ++p) result = hw::NfcNtagWrite(4 + p, ndef + 4 * p);
-        bool verified = false;
-        if (result == ESP_OK) {
-            uint8_t back[32];
-            if (hw::NfcNtagRead(4, back) == ESP_OK && hw::NfcNtagRead(8, back + 16) == ESP_OK) {
-                verified = std::memcmp(back, ndef, std::min<size_t>(n, 32)) == 0;
-            }
-        }
-        hw::NfcRelease();
-        char uid[40];
-        FormatUid(target, uid, sizeof(uid));
-        std::printf("HC nfc_write uid=%s result=%s verified=%d\n", uid, esp_err_to_name(result), verified);
-        if (result == ESP_OK && verified) {
-            SetResult(kNfc, Status::kPass, "Tag written and verified: %s", uid);
+        const nfc::Ndef status = nfc::WriteNdef(target, text);
+        const bool blank = status == nfc::Ndef::kUnformatted && nfc::IsFactoryBlankClassic(target);
+        nfc::Sleep();
+        char fields[48];
+        Fields(target, fields, sizeof(fields));
+        std::printf("HC nfc_write type=\"%s\" result=%s factory_blank=%d\n", target.type, NdefName(status), blank);
+        if (status == nfc::Ndef::kOk) {
+            SetResult(kNfc, Status::kPass, "Tag written and read back: %s", target.type);
             char line[48];
-            std::snprintf(line, sizeof(line), "\"%s\" written and read back.", text);
-            page->Show("Write verified", false, line, "A phone can now read this tag.");
+            std::snprintf(line, sizeof(line), "\"%s\"", text);
+            page->Show("Write verified", false, "Written and read back.", line, fields);
             return ESP_OK;
         }
-        page->Show("Write failed", true, uid, esp_err_to_name(result));
-        return result == ESP_OK ? ESP_ERR_INVALID_CRC : result;
+        if (blank) {
+            // A factory-blank MIFARE Classic: formatted only after confirmation,
+            // and only if the same card is presented again.
+            confirm_tag = target;
+            page->Show("Blank MIFARE Classic", false, "The card is in its factory state.", "Confirm to format it for NDEF.",
+                       fields);
+            page->confirm_pending_ = true;   // the dialog opens on the UI task (Update)
+            return ESP_OK;
+        }
+        page->Show("Not written", true, target.type, NdefReason(status, true), fields);
+        return ESP_FAIL;
     }
 
-    static esp_err_t LinkJob(NfcPage* page, bool host) {
-        char mine[48];
-        std::snprintf(mine, sizeof(mine), "ANETCARD/1 %s id=%s n=%" PRIu32, host ? "HELLO" : "ACK", device_id,
-                      ++link_counter);
-        uint8_t peer[72] = {};
-        size_t peer_len = sizeof(peer) - 1;
-        const int64_t start = esp_timer_get_time();
-        esp_err_t result = host ? hw::NfcLinkInitiator(reinterpret_cast<const uint8_t*>(mine), std::strlen(mine), peer,
-                                                       &peer_len, 60000, CancelHook, nullptr)
-                                : hw::NfcLinkTarget(peer, &peer_len, reinterpret_cast<const uint8_t*>(mine),
-                                                    std::strlen(mine), 60000, CancelHook, nullptr);
-        const auto elapsed = static_cast<uint32_t>((esp_timer_get_time() - start) / 1000);
-        if (result == ESP_OK) {
-            peer[std::min(peer_len, sizeof(peer) - 1)] = '\0';
-            const char* id = std::strstr(reinterpret_cast<char*>(peer), "id=");
-            char peer_id[8] = "?";
-            if (id) std::snprintf(peer_id, sizeof(peer_id), "%.4s", id + 3);
-            std::printf("HC nfc_link role=%s peer=\"%s\" sent=\"%s\" elapsed_ms=%" PRIu32 "\n", host ? "host" : "guest",
-                        reinterpret_cast<char*>(peer), mine, elapsed);
-            SetResult(kNfc, Status::kPass, "Card link with %s (%s)", peer_id, host ? "host" : "guest");
-            char a[64];
-            std::snprintf(a, sizeof(a), "Exchanged messages with card %s in %" PRIu32 " ms.", peer_id, elapsed);
-            char b[64];
-            std::snprintf(b, sizeof(b), "Received %.40s", reinterpret_cast<char*>(peer));
-            page->Show("Card link verified", false, a, b);
+    static esp_err_t InitializeJob(void* context) {
+        auto* page = static_cast<NfcPage*>(context);
+        nfc::Tag target{};
+        if (!Found(page, WaitForTag(&target))) return ESP_ERR_NOT_FOUND;
+        char text[24];
+        std::snprintf(text, sizeof(text), "ANet Card %s", device_id);
+        const bool same = target.uid_length == confirm_tag.uid_length &&
+                          std::memcmp(target.uid, confirm_tag.uid, target.uid_length) == 0;
+        const nfc::Ndef status = same ? nfc::InitializeClassic(confirm_tag, text) : nfc::Ndef::kOccupied;
+        nfc::Sleep();
+        std::printf("HC nfc_initialize same_tag=%d result=%s\n", same, NdefName(status));
+        if (status == nfc::Ndef::kOk) {
+            SetResult(kNfc, Status::kPass, "MIFARE Classic formatted and written");
+            page->Show("Formatted", false, "The card now holds an NDEF text record.", text);
             return ESP_OK;
         }
-        std::printf("HC nfc_link role=%s result=%s\n", host ? "host" : "guest", esp_err_to_name(result));
-        const bool cancelled = result == ESP_ERR_INVALID_STATE;
-        page->Show(cancelled ? "Cancelled" : "No peer card", !cancelled,
-                   cancelled ? "The link was cancelled." : "No card answered within 60 seconds.", esp_err_to_name(result));
+        page->Show("Not formatted", true, same ? NdefReason(status, true, true) : "A different card was presented.");
+        return ESP_FAIL;
+    }
+
+    static esp_err_t EmulateJob(void* context) {
+        auto* page = static_cast<NfcPage*>(context);
+        char text[48];
+        std::snprintf(text, sizeof(text), "ANet Card %s", device_id);
+        // The screen cannot refresh while the tag is presented (the bus is the
+        // PN532's); draw the instructions first.
+        page->Show("Presenting tag", false, "Read this card with a phone within 15 seconds.",
+                   "The screen refreshes every few seconds meanwhile.", "Select cancels.");
+        vTaskDelay(pdMS_TO_TICKS(150));
+        nfc_cancel = false;
+        xTaskCreate(WatchCancel, "nfc_cancel", 2048, nullptr, 3, nullptr);
+        // Target mode is off in the product firmware; the test allows it for this run.
+        const bool allowed = nfc::TargetModeAllowed();
+        nfc::AllowTargetMode(true);
+        const esp_err_t result = nfc::Emulate(text, 15000, nfc_cancel);
+        nfc::AllowTargetMode(allowed);
+        nfc_cancel = true;
+        nfc::Sleep();
+        std::printf("HC nfc_emulate result=%s\n", esp_err_to_name(result));
+        if (result == ESP_OK) {
+            SetResult(kNfc, Status::kPass, "Tag emulation read by a reader");
+            page->Show("Read by a reader", false, "A reader received the tag's content.", text);
+            return ESP_OK;
+        }
+        page->Show(result == ESP_ERR_INVALID_STATE ? "Cancelled" : result == ESP_ERR_TIMEOUT ? "Timed out" : "Emulation failed",
+                   result != ESP_ERR_INVALID_STATE,
+                   result == ESP_ERR_TIMEOUT ? "No reader read the tag within 15 seconds." : esp_err_to_name(result));
         return result;
     }
-    static esp_err_t HostJob(void* context) { return LinkJob(static_cast<NfcPage*>(context), true); }
-    static esp_err_t GuestJob(void* context) { return LinkJob(static_cast<NfcPage*>(context), false); }
 
+    static esp_err_t DiagnoseJob(void* context) {
+        auto* page = static_cast<NfcPage*>(context);
+        nfc::ScanReport r{};
+        const esp_err_t result = nfc::Scan(&r);
+        if (result != ESP_OK || !r.status_ok) {
+            page->Show("Controller error", true, "The PN532 did not report its status.", esp_err_to_name(result));
+            return ESP_FAIL;
+        }
+        const bool tx = r.regs_ok && (r.tx_control & 0x03) == 0x03;
+        char a[64], b[64], c[64];
+        std::snprintf(a, sizeof(a), "Antenna drivers %s (TxControl %02X)", tx ? "on" : "off", r.tx_control);
+        std::snprintf(b, sizeof(b), "Targets: 14443A %u  14443B %u  FeliCa %u/%u", r.found[0], r.found[1], r.found[2],
+                      r.found[3]);
+        std::snprintf(c, sizeof(c), "Error %02X  external field %s", r.error, r.external_field ? "present" : "absent");
+        const int targets = r.found[0] + r.found[1] + r.found[2] + r.found[3];
+        page->Show(targets ? "Card detected" : tx ? "Transmitting, no card" : "Not transmitting", !tx, a, b, c);
+        return tx ? ESP_OK : ESP_FAIL;
+    }
+
+    static inline nfc::Tag confirm_tag{};
     NfcOutcome outcome_;
+    std::atomic<bool> confirm_pending_{false};
+
+public:
+    // The confirmation dialog for formatting a blank MIFARE Classic (UI task).
+    void ConfirmInitialize() {
+        dialog.Open("Format MIFARE Classic", "The card is formatted for NDEF and a text record is written.", "Format",
+                    [](void* page) { static_cast<NfcPage*>(page)->Start(InitializeJob, 1); }, this);
+    }
 };
 
 // ============================================================= haptic link ==
@@ -2016,7 +2080,8 @@ protected:
             ui::DrawTile(r, gfx::kGray900, 10);
             gfx::Text(kFontUi, r.x + 12, r.y + 8, "All modules at once, about 35 seconds.", gfx::kWhite);
             Paragraph(r.x + 12, r.y + 30, r.w - 24,
-                      "Video streams from the TF card to the display while audio plays and records, the motion "
+                      "Video streams to the display (from the TF card, or generated in memory without one) while "
+                      "the speaker plays a repeating four-note test pattern and the microphones record, the motion "
                       "sensor runs at 1 kHz, NFC polls, Wi-Fi scans and the LEDs animate.",
                       gfx::kGray400, kFontSmall);
             return;
@@ -2102,9 +2167,10 @@ private:
                     b.audio_ran, b.audio.blocks_out, b.audio.blocks_in, b.audio.tx_underruns, b.audio.rx_overruns,
                     b.audio.max_gap_us / 1000.0f, b.audio.mic_peak_dbfs);
         std::printf("HC bench imu_hz=%.0f imu_late=%" PRIu32 " imu_late_max_us=%" PRIu32 " imu_errors=%" PRIu32
-                    " nfc_polls=%" PRIu32 " nfc_errors=%" PRIu32 " nfc_tags=%" PRIu32 " wifi_scans=%" PRIu32
-                    " wifi_errors=%" PRIu32 " led_fps=%.1f motor_pulses=%" PRIu32 "\n",
-                    b.imu_samples / seconds, b.imu_late, b.imu_max_late_us, b.imu_errors, b.nfc_polls, b.nfc_errors,
+                    " imu_bus_busy=%" PRIu32 " nfc_polls=%" PRIu32 " nfc_errors=%" PRIu32 " nfc_tags=%" PRIu32
+                    " wifi_scans=%" PRIu32 " wifi_errors=%" PRIu32 " led_fps=%.1f motor_pulses=%" PRIu32 "\n",
+                    b.imu_samples / seconds, b.imu_late, b.imu_max_late_us, b.imu_errors, b.imu_bus_busy, b.nfc_polls,
+                    b.nfc_errors,
                     b.nfc_tags, b.wifi_scans, b.wifi_errors, b.led_frames / seconds, b.motor_pulses);
         std::printf("HC bench battery_start_mv=%d battery_min_mv=%d temp_start_c=%.1f temp_max_c=%.1f "
                     "heap_min_kb=%" PRIu32 " cpu_idle_pct=%.1f duration_s=%.1f\n",
@@ -2301,13 +2367,13 @@ esp_err_t RunAutomaticChecks(void*) {
                 break;
             }
             case 3: {
-                uint8_t ic = 0;
-                uint8_t version = 0;
-                uint8_t revision = 0;
-                const esp_err_t nfc = hw::NfcInit(&ic, &version, &revision);
-                nfc_ok = nfc == ESP_OK;
-                if (nfc_ok) SetResult(kNfc, Status::kPass, "PN5%02X firmware %u.%u ready", ic, version, revision);
-                else SetResult(kNfc, Status::kFail, "PN532 not responding (%s)", esp_err_to_name(nfc));
+                const esp_err_t result = nfc::Init();
+                nfc_ok = result == ESP_OK;
+                const uint32_t v = nfc::FirmwareVersion();
+                if (nfc_ok) SetResult(kNfc, Status::kPass, "PN5%02lX firmware %lu.%lu ready",
+                                      static_cast<unsigned long>((v >> 24) & 0xFF), static_cast<unsigned long>((v >> 16) & 0xFF),
+                                      static_cast<unsigned long>((v >> 8) & 0xFF));
+                else SetResult(kNfc, Status::kFail, "PN532 not responding (%s)", esp_err_to_name(result));
                 break;
             }
             case 4: {
@@ -2450,7 +2516,7 @@ protected:
             case State::kGuidedIntro:
                 DrawMessage("Automatic checks complete.",
                             "Seven checks need you: look at the screen, press the keys, feel the motor, listen and "
-                            "speak. Each takes a few seconds; B skips a check.");
+                            "speak. Each takes a few seconds; Select skips a check.");
                 break;
             case State::kGuided:
                 std::snprintf(right, sizeof(right), "Step %d of %d", std::min(step_ + 1, kGuidedCount), kGuidedCount);
@@ -2581,7 +2647,7 @@ public:
     }
 
     void Draw() override {
-        ui::DrawHeader("Boot animation", count_ == 0 ? "No animation pack" : "A  Preview and use");
+        ui::DrawHeader("Boot animation", count_ == 0 ? "No animation pack" : "Start  Preview and use");
         for (int i = 0; i <= count_; ++i) {
             const Rect r = ItemRect(i);
             ui::DrawTile(r, gfx::kGray900, ui::TileRadius(r, 10));
@@ -2881,6 +2947,11 @@ void Prepare() {
 
     LoadImuCalibration();
     PrintImuCalibration("boot");
+    // The product needs the motion sensor (lift to wake, the haptic link,
+    // calibration) without a hardware-check run first.
+    uint8_t who = 0, revision = 0;
+    imu_ok = hw::ImuInit(&who, &revision) == ESP_OK;
+    std::printf("HC init step=imu result=%d who=%02X\n", imu_ok, who);
     LoadCrashSummary();
     std::printf("HC boot card=%s firmware=%s reset=%s corner_radius=%d\n", device_id,
                 esp_app_get_description()->version, ResetReason(), ui::ScreenCornerRadius());

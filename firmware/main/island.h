@@ -13,6 +13,7 @@
 #include <cstdint>
 
 #include "gfx.h"
+#include "uianim.h"
 
 namespace island {
 
@@ -28,6 +29,9 @@ Kind Current();
 bool Expanded();
 // Pages that draw their own full-screen content can hide it.
 void SetHidden(bool hidden);
+// The island's 48 px smiley, for a page that hides the island (the voice
+// page); the island restarts its own state when it is shown again.
+uianim::Player* SharedFace();
 bool Update(float dt, gfx::Rect* dirty);
 void Draw();
 const char* StateName(Kind kind);

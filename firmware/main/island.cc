@@ -113,8 +113,16 @@ void Clear() {
 Kind Current() { return kind; }
 bool Expanded() { return expand.target > 0.5f; }
 void SetHidden(bool h) {
-    if (h != hidden) text_changed = true;
+    if (h == hidden) return;
+    text_changed = true;
     hidden = h;
+    // A page borrowed the 48 px player while the island was hidden.
+    if (!h && big && kind != Kind::kNone) big->Play(StateName(kind), true);
+}
+
+uianim::Player* SharedFace() {
+    Init();
+    return big;
 }
 
 bool Update(float dt, gfx::Rect* dirty) {
@@ -127,7 +135,7 @@ bool Update(float dt, gfx::Rect* dirty) {
     }
     changed |= expand.Step(dt, 0.42f, 0.78f);
     changed |= presence.Step(dt, 0.30f, 0.85f);
-    if (presence.value > 0.01f) {
+    if (presence.value > 0.01f && !hidden) {
         // Only the visible sprite advances; the other one restarts when shown.
         if (expand.value > 0.5f) changed |= big->Update(dt);
         else changed |= small->Update(dt);

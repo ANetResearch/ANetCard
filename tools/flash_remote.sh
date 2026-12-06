@@ -5,9 +5,11 @@
 #   ANETCARD_PORT   serial port on the Mac         (default: first /dev/cu.wchusbserial*)
 #   ANETCARD_LOG_S  seconds of boot log to capture (default 20)
 #   ANETCARD_REUSE  1 = flash the package already uploaded (second card)
+#   ANETCARD_VARIANT  app (default, build/firmware) or health (build/health)
 #   ANETCARD_BOOTANIM  boot-animation pack (default build/bootanim.bin when it
 #                   exists; empty = leave the partition untouched)
 #   ANETCARD_UIANIM    smiley status animations (default build/uianim.bin)
+#   ANETCARD_FONTS     reading font (default build/readfont.bin)
 #                   Packs are uploaded only when their checksum differs from
 #                   the Mac copy.
 set -eu
@@ -15,7 +17,11 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 host=${ANETCARD_HOST:-100.114.12.111}
 port=${ANETCARD_PORT:-}
 seconds=${ANETCARD_LOG_S:-20}
-build="$root/build/firmware"
+case "${ANETCARD_VARIANT:-app}" in
+    app) build="$root/build/firmware" ;;
+    health) build="$root/build/health" ;;
+    *) echo "unknown ANETCARD_VARIANT (app or health)" >&2; exit 1 ;;
+esac
 if [ -z "$port" ]; then
     port=$(ssh -o BatchMode=yes "$host" 'ls /dev/cu.wchusbserial* 2>/dev/null | head -n 1')
     [ -n "$port" ] || { echo "no /dev/cu.wchusbserial* port on $host" >&2; exit 1; }
@@ -33,26 +39,50 @@ pack() {  # local file, name on the Mac, flash offset
         rm -f "${TMPDIR:-/tmp}/$2.gz.$$"
         ssh -o BatchMode=yes "$host" "cd ~/yaka-setup && gunzip -f $2.gz && echo '$sum  $2' | shasum -a 256 -c - >&2"
     fi
+    # Written to this card only when it differs from what was last written there.
+    if [ "${ANETCARD_FORCE_DATA:-0}" != 1 ] && ssh -o BatchMode=yes "$host" \
+        "grep -qx '$3 $2 $sum' ~/yaka-setup/flashed-\$(basename '$port').txt 2>/dev/null"; then
+        echo "skipping $2 (unchanged on this card)" >&2
+        return 0
+    fi
     printf ' %s ../%s' "$3" "$2"
+    echo "$3 $2 $sum" >> "$records"
 }
-anim_args="$(pack "${ANETCARD_BOOTANIM-"$root/build/bootanim.bin"}" bootanim.bin 0x320000)"
-anim_args="$anim_args$(pack "${ANETCARD_UIANIM-"$root/build/uianim.bin"}" uianim.bin 0xA20000)"
+records=$(mktemp)
+# After a successful flash: remember what each data region of this card now holds.
+remember() {
+    [ -s "$records" ] || return 0
+    ssh -o BatchMode=yes "$host" "f=~/yaka-setup/flashed-\$(basename '$port').txt; touch \$f; \
+        while read -r off name sum; do grep -v \"^\$off \" \$f > \$f.tmp; echo \"\$off \$name \$sum\" >> \$f.tmp; mv \$f.tmp \$f; done" < "$records"
+}
+# Offsets of firmware/partitions.csv (0.4 layout).
+anim_args="$(pack "${ANETCARD_BOOTANIM-"$root/build/bootanim.bin"}" bootanim.bin 0x7B0000)"
+anim_args="$anim_args$(pack "${ANETCARD_UIANIM-"$root/build/uianim.bin"}" uianim.bin 0xB60000)"
+anim_args="$anim_args$(pack "${ANETCARD_FONTS-"$root/build/readfont.bin"}" readfont.bin 0xC20000)"
 if [ "${ANETCARD_REUSE:-0}" = 1 ]; then
-    exec ssh -o BatchMode=yes "$host" "set -e; cd ~/yaka-setup/anet-card && shasum -a 256 -c SHA256SUMS.txt \
+    ssh -o BatchMode=yes "$host" "set -e; set -o pipefail; cd ~/yaka-setup/anet-card && shasum -a 256 -c SHA256SUMS.txt \
       && ~/yaka-tools/bin/esptool --chip esp32c6 --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \
       && ~/yaka-tools/bin/python yaka_bootlog.py '$port' '$seconds' boot.log | sed -E 's/\x1b\[[0-9;]*m//g'"
+    status=$?
+    [ "$status" -ne 0 ] || remember
+    rm -f "$records"
+    exit "$status"
 fi
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/anet-card"
 cp "$build/bootloader/bootloader.bin" "$build/partition_table/partition-table.bin" \
-   "$build/anet_card.bin" "$build/flash_args" "$stage/anet-card/"
+   "$build/ota_data_initial.bin" "$build/anet_card.bin" "$build/flash_args" "$stage/anet-card/"
 sed -i 's#bootloader/##; s#partition_table/##' "$stage/anet-card/flash_args"
 cp "$root/tools/mac/yaka_bootlog.py" "$stage/anet-card/"
-(cd "$stage/anet-card" && sha256sum bootloader.bin partition-table.bin anet_card.bin > SHA256SUMS.txt)
+(cd "$stage/anet-card" && sha256sum bootloader.bin partition-table.bin ota_data_initial.bin anet_card.bin > SHA256SUMS.txt)
 tar -C "$stage" -czf "$stage/anet-card.tgz" anet-card
 scp -q "$stage/anet-card.tgz" "$host:yaka-setup/"
-ssh -o BatchMode=yes "$host" "set -e; cd ~/yaka-setup && rm -rf anet-card && tar -xzf anet-card.tgz && cd anet-card \
+ssh -o BatchMode=yes "$host" "set -e; set -o pipefail; cd ~/yaka-setup && rm -rf anet-card && tar -xzf anet-card.tgz && cd anet-card \
   && shasum -a 256 -c SHA256SUMS.txt \
   && ~/yaka-tools/bin/esptool --chip esp32c6 --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \
   && ~/yaka-tools/bin/python yaka_bootlog.py '$port' '$seconds' boot.log | sed -E 's/\x1b\[[0-9;]*m//g'"
+status=$?
+[ "$status" -ne 0 ] || remember
+rm -f "$records"
+exit "$status"

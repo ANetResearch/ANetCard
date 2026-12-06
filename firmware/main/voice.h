@@ -28,7 +28,7 @@
 
 namespace voice {
 
-enum class Mode { kIdle, kTalk, kListen, kConversation, kCapture };
+enum class Mode { kIdle, kTalk, kListen, kConversation, kCapture, kMessage };
 
 struct Status {
     Mode mode;
@@ -43,12 +43,19 @@ struct Status {
     int marks;
     uint32_t dropped_blocks;
     char transcript[96];    // last recognised utterance
-    char reply[160];        // last answer (display copy)
+    char reply[480];        // last answer (display copy)
+    uint32_t reply_id;      // changes with every new answer
+    uint32_t played_ms;     // answer audio played so far
+    uint32_t total_ms;      // answer length once fully received, 0 before
+    float play_level;       // 0..1, loudness of the answer now playing
     char note[64];          // what the card is doing, or what went wrong
+    char intent[12];        // the ANet intent service's reading of the last utterance ("" if none)
+    float intent_p;         // its confidence
+    uint16_t intent_seq;    // the utterance it belongs to
 };
 
 void Init();
-// The MiniMax key is configured (mm::Configured()).
+// The model service is configured (mm::Configured()).
 bool Configured();
 
 // Wi-Fi power save for the current state (screen, voice activity).
@@ -58,18 +65,50 @@ void Prepare();
 void TalkBegin();
 void TalkEnd();
 void Listen();
+// A voice message for a contact: records µ-law (16 kHz) to `path` until
+// MessageEnd, at most 60 s. Returns false while a capture runs or without memory.
+bool MessageBegin(const char* path);
+// Ends the recording; the length in ms (0 when the file could not be written).
+uint32_t MessageEnd();
+// The upload storage, lent while voice is idle (the ANet node runs its cycles
+// on it). Voice asks for it back (LendWanted) and waits until it is returned.
+uint8_t* BorrowIdle(size_t* size);
+void ReturnIdle();
+bool LendWanted();
+// Plays a recorded voice message; false while recording or answering.
+bool PlayFile(const char* path);
 // Starts or ends a capture. silent: no screen change (PWR B in the dark).
 void ToggleCapture(bool silent);
 // Always-on capture: restarts after every end, never ends on silence.
 void SetAlwaysCapture(bool on);
 bool AlwaysCapture();
 void Mark();
-// Ends the session and cuts off an answer that is playing.
+// B: ends the session, cuts off an answer that is playing, and keeps the
+// rest of this turn silent (an answer still being written is not spoken).
+// The next Talk/Listen/Ask/Say starts afresh.
 void Stop();
+bool Dismissed();
+// Cuts off speech that is playing and nothing else (a capture goes on).
+void Hush();
+// Cuts off the answer but keeps the conversation: the card listens for what
+// the user says next.
+void Interrupt();
 Mode Current();
 Status Get();
 const char* ModeName(Mode mode);
 void PrintStatus();
+
+// When answers are read aloud (stored). Messages the user asks to hear and
+// the volume sample are always spoken.
+enum class Readout : uint8_t { kAlways, kScreenOff, kNever };
+void SetReadout(Readout r);
+Readout GetReadout();
+
+// Speaker volume, kVolumeMin..kVolumeMax (stored).
+constexpr int kVolumeMin = 1;
+constexpr int kVolumeMax = 10;
+void SetVolume(int level);
+int Volume();
 
 // Console tests: route `text` as if it had been spoken (talk mode), or speak
 // `text` as it is.
