@@ -1,0 +1,105 @@
+{
+ "version": "0.4.1",
+ "chip": "ESP32-C6",
+ "flash": {
+  "mode": "dio",
+  "freq": "80m",
+  "size": "16MB"
+ },
+ "variants": {
+  "app": {
+   "title": "\u5e94\u7528\u56fa\u4ef6",
+   "parts": [
+    {
+     "file": "bootloader.bin",
+     "size": 22304,
+     "sha256": "401fd53a44d957eca34c7d6f3975e6e4db144ec72aa766cd746a64f15353d3b7",
+     "offset": 0
+    },
+    {
+     "file": "partition-table.bin",
+     "size": 3072,
+     "sha256": "deaaa71d9a34c49c37024b8a10644b0be1ff14b0433e319f8374ac2a754f8548",
+     "offset": 32768
+    },
+    {
+     "file": "ota_data_initial.bin",
+     "size": 8192,
+     "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+     "offset": 65536
+    },
+    {
+     "file": "anet-card-app-0.4.1.bin",
+     "size": 3084288,
+     "sha256": "d8fd62e5030a6b8b7dfa3a76ce91ef0896449f5bbf0958a3d97d5939cc9e08c1",
+     "offset": 131072
+    },
+    {
+     "file": "bootanim.bin",
+     "size": 478676,
+     "sha256": "d3c90970972531f9947342e3de20f5f5e4d61118555cb32794015189f2c51580",
+     "offset": 8060928
+    },
+    {
+     "file": "uianim.bin",
+     "size": 364677,
+     "sha256": "d239d0dd3625830962b0cdc98a07dc0d2179572696f7fa062fa7f5fa05420cf5",
+     "offset": 11927552
+    },
+    {
+     "file": "readfont.bin",
+     "size": 833424,
+     "sha256": "adc3a62fd6c506dbe3da4edee7d55c7dd2a79ab508f14b9bdd9f5c9362876314",
+     "offset": 12713984
+    }
+   ]
+  },
+  "health": {
+   "title": "\u786c\u4ef6\u68c0\u6d4b\u56fa\u4ef6",
+   "parts": [
+    {
+     "file": "bootloader.bin",
+     "size": 22304,
+     "sha256": "401fd53a44d957eca34c7d6f3975e6e4db144ec72aa766cd746a64f15353d3b7",
+     "offset": 0
+    },
+    {
+     "file": "partition-table.bin",
+     "size": 3072,
+     "sha256": "deaaa71d9a34c49c37024b8a10644b0be1ff14b0433e319f8374ac2a754f8548",
+     "offset": 32768
+    },
+    {
+     "file": "ota_data_initial.bin",
+     "size": 8192,
+     "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+     "offset": 65536
+    },
+    {
+     "file": "anet-card-health-0.4.1.bin",
+     "size": 2953216,
+     "sha256": "0f9b6c0617756513b33ac6320aca2a097ce175d9a4d87e2c3e809669f312392f",
+     "offset": 131072
+    },
+    {
+     "file": "bootanim.bin",
+     "size": 478676,
+     "sha256": "d3c90970972531f9947342e3de20f5f5e4d61118555cb32794015189f2c51580",
+     "offset": 8060928
+    },
+    {
+     "file": "uianim.bin",
+     "size": 364677,
+     "sha256": "d239d0dd3625830962b0cdc98a07dc0d2179572696f7fa062fa7f5fa05420cf5",
+     "offset": 11927552
+    },
+    {
+     "file": "readfont.bin",
+     "size": 833424,
+     "sha256": "adc3a62fd6c506dbe3da4edee7d55c7dd2a79ab508f14b9bdd9f5c9362876314",
+     "offset": 12713984
+    }
+   ]
+  }
+ }
+}

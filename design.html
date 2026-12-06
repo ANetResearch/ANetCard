@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANet Card · 产品设计方案</title>
+<link rel="icon" href="smiley.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  .state-row video { width: 56px; height: 56px; border-radius: 10px; background: #000; vertical-align: middle;
+    border: 1px solid var(--line); }
+  .device { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; align-items: center; }
+  .device img { width: 100%; border-radius: 18px; border: 1px solid var(--line); background: #000; }
+  @media (max-width: 860px) { .device { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
+  <nav><a href="index.html">素材</a><a href="design.html" class="on">设计方案</a><a href="interaction.html">交互 PRD</a><a href="services.html">服务拆分</a><a href="anet-local.html">ANet Local</a><a href="prototype.html">交互原型</a><a href="flash.html">固件刷写</a>
+    <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
+</div></header>
+
+<main class="wrap narrow">
+  <div class="hero">
+    <div class="eyebrow">ANet Card · 产品设计方案 v0.3</div>
+    <h1>现场记下，交给 Agent，结果回到同一张卡上</h1>
+    <p class="lead">ANet Card 是 Agent Network 的随身入口。它让人在现场用一次按键留下事情，离开以后由 Agent 继续处理，结果回到同一张卡上；
+      两张卡相遇时，持卡人之间也能交换身份、传递信息，并让各自的 Agent 协同完成事情。</p>
+    <dl class="facts">
+      <div><dt>产品重心</dt><dd>记下 · 委派 · 回收</dd></div>
+      <div><dt>快捷操作</dt><dd>按住 A 即问</dd></div>
+      <div><dt>两人之间</dt><dd>碰卡 · 贴卡 · 协同</dd></div>
+      <div><dt>本方案状态</dt><dd>v0.3 · 待评审</dd></div>
+    </dl>
+  </div>
+
+  <section>
+    <ol class="toc">
+      <li><a href="#judgement">产品判断</a></li><li><a href="#form">使用形态</a></li><li><a href="#features">第一版功能</a></li>
+      <li><a href="#social">两个人的社交</a></li><li><a href="#architecture">系统分工</a></li><li><a href="#interaction">交互与状态</a></li>
+      <li><a href="#brand">视觉与品牌</a></li><li><a href="#trust">隐私与信任</a></li><li><a href="#validation">硬件验证现状</a></li>
+      <li><a href="#roadmap">路线图与验收场景</a></li><li><a href="#iterations">迭代记录</a></li><li><a href="#questions">待决问题</a></li>
+    </ol>
+  </section>
+
+  <section id="judgement">
+    <div class="section-head"><h2>产品判断</h2></div>
+    <p><strong>最值得做的体验，是人在现场按一下留下事情，离开以后，Agent 还能继续做，结果能回到同一张卡上。</strong>
+      开会时按一下开始录音，听到关键决定时再按一下做标记。散会后对卡说“把刚才标记的三处整理成待办”，然后把卡放回口袋。
+      过一会儿，卡上出现“整理好了，3 项待办，第 2 项缺负责人”。这个场景把长录音、普通问答和 ANet 委派自然地连在一起。</p>
+    <p>用户每天拿出卡片，最常做的有两类事：A“随口问一句”，B“随手记下来，交给 Agent 稍后办”。本方案以 B 为重心，
+      同时保留“按住 A 即问”的快捷操作。B 是手机聊天框难以替代的用途：它不要求用户停下来打字、等待回答，也不要求用户守在屏幕前。</p>
+    <div class="flow">
+      <div><b>01 记下</b>按住说话、录音、标记此刻。离线可用，先落盘。</div>
+      <div><b>02 委派</b>确认接收方与材料，由用户授权的 ANet 节点发起任务。</div>
+      <div><b>03 离开</b>卡片可以熄屏放回口袋，任务在云端继续。</div>
+      <div><b>04 回收</b>结果、追问和进度回到同一张卡的收件箱。</div>
+    </div>
+  </section>
+
+  <section id="form">
+    <div class="section-head"><h2>使用形态</h2></div>
+    <div class="device">
+      <img src="media/display/splash_320x172.png" alt="ANet Card 屏幕">
+      <div>
+        <p>ANet Card 基于 ESP32-C6 卡片硬件：1.47 英寸 320 × 172 屏幕（四角为圆角玻璃），八个实体键，双麦克风与扬声器，
+          六轴运动传感器，NFC，振动马达，TF 卡，Wi‑Fi 6 与低功耗蓝牙，内置电池。</p>
+        <p>它不是一部小手机。屏幕只承担“状态、确认、结果摘要”，长内容交给语音播报或手机、电脑上的完整页面。</p>
+      </div>
+    </div>
+    <table>
+      <tr><th>姿态</th><th>场景</th><th>设计要求</th></tr>
+      <tr><td>握在手里</td><td>按住 A 说话、确认委派、查看结果</td><td>拇指可达 A/B 与方向键；单手完成全部关键操作。</td></tr>
+      <tr><td>放在桌上</td><td>会议录音、标记关键时刻</td><td>录音中屏幕常显红点、时长与标记数；不必拿起即可按键标记。</td></tr>
+      <tr><td>挂绳或口袋</td><td>任务进行中、等待结果</td><td>结果到达时短振动；熄屏不影响录音与任务。</td></tr>
+      <tr><td>两卡相碰</td><td>与身边的人交换身份、传递信息</td><td>相碰即识别，振动确认；全过程有屏幕提示，可随时取消。</td></tr>
+    </table>
+  </section>
+
+  <section id="features">
+    <div class="section-head"><h2>第一版功能</h2><p>四个面向单人的功能，加上一组面向两个人的功能。</p></div>
+    <table>
+      <tr><th>功能</th><th>卡片上怎么用</th><th>最值得做好的细节</th></tr>
+      <tr><td>随口问</td><td>首页按住 A 说话，松手发送；回答同时显示短文本、播放语音，按 B 可打断。</td>
+        <td>开始收音时立即给反馈（聆听动画与短振动）。用户最在意的是“它听到了吗”，其次才是回答动画。</td></tr>
+      <tr><td>长录音与标记</td><td>单独进入录音后，屏幕常显红点和时长；录音中点 A 留时间标记，结束时给出保存结果。</td>
+        <td>离线也能录。分段落盘，保留已完成片段；恢复网络后由用户选择上传。标记要能在转写稿里点回对应时刻。</td></tr>
+      <tr><td>交给 Agent</td><td>对当前录音或问答结果说“交给会议助手整理”，屏幕显示接收方和要发送的材料，点 A 确认。</td>
+        <td>先放两三个常用 Agent。普通问题直接回答；要整理材料、持续处理或稍后交付时，再发起 ANet 任务。</td></tr>
+      <tr><td>任务收件箱</td><td>从首页一步看到“等我回复”“已完成”“处理中”。卡片重启后仍能找回上次的任务。</td>
+        <td><strong>这是最能体现 ANet 价值的一屏。</strong>Agent 请求补充信息时，用户按住 A 回一句，任务接着往下走。</td></tr>
+      <tr><td>碰卡与贴卡</td><td>两张卡相碰交换 ANet 身份；相贴时用振动传一段短码确认是彼此。</td>
+        <td>详见下一节。社交功能复用“记下、委派、回收”的同一套任务模型，不另起一套消息系统。</td></tr>
+    </table>
+  </section>
+
+  <section id="social">
+    <div class="section-head"><h2>两个人的社交</h2><p>卡片的社交价值不在聊天，而在“当面认识、当面确认、之后由 Agent 跟进”。</p></div>
+    <p>两个人见面时，手机上的社交需要掏出手机、打开应用、扫码、添加、再约定后续。ANet Card 把这一串动作压缩为一次相碰，
+      并把“之后的跟进”交给双方各自的 Agent：约时间、交换资料、整理共同的会议纪要。每一步都在两张卡的屏幕上可见、可确认。</p>
+    <h3>四个场景</h3>
+    <table>
+      <tr><th>场景</th><th>两张卡上发生什么</th><th>通道</th></tr>
+      <tr><td>碰一碰，认识</td><td>林和陈把卡背靠背碰一下。两张卡同时振动，屏幕显示对方的名字与 ANet 身份，各自按 A 确认后保存为联系人。</td>
+        <td>NFC 交换身份；振动短码确认物理接触</td></tr>
+      <tr><td>贴一贴，悄悄话</td><td>会议中不便说话，林把卡贴在陈的卡上，按住 A 选择一句预设短语（“稍后单聊”）。陈的卡振动并显示这句话。</td>
+        <td>振动通道（已实测，约 5.6 秒一个字节，适合短码与预设短语编号）</td></tr>
+      <tr><td>并肩记录</td><td>两人都在录同一场会，各自标记关键时刻。会后任一方发起“合并整理”，双方的标记进入同一份纪要，结果回到两张卡。</td>
+        <td>本地录音与标记；ANet 共享任务</td></tr>
+      <tr><td>Agent 之间约事</td><td>林按住 A 说“约陈下周二聊合同”。林的日程助手联系陈的助手；陈的卡显示请求，陈按住 A 回一句“改到四点”。双方确认后两张卡都收到结果。</td>
+        <td>ANet 节点之间的委派与消息</td></tr>
+    </table>
+    <div class="callout"><strong>为什么用振动确认：</strong>NFC 或蓝牙可以被远距离中继，但两张卡之间的振动只能在物理接触时传过去。
+      交换身份后，发起方用振动发送一个两字节的确认码，对方用运动传感器解出并回传；码一致才保存联系人。
+      这让“当面认识”在技术上可验证。当前固件已在两张卡之间实测传送文本，单字节附带 4 位校验。</div>
+    <p>完整的双卡交互可以在 <a href="prototype.html">交互原型</a> 中逐步演示。</p>
+  </section>
+
+  <section id="architecture">
+    <div class="section-head"><h2>系统分工</h2></div>
+    <table>
+      <tr><th>放在哪里</th><th>负责什么</th></tr>
+      <tr><td>卡片本地</td><td>响应按键、显示状态、采音和播放、录音落盘、断网排队、保存任务编号和最近结果；碰卡与振动通道。</td></tr>
+      <tr><td>云端语音服务</td><td>语音转文字、普通问答、语音合成、长录音转写。短问答可以流式返回，长任务凭编号稍后取结果。</td></tr>
+      <tr><td>云端 ANet 节点</td><td>查找已授权的 Agent、读取能力说明、委派任务、接收进度和结果；需要用户补充信息时，把问题送回卡片。</td></tr>
+    </table>
+    <p>ANet Card Firmware 直接运行为这张卡编写的程序：问答界面、录音、按键、Wi‑Fi、文件管理都由 ESP32-C6 原生执行，第一版一起编译、一起升级。
+      以后新增一种云端 Agent 能力时，卡片只需能显示它的名称、提交任务、接收结果，就可以从云端开通，不必为每个新 Agent 重刷固件。</p>
+    <p>固件内部按任务划分：按键产生“开始说话”“开始录音”“标记此刻”等事件；录音任务持续写入缓冲区，存储任务分段写卡，网络任务负责上传和收结果。
+      Wi‑Fi 在会议中途断开时，录音继续。屏幕明确区分“已录到卡上”“已上传”“Agent 正在处理”，用户才知道此刻能否关机离开。</p>
+    <p>第一版卡片配对一个用户控制或明确授权的云端 ANet 节点，用设备凭证连接自己的网关，再由节点以 ANet 身份发起任务。
+      语音网关会接触用户提交的音频或文字，ANet 的消息加密从节点发往接收方那一段开始。</p>
+  </section>
+
+  <section id="interaction">
+    <div class="section-head"><h2>交互与状态</h2></div>
+    <div class="callout"><strong>已更新：</strong>按键语法、灯光与振动语言、配对方式以 <a href="interaction.html">交互设计 PRD v0.4</a> 为准。
+      当前按键名称：A、B 为侧面主键（原称 PWR A、PWR B），A 说话，B 返回与锁定；Start、Select 为正面两键（原称 A、B），用于确认与返回。
+      下表保留为 v0.3 方案记录。</div>
+    <table>
+      <tr><th>按键</th><th>首页</th><th>录音中</th><th>收到请求时</th></tr>
+      <tr><td>A（按住）</td><td>说话，松手发送</td><td>—</td><td>语音回复</td></tr>
+      <tr><td>A（点按）</td><td>打开选中项</td><td>标记此刻</td><td>确认</td></tr>
+      <tr><td>B</td><td>返回；打断播报</td><td>结束录音（需确认）</td><td>稍后处理</td></tr>
+      <tr><td>方向键</td><td>在收件箱、录音、联系人之间移动</td><td>—</td><td>选择预设回复</td></tr>
+    </table>
+    <h3>笑脸状态动画</h3>
+    <p class="muted">每个产品状态对应一个循环动画，均由品牌笑脸迁移而来，保持外框、节点与连线不变，只改变表情元素。完整集合（清晰版与像素版）见
+      <a href="index.html#status">素材页</a>。</p>
+    <table class="state-row">
+      <tr><th>状态</th><th>动画</th><th>出现时机</th></tr>
+      <tr><td>聆听</td><td><video src="media/status/clear/listening.mp4" poster="media/status/still/listening.png" autoplay loop muted playsinline></video></td><td>按住 A 收音期间；松手即转入思考。</td></tr>
+      <tr><td>思考中</td><td><video src="media/status/clear/thinking.mp4" poster="media/status/still/thinking.png" autoplay loop muted playsinline></video></td><td>等待问答首字返回。</td></tr>
+      <tr><td>检索中</td><td><video src="media/status/clear/searching.mp4" poster="media/status/still/searching.png" autoplay loop muted playsinline></video></td><td>Agent 查找资料、匹配接收方。</td></tr>
+      <tr><td>等待中</td><td><video src="media/status/clear/waiting.mp4" poster="media/status/still/waiting.png" autoplay loop muted playsinline></video></td><td>离线排队、任务处理中、等待对方回复。</td></tr>
+      <tr><td>说话</td><td><video src="media/status/clear/speaking.mp4" poster="media/status/still/speaking.png" autoplay loop muted playsinline></video></td><td>播报回答；按 B 打断。</td></tr>
+      <tr><td>疑惑</td><td><video src="media/status/clear/confused.mp4" poster="media/status/still/confused.png" autoplay loop muted playsinline></video></td><td>Agent 需要补充信息；没有听清。</td></tr>
+      <tr><td>完成</td><td><video src="media/status/clear/success.mp4" poster="media/status/still/success.png" autoplay loop muted playsinline></video></td><td>任务完成、委派送达、联系人已保存。</td></tr>
+      <tr><td>开心</td><td><video src="media/status/clear/happy.mp4" poster="media/status/still/happy.png" autoplay loop muted playsinline></video></td><td>碰卡认识成功；收到对方的悄悄话。</td></tr>
+      <tr><td>出错</td><td><video src="media/status/clear/error.mp4" poster="media/status/still/error.png" autoplay loop muted playsinline></video></td><td>网络、存储或任务失败，并给出下一步。</td></tr>
+      <tr><td>休眠</td><td><video src="media/status/clear/sleeping.mp4" poster="media/status/still/sleeping.png" autoplay loop muted playsinline></video></td><td>待机；任何按键唤醒。</td></tr>
+    </table>
+  </section>
+
+  <section id="brand">
+    <div class="section-head"><h2>视觉与品牌</h2></div>
+    <p>开机动画从黑屏开始，以 ANet 笑脸与 ANet Card 字标收束；待机首页使用官方深色脸笑脸。录音时把空间让给时长和标记数，收到结果时把空间让给结果本身。
+      笑脸保持原样，录音红点、音量反馈、进度画在它外面。</p>
+    <p>ANet Card 字标按 ANet 品牌标准的条带字形绘制（10 单位网格、四条水平带、约 10° 斜切），前段 ANet 为浅色、后段 Card 为标志红，
+      与 TokenHub、TokenBox 同一构造；图形标为黑色圆角方块中的 C。笑脸与字标作为两个独立标志并列，各自保留留白，不组合成新的联合标志。
+      标志红为 <code>#E93024</code>，界面强调红为 <code>#E60000</code>。</p>
+  </section>
+
+  <section id="trust">
+    <div class="section-head"><h2>隐私与信任</h2></div>
+    <table>
+      <tr><td>录音可见</td><td>录音时红点常亮；任何上传前在屏幕上列出将要发送的内容。</td></tr>
+      <tr><td>节点可见</td><td>配对时显示“我的卡连到了哪个节点”，可在卡上解绑。</td></tr>
+      <tr><td>当面确认</td><td>碰卡交换身份须双方按 A 确认，并以振动确认码证明物理接触。</td></tr>
+      <tr><td>本地优先</td><td>录音、标记与任务编号先存卡上，断网不丢；上传由用户选择。</td></tr>
+    </table>
+  </section>
+
+  <section id="validation">
+    <div class="section-head"><h2>硬件验证现状</h2><p>来自硬件检测固件 0.2.0 在两张卡上的实测。</p></div>
+    <table>
+      <tr><th>能力</th><th>状态</th><th>说明</th></tr>
+      <tr><td>屏幕</td><td><span class="pill ok">已验证</span></td><td>全屏约 30 fps；局部刷新 48–60 fps，开机动画按此设计。</td></tr>
+      <tr><td>按键、灯、扬声器、马达</td><td><span class="pill ok">已验证</span></td><td>八键、状态灯、扬声器播放、振动均工作。</td></tr>
+      <tr><td>振动通道</td><td><span class="pill ok">已验证</span></td><td>两卡叠放实测发送文本 “ANet”：27 秒，4/4 字节，0 错误；单字节约 5.6 秒，每帧带 4 位校验。</td></tr>
+      <tr><td>运动传感器</td><td><span class="pill warn">待校准</span></td><td>方向需在卡上完成两步校准；校准向导已加入。</td></tr>
+      <tr><td>TF 卡</td><td><span class="pill warn">一张卡未识别</span></td><td>AA74 读写正常；8FB4 未检测到卡。</td></tr>
+      <tr><td>麦克风长录音</td><td><span class="pill warn">未验证</span></td><td>需验证一小时连续录音的质量、掉电恢复与续航。</td></tr>
+      <tr><td>NFC 卡间通信</td><td><span class="pill no">未打通</span></td><td>两颗 PN532 均正常应答，但天线之间没有耦合；需先用真实 ISO 14443A 卡验证读卡。</td></tr>
+    </table>
+  </section>
+
+  <section id="roadmap">
+    <div class="section-head"><h2>路线图与验收场景</h2></div>
+    <table>
+      <tr><th>固件</th><th>内容</th></tr>
+      <tr><td>0.3</td><td>离线长录音与标记，分段落盘，掉电恢复；任务收件箱的本地数据结构。</td></tr>
+      <tr><td>0.4</td><td>按住 A 即问：语音网关、流式回答、播报与打断；状态动画上屏。</td></tr>
+      <tr><td>0.5</td><td>交给 Agent：节点配对、委派确认、收件箱与追问回复。</td></tr>
+      <tr><td>0.6</td><td>两个人：碰卡交换身份、振动确认码、悄悄话、合并整理。</td></tr>
+    </table>
+    <div class="callout"><strong>验收场景：</strong>断网录一段，中间按键标记一句；联网后把录音交给指定 Agent；卡片熄屏再打开，仍能收到摘要，
+      点一下就能回听标记处。两人版本：两张卡碰一下完成相识，会后合并整理，两张卡都收到同一份待办。</div>
+  </section>
+
+  <section id="iterations">
+    <div class="section-head"><h2>迭代记录</h2></div>
+    <div class="version"><b>v0.1 功能清单。</b>以“随口问、长录音、交给 Agent、收件箱”四个功能为纲，侧重单人使用。评审发现：功能并列，缺少主线；
+      “随口问”与手机助手高度重合。</div>
+    <div class="version"><b>v0.2 以“记下、委派、回收”为主线。</b>首页改为收件箱优先，“按住 A 即问”降为快捷操作；补充离线排队与“已录到卡上 / 已上传 / 处理中”三态。
+      评审发现：卡片作为实体物件的优势（可以碰、可以贴）没有用上。</div>
+    <div class="version"><b>v0.3 加入两个人的场景。</b>社交功能复用同一套任务模型；以振动确认码证明物理接触；为每个产品状态指定笑脸动画；
+      按实测结果调整硬件依赖（NFC 未打通时以振动通道兜底）。本页即 v0.3。</div>
+  </section>
+
+  <section id="questions">
+    <div class="section-head"><h2>待决问题</h2></div>
+    <table>
+      <tr><td>默认节点</td><td>第一版由用户自建节点，还是由 ANet 提供托管节点并允许迁移？</td></tr>
+      <tr><td>联系人范围</td><td>碰卡保存的是对方的 ANet 身份，还是对方授权的某个 Agent？</td></tr>
+      <tr><td>悄悄话短语</td><td>预设短语由用户在手机端配置，还是固定一组？</td></tr>
+      <tr><td>NFC</td><td>是否调整天线或改为蓝牙近场发现，振动仅作确认？</td></tr>
+    </table>
+  </section>
+</main>
+<footer><div class="wrap">ANet Card · 产品设计方案 v0.3 · <a href="https://github.com/ANetResearch/ANetCard">ANetResearch/ANetCard</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANet Card · ANet Local</title>
+<link rel="icon" href="smiley.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  .arch { margin: 18px 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .arch svg { display: block; width: 100%; height: auto; }
+  .arch text { fill: #FFFFFF; font-size: 13px; }
+  .arch .muted { fill: #A1A5AA; font-size: 12px; }
+  .arch .band { fill: #0D0D0F; stroke: #23262D; }
+  .arch .box { fill: #15181D; stroke: #3A3F47; }
+  .arch .live { fill: #12201A; stroke: #2E5E44; }
+  .arch .label { font-size: 14px; font-weight: 700; }
+  .arch .line { stroke: #A1A5AA; stroke-width: 1.4; fill: none; }
+  td code, li code, p code { white-space: nowrap; }
+  .pill { white-space: nowrap; }
+  .app-shots { display: grid; grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr); gap: 16px; align-items: start; margin: 18px 0 6px; }
+  .app-shots figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .app-shots img { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .app-shots figcaption { color: var(--muted); font-size: 13px; padding: 10px 4px 2px; }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto;
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.55; color: #D6D8DB; }
+  @media (max-width: 860px) { .app-shots { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
+  <nav><a href="index.html">素材</a><a href="design.html">设计方案</a><a href="interaction.html">交互 PRD</a><a href="services.html">服务拆分</a><a href="anet-local.html" class="on">ANet Local</a><a href="prototype.html">交互原型</a><a href="flash.html">固件刷写</a>
+    <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
+</div></header>
+
+<main class="wrap narrow">
+  <div class="hero">
+    <div class="eyebrow">ANet Local 0.1.0 · macOS 菜单栏应用 · 2026-12-06</div>
+    <h1>个人的服务，由自己的 Mac 提供</h1>
+    <p class="lead">ANet Local 把个人配置的大模型、本机存储、向量记忆、录音存储、意图识别小模型，以及对 MiniMax 等服务商的调用，
+      打包为 ANet 上的标准能力，用这台 Mac 的算力提供服务。默认只服务用户自己配对的 ANet Card；每项服务都可以单独开放给指定的
+      ANet 用户，或开放给所有人。它同时是卡片的接入网关。</p>
+    <dl class="facts">
+      <div><dt>系统要求</dt><dd>macOS 14 及以上</dd></div>
+      <div><dt>本机服务</dt><dd>9 项</dd></div>
+      <div><dt>卡片意图识别</dt><dd>312–530 ms</dd></div>
+      <div><dt>默认共享范围</dt><dd>仅本人卡片</dd></div>
+    </dl>
+  </div>
+
+  <section>
+    <ol class="toc">
+      <li><a href="#role">定位</a></li><li><a href="#app">应用</a></li><li><a href="#arch">结构</a></li>
+      <li><a href="#capabilities">能力</a></li><li><a href="#sharing">共享</a></li><li><a href="#pairing">卡片配对</a></li>
+      <li><a href="#models">本机模型</a></li><li><a href="#data">密钥与数据</a></li><li><a href="#measured">实测</a></li>
+      <li><a href="#status">发布状态</a></li>
+    </ol>
+  </section>
+
+  <section id="role">
+    <div class="section-head"><h2>定位</h2><p>ANet 作为网络基础设施：共性服务在云端，个人服务在个人设备。</p></div>
+    <table>
+      <tr><th>层次</th><th>部署位置</th><th>内容</th></tr>
+      <tr><td>共性服务</td><td>云端节点 bmax、cmax、dmax、emax</td><td>意图识别等通用能力，多家提供者，失败自动切换</td></tr>
+      <tr><td>个人服务</td><td>用户的 MacBook（ANet Local）</td><td>个人配置的大模型与服务商密钥、个人记忆、录音、本机模型；数据不离开这台 Mac，除非用户选择共享</td></tr>
+      <tr><td>终端</td><td>ANet Card，后续为 iOS</td><td>采集、播放、显示与交互；不持有服务商密钥</td></tr>
+    </table>
+  </section>
+
+  <section id="app">
+    <div class="section-head"><h2>应用</h2><p>菜单栏中的一个图标。界面只用于查看用量、配置服务与启动本机模型。</p></div>
+    <div class="app-shots">
+      <figure><img src="media/anet-local/panel.jpg" alt="ANet Local 菜单栏面板"><figcaption>菜单栏面板：节点与卡片状态、最近 24 小时的调用、服务开关、本机大模型。有卡片请求配对时，面板显示六位代码。</figcaption></figure>
+      <figure><img src="media/anet-local/overview.jpg" alt="ANet Local 设置窗口概览页"><figcaption>设置窗口：概览、服务、模型、卡片、共享、存储、用量、节点与关于九页。截图取自真实应用。</figcaption></figure>
+    </div>
+    <p>界面全部使用 shadcn 组件；图表与表格采用 lieflat 的细线样式；动效来自 transitions.dev，并遵循系统的“减弱动态效果”设置；图标使用 morphicons，
+      状态变化时图标形变过渡。状态不以颜色单独表达，每个状态都有形状与文字。</p>
+  </section>
+
+  <section id="arch">
+    <div class="section-head"><h2>结构</h2><p>一个进程：终端网关、能力主机、本机引擎与存储；ANet 节点使用用户已安装的标准 anet 守护进程。</p></div>
+    <div class="arch">
+      <svg viewBox="0 0 860 430" role="img" aria-label="ANet Card、ANet Local 与 ANet 网络之间的调用关系">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#A1A5AA"/></marker>
+        </defs>
+        <rect class="band" x="4" y="6" width="852" height="70" rx="14"/>
+        <text class="label" x="22" y="46">终端</text>
+        <rect class="live" x="140" y="18" width="200" height="44" rx="10"/><text x="240" y="45" text-anchor="middle">ANet Card</text>
+        <rect class="box" x="370" y="18" width="200" height="44" rx="10"/><text x="470" y="45" text-anchor="middle">iOS（规划中）</text>
+        <line class="line" x1="240" y1="78" x2="240" y2="112" marker-end="url(#arrow)"/>
+        <text class="muted" x="254" y="100">签名 HTTP，局域网端口 47300</text>
+
+        <rect class="band" x="4" y="114" width="852" height="196" rx="14"/>
+        <text class="label" x="22" y="146">ANet Local</text>
+        <text class="muted" x="22" y="166">菜单栏应用</text>
+        <rect class="live" x="140" y="130" width="200" height="44" rx="10"/><text x="240" y="157" text-anchor="middle">终端网关</text>
+        <rect class="live" x="370" y="130" width="200" height="44" rx="10"/><text x="470" y="157" text-anchor="middle">能力主机（Unix 套接字）</text>
+        <rect class="box" x="600" y="130" width="236" height="44" rx="10"/><text x="718" y="157" text-anchor="middle">配对（X25519，六位代码）</text>
+        <rect class="box" x="140" y="188" width="430" height="44" rx="10"/>
+        <text x="355" y="215" text-anchor="middle">本机引擎：意图模型 · 句向量 · 语音识别与合成 · MLX 大模型</text>
+        <rect class="box" x="600" y="188" width="236" height="44" rx="10"/><text x="718" y="215" text-anchor="middle">服务商：MiniMax · OpenAI 兼容</text>
+        <rect class="box" x="140" y="246" width="430" height="44" rx="10"/>
+        <text x="355" y="273" text-anchor="middle">存储：SQLite（设置、用量、记忆）· 内容寻址录音文件</text>
+        <rect class="live" x="600" y="246" width="236" height="44" rx="10"/><text x="718" y="273" text-anchor="middle">anet 守护进程</text>
+        <line class="line" x1="240" y1="175" x2="240" y2="187" marker-end="url(#arrow)"/>
+        <line class="line" x1="718" y1="292" x2="718" y2="344" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <line class="line" x1="570" y1="164" x2="600" y2="256" marker-start="url(#arrow)"/>
+
+        <rect class="band" x="4" y="346" width="852" height="78" rx="14"/>
+        <text class="label" x="22" y="380">ANet 网络</text>
+        <rect class="box" x="140" y="360" width="330" height="48" rx="10"/><text x="305" y="389" text-anchor="middle">共性服务：bmax · cmax · dmax · emax</text>
+        <rect class="box" x="500" y="360" width="336" height="48" rx="10"/><text x="668" y="389" text-anchor="middle">其他 ANet 用户（按共享范围准入）</text>
+      </svg>
+    </div>
+    <ul>
+      <li><strong>终端网关</strong>验证卡片请求的签名，协议与此前的 <code>anet_bridge</code> 相同，卡片无需改动。卡片查询提供者时，本机提供者“ANet Local · 主机名”列在首位；
+        发往本机的调用直接执行，以标准 A2A 任务应答。其他请求原样转发到本机 anet 守护进程。</li>
+      <li><strong>能力主机</strong>供 anet 守护进程调用本机能力。每次调用携带只有守护进程持有的令牌与经过验证的调用方身份；能力主机按服务再检查一次调用方。</li>
+      <li><strong>界面</strong>由应用内置协议提供，经脚本消息通道调用本机接口，不监听端口。</li>
+    </ul>
+  </section>
+
+  <section id="capabilities">
+    <div class="section-head"><h2>能力</h2><p>九项服务，每项可单独启用、选择引擎与共享范围。</p></div>
+    <table>
+      <tr><th>服务</th><th>能力</th><th>引擎</th><th>说明</th></tr>
+      <tr><td>对话模型</td><td><code>llm.chat/1</code></td><td>MiniMax、本机大模型（MLX）、OpenAI 兼容接口、ANet 网络</td><td>个人配置的模型与密钥</td></tr>
+      <tr><td>摘要与待办</td><td><code>text.summarize/1</code></td><td>MiniMax、本机大模型、OpenAI 兼容接口</td><td>标题、摘要与至多三条待办</td></tr>
+      <tr><td>图像理解</td><td><code>vision.understand/1</code></td><td>MiniMax、OpenAI 兼容接口</td><td>图像以文件传入</td></tr>
+      <tr><td>语音识别</td><td><code>speech.asr/1</code></td><td>本机（Apple）、MiniMax</td><td>本机识别需 macOS 26</td></tr>
+      <tr><td>语音合成</td><td><code>speech.tts/1</code></td><td>本机（系统语音）、MiniMax</td><td>16 kHz 单声道</td></tr>
+      <tr><td>意图识别</td><td><code>intent.classify</code></td><td>本机模型、ANet 网络</td><td>输出与网络服务一致</td></tr>
+      <tr><td>文本向量</td><td><code>text.embed/1</code></td><td>本机句向量（640 维）</td><td></td></tr>
+      <tr><td>个人记忆</td><td><code>memory.write/1</code>、<code>memory.recall/1</code></td><td>本机</td><td>不能公开</td></tr>
+      <tr><td>录音存储</td><td><code>blob.put/1</code>、<code>blob.get/1</code></td><td>本机</td><td>内容寻址；不能公开</td></tr>
+    </table>
+  </section>
+
+  <section id="sharing">
+    <div class="section-head"><h2>共享</h2><p>每项服务一个范围，变化即时生效，不需要重启节点。</p></div>
+    <table>
+      <tr><th>范围</th><th>谁可以调用</th></tr>
+      <tr><td><span class="pill ok">仅本人卡片</span></td><td>默认。只有已与这台 Mac 配对的卡片；不在 ANet 上公开。</td></tr>
+      <tr><td><span class="pill">指定用户</span></td><td>另外允许按 AID 列出的 ANet 用户。</td></tr>
+      <tr><td><span class="pill warn">所有人</span></td><td>任何 ANet 用户；能力出现在本节点的网络名片上。个人记忆与录音存储不能选择此范围。</td></tr>
+    </table>
+    <div class="callout"><strong>节点配置的保护：</strong>ANet Local 只修改节点配置中属于自己的部分。写入前核对其余每一节在写入前后完全一致，否则拒绝写入；
+      保留首次修改前的副本与上一版本，节点在新配置下未能启动时自动恢复。它只移除自己加入允许名单的用户。</div>
+  </section>
+
+  <section id="pairing">
+    <div class="section-head"><h2>卡片配对</h2><p>新卡片不需要串口或手工输入密钥。</p></div>
+    <ol>
+      <li>在 ANet Local 中开始配对（窗口 3 分钟），在卡片上同时按住 A 与 B。</li>
+      <li>卡片在局域网广播查询网关；已设置过网关地址的卡片同时直接向该地址发起握手。</li>
+      <li>双方交换 X25519 公钥，各自由公钥与共享密钥计算六位代码。中间人会使两边的代码不同。</li>
+      <li>用户核对卡片与 Mac 上的代码一致后在 Mac 上确认。卡片证明自己持有派生密钥；请求密钥由 HKDF 派生，从不在网络上传输。</li>
+      <li>Mac 的地址变化后，卡片只接受网关编号相同的应答，并更新地址。</li>
+    </ol>
+    <p>实测：卡片 8FB4 与 Mac 显示相同代码，确认后 0.5–2.6 s 完成，随即以新密钥调用成功。</p>
+  </section>
+
+  <section id="models">
+    <div class="section-head"><h2>本机模型</h2></div>
+    <table>
+      <tr><th>模型</th><th>做法</th><th>结果</th></tr>
+      <tr><td>意图识别小模型</td><td>由网络上的 <code>intent.classify</code> 服务蒸馏：1050 句语料经本机节点交给 cmax、bmax、dmax 轮换标注，
+        以教师概率为软目标训练；特征为系统句向量与字符组哈希</td><td>留出集一致率 91.4%；模型 91 KB，随应用发布</td></tr>
+      <tr><td>本机大模型</td><td>Apple MLX，默认 Qwen3 4B Instruct（4 bit）。从 ModelScope 下载，断点续传并逐个校验 SHA-256；
+        模型服务只监听本机回环地址，是应用的子进程</td><td>启动 3 s，常驻约 1.5 GB；一次回答约 3 s</td></tr>
+    </table>
+  </section>
+
+  <section id="data">
+    <div class="section-head"><h2>密钥与数据</h2></div>
+    <ul>
+      <li>卡片密钥与服务商密钥：正式签名的构建保存在登录钥匙串；开发构建保存在仅本用户可读的文件中，换用正式签名后自动迁入钥匙串。</li>
+      <li>数据目录：<code>~/Library/Application Support/ANetLocal</code>（数据库、录音、模型、运行环境）。</li>
+      <li>首次启动时自动导入此前 <code>anet_bridge</code> 登记的卡片与服务商密钥，并停用其启动项（不删除）。</li>
+    </ul>
+  </section>
+
+  <section id="measured">
+    <div class="section-head"><h2>实测</h2><p>MacBook Pro（M5 Pro，macOS 27.2），anet 0.3.9，卡片固件 0.3.x。</p></div>
+    <table>
+      <tr><th>项目</th><th>结果</th></tr>
+      <tr><td>卡片经 ANet Local 做意图识别</td><td>卡片侧 312–530 ms（此前经网络 1.4–2.4 s）；本机模型 2–40 ms</td></tr>
+      <tr><td>本机语音合成后再本机识别</td><td>3.75 s 语音：合成 680 ms，识别 413 ms，文字一致</td></tr>
+      <tr><td>个人记忆检索</td><td>5–7 ms；三个问题的首条结果均正确</td></tr>
+      <tr><td>跨节点共享</td><td>只开放文本向量给另一节点后，该节点调用文本向量成功，调用个人记忆被拒绝</td></tr>
+      <tr><td>真实卡片配对</td><td>8FB4：代码一致，确认后完成，新密钥调用成功</td></tr>
+    </table>
+  </section>
+
+  <section id="status">
+    <div class="section-head"><h2>发布状态</h2></div>
+    <table>
+      <tr><th>事项</th><th>状态</th></tr>
+      <tr><td>功能与界面</td><td><span class="pill ok">已完成</span> 九项服务、网关、配对、共享与界面均已在开发 Mac 上验证</td></tr>
+      <tr><td>本地网络权限</td><td><span class="pill warn">待用户允许</span> 卡片的广播发现需要用户在系统设置中允许；未允许时已设置过网关地址的卡片仍可直接配对</td></tr>
+      <tr><td>正式签名</td><td><span class="pill warn">待进行</span> 当前为临时签名的开发构建</td></tr>
+      <tr><td>对外分发</td><td><span class="pill">规划中</span> Developer ID 签名与公证</td></tr>
+      <tr><td>iOS</td><td><span class="pill">规划中</span> 作为第三类终端接入同一网关</td></tr>
+    </table>
+    <p class="muted">相关：<a href="services.html">服务拆分</a> · <a href="interaction.html">交互 PRD</a>。技术细节见项目文档“ANet Local”一章。</p>
+  </section>
+</main>
+</body>
+</html>
