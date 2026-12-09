@@ -4,7 +4,7 @@
 // documents and contacts all change.
 // URL switches (before the hash): ?mlx=absent|installing|installed|starting|running|failed  ?pair=0|open|pending
 import type {
-  AppleVoice, Card, CardSettings, CardState, CardsInfo, CapabilityUsage, CallerUsage, Contact, ContactsInfo, Conversation,
+  AppleVoice, Card, InboxItem, InboxPanel, CardSettings, CardState, CardsInfo, CapabilityUsage, CallerUsage, Contact, ContactsInfo, Conversation,
   Engines, HomeItem, LLM, LLMModel, LLMState, MemoryItem, Message, MessageAudio, NodeInfo, Pairing, PairingSession,
   Providers, RecentCall, Recording, Scope, SeriesPoint, Service, Settings, Status, StorageInfo, TaskItem, Thread, Usage,
 } from './types'
@@ -461,7 +461,7 @@ const engines = {
 }
 const settings: Settings = {
   'llm.autostart': true, 'llm.mirror': 'https://hf-mirror.com', 'llm.pypi': 'https://mirrors.aliyun.com/pypi/simple/',
-  'ui.reduceMotion': false, launchAtLogin: true, dataDir: SUPPORT, log: `${HOME}/Library/Logs/ANetLocal.log`, version: '0.1.0',
+  'ui.reduceMotion': false, 'inbox.wakeCards': true, launchAtLogin: true, dataDir: SUPPORT, log: `${HOME}/Library/Logs/ANetLocal.log`, version: '0.1.0',
 }
 const node = {
   running: true, aid: AID_SELF, name: 'ANet Local · MacBook Pro', hub: 'https://hub.agentnetwork.org.cn', hubState: 'registered', version: '0.3.9', message: '',
@@ -644,6 +644,33 @@ export async function mockRequest(method: string, fullPath: string, bodyText: st
   }
 }
 
+// ---- the Mac's ANet Inbox (menu bar panel) ----
+const LINUX = 'bafyreidemolinuxinboxaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+let inboxSeq = 1
+const inboxAsks: InboxItem[] = [
+  {
+    id: 'a-demo1', inbox: LINUX, inbox_name: 'Linux 开发机', state: 'waiting', received: Math.floor(Date.now() / 1000) - 20,
+    message: { id: 'a-demo1', kind: 'ask', at: Math.floor(Date.now() / 1000) - 20, agent: 'Claude Code', text: '运行 rm -rf build/ 并重新构建',
+      ask: { type: 'approval', risk: 2, expires: Math.floor(Date.now() / 1000) + 280, options: ['允许一次', '拒绝'], deny: 1, detail: 'rm -rf build/ && make' } },
+  },
+  {
+    id: 'a-demo2', inbox: LINUX, inbox_name: 'Linux 开发机', state: 'waiting', received: Math.floor(Date.now() / 1000) - 5,
+    message: { id: 'a-demo2', kind: 'ask', at: Math.floor(Date.now() / 1000) - 5, agent: 'Claude Code', text: '编辑 notes.txt',
+      ask: { type: 'approval', risk: 1, expires: Math.floor(Date.now() / 1000) + 295, options: ['允许一次', '拒绝'], deny: 1, detail: 'notes.txt: +1 行' } },
+  },
+]
+function inboxPanel(): InboxPanel {
+  const t = Math.floor(Date.now() / 1000)
+  return {
+    installed: true, seq: inboxSeq, name: 'MacBook Pro', asks: inboxAsks,
+    recent: [
+      { id: 'r-demo1', inbox: LINUX, inbox_name: 'Linux 开发机', received: t - 300,
+        message: { id: 'r-demo1', kind: 'result', at: t - 300, text: '已在 notes.txt 中加入一行并完成检查。', result: { state: 'done' } } },
+    ],
+    inboxes: [{ aid: LINUX, name: 'Linux 开发机', added: t - 86400 }],
+  }
+}
+
 function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | Promise<Reply> {
   const [head, second, third] = p
   if (!post) {
@@ -661,6 +688,7 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
         return ok(cardsInfo())
       }
       case 'contacts': return ok(contactsInfo())
+      case 'inbox': return second === 'panel' ? ok(inboxPanel()) : fail(404, 'not_found')
       case 'messages': {
         if (!second) return ok({ conversations: conversations() })
         if (second === 'thread') return ok(thread(q.get('card') ?? '', q.get('peer') ?? ''))
@@ -792,6 +820,38 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
       else if (third === 'rename') card.name = String(a.name ?? '').slice(0, 40)
       return ok(cardsInfo())
     }
+    case 'inbox': {
+      if (second === 'answer' && post) {
+        const item = inboxAsks.find((x) => x.id === a.id && x.inbox === (a.inbox ?? ''))
+        if (!item || item.state !== 'waiting') return fail(409, 'closed')
+        const ask = item.message.ask!
+        if (ask.risk >= 2 && a.choice !== ask.deny && !a.hold) return ok({ id: item.id, state: 'delivered', accepted: false, reason: 'needs_hold' })
+        item.state = 'answered'
+        item.verdict = { accepted: true, by: '本机', choice: Number(a.choice) }
+        inboxSeq++
+        return ok({ id: item.id, state: 'delivered', accepted: true, by: '本机', choice: Number(a.choice) })
+      }
+      if (second === 'send' && post) {
+        if (!String(a.text ?? '').trim()) return fail(400, 'empty')
+        return ok({ id: `m-${Date.now()}` })
+      }
+      // pairing with an ANet Inbox: every card with an identity gets the agent as a contact
+      if (second !== 'pair') return fail(404, 'not_found')
+      const text = String(a.text ?? '').trim()
+      const fields = Object.fromEntries(text.replace(/^anet-inbox:1;/, '').split(';').map((f) => f.split('=', 2)))
+      if (!text.startsWith('anet-inbox:1;') || !fields.aid || !fields.code || !fields.exp) return fail(400, 'bad_pair_text')
+      if (Number(fields.exp) * 1000 < Date.now()) return fail(410, 'pair_text_expired')
+      const members = cards.filter((c) => c.aid)
+      if (members.length === 0) return fail(409, 'no_card_with_identity')
+      const name = fields.name || 'Agent'
+      for (const c of members) {
+        const st = stateOf(c.id)
+        st.contacts = st.contacts.filter((x: Contact) => x.aid !== fields.aid)
+        st.contacts.push({ aid: fields.aid, name, card: 'AGENT', added: Math.floor(Date.now() / 1000), role: 'agent' })
+        touch(st)
+      }
+      return ok({ inbox: { aid: fields.aid, name }, cards: members.map((c) => c.id) })
+    }
     case 'contacts': {
       const card = cards.find((c) => c.id === second?.toUpperCase())
       if (!card || third !== 'delete') return fail(404, 'not_found')
@@ -839,7 +899,7 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
       return wait(delay).then(() => ok({ result: trial(cap, (a.args ?? {}) as Obj), ms: Math.round(performance.now() - started) }))
     }
     case 'settings': {
-      for (const k of ['llm.autostart', 'llm.mirror', 'llm.pypi', 'ui.reduceMotion', 'launchAtLogin'] as const) {
+      for (const k of ['llm.autostart', 'llm.mirror', 'llm.pypi', 'ui.reduceMotion', 'inbox.wakeCards', 'launchAtLogin'] as const) {
         if (a[k] !== undefined) (settings as unknown as Obj)[k] = a[k]
       }
       return ok(settings)

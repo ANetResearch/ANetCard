@@ -359,6 +359,7 @@ bool Sealer::init(const InnerSpec& in, Pull* body, const uint8_t recipient_pub[3
     size_t base = wrap_head_.size() + static_cast<size_t>(wlen) + 2;
     size_t target = padme(base), padn = 0;
     while (!pad_len_for(target - base, &padn)) target = padme(target + 1);
+    pad_ = padn;
     wrap_tail_.clear();
     CborW wt(wrap_tail_);
     wt.uint(21);

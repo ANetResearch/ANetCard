@@ -76,7 +76,20 @@ void RoundOutline(int x, int y, int w, int h, int radius, Color color);
 void Outline(int x, int y, int w, int h, Color color);
 void Pixel(int x, int y, Color color);
 void Disc(int cx, int cy, int radius, Color color);
+// A one-pixel anti-aliased circle; cheap at any radius (no corner tables).
+void Ring(int cx, int cy, int radius, Color color);
 void Line(int x0, int y0, int x1, int y1, Color color);
+// Parallelogram with anti-aliased slanted sides: the bottom edge spans
+// [x, x + w), the top edge is shifted right by skew pixels (negative: left).
+void Slant(int x, int y, int w, int h, int skew, Color color);
+// Filled triangle (sharp edges: shards, arrows, bursts).
+void Triangle(int x0, int y0, int x1, int y1, int x2, int y2, Color color);
+// Comic screentone: dots of `radius` on a `step` grid, offset every other row.
+void Halftone(int x, int y, int w, int h, int step, int radius, Color color);
+// Shear for text and masks: every row is shifted right by
+// (y_ref - y) * per_row / 256 pixels (positive leans the top to the right).
+// SetShear(0, 0) turns it off.
+void SetShear(int per_row_q8, int y_ref);
 // Text with its top edge at y. Returns the advance width.
 int Text(const anet_font_t& font, int x, int y, const char* text, Color color);
 int TextWidth(const anet_font_t& font, const char* text);
@@ -106,6 +119,14 @@ void Mask(int x, int y, int w, int h, const uint8_t* alpha, Color color);
 void ImageAlpha(int x, int y, int w, int h, const uint16_t* rgb, const uint8_t* alpha);
 // Opaque native-order RGB565 pixels (w*h), e.g. a decoded sprite frame.
 void Blit(int x, int y, int w, int h, const Color* pixels);
+// The same, scaled bilinearly to dw x dh.
+void BlitScaled(int x, int y, int dw, int dh, const Color* pixels, int w, int h);
+// Palette-indexed pixels (w*h indices into a 256-colour palette), as decoded
+// sprite frames are kept: half the memory of RGB565.
+void BlitIndexed(int x, int y, int w, int h, const uint8_t* index, const Color* palette);
+void BlitScaledIndexed(int x, int y, int dw, int dh, const uint8_t* index, const Color* palette, int w, int h);
+// 8-bit alpha mask scaled bilinearly to dw x dh and tinted.
+void MaskScaled(int x, int y, int dw, int dh, const uint8_t* alpha, int w, int h, Color color);
 // Big-endian RGB565 asset.
 void Image(int x, int y, int w, int h, const uint8_t* pixels_be);
 // Inverts the luminance of neutral pixels inside a rounded rectangle (screen

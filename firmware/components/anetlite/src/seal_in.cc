@@ -267,7 +267,13 @@ bool Opener::wrap_value(uint64_t key, Span raw) {
             has_enc2_ = true;
             return true;
         case 3:
+            return true;
         case 21:
+            // A non-empty pad was streamed (on_string set has_pad_). An empty
+            // one, which the sender writes when the Wrap already has a Padme
+            // length, is never streamed: the push parser reports a
+            // zero-length string only as this item.
+            if (r.bytes(&b) && b.n == 0) has_pad_ = true;
             return true;
         default:
             if (key < 64) return fail("bad-wrap");

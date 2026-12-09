@@ -10,6 +10,7 @@
 #                   exists; empty = leave the partition untouched)
 #   ANETCARD_UIANIM    smiley status animations (default build/uianim.bin)
 #   ANETCARD_FONTS     reading font (default build/readfont.bin)
+#   ANETCARD_PAGER     28 px pager font (default build/pagerfont.bin; 0.5 layout)
 #                   Packs are uploaded only when their checksum differs from
 #                   the Mac copy.
 set -eu
@@ -55,10 +56,11 @@ remember() {
     ssh -o BatchMode=yes "$host" "f=~/yaka-setup/flashed-\$(basename '$port').txt; touch \$f; \
         while read -r off name sum; do grep -v \"^\$off \" \$f > \$f.tmp; echo \"\$off \$name \$sum\" >> \$f.tmp; mv \$f.tmp \$f; done" < "$records"
 }
-# Offsets of firmware/partitions.csv (0.4 layout).
+# Offsets of firmware/partitions.csv (0.5 layout: pagerfont after a shorter bootanim).
 anim_args="$(pack "${ANETCARD_BOOTANIM-"$root/build/bootanim.bin"}" bootanim.bin 0x7B0000)"
 anim_args="$anim_args$(pack "${ANETCARD_UIANIM-"$root/build/uianim.bin"}" uianim.bin 0xB60000)"
 anim_args="$anim_args$(pack "${ANETCARD_FONTS-"$root/build/readfont.bin"}" readfont.bin 0xC20000)"
+anim_args="$anim_args$(pack "${ANETCARD_PAGER-"$root/build/pagerfont.bin"}" pagerfont.bin 0x870000)"
 if [ "${ANETCARD_REUSE:-0}" = 1 ]; then
     ssh -o BatchMode=yes "$host" "set -e; set -o pipefail; cd ~/yaka-setup/anet-card && shasum -a 256 -c SHA256SUMS.txt \
       && ~/yaka-tools/bin/esptool --chip esp32c6 --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \

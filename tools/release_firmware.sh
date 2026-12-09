@@ -38,7 +38,7 @@ fi
 app="$root/build/firmware"
 health="$root/build/health"
 for f in "$app/anet_card.bin" "$health/anet_card.bin" "$root/build/bootanim.bin" "$root/build/uianim.bin" \
-         "$root/build/readfont.bin"; do
+         "$root/build/readfont.bin" "$root/build/pagerfont.bin"; do
     [ -r "$f" ] || { echo "missing $f" >&2; exit 1; }
 done
 # Both images must share one layout. The two bootloaders differ only in their
@@ -54,7 +54,7 @@ cp "$health/anet_card.bin" "$out/anet-card-health-$version.bin"
 cp "$app/bootloader/bootloader.bin" "$out/bootloader.bin"
 cp "$app/partition_table/partition-table.bin" "$out/partition-table.bin"
 cp "$app/ota_data_initial.bin" "$out/ota_data_initial.bin"
-cp "$root/build/bootanim.bin" "$root/build/uianim.bin" "$root/build/readfont.bin" "$out/"
+cp "$root/build/bootanim.bin" "$root/build/uianim.bin" "$root/build/readfont.bin" "$root/build/pagerfont.bin" "$out/"
 
 python3 - "$out" "$version" "$root/firmware/partitions.csv" <<'EOF'
 import hashlib, json, os, sys
@@ -73,7 +73,7 @@ for line in open(table):
         continue
     cols = [c.strip() for c in line.split(",")]
     offsets[cols[0]] = int(cols[3], 0)
-for name in ("otadata", "ota_0", "bootanim", "uianim", "fonts"):
+for name in ("otadata", "ota_0", "bootanim", "pagerfont", "uianim", "fonts"):
     assert name in offsets, name
 
 app = info(f"anet-card-app-{version}.bin")
@@ -90,6 +90,7 @@ def parts(image):
         dict(info("ota_data_initial.bin"), offset=offsets["otadata"]),
         dict(image, offset=offsets["ota_0"]),
         dict(info("bootanim.bin"), offset=offsets["bootanim"]),
+        dict(info("pagerfont.bin"), offset=offsets["pagerfont"]),
         dict(info("uianim.bin"), offset=offsets["uianim"]),
         dict(info("readfont.bin"), offset=offsets["fonts"]),
     ]

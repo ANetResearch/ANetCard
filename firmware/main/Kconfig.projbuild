@@ -9,10 +9,18 @@ config ANETCARD_HUB_HEALTH_URL
 
 config ANETCARD_OTA_URL
     string "Update manifest on the web"
-    default "https://anetresearch.github.io/ANetCard/firmware/ota.json"
+    default "https://agentnetwork.org.cn/card/firmware/ota.json"
     help
         Manifest of the latest release (firmware/main/ota.h), used when the
         paired Mac is not reachable. Image files are named relative to it.
+        The default is the mainland mirror (tools/publish_card_mirror.sh).
+
+config ANETCARD_OTA_URL_FALLBACK
+    string "Second update manifest on the web"
+    default "https://anetresearch.github.io/ANetCard/firmware/ota.json"
+    help
+        Tried when the first web manifest does not answer (GitHub Pages copy
+        of the same release). Empty disables it.
 
 config ANETCARD_HEALTH_CHECK
     bool "Hardware health check image"

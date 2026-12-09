@@ -1,4 +1,6 @@
 #include "anode.h"
+
+#include "ask.h"
 #include "hub_ca.h"
 
 #include "cardsync.h"
@@ -11,6 +13,9 @@
 #include <new>
 
 #include <esp_heap_caps.h>
+#ifdef CONFIG_HEAP_TRACING_STANDALONE
+#include <esp_heap_trace.h>
+#endif
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -22,6 +27,7 @@
 #include "anetlite_idf.h"
 #include "hw.h"
 #include "json.h"
+#include "nearby.h"
 #include "power.h"
 #include "social.h"
 #include "store.h"
@@ -36,7 +42,11 @@ constexpr uint32_t kStack = 16 * 1024;   // the voice upload storage (16 KB), le
 constexpr int64_t kScreenOnPeriodUs = 20 * 1000000LL;
 constexpr int64_t kScreenOffPeriodUs = 180 * 1000000LL;
 constexpr int64_t kRetryUs = 60 * 1000000LL;
-constexpr uint32_t kMinHeap = 36 * 1024;   // below this a cycle waits
+constexpr int64_t kHurryPeriodUs = 6 * 1000000LL;   // between cycles while an answer is awaited
+constexpr int kMaxPollRounds = 12;                    // items taken in one cycle, at most
+constexpr int64_t kPollBudgetUs = 25 * 1000000LL;     // polling past the third item, at most
+std::atomic<int64_t> fast_until{0};
+constexpr uint32_t kMinHeap = 36 * 1024;   // below this a cycle waits (a cycle peaks near 30 KB)
 constexpr int kMaxSendAttempts = 8;
 
 SemaphoreHandle_t lock = nullptr;
@@ -89,14 +99,31 @@ public:
         Source source(req.source);
         if (req.source) r.source = &source;
         Response response(resp);
+        // The heap as each exchange starts: a handshake that fails for want of
+        // memory shows here first (a poll and a send compared).
+        const size_t free0 = esp_get_free_heap_size(), largest0 = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+        const int64_t t0 = esp_timer_get_time();
         bool ok = inner_.exchange(r, response);
+        std::printf("HC anode x %s free=%u largest=%u ok=%d ms=%lld\n", req.path, static_cast<unsigned>(free0),
+                    static_cast<unsigned>(largest0), ok, (esp_timer_get_time() - t0) / 1000);
         if (!ok && inner_.ca_pem && inner_.verify_failed() && !voice::LendWanted()) {
             std::printf("HC anode tls hub root not accepted: using the certificate bundle\n");
             inner_.use_ca(nullptr);
             ok = inner_.exchange(r, response);
         }
+        // A failed exchange forgets the saved session: a ticket the hub no
+        // longer accepts must not fail the cycles that follow.
+        if (!ok) inner_.reset();
         return ok;
     }
+    // Each cycle starts with the pinned root (a fallback to the bundle lasts
+    // one cycle).
+    void Prepare() {
+        if (inner_.ca_pem != kHubRootPem) inner_.use_ca(kHubRootPem);
+    }
+    // Closes the connection; the TLS session stays saved for resumption.
+    void Close() { inner_.close(); }
+    void Reset() { inner_.reset(); }
 
 private:
     class Source : public anetlite::ByteSource {
@@ -242,6 +269,73 @@ void QueueReply(const Reply& r) {
     }
 }
 
+// ANet Inbox contract 1.0 ---------------------------------------------------
+
+// Whether a contact is an Inbox (an agent's node): only an Inbox may ask the
+// card for a decision.
+// Appends text to dst (UTF-8), cut at a character boundary to fit `room`.
+void AppendFit(char* dst, size_t size, const char* text, size_t room) {
+    size_t used = std::strlen(dst);
+    size_t n = std::min(std::strlen(text), std::min(room, size - 1 - used));
+    while (n > 0 && n < std::strlen(text) && (static_cast<uint8_t>(text[n]) & 0xC0) == 0x80) --n;
+    std::memcpy(dst + used, text, n);
+    dst[used + n] = '\0';
+}
+
+// Reads an ask, a result or a close into m; false when malformed.
+bool Contract(const char* kind, const json::Value& args, store::Message* m) {
+    if (std::strcmp(kind, "result") == 0) {
+        m->kind = store::Kind::kResult;
+        return true;
+    }
+    if (std::strcmp(kind, "close") == 0) {
+        // The text is the device that settled it; social::Received writes
+        // the line. reserved: bits 0-1 reason, bits 8-10 choice + 1.
+        const json::Value close = args.Get("close");
+        if (!m->ref[0] || !close.ok()) return false;
+        m->kind = store::Kind::kClose;
+        m->text[0] = '\0';
+        close.Get("by").Str(m->text, sizeof(m->text));
+        const json::Value reason = close.Get("reason");
+        const int code = reason.Equals("answered") ? 0 : reason.Equals("expired") ? 1 : 2;
+        double choice = -1;
+        close.Get("choice").Num(&choice);
+        m->reserved = static_cast<uint16_t>(code | ((std::clamp(static_cast<int>(choice), -1, 6) + 1) << 8));
+        return true;
+    }
+    const json::Value a = args.Get("ask");
+    const json::Value options = a.Get("options");
+    const int count = options.Size();
+    double risk = 1, deny = -1, expires = 0;
+    a.Get("risk").Num(&risk);
+    a.Get("deny").Num(&deny);
+    a.Get("expires").Num(&expires);
+    if (!a.ok() || count < 2 || count > ask::kMaxOptions || deny < 0 || deny >= count || expires <= m->at) return false;
+    if (a.Get("kind").Equals("p0raw")) risk = 2;
+    char summary[sizeof(m->text)];
+    std::snprintf(summary, sizeof(summary), "%s", m->text);
+    m->text[0] = '\0';
+    // Options first in the budget: a summary is cut before an option is.
+    char opt[ask::kMaxOptions][24] = {};
+    size_t opt_bytes = 0;
+    for (int i = 0; i < count; ++i) {
+        options.At(i).Str(opt[i], sizeof(opt[i]));
+        opt_bytes += std::strlen(opt[i]) + 1;
+    }
+    AppendFit(m->text, sizeof(m->text), summary, sizeof(m->text) - 1 - opt_bytes);
+    for (int i = 0; i < count; ++i) {
+        const char sep[2] = {ask::kSep, '\0'};
+        AppendFit(m->text, sizeof(m->text), sep, 1);
+        AppendFit(m->text, sizeof(m->text), opt[i], sizeof(opt[i]));
+    }
+    m->kind = store::Kind::kAsk;
+    m->voice_ms = static_cast<uint16_t>(std::min<double>(expires - m->at, 65535.0));
+    m->reserved = ask::Pack(std::clamp(static_cast<int>(risk), 0, 2), static_cast<int>(deny), count, -1);
+    // Until it expires, the card looks for the outcome every few seconds.
+    Hurry(static_cast<int>(std::min<double>(expires - static_cast<double>(time(nullptr)), 900.0)));
+    return true;
+}
+
 // Callbacks run while the poll's TLS connection is open, when memory is at
 // its lowest: what arrives is kept in RAM and written to flash after the poll
 // (an open FAT file alone costs a 4 KB buffer).
@@ -251,26 +345,54 @@ public:
     int reply_count = 0;
     int received = 0;
     // One poll takes one item (poll_limit) and is flushed before the next:
-    // the cycle's stack is short, so these hold no more than that.
-    store::Message inbox[1];
-    int inbox_count = 0;
+    // the cycle's stack is short, so these hold no more than that. A message
+    // the store could not take (its mount fails for want of memory while the
+    // node is up) stays here, across cycles, until it does: the hub has been
+    // acknowledged, so this is its only copy. While it waits, further calls
+    // are deferred and stay in the mailbox.
+    static inline store::Message inbox[1]{};
+    static inline int inbox_count = 0;
     struct Receipt {
         char from[64];
         char id[24];
         store::State state;
+        int accepted;      // an Inbox's verdict on an answer: 1, 0, or -1 when not an answer
+        int choice;        // the option that settled the request, -1 when unknown
+        char reason[20];
+        char by[32];
     } receipts[2];
     int receipt_count = 0;
 
     void Flush() {
-        for (int i = 0; i < inbox_count; ++i) social::Received(inbox[i]);
-        for (int i = 0; i < receipt_count; ++i) social::Receipt(receipts[i].from, receipts[i].id, receipts[i].state);
-        inbox_count = receipt_count = 0;
+        int held = 0;
+        for (int i = 0; i < inbox_count; ++i) {
+            if (social::Received(inbox[i])) continue;
+            if (held != i) inbox[held] = inbox[i];
+            ++held;
+        }
+        if (held) std::printf("HC anode store unavailable: %d message(s) held\n", held);
+        inbox_count = held;
+        for (int i = 0; i < receipt_count; ++i) {
+            const Receipt& r = receipts[i];
+            if (r.accepted >= 0) social::Verdict(r.from, r.id, r.accepted == 1, r.choice, r.reason);
+            else social::Receipt(r.from, r.id, r.state);
+        }
+        receipt_count = 0;
     }
 
     const char* on_call(const anetlite::CallIn& c) override {
         if (std::strcmp(c.capability, kCapability) != 0) return "capability_not_public";
-        if (store::FindContact(c.from) < 0) return "denied";
-        if (inbox_count >= static_cast<int>(sizeof(inbox) / sizeof(inbox[0]))) return "busy";   // offered again next poll
+        const int contact = store::KnownContact(c.from);
+        if (contact == store::kUnavailable) {
+            // The store could not be mounted (memory): not a reason to refuse.
+            std::printf("HC anode store unavailable: call from=%.16s deferred\n", c.from);
+            return anetlite::kDefer;
+        }
+        if (contact == 0) {
+            std::printf("HC anode denied from=%.24s (not a contact)\n", c.from);
+            return "denied";
+        }
+        if (inbox_count >= static_cast<int>(sizeof(inbox) / sizeof(inbox[0]))) return anetlite::kDefer;   // offered again next poll
         const json::Value args = json::Parse(c.args, c.args_len);
         store::Message m{};
         if (!args.Get("id").Str(m.id, sizeof(m.id)) || !m.id[0]) return "invalid";
@@ -291,6 +413,22 @@ public:
         args.Get("reply_to").Str(m.ref, sizeof(m.ref));
         double ms = 0;
         if (args.Path("voice.ms").Num(&ms)) m.voice_ms = static_cast<uint16_t>(std::min(ms, 65535.0));
+        // ANet Inbox contract 1.0: priority of a notice; asks, results and
+        // closes from an Inbox (a contact marked as one). Anything else from
+        // an Inbox, and an ask from anyone else, is shown as plain text.
+        double pri = 1;
+        if (m.kind == store::Kind::kNotice && args.Get("pri").Num(&pri)) {
+            m.reserved = static_cast<uint16_t>(std::clamp(static_cast<int>(pri), 0, 2) + 1);
+        }
+        if (std::strcmp(kind, "ask") == 0 || std::strcmp(kind, "result") == 0 || std::strcmp(kind, "close") == 0) {
+            // From the contact index: reading the contact from the store can
+            // fail in the middle of a cycle, and an ask would then be shown
+            // as a plain, quiet notice.
+            if (store::KnownAgent(c.from) != 1 || !Contract(kind, args, &m)) {
+                m.kind = store::Kind::kNotice;
+                m.reserved = 0;
+            }
+        }
         inbox[inbox_count++] = m;
         ++received;
         if (reply_count < static_cast<int>(sizeof(replies) / sizeof(replies[0]))) {
@@ -304,23 +442,47 @@ public:
 
     void on_result(const anetlite::ResultIn& r) override {
         if (!r.deliverable || !r.done) return;
-        const json::Value v = json::Parse(reinterpret_cast<const char*>(r.deliverable), r.deliverable_len);
+        json::Value v = json::Parse(reinterpret_cast<const char*>(r.deliverable), r.deliverable_len);
+        // A card answers with the acknowledgement itself; an anet daemon (an
+        // ANet Inbox) carries the provider's answer as text in
+        // evidence.observed_state.
+        char observed[384];
+        if (!v.Get("id").ok()) {
+            const json::Value ev = v.Path("evidence.observed_state");
+            if (ev.IsString() && ev.Str(observed, sizeof(observed))) v = json::Parse(observed, std::strlen(observed));
+        }
         char id[24] = "", state[16] = "";
         v.Get("id").Str(id, sizeof(id));
         v.Get("state").Str(state, sizeof(state));
-        if (!id[0]) return;
+        if (!id[0]) {
+            std::printf("HC anode result unread from=%.16s len=%u head=\"%.*s\"\n", r.from, static_cast<unsigned>(r.deliverable_len),
+                        static_cast<int>(std::min<size_t>(r.deliverable_len, 60)), reinterpret_cast<const char*>(r.deliverable));
+            return;
+        }
         const store::State s = std::strcmp(state, "read") == 0 ? store::State::kRead : store::State::kDelivered;
         if (receipt_count < static_cast<int>(sizeof(receipts) / sizeof(receipts[0]))) {
             Receipt& rc = receipts[receipt_count++];
             std::snprintf(rc.from, sizeof(rc.from), "%s", r.from);
             std::snprintf(rc.id, sizeof(rc.id), "%s", id);
             rc.state = s;
+            // An Inbox's verdict on an answer: the first answer to arrive wins.
+            const json::Value accepted = v.Get("accepted");
+            rc.accepted = accepted.ok() ? (accepted.begin()[0] == 't' ? 1 : 0) : -1;
+            rc.reason[0] = rc.by[0] = '\0';
+            v.Get("reason").Str(rc.reason, sizeof(rc.reason));
+            v.Get("by").Str(rc.by, sizeof(rc.by));
+            double choice = -1;
+            rc.choice = v.Get("choice").Num(&choice) ? static_cast<int>(choice) : -1;
         }
         std::printf("HC anode receipt id=%s state=%s verified=%d\n", id, state, r.receipt_verified);
     }
 
     void on_dropped(uint64_t mailbox_id, const char* reason) override {
         std::printf("HC anode dropped mailbox_id=%llu reason=%s\n", static_cast<unsigned long long>(mailbox_id), reason);
+    }
+    void on_deferred(uint64_t mailbox_id, const char* why) override {
+        std::printf("HC anode deferred mailbox_id=%llu why=%s heap_largest=%u\n", static_cast<unsigned long long>(mailbox_id), why,
+                    static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
     }
 };
 
@@ -362,6 +524,9 @@ const char* KindName(store::Kind k) {
         case store::Kind::kTaskRequest: return "task";
         case store::Kind::kTaskAnswer: return "answer";
         case store::Kind::kNotice: return "notice";
+        case store::Kind::kAsk: return "ask";
+        case store::Kind::kResult: return "result";
+        case store::Kind::kClose: return "close";
         case store::Kind::kText: break;
     }
     return "text";
@@ -382,6 +547,7 @@ int SendPending(anetlite::Node& node) {
         store::Message& m = pending[i];
         if (std::strncmp(m.peer, "bafy", 4) != 0) continue;   // a contact whose card had no identity yet
         if (m.state == store::State::kSent) continue;         // waiting for the receipt
+        if (nearby::Claimed(m.id)) continue;                  // being delivered directly
         int len = std::snprintf(args, kArgs, "{\"id\":\"%s\",\"kind\":\"%s\",\"at\":%lu,\"text\":\"", m.id,
                                 KindName(m.kind), static_cast<unsigned long>(m.at));
         len += json::Escape(m.text, args + len, kArgs - len);
@@ -391,15 +557,25 @@ int SendPending(anetlite::Node& node) {
             len += std::snprintf(args + len, kArgs - len, ",\"voice\":{\"fmt\":\"mulaw\",\"rate\":16000,\"ms\":%u}",
                                  m.voice_ms);
         }
+        if (m.kind == store::Kind::kTaskAnswer && m.reserved) {
+            // An answer to an Inbox's ask: the chosen option, for this once.
+            len += std::snprintf(args + len, kArgs - len, ",\"answer\":{\"choice\":%u,\"scope\":\"once\"}", m.reserved - 1u);
+        }
         std::snprintf(args + len, kArgs - len, "}");
         char clip[48], name[32];
         store::VoicePath(m.id, clip, sizeof(clip));
         std::snprintf(name, sizeof(name), "%s.ul", m.id);
-        FileSource source(m.kind == store::Kind::kVoice ? clip : "");
+        // To an ANet Inbox a voice message goes as its transcript: anet 0.3.9
+        // takes a capability's files only in the number its rule fixes, and the
+        // Inbox's message.send/1 takes none.
+        const bool to_agent = m.kind == store::Kind::kVoice && store::KnownAgent(m.peer) == 1;
+        FileSource source(m.kind == store::Kind::kVoice && !to_agent ? clip : "");
         anetlite::FileOut file{name, "audio/basic", &source};
-        const bool voice = m.kind == store::Kind::kVoice && source.size() > 0;
+        const bool voice = m.kind == store::Kind::kVoice && !to_agent && source.size() > 0;
         char task[anetlite::kTaskIdMax];
         store::Release();
+        std::printf("HC anode mem stage=send heap_free=%lu largest=%u\n", static_cast<unsigned long>(esp_get_free_heap_size()),
+                    heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
         const anetlite::Status s = node.call(m.peer, kCapability, args, voice ? &file : nullptr, voice ? 1 : 0, task);
         if (s.ok()) {
             store::SetState(m.peer, m.id, store::State::kSent);
@@ -411,6 +587,7 @@ int SendPending(anetlite::Node& node) {
             const bool permanent = s.err == anetlite::Err::Invalid || s.err == anetlite::Err::PeerUnknown || s.err == anetlite::Err::PeerKeys ||
                                    s.err == anetlite::Err::TooLarge || m.attempts + 1 >= kMaxSendAttempts;
             store::SetState(m.peer, m.id, permanent ? store::State::kFailed : store::State::kQueued);
+            if (permanent && m.kind == store::Kind::kTaskAnswer && m.reserved && m.ref[0]) social::AnswerFailed(m.peer, m.ref);
             if (s.err == anetlite::Err::Transport) break;   // the network is down: try later
         }
     }
@@ -425,9 +602,22 @@ void AllowContacts(anetlite::Node& node) {
     }
 }
 
+// The hub transport outlives the cycle. Between cycles it holds no connection,
+// only the HTTP client (about 4 KB) and the TLS session, so that the next
+// cycle's first exchange resumes the session instead of making a full
+// handshake (about 6 s: the pinned chain has two P-384 signatures, which the
+// C6 checks in software).
+HubTransport* hub_transport = nullptr;
+
 bool Cycle() {
     Storage storage;
-    HubTransport transport(kHub);
+    if (!hub_transport) hub_transport = new (std::nothrow) HubTransport(kHub);
+    if (!hub_transport) {
+        SetState("内存不足");
+        return false;
+    }
+    HubTransport& transport = *hub_transport;
+    transport.Prepare();
     anetlite_idf::SystemClock clock;
     anetlite_idf::HwRandom random;
     Handler handler;
@@ -435,12 +625,16 @@ bool Cycle() {
     anetlite::NodeOptions options;
     options.name = "ANet Card";
     options.poll_limit = 1;
+    std::printf("HC anode mem stage=enter heap_free=%lu\n", static_cast<unsigned long>(esp_get_free_heap_size()));
     auto* node = new (std::nothrow) anetlite::Node(transport, storage, clock, random, handler, &sinks, options);
+    std::printf("HC anode mem stage=node heap_free=%lu node_impl=%u\n", static_cast<unsigned long>(esp_get_free_heap_size()),
+                static_cast<unsigned>(anetlite::Node::impl_size()));
     if (!node) {
         SetState("内存不足");
         return false;
     }
     bool ok = true;
+    handler.Flush();   // a message held from the last cycle, while the most memory is free
     anetlite::Status s = node->begin();
     std::printf("HC anode begin heap_free=%lu largest=%u\n", static_cast<unsigned long>(esp_get_free_heap_size()),
                 heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
@@ -475,33 +669,60 @@ bool Cycle() {
         status.registered = true;
         xSemaphoreGive(lock);
         if (allow_dirty.exchange(false)) AllowContacts(*node);
-        while (pending_reply_count > 0 && !voice::LendWanted()) {
-            const Reply& r = pending_replies[0];
-            char result[64];
-            std::snprintf(result, sizeof(result), "{\"id\":\"%s\",\"state\":\"delivered\"}", r.id);
-            store::Release();
-            const anetlite::Status rs = node->respond_result(r.task, true, result, "");
-            if (!rs.ok()) {
-                Fail("receipt", rs);
-                if (rs.err == anetlite::Err::Transport) break;   // kept for the next cycle
-            } else {
-                std::printf("HC anode receipt sent id=%s\n", r.id);
-            }
-            std::memmove(pending_replies, pending_replies + 1, (pending_reply_count - 1) * sizeof(Reply));
-            --pending_reply_count;
-        }
-        const int sent = SendPending(*node);
+        // The first exchange opens the connection (the TLS session of the last
+        // cycle resumed, or a full handshake: certificate chain and key
+        // exchange, the heap's lowest point): a poll, which holds the least
+        // memory of its own. Receipts and sends follow on the same connection.
         int handled = 0;
         bool more = true;
-        for (int round = 0; round < 3 && more && !voice::LendWanted(); ++round) {
+        int sent = 0;
+        // A backlog drains on the open connection, about 2 s an item, for up
+        // to kPollBudgetUs; the rest is left to the next cycle, which starts
+        // at once (below) rather than after the screen-off period. A message
+        // held for the store ends the round: further calls would only be
+        // deferred, and each deferral counts towards refusing them.
+        const int64_t poll_start = esp_timer_get_time();
+        for (int round = 0; more && !voice::LendWanted() && round < kMaxPollRounds &&
+                            (round < 3 || esp_timer_get_time() - poll_start < kPollBudgetUs);
+             ++round) {
             store::Release();
             s = node->poll(&handled, &more);
-            handler.Flush();   // each poll's connection is closed when it returns
+            handler.Flush();
             if (!s.ok()) {
                 Fail("poll", s);
                 ok = false;
                 break;
             }
+            if (handler.inbox_count) break;
+        }
+        if (ok && more) {
+            std::printf("HC anode mailbox not empty: next cycle now\n");
+            kick_at = esp_timer_get_time();
+            kicked = true;
+        }
+        std::printf("HC anode mem stage=polled heap_free=%lu largest=%u\n", static_cast<unsigned long>(esp_get_free_heap_size()),
+                    heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+        // The poll's connection stays open for the receipts and sends: the hub
+        // keeps it alive, and a new handshake at this point (the node's and
+        // the message's buffers allocated, a 6-7 KB largest block) stalled or
+        // failed for want of memory. It closes at the end of the cycle.
+        if (s.ok()) {
+            while (pending_reply_count > 0 && !voice::LendWanted()) {
+                const Reply& r = pending_replies[0];
+                char result[64];
+                std::snprintf(result, sizeof(result), "{\"id\":\"%s\",\"state\":\"delivered\"}", r.id);
+                store::Release();
+                const anetlite::Status rs = node->respond_result(r.task, true, result, "");
+                if (!rs.ok()) {
+                    Fail("receipt", rs);
+                    if (rs.err == anetlite::Err::Transport) break;   // kept for the next cycle
+                } else {
+                    std::printf("HC anode receipt sent id=%s\n", r.id);
+                }
+                std::memmove(pending_replies, pending_replies + 1, (pending_reply_count - 1) * sizeof(Reply));
+                --pending_reply_count;
+            }
+            sent += SendPending(*node);
         }
         handler.Flush();
         for (int i = 0; i < handler.reply_count; ++i) QueueReply(handler.replies[i]);
@@ -520,6 +741,8 @@ bool Cycle() {
         ok = false;
     }
     delete node;
+    transport.Close();   // the TLS context goes; the session stays for the next cycle
+    handler.Flush();   // the node's memory is back: the store mounts
     return ok;
 }
 
@@ -527,6 +750,7 @@ void CycleTask(void*) {
     const uint32_t before = esp_get_free_heap_size();
     const int64_t t0 = esp_timer_get_time();
     if (reset_request.exchange(false)) {
+        if (hub_transport) hub_transport->Reset();
         store::BlobWipe();
         xSemaphoreTake(lock, portMAX_DELAY);
         status = Status{};
@@ -534,20 +758,47 @@ void CycleTask(void*) {
         xSemaphoreGive(lock);
     }
     heap_caps_monitor_local_minimum_free_size_start();
+#ifdef CONFIG_HEAP_TRACING_STANDALONE
+    // Diagnostic builds: the allocations a cycle leaves behind (leak mode).
+    static heap_trace_record_t trace_records[160];
+    static bool trace_ready = heap_trace_init_standalone(trace_records, 160) == ESP_OK;
+    if (trace_ready) heap_trace_start(HEAP_TRACE_LEAKS);
+#endif
     const bool ok = Cycle();
+#ifdef CONFIG_HEAP_TRACING_STANDALONE
+    if (trace_ready) {
+        heap_trace_stop();
+        // Copied out one record at a time: heap_trace_dump() prints inside its
+        // critical section and trips the interrupt watchdog.
+        const size_t n = heap_trace_get_count();
+        std::printf("HC anode trace begin count=%u\n", static_cast<unsigned>(n));
+        for (size_t i = 0; i < n; ++i) {
+            heap_trace_record_t r;
+            if (heap_trace_get(i, &r) != ESP_OK) break;
+            std::printf("HC anode trace %p %u", r.address, static_cast<unsigned>(r.size));
+            for (int d = 0; d < CONFIG_HEAP_TRACING_STACK_DEPTH; ++d) std::printf(" %p", r.alloced_by[d]);
+            std::printf("\n");
+        }
+        std::printf("HC anode trace end\n");
+    }
+#endif
     const size_t cycle_min = heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT);
     heap_caps_monitor_local_minimum_free_size_stop();
-    uint32_t mounts = 0, mount_ms = 0;
-    store::MountStats(&mounts, &mount_ms);
-    std::printf("HC anode store mounts=%lu mount_ms=%lu\n", static_cast<unsigned long>(mounts),
-                static_cast<unsigned long>(mount_ms));
+    uint32_t mounts = 0, mount_ms = 0, failed = 0;
+    store::MountStats(&mounts, &mount_ms, &failed);
+    std::printf("HC anode store mounts=%lu mount_ms=%lu failed=%lu\n", static_cast<unsigned long>(mounts),
+                static_cast<unsigned long>(mount_ms), static_cast<unsigned long>(failed));
     xSemaphoreTake(lock, portMAX_DELAY);
     ++status.cycles;
     xSemaphoreGive(lock);
     std::printf("HC anode cycle ok=%d ms=%lld heap_before=%lu heap_min=%lu stack_left=%u\n", ok,
                 (esp_timer_get_time() - t0) / 1000, static_cast<unsigned long>(before),
                 static_cast<unsigned long>(cycle_min), uxTaskGetStackHighWaterMark(nullptr));
-    next_cycle = esp_timer_get_time() + (ok ? (power::ScreenOn() ? kScreenOnPeriodUs : kScreenOffPeriodUs) : kRetryUs);
+    const int64_t done_at = esp_timer_get_time();
+    // While an answer is awaited (an ask is open, a message to an agent just
+    // went out), the next cycle comes sooner.
+    const int64_t period = done_at < fast_until.load() ? kHurryPeriodUs : power::ScreenOn() ? kScreenOnPeriodUs : kScreenOffPeriodUs;
+    next_cycle = done_at + (ok ? period : kRetryUs);
     cycle_done = true;   // Tick returns the stack once this task is gone
     vTaskDelete(nullptr);
 }
@@ -575,7 +826,7 @@ void Init() {
     delete node;
 }
 
-void Tick(int64_t now) {
+void Tick(int64_t now, bool may_start) {
     if (running.load()) {
         if (cycle_done.load() && cycle_task && eTaskGetState(cycle_task) == eDeleted) {
             cycle_task = nullptr;
@@ -585,13 +836,19 @@ void Tick(int64_t now) {
         }
         return;
     }
+    if (!may_start) return;
     if (now < next_cycle && !kicked.load()) return;
     if (kicked.load() && now < kick_at.load()) return;
     if (!hw::NetConnected() || !hw::TimeValid() || !store::Ready()) return;
     if (hw::I2cNfcActive()) return;   // an NFC session runs: its timing and the TLS memory come first
     if (cardsync::Busy()) return;
+    if (nearby::Busy()) return;   // a direct transfer holds about 9 KB; the cycle waits for it
     // Voice turns and recordings have the memory first.
     if (voice::Current() != voice::Mode::kIdle || voice::Get().busy || voice::Get().replying) return;
+    // The cycle unmounts the store before its exchanges anyway; a mount left
+    // from a write (about 7.5 KB, released after 45 s idle) must not hold the
+    // cycle back.
+    if (esp_get_free_heap_size() < kMinHeap && store::Mounted()) store::Release();
     if (esp_get_free_heap_size() < kMinHeap) return;
     size_t size = 0;
     uint8_t* stack = voice::BorrowIdle(&size);
@@ -615,11 +872,22 @@ void Tick(int64_t now) {
 
 bool Busy() { return running.load(); }
 
-void Kick() {
-    kick_at = esp_timer_get_time() + 2000000;   // after a recording, its buffers are released first
+void Kick(int delay_ms) {
+    // After a recording its buffers are released first (the default 2 s); a
+    // wake from the local network has nothing to wait for.
+    kick_at = esp_timer_get_time() + static_cast<int64_t>(std::clamp(delay_ms, 0, 10000)) * 1000;
     kicked = true;
     allow_dirty = true;
 }
+
+void AnswerQueued() { Kick(200); }
+
+void Hurry(int seconds) {
+    const int64_t until = esp_timer_get_time() + static_cast<int64_t>(std::clamp(seconds, 0, 900)) * 1000000LL;
+    if (until > fast_until.load()) fast_until = until;   // read when the next cycle is scheduled
+}
+
+bool Waiting() { return esp_timer_get_time() < fast_until.load(); }
 
 Status Get() {
     xSemaphoreTake(lock, portMAX_DELAY);
@@ -647,6 +915,17 @@ void PrintStatus() {
                 "last_ok=%lu running=%d\n",
                 s.identity, s.registered, s.pow_percent, s.aid[0] ? s.aid : "-", s.state, s.cycles, s.sent, s.received,
                 s.failures, static_cast<unsigned long>(s.last_ok), running.load());
+}
+
+// Console: what a new cycle is waiting for (the conditions in Tick).
+void PrintWait() {
+    const int64_t now = esp_timer_get_time();
+    const voice::Status v = voice::Get();
+    std::printf("HC anode wait next_in_s=%lld kicked=%d net=%d time=%d store=%d nfc=%d sync=%d voice_idle=%d heap=%u min=%u\n",
+                (next_cycle - now) / 1000000, kicked.load(), hw::NetConnected(), hw::TimeValid(), store::Ready(),
+                hw::I2cNfcActive(), cardsync::Busy(),
+                v.mode == voice::Mode::kIdle && !v.busy && !v.replying, static_cast<unsigned>(esp_get_free_heap_size()),
+                static_cast<unsigned>(kMinHeap));
 }
 
 }  // namespace anode

@@ -2,9 +2,14 @@
 #pragma once
 #include <stdint.h>
 #define ANET_ICON_SIZE 22
+#define ANET_BIG_ICON_SIZE 44
+#define ANET_MORPH_POINTS 32
 #ifdef __cplusplus
 extern "C" {
 #endif
+// An icon's strokes for morphing: subpaths of ANET_MORPH_POINTS points (x, y in
+// 1/8 units of Lucide's 24-unit grid), longest first; bit i of closed marks subpath i.
+typedef struct { uint8_t subpaths; uint8_t closed; const uint8_t* points; } anet_outline_t;
 extern const uint8_t kIconDisplay[484];
 extern const uint8_t kIconButtons[484];
 extern const uint8_t kIconVibration[484];
@@ -13,6 +18,7 @@ extern const uint8_t kIconSpeaker[484];
 extern const uint8_t kIconMicrophone[484];
 extern const uint8_t kIconMotion[484];
 extern const uint8_t kIconBattery[484];
+extern const uint8_t kIconBatteryLow[484];
 extern const uint8_t kIconStorage[484];
 extern const uint8_t kIconNfc[484];
 extern const uint8_t kIconHaptic[484];
@@ -23,6 +29,65 @@ extern const uint8_t kIconSummary[484];
 extern const uint8_t kIconGauge[484];
 extern const uint8_t kIconList[484];
 extern const uint8_t kIconPlay[484];
+extern const uint8_t kIconMoon[484];
+extern const uint8_t kIconClock[484];
+extern const uint8_t kIconLanguage[484];
+extern const uint8_t kIconCheck[484];
+extern const uint8_t kIconClose[484];
+extern const uint8_t kIconChevronRight[484];
+extern const uint8_t kIconPlus[484];
+extern const uint8_t kIconRadio[484];
+extern const uint8_t kIconMusic[484];
+extern const uint8_t kIconWaveform[484];
+extern const uint8_t kIconBot[484];
+extern const uint8_t kIconMessage[484];
+extern const uint8_t kIconRec[484];
+extern const uint8_t kIconFriends[484];
+extern const uint8_t kIconTodo[484];
+extern const uint8_t kIconAsk[484];
+extern const uint8_t kIconToday[484];
+extern const uint8_t kIconNetwork[484];
+extern const uint8_t kIconGear[484];
+extern const uint8_t kIconUpdate[484];
+extern const uint8_t kIconCloud[484];
+extern const uint8_t kIconBell[484];
+extern const uint8_t kIconWifiOff[484];
+extern const uint8_t kIconAdd[484];
+extern const uint8_t kIconTap[484];
+extern const uint8_t kIconCode[484];
+extern const uint8_t kIconAlarm[484];
+extern const uint8_t kIconMessageBig[1936];
+extern const anet_outline_t kOutlineMessage;
+extern const uint8_t kIconRecBig[1936];
+extern const anet_outline_t kOutlineRec;
+extern const uint8_t kIconFriendsBig[1936];
+extern const anet_outline_t kOutlineFriends;
+extern const uint8_t kIconTodoBig[1936];
+extern const anet_outline_t kOutlineTodo;
+extern const uint8_t kIconAskBig[1936];
+extern const anet_outline_t kOutlineAsk;
+extern const uint8_t kIconTodayBig[1936];
+extern const anet_outline_t kOutlineToday;
+extern const uint8_t kIconNetworkBig[1936];
+extern const anet_outline_t kOutlineNetwork;
+extern const uint8_t kIconGearBig[1936];
+extern const anet_outline_t kOutlineGear;
+extern const uint8_t kIconUpdateBig[1936];
+extern const anet_outline_t kOutlineUpdate;
+extern const uint8_t kIconCloudBig[1936];
+extern const anet_outline_t kOutlineCloud;
+extern const uint8_t kIconBellBig[1936];
+extern const anet_outline_t kOutlineBell;
+extern const uint8_t kIconWifiOffBig[1936];
+extern const anet_outline_t kOutlineWifiOff;
+extern const uint8_t kIconAddBig[1936];
+extern const anet_outline_t kOutlineAdd;
+extern const uint8_t kIconTapBig[1936];
+extern const anet_outline_t kOutlineTap;
+extern const uint8_t kIconCodeBig[1936];
+extern const anet_outline_t kOutlineCode;
+extern const uint8_t kIconAlarmBig[1936];
+extern const anet_outline_t kOutlineAlarm;
 #define ANET_SMILEY40_W 39
 extern const uint16_t kSmiley40Rgb[1560];
 extern const uint8_t kSmiley40Alpha[1560];

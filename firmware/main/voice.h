@@ -33,6 +33,8 @@ enum class Mode { kIdle, kTalk, kListen, kConversation, kCapture, kMessage };
 struct Status {
     Mode mode;
     bool speech;            // voice detected now
+    bool hearing;           // an utterance is open (speech being recorded)
+    uint32_t listen_left_ms;  // listening with nothing heard: time before it stops
     bool replying;          // an answer is playing
     bool busy;              // transcribing or thinking
     bool archive;           // the TF card is recording
@@ -57,6 +59,8 @@ struct Status {
 void Init();
 // The model service is configured (mm::Configured()).
 bool Configured();
+// How long the recorder and player tasks stay after their last use (memmode).
+void SetTaskIdleMs(uint32_t ms);
 
 // Wi-Fi power save for the current state (screen, voice activity).
 void UpdateWifiPower();
@@ -64,12 +68,17 @@ void UpdateWifiPower();
 void Prepare();
 void TalkBegin();
 void TalkEnd();
+// Hands-free question (a tap on A): listens until a pause, then answers.
 void Listen();
 // A voice message for a contact: records µ-law (16 kHz) to `path` until
 // MessageEnd, at most 60 s. Returns false while a capture runs or without memory.
 bool MessageBegin(const char* path);
 // Ends the recording; the length in ms (0 when the file could not be written).
 uint32_t MessageEnd();
+// Speech-to-text of a recorded message, in the voice task; `done` runs there
+// with the words (ok false: none). False when the model service or the
+// network is not there (nothing is queued).
+bool MessageText(const char* path, void (*done)(const char* text, bool ok));
 // The upload storage, lent while voice is idle (the ANet node runs its cycles
 // on it). Voice asks for it back (LendWanted) and waits until it is returned.
 uint8_t* BorrowIdle(size_t* size);
@@ -97,6 +106,8 @@ Mode Current();
 Status Get();
 const char* ModeName(Mode mode);
 void PrintStatus();
+// Prints the noise floor and the loudest block once a second (gate tuning).
+void LogLevels(bool on);
 
 // When answers are read aloud (stored). Messages the user asks to hear and
 // the volume sample are always spoken.
@@ -114,6 +125,8 @@ int Volume();
 // `text` as it is.
 void Ask(const char* text);
 void Say(const char* text);
+// Layout tests: `text` becomes the last answer, nothing is spoken.
+void DemoReply(const char* text);
 
 // Inbox entries the card created on its own (capture summaries, to-dos,
 // reminders that fall due). loud: wake the screen and buzz; quiet entries

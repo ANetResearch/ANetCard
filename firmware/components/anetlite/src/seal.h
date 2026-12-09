@@ -129,6 +129,8 @@ public:
     // Sets outer key 7 (its CoreDet encoding).
     bool set_access(Span access);
     uint64_t length() const { return total_; }
+    // Zero bytes of padding in the Wrap (0 when it already had a Padme length).
+    uint64_t pad_len() const { return pad_; }
     Pull& reader() { return outer_; }
     const uint8_t* ack_key() const { return ack_; }
     const char* error() const { return err_; }
@@ -144,6 +146,7 @@ private:
     uint8_t ack_[32];
     uint64_t total_ = 0;
     uint64_t exp_ = 0;
+    uint64_t pad_ = 0;
     const char* err_ = "";
 };
 

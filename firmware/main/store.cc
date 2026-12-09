@@ -18,11 +18,14 @@
 #include <unistd.h>
 #include <wear_levelling.h>
 
+#include "i18n.h"
+
 namespace store {
 namespace {
 
 constexpr char kMount[] = "/store";
 constexpr char kContacts[] = "/store/contacts.bin";
+static_assert(sizeof(Contact) == 176, "contacts.bin record size");
 constexpr char kMessages[] = "/store/m";
 constexpr char kVoice[] = "/store/v";
 constexpr char kBlobs[] = "/store/a";
@@ -36,9 +39,10 @@ struct SlotHead {
 };
 constexpr size_t kSlotData = kSlotSize - sizeof(SlotHead);
 
-// The volume is mounted on demand and unmounted after kIdleUs without use:
+// The volume is mounted on demand and unmounted after idle_us without use:
 // mounted it holds about 9 KB of buffers, which voice turns need more.
-constexpr int64_t kIdleUs = 45 * 1000000LL;
+// The delay follows the operating mode (memmode).
+std::atomic<int64_t> idle_us{45 * 1000000LL};   // memmode
 
 wl_handle_t wl = WL_INVALID_HANDLE;
 bool ready = false;     // the partition exists and mounts
@@ -55,6 +59,7 @@ void Unmount();
 
 uint32_t mounts = 0;
 int64_t mount_us = 0;
+int failed_mounts = 0;   // FAT mounts that failed after the wear-levelling layer mounted
 
 bool Mount() {
     if (mounted) return true;
@@ -63,7 +68,18 @@ bool Mount() {
     config.format_if_mount_failed = true;
     config.max_files = 5;   // the node can hold a record, an attachment and a conversation open at once
     config.allocation_unit_size = 4096;
-    if (esp_vfs_fat_spiflash_mount_rw_wl(kMount, "store", &config, &wl) != ESP_OK) return false;
+    wl = WL_INVALID_HANDLE;
+    if (esp_vfs_fat_spiflash_mount_rw_wl(kMount, "store", &config, &wl) != ESP_OK) {
+        // When the FAT mount fails after the wear-levelling layer mounted
+        // (for want of memory during a fetch cycle), ESP-IDF leaves that layer
+        // mounted; after eight such failures no mount succeeds until a reset.
+        if (wl != WL_INVALID_HANDLE) {
+            wl_unmount(wl);
+            wl = WL_INVALID_HANDLE;
+            ++failed_mounts;
+        }
+        return false;
+    }
     mounted = true;
     ++mounts;
     mount_us += esp_timer_get_time() - t0;
@@ -81,7 +97,7 @@ struct Session {
         ok = ok && contacts;
     }
     ~Session() {
-        if (ok) esp_timer_stop(idle_timer), esp_timer_start_once(idle_timer, kIdleUs);
+        if (ok) esp_timer_stop(idle_timer), esp_timer_start_once(idle_timer, idle_us.load());
         xSemaphoreGiveRecursive(lock);
     }
     bool ok = false;
@@ -98,17 +114,32 @@ void Unmount() {
 
 void IdleUnmount(void*) {
     if (xSemaphoreTakeRecursive(lock, 0) != pdTRUE) {
-        esp_timer_start_once(idle_timer, kIdleUs);
+        esp_timer_start_once(idle_timer, idle_us.load());
         return;
     }
     if (pins == 0) Unmount();
-    else esp_timer_start_once(idle_timer, kIdleUs);
+    else esp_timer_start_once(idle_timer, idle_us.load());
     xSemaphoreGiveRecursive(lock);
 }
+
+uint32_t Fnv(const char* s);
+
+// Who is a contact, kept while the store is unmounted: a call that arrives
+// during a fetch cycle (when the mount may fail for want of memory) is
+// checked against this, not against the file.
+uint32_t known[kMaxContacts];
+uint8_t known_agent[kMaxContacts];   // the contact is an agent's Inbox
+std::atomic<int> known_count{-1};    // -1: never loaded
 
 void Recount() {
     unread_total = 0;
     for (int i = 0; i < contact_count; ++i) unread_total += contacts[i].unread;
+    known_count = -1;
+    for (int i = 0; i < contact_count && i < kMaxContacts; ++i) {
+        known[i] = Fnv(contacts[i].aid);
+        known_agent[i] = (contacts[i].flags & kContactAgent) ? 1 : 0;
+    }
+    known_count = std::min(contact_count, kMaxContacts);
 }
 
 // Room for one more contact.
@@ -147,18 +178,34 @@ esp_err_t WriteContacts() {
 }
 
 void LoadContacts() {
-    contact_count = 0;
     struct stat st;
     const int stored = stat(kContacts, &st) == 0 ? std::min<int>(kMaxContacts, st.st_size / sizeof(Contact)) : 0;
     if (!Reserve(stored)) return;
     FILE* f = std::fopen(kContacts, "rb");
-    if (!f) return;
-    contact_count = static_cast<int>(std::fread(contacts, sizeof(Contact), stored, f));
-    std::fclose(f);
+    const int read = f ? static_cast<int>(std::fread(contacts, sizeof(Contact), stored, f)) : 0;
+    if (f) std::fclose(f);
+    if (read < stored) {
+        // The file is there but could not be read now (an open needs memory):
+        // no list rather than an empty one, which the next save would write.
+        heap_caps_free(contacts);
+        contacts = nullptr;
+        return;
+    }
+    contact_count = read;
     for (int i = 0; i < contact_count; ++i) {
         contacts[i].aid[sizeof(contacts[i].aid) - 1] = '\0';
         contacts[i].name[sizeof(contacts[i].name) - 1] = '\0';
-        contacts[i].last[sizeof(contacts[i].last) - 1] = '\0';
+        char* last = contacts[i].last;
+        last[sizeof(contacts[i].last) - 1] = '\0';
+        // A pre-0.5 preview may end inside a character where the avatar now starts.
+        size_t n = std::strlen(last);
+        size_t start = n;
+        while (start > 0 && (static_cast<uint8_t>(last[start - 1]) & 0xC0) == 0x80) --start;
+        if (start > 0) {
+            const uint8_t lead = static_cast<uint8_t>(last[start - 1]);
+            const size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+            if (n - (start - 1) < need) last[start - 1] = '\0';
+        }
     }
     SortContacts();
     Recount();
@@ -173,12 +220,19 @@ int Find(const char* aid) {
 
 // A preview cut at a UTF-8 character boundary.
 void Preview(const Message& m, char* out, size_t size) {
-    const char* prefix = m.kind == Kind::kVoice        ? "语音 "
-                         : m.kind == Kind::kTaskRequest ? "请求："
-                         : m.kind == Kind::kTaskAnswer  ? "回答："
+    // Written into the contact record, in the language of the moment.
+    const char* prefix = m.kind == Kind::kVoice        ? T("Voice ", "语音 ")
+                         : m.kind == Kind::kTaskRequest ? T("Request: ", "请求：")
+                         : m.kind == Kind::kTaskAnswer  ? T("Answer: ", "回答：")
+                         : m.kind == Kind::kAsk         ? T("Approval: ", "待确认：")
                                                         : "";
     char text[sizeof(m.text) + 16];
-    if (m.kind == Kind::kVoice) {
+    if (m.kind == Kind::kAsk) {
+        // Only the summary: the options follow a unit separator.
+        const char* end = std::strchr(m.text, '\x1f');
+        const int n = end ? static_cast<int>(end - m.text) : static_cast<int>(std::strlen(m.text));
+        std::snprintf(text, sizeof(text), "%s%.*s", prefix, n, m.text);
+    } else if (m.kind == Kind::kVoice) {
         std::snprintf(text, sizeof(text), "%s%u:%02u%s%s", prefix, m.voice_ms / 60000, (m.voice_ms / 1000) % 60,
                       m.text[0] ? " " : "", m.text);
     } else {
@@ -214,11 +268,14 @@ esp_err_t Init() {
 }
 
 bool Ready() { return ready; }
+
+void SetIdleMs(uint32_t ms) { idle_us = static_cast<int64_t>(ms) * 1000; }
 bool Mounted() { return mounted; }
 
-void MountStats(uint32_t* count, uint32_t* total_ms) {
+void MountStats(uint32_t* count, uint32_t* total_ms, uint32_t* failed) {
     *count = mounts;
     *total_ms = static_cast<uint32_t>(mount_us / 1000);
+    if (failed) *failed = static_cast<uint32_t>(failed_mounts);
 }
 
 void Release() {
@@ -261,7 +318,43 @@ bool ContactAt(int index, Contact* out) {
 int FindContact(const char* aid) {
     if (!aid) return -1;
     Session s;
-    return s.ok ? Find(aid) : -1;
+    return s.ok ? Find(aid) : kUnavailable;
+}
+
+bool Available() {
+    Session s;
+    return s.ok;
+}
+
+// aid's place in the index: 1 with *agent set, 0 when absent, kUnavailable
+// when the contacts were never read and cannot be now.
+int KnownLookup(const char* aid, bool* agent) {
+    *agent = false;
+    if (!aid || !aid[0]) return 0;
+    if (known_count.load() < 0 && !Available()) return kUnavailable;   // reading the contacts builds the index
+    const uint32_t h = Fnv(aid);
+    int found = 0;
+    xSemaphoreTakeRecursive(lock, portMAX_DELAY);   // not the mount: the index is being rebuilt under it
+    const int n = known_count.load();
+    for (int i = 0; i < n && !found; ++i) {
+        if (known[i] == h) {
+            found = 1;
+            *agent = known_agent[i] != 0;
+        }
+    }
+    xSemaphoreGiveRecursive(lock);
+    return found;
+}
+
+int KnownContact(const char* aid) {
+    bool agent;
+    return KnownLookup(aid, &agent);
+}
+
+int KnownAgent(const char* aid) {
+    bool agent;
+    const int r = KnownLookup(aid, &agent);
+    return r == 1 ? (agent ? 1 : 0) : r;
 }
 
 esp_err_t SaveContact(const Contact& contact) {
@@ -278,6 +371,11 @@ esp_err_t SaveContact(const Contact& contact) {
             merged.unread = contacts[i].unread;
         }
         if (!merged.added) merged.added = contacts[i].added;
+        merged.flags |= contacts[i].flags & kContactAgent;   // an Inbox stays one
+        if (!(merged.flags & kContactAvatar) && (contacts[i].flags & kContactAvatar)) {
+            std::memcpy(merged.avatar, contacts[i].avatar, sizeof(merged.avatar));
+            merged.flags |= kContactAvatar;
+        }
         contacts[i] = merged;
     } else {
         if (contact_count >= kMaxContacts || !Reserve(contact_count + 1)) return ESP_ERR_NO_MEM;
@@ -392,6 +490,52 @@ esp_err_t SetState(const char* peer, const char* id, State state) {
     return result;
 }
 
+esp_err_t SetOutcome(const char* peer, const char* id, State state, uint16_t reserved) {
+    Session s;
+    if (!s.ok) return ESP_ERR_INVALID_STATE;
+    char path[40];
+    ConversationPath(peer, path, sizeof(path));
+    FILE* f = std::fopen(path, "r+b");
+    if (!f) return ESP_ERR_NOT_FOUND;
+    std::fseek(f, 0, SEEK_END);
+    long index = std::ftell(f) / static_cast<long>(sizeof(Message));
+    Message m;
+    esp_err_t result = ESP_ERR_NOT_FOUND;
+    while (--index >= 0) {
+        std::fseek(f, index * static_cast<long>(sizeof(Message)), SEEK_SET);
+        if (std::fread(&m, sizeof(m), 1, f) != 1) break;
+        if (std::strcmp(m.id, id) == 0) {
+            m.state = state;
+            m.reserved = reserved;
+            std::fseek(f, index * static_cast<long>(sizeof(Message)), SEEK_SET);
+            result = std::fwrite(&m, sizeof(m), 1, f) == 1 ? ESP_OK : ESP_FAIL;
+            break;
+        }
+    }
+    std::fclose(f);
+    changed = true;
+    return result;
+}
+
+bool Get(const char* peer, const char* id, Message* out) {
+    Session s;
+    if (!s.ok) return false;
+    char path[40];
+    ConversationPath(peer, path, sizeof(path));
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return false;
+    std::fseek(f, 0, SEEK_END);
+    long index = std::ftell(f) / static_cast<long>(sizeof(Message));
+    bool found = false;
+    while (!found && --index >= 0) {
+        std::fseek(f, index * static_cast<long>(sizeof(Message)), SEEK_SET);
+        if (std::fread(out, sizeof(*out), 1, f) != 1) break;
+        found = std::strcmp(out->id, id) == 0;
+    }
+    std::fclose(f);
+    return found;
+}
+
 void MarkRead(const char* peer) {
     Session s;
     if (!s.ok) return;
@@ -402,22 +546,32 @@ void MarkRead(const char* peer) {
     }
 }
 
+// The oldest queued messages of all conversations. Messages already sent
+// and waiting for their receipt are not returned: they must not take the
+// places of the messages still to send.
 int Pending(Message* out, int max) {
     Session s;
-    if (!s.ok) return 0;
+    if (!s.ok || max <= 0) return 0;
     int n = 0;
-    for (int c = 0; c < contact_count && n < max; ++c) {
+    for (int c = 0; c < contact_count; ++c) {
         char path[40];
         ConversationPath(contacts[c].aid, path, sizeof(path));
         FILE* f = std::fopen(path, "rb");
         if (!f) continue;
         Message m;
-        while (n < max && std::fread(&m, sizeof(m), 1, f) == 1) {
-            if (m.dir == Dir::kOut && (m.state == State::kQueued || m.state == State::kSent)) out[n++] = m;
+        while (std::fread(&m, sizeof(m), 1, f) == 1) {
+            if (m.dir != Dir::kOut || m.state != State::kQueued) continue;
+            // Keep out[0..n) sorted by time, holding the oldest max.
+            if (n == max && m.at >= out[n - 1].at) continue;
+            int i = n < max ? n++ : n - 1;
+            while (i > 0 && out[i - 1].at > m.at) {
+                out[i] = out[i - 1];
+                --i;
+            }
+            out[i] = m;
         }
         std::fclose(f);
     }
-    std::sort(out, out + n, [](const Message& a, const Message& b) { return a.at < b.at; });
     return n;
 }
 
@@ -511,10 +665,13 @@ int FindSlot(FILE* f, const char* key, int* reuse, uint32_t* next_seq) {
 }  // namespace
 
 int BlobGet(const char* key, uint8_t* buf, size_t cap) {
+    constexpr int kUnavailable = -2;
     Session s;
-    if (!s.ok) return -1;
+    if (!s.ok) return kUnavailable;
     if (IsTaskKey(key)) {
-        if (FILE* f = std::fopen(kTaskRing, "rb")) {
+        FILE* f = std::fopen(kTaskRing, "rb");
+        if (!f && errno != ENOENT) return kUnavailable;
+        if (f) {
             const int slot = FindSlot(f, key, nullptr, nullptr);
             int result = -1;
             if (slot >= 0) {
@@ -534,16 +691,17 @@ int BlobGet(const char* key, uint8_t* buf, size_t cap) {
     BlobPath(key, path, sizeof(path));
     struct stat st;
     if (stat(path, &st) != 0) {
+        if (errno != ENOENT) return kUnavailable;
         // An interrupted replacement leaves only the new copy.
         std::strncat(path, "~", sizeof(path) - std::strlen(path) - 1);
-        if (stat(path, &st) != 0) return -1;
+        if (stat(path, &st) != 0) return errno == ENOENT ? -1 : kUnavailable;
     }
     if (!buf || static_cast<size_t>(st.st_size) > cap) return static_cast<int>(st.st_size);
     FILE* f = std::fopen(path, "rb");
-    if (!f) return -1;
+    if (!f) return kUnavailable;   // it exists: the open failed for want of memory or file handles
     const size_t n = std::fread(buf, 1, st.st_size, f);
     std::fclose(f);
-    return n == static_cast<size_t>(st.st_size) ? static_cast<int>(n) : -1;
+    return n == static_cast<size_t>(st.st_size) ? static_cast<int>(n) : kUnavailable;
 }
 
 bool BlobSet(const char* key, const uint8_t* data, size_t n) {

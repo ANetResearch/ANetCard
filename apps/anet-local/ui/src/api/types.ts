@@ -275,6 +275,7 @@ export interface Settings {
   'llm.mirror': string
   'llm.pypi': string
   'ui.reduceMotion': boolean
+  'inbox.wakeCards'?: boolean
   launchAtLogin?: boolean
   dataDir: string
   log: string
@@ -302,6 +303,69 @@ export interface Contact {
   /** the friend's card number */
   card: string
   added: number
+  /** "agent": an ANet Inbox, which may send notices and approval requests to the card */
+  role?: string
+}
+
+/** POST /api/inbox/pair */
+export interface InboxPairResult {
+  inbox: { aid: string; name: string }
+  cards: string[]
+}
+
+// ---- the Mac's ANet Inbox (menu bar panel) ----
+export interface InboxAsk {
+  type: string
+  risk: 0 | 1 | 2
+  kind?: string
+  expires: number
+  options: string[]
+  deny: number
+  reason?: string
+  detail?: string
+  preview?: string
+}
+
+export interface InboxMessage {
+  id: string
+  kind: string
+  at: number
+  text?: string
+  title?: string
+  agent?: string
+  thread?: string
+  ask?: InboxAsk
+  result?: { state: string }
+}
+
+export interface InboxItem {
+  id: string
+  inbox: string // '' for this Mac's own Inbox
+  inbox_name: string
+  message: InboxMessage
+  state?: 'waiting' | 'answering' | 'answered' | 'closed' | 'expired' | string
+  verdict?: { accepted?: boolean; by?: string; choice?: number; reason?: string }
+  received: number
+}
+
+export interface InboxPanel {
+  installed: boolean
+  running?: boolean
+  error?: string
+  seq?: number
+  name?: string
+  asks?: InboxItem[]
+  recent?: InboxItem[]
+  inboxes?: { aid: string; name: string; added: number }[]
+}
+
+export interface InboxAck {
+  id: string
+  state: string
+  accepted?: boolean
+  reason?: string
+  by?: string
+  choice?: number
 }
 
 export type ScreenOff = 0 | 15 | 30 | 60 | 120 | 300 | 600

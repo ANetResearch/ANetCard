@@ -25,6 +25,7 @@ bool on = false;
 size_t current = 0, peak = 0, total = 0;
 size_t peak_sizes[64];
 int peak_n = 0;
+long fail_at = 0, reallocs = 0;
 
 namespace {
 constexpr size_t kSlots = 1 << 16;
@@ -93,6 +94,7 @@ void* __wrap_calloc(size_t a, size_t b) {
     return p;
 }
 void* __wrap_realloc(void* q, size_t n) {
+    if (alloc_track::on && alloc_track::fail_at > 0 && ++alloc_track::reallocs == alloc_track::fail_at) return nullptr;
     alloc_track::remove(q);
     void* p = __real_realloc(q, n);
     if (alloc_track::on) alloc_track::add(p, n);

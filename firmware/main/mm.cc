@@ -19,16 +19,19 @@
 // mbedTLS allocations (CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC). The record buffer of
 // a connection (up to 16 KB, sized per record with dynamic buffers) comes from
 // a fixed pool so heap fragmentation can never refuse it: any allocation of
-// 4 KB or more takes the pool while it is free. Record buffers are allocated
+// 3 KB or more takes the pool while it is free. Received records are buffered
 // one at a time (freed before the next record), so they never wait for it.
-// Everything else uses the heap.
+// The send buffer (2,389 bytes with a 2 KB out content length) and everything
+// else use the heap: a server's certificate record (about 3.7 KB for the hub)
+// would otherwise need a contiguous block while the handshake has the heap at
+// its lowest.
 namespace {
 alignas(8) uint8_t tls_pool[17 * 1024 + 512];
 std::atomic<bool> tls_pool_used{false};
 
 void* PoolCalloc(size_t n, size_t size) {
     const size_t bytes = n * size;
-    if (bytes >= 4096 && bytes <= sizeof(tls_pool)) {
+    if (bytes >= 3072 && bytes <= sizeof(tls_pool)) {
         bool expected = false;
         if (tls_pool_used.compare_exchange_strong(expected, true)) {
             std::memset(tls_pool, 0, bytes);
@@ -70,6 +73,8 @@ using Client = esp_http_client_handle_t;
 // server drops it: each saved handshake is about a second and a burst of
 // heap churn.
 constexpr int64_t kReuseUs = 20LL * 1000000;
+// An idle connection is closed after this (memmode; at most kReuseUs).
+std::atomic<int64_t> drop_us{kReuseUs};
 Client shared = nullptr;
 int64_t shared_used = 0;
 bool shared_open = false;
@@ -380,12 +385,13 @@ esp_err_t SetVoice(const char* voice_id) {
 
 const char* Voice() { return voice; }
 
+void SetIdleDropMs(uint32_t ms) { drop_us = std::min<int64_t>(static_cast<int64_t>(ms) * 1000, kReuseUs); }
+
 void Idle() {
-    // An idle connection holds the TLS context (about 12 KB): give it back.
-    if (shared && shared_open && esp_timer_get_time() - shared_used > kReuseUs) {
-        esp_http_client_close(shared);
-        shared_open = false;
-    }
+    // An idle connection holds the TLS context (about 12 KB), and the client
+    // its buffers and saved session (about 6 KB): give both back. The hub
+    // cycle needs that memory (anode.cc, kMinHeap).
+    if (shared && esp_timer_get_time() - shared_used > drop_us.load()) Drop();
 }
 
 // ---------------------------------------------------------- Transcriber ----

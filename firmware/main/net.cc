@@ -16,10 +16,12 @@
 #include <esp_log.h>
 #include <esp_netif.h>
 #include <esp_netif_sntp.h>
+#include <dhcpserver/dhcpserver.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/event_groups.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <nvs.h>
 #include <nvs_flash.h>
@@ -46,23 +48,32 @@ char link_ssid[33];
 bool auto_connect = false;
 bool sntp_started = false;
 TaskHandle_t auto_task = nullptr;
+SemaphoreHandle_t connect_lock = nullptr;   // NetConnect and NetJoin, one at a time
+int last_reason = 0;                        // of the last station disconnect
+esp_netif_t* ap_netif = nullptr;
+bool ap_active = false;
 
 void OnEvent(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const auto* event = static_cast<wifi_event_sta_disconnected_t*>(data);
         std::printf("HC wifi disconnect reason=%d rssi=%d\n", event->reason, event->rssi);
+        last_reason = event->reason;
         const bool was_connected = xEventGroupGetBits(events) & kConnected;
         xEventGroupClearBits(events, kConnected);
         if (was_connected) xEventGroupSetBits(events, kLost);
         // A wrong password never succeeds; retrying only costs power.
         const bool hopeless = event->reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
                               event->reason == WIFI_REASON_HANDSHAKE_TIMEOUT ||
-                              event->reason == WIFI_REASON_AUTH_FAIL;
+                              event->reason == WIFI_REASON_AUTH_FAIL || event->reason == WIFI_REASON_MIC_FAILURE;
         if (want_connection && !hopeless && retries++ < 5) {
             esp_wifi_connect();
         } else {
             xEventGroupSetBits(events, kFailed);
         }
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
+        std::printf("HC wifi ap station joined\n");
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
+        std::printf("HC wifi ap station left\n");
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const auto* event = static_cast<ip_event_got_ip_t*>(data);
         esp_ip4addr_ntoa(&event->ip_info.ip, ip_text, sizeof(ip_text));
@@ -88,7 +99,8 @@ esp_err_t LoadCredentials(int slot, char* ssid, size_t ssid_len, char* password,
     char pass_key[16];
     SlotKeys(slot, ssid_key, pass_key);
     nvs_handle_t handle;
-    ESP_RETURN_ON_ERROR(nvs_open(kNamespace, NVS_READONLY, &handle), kTag, "nvs open");
+    // A fresh card has no namespace yet: not an error worth a log line.
+    if (nvs_open(kNamespace, NVS_READONLY, &handle) != ESP_OK) return ESP_ERR_NOT_FOUND;
     esp_err_t result = nvs_get_str(handle, ssid_key, ssid, &ssid_len);
     if (result == ESP_OK) result = nvs_get_str(handle, pass_key, password, &password_len);
     nvs_close(handle);
@@ -156,8 +168,9 @@ void AutoTask(void*) {
             }
             backoff_ms = 5000;
             // Modem sleep between beacons (DTIM x listen interval) lets the
-            // chip enter light sleep while staying associated.
-            esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+            // chip enter light sleep while staying associated (not while the
+            // setup access point serves a phone).
+            if (!ap_active) esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
             StartSntp();
         }
         xEventGroupWaitBits(events, kLost | kAutoChanged, pdTRUE, pdFALSE, portMAX_DELAY);
@@ -190,6 +203,7 @@ esp_err_t NetInit() {
     ESP_RETURN_ON_ERROR(esp_wifi_init(&config), kTag, "wifi init");
     ESP_RETURN_ON_ERROR(esp_wifi_set_storage(WIFI_STORAGE_RAM), kTag, "storage");
     events = xEventGroupCreate();
+    connect_lock = xSemaphoreCreateMutex();
     // China Standard Time for the lock screen clock.
     setenv("TZ", "CST-8", 1);
     tzset();
@@ -205,7 +219,11 @@ esp_err_t NetScan(WifiAp* aps, int capacity, int* count) {
     if (!started) return ESP_ERR_INVALID_STATE;
     wifi_scan_config_t scan{};
     scan.show_hidden = false;
-    ESP_RETURN_ON_ERROR(esp_wifi_scan_start(&scan, true), kTag, "scan");
+    // While the access point serves a phone, stay on its channel a little
+    // longer between hops so the phone keeps its connection.
+    if (ap_active) scan.home_chan_dwell_time = 60;
+    const esp_err_t started_scan = esp_wifi_scan_start(&scan, true);
+    if (started_scan != ESP_OK) return started_scan;
     uint16_t found = 0;
     esp_wifi_scan_get_ap_num(&found);
     uint16_t take = static_cast<uint16_t>(std::min<int>(found, 20));
@@ -216,6 +234,7 @@ esp_err_t NetScan(WifiAp* aps, int capacity, int* count) {
         std::snprintf(aps[i].ssid, sizeof(aps[i].ssid), "%s", reinterpret_cast<const char*>(records[i].ssid));
         aps[i].rssi = records[i].rssi;
         aps[i].channel = records[i].primary;
+        aps[i].secure = records[i].authmode != WIFI_AUTH_OPEN && records[i].authmode != WIFI_AUTH_OWE;
     }
     *count = found;
     return ESP_OK;
@@ -239,6 +258,7 @@ int NetSavedNetworks(char ssids[][33], int capacity) {
 esp_err_t NetAutoConnect(bool enable) {
     if (!started) return ESP_ERR_INVALID_STATE;
     auto_connect = enable;
+    if (!connect_lock) connect_lock = xSemaphoreCreateMutex();
     if (!auto_task && xTaskCreate(AutoTask, "net_auto", 4096, nullptr, 3, &auto_task) != pdPASS) return ESP_ERR_NO_MEM;
     xEventGroupSetBits(events, kAutoChanged);
     return ESP_OK;
@@ -300,8 +320,19 @@ esp_err_t NetClearCredentials() {
     return result;
 }
 
+namespace {
+
+esp_err_t ConnectWith(const char* ssid, const char* password, uint32_t timeout_ms);
+
+}  // namespace
+
 esp_err_t NetConnect(uint32_t timeout_ms, char* ip, size_t ip_len) {
     if (!started) return ESP_ERR_INVALID_STATE;
+    if (!connect_lock) connect_lock = xSemaphoreCreateMutex();
+    if (xSemaphoreTake(connect_lock, pdMS_TO_TICKS(timeout_ms)) != pdTRUE) return ESP_ERR_TIMEOUT;
+    struct Unlock {
+        ~Unlock() { xSemaphoreGive(connect_lock); }
+    } unlock;
     if (NetConnected()) {
         std::snprintf(ip, ip_len, "%s", ip_text);
         return ESP_OK;
@@ -309,6 +340,15 @@ esp_err_t NetConnect(uint32_t timeout_ms, char* ip, size_t ip_len) {
     char ssid[33] = {};
     char password[65] = {};
     ESP_RETURN_ON_ERROR(ChooseNetwork(ssid, sizeof(ssid), password, sizeof(password)), kTag, "no credentials");
+    const esp_err_t result = ConnectWith(ssid, password, timeout_ms);
+    std::memset(password, 0, sizeof(password));
+    if (result == ESP_OK) std::snprintf(ip, ip_len, "%s", ip_text);
+    return result;
+}
+
+namespace {
+
+esp_err_t ConnectWith(const char* ssid, const char* password, uint32_t timeout_ms) {
     std::snprintf(link_ssid, sizeof(link_ssid), "%s", ssid);
     wifi_config_t config{};
     config.sta.listen_interval = 3;
@@ -320,26 +360,184 @@ esp_err_t NetConnect(uint32_t timeout_ms, char* ip, size_t ip_len) {
     std::memcpy(config.sta.password, password, std::strlen(password));
     config.sta.threshold.authmode = password[0] ? WIFI_AUTH_WPA_PSK : WIFI_AUTH_OPEN;
     config.sta.pmf_cfg.capable = true;
-    std::memset(password, 0, sizeof(password));
     ESP_RETURN_ON_ERROR(esp_wifi_set_config(WIFI_IF_STA, &config), kTag, "config");
     std::memset(&config, 0, sizeof(config));
     xEventGroupClearBits(events, kConnected | kFailed);
     retries = 0;
+    last_reason = 0;
     want_connection = true;
     esp_wifi_disconnect();
     ESP_RETURN_ON_ERROR(esp_wifi_connect(), kTag, "connect");
     const EventBits_t bits =
         xEventGroupWaitBits(events, kConnected | kFailed, pdFALSE, pdFALSE, pdMS_TO_TICKS(timeout_ms));
     if (!(bits & kConnected)) {
+        // Our own disconnect reports a reason of its own; keep the one that
+        // explains the failure (no such network, wrong password).
+        const int reason = last_reason;
         want_connection = false;
         esp_wifi_disconnect();
+        vTaskDelay(pdMS_TO_TICKS(50));
+        if (reason) last_reason = reason;
         return (bits & kFailed) ? ESP_FAIL : ESP_ERR_TIMEOUT;
     }
-    std::snprintf(ip, ip_len, "%s", ip_text);
     return ESP_OK;
 }
 
+}  // namespace
+
 bool NetConnected() { return events && (xEventGroupGetBits(events) & kConnected); }
+
+bool NetIp(char* out, size_t len) {
+    if (!NetConnected()) return false;
+    std::snprintf(out, len, "%s", ip_text);
+    return true;
+}
+
+esp_err_t NetForget(const char* ssid) {
+    nvs_handle_t handle;
+    if (nvs_open(kNamespace, NVS_READWRITE, &handle) != ESP_OK) return ESP_ERR_NOT_FOUND;
+    esp_err_t result = ESP_ERR_NOT_FOUND;
+    for (int slot = 0; slot < kMaxNetworks; ++slot) {
+        char saved[33] = {};
+        char pass[65] = {};
+        const esp_err_t found = LoadCredentials(slot, saved, sizeof(saved), pass, sizeof(pass));
+        std::memset(pass, 0, sizeof(pass));
+        if (found != ESP_OK || std::strcmp(saved, ssid) != 0) continue;
+        char ssid_key[16];
+        char pass_key[16];
+        SlotKeys(slot, ssid_key, pass_key);
+        nvs_erase_key(handle, ssid_key);
+        nvs_erase_key(handle, pass_key);
+        result = ESP_OK;
+    }
+    if (result == ESP_OK) result = nvs_commit(handle);
+    nvs_close(handle);
+    return result;
+}
+
+esp_err_t NetJoin(const char* ssid, const char* password, uint32_t timeout_ms, const char** reason, bool remember) {
+    static const char* const kNone = "";
+    *reason = kNone;
+    if (!started) return ESP_ERR_INVALID_STATE;
+    if (!ssid || !password || !ssid[0] || std::strlen(ssid) > 32 || std::strlen(password) > 63) return ESP_ERR_INVALID_ARG;
+    if (!connect_lock) connect_lock = xSemaphoreCreateMutex();
+    const bool was_auto = auto_connect;
+    auto_connect = false;   // the background task must not pick another network meanwhile
+    if (xSemaphoreTake(connect_lock, pdMS_TO_TICKS(30000)) != pdTRUE) {
+        auto_connect = was_auto;
+        *reason = "timeout";
+        return ESP_ERR_TIMEOUT;
+    }
+    if (NetConnected()) {
+        want_connection = false;
+        esp_wifi_disconnect();
+        xEventGroupClearBits(events, kConnected);
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
+    const esp_err_t result = ConnectWith(ssid, password, timeout_ms);
+    xSemaphoreGive(connect_lock);
+    if (result == ESP_OK && remember) {
+        NetSetCredentials(ssid, password);
+        if (!ap_active) esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+        StartSntp();
+    } else if (result != ESP_OK) {
+        switch (last_reason) {
+            case WIFI_REASON_AUTH_FAIL:
+            case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+            case WIFI_REASON_HANDSHAKE_TIMEOUT:
+            case WIFI_REASON_MIC_FAILURE:
+            case WIFI_REASON_AUTH_EXPIRE:
+                *reason = "wrong_password";
+                break;
+            case WIFI_REASON_NO_AP_FOUND:
+            case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+            case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+            case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
+                *reason = "not_found";
+                break;
+            default:
+                *reason = "timeout";
+                break;
+        }
+    }
+    std::printf("HC wifi join ssid=\"%s\" result=%s reason=%s last=%d\n", ssid, esp_err_to_name(result),
+                (*reason)[0] ? *reason : "-", last_reason);
+    auto_connect = was_auto;
+    if (was_auto) xEventGroupSetBits(events, kAutoChanged);
+    return result;
+}
+
+esp_err_t NetApStart(const char* ssid, const char* password, const char* captive_uri) {
+    if (!started) return ESP_ERR_INVALID_STATE;
+    if (!ap_netif) {
+        ap_netif = esp_netif_create_default_wifi_ap();
+        ESP_RETURN_ON_FALSE(ap_netif, ESP_ERR_NO_MEM, kTag, "ap netif");
+    }
+    // The access point is 7.7.7.7/24. Phones read it as their DNS server too,
+    // so every name resolves to the card while the setup page is open and the
+    // systems' connectivity probes land on the card (the "sign in to network"
+    // sheet). DHCP option 114 is not offered: phones expect an HTTPS captive
+    // portal API there, and a plain page can make them skip the sheet.
+    (void)captive_uri;
+    esp_netif_dhcps_stop(ap_netif);
+    esp_netif_ip_info_t ip_info{};
+    ip_info.ip.addr = ESP_IP4TOADDR(kApIp[0], kApIp[1], kApIp[2], kApIp[3]);
+    ip_info.gw.addr = ip_info.ip.addr;
+    ip_info.netmask.addr = ESP_IP4TOADDR(255, 255, 255, 0);
+    ESP_RETURN_ON_ERROR(esp_netif_set_ip_info(ap_netif, &ip_info), kTag, "ap ip");
+    dhcps_offer_t offer = OFFER_DNS;
+    esp_netif_dhcps_option(ap_netif, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &offer, sizeof(offer));
+    esp_netif_dns_info_t dns{};
+    dns.ip.type = ESP_IPADDR_TYPE_V4;
+    dns.ip.u_addr.ip4.addr = ip_info.ip.addr;
+    esp_netif_set_dns_info(ap_netif, ESP_NETIF_DNS_MAIN, &dns);
+    esp_netif_dhcps_start(ap_netif);
+    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_APSTA), kTag, "apsta");
+    wifi_config_t config{};
+    std::snprintf(reinterpret_cast<char*>(config.ap.ssid), sizeof(config.ap.ssid), "%s", ssid);
+    config.ap.ssid_len = static_cast<uint8_t>(std::strlen(ssid));
+    std::snprintf(reinterpret_cast<char*>(config.ap.password), sizeof(config.ap.password), "%s", password);
+    config.ap.authmode = password[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    config.ap.max_connection = 2;   // each station costs heap; one phone (and a spare) is enough
+    config.ap.channel = 6;
+    wifi_ap_record_t link{};
+    if (NetConnected() && esp_wifi_sta_get_ap_info(&link) == ESP_OK) config.ap.channel = link.primary;
+    config.ap.pmf_cfg.capable = true;
+    config.ap.beacon_interval = 100;
+    config.ap.dtim_period = 1;   // frames buffered for a dozing phone go out at every beacon
+    ESP_RETURN_ON_ERROR(esp_wifi_set_config(WIFI_IF_AP, &config), kTag, "ap config");
+    std::memset(&config, 0, sizeof(config));
+    esp_wifi_set_ps(WIFI_PS_NONE);   // an access point does not doze
+    ap_active = true;
+    std::printf("HC wifi ap start ssid=%s channel=%d captive=%d\n", ssid, link.primary ? link.primary : 6,
+                captive_uri != nullptr);
+    return ESP_OK;
+}
+
+void NetReturnToSaved() {
+    want_connection = false;
+    esp_wifi_disconnect();
+    xEventGroupClearBits(events, kConnected);
+    xEventGroupSetBits(events, kAutoChanged);
+}
+
+esp_err_t NetApStop() {
+    if (!ap_active) return ESP_OK;
+    ap_active = false;
+    const esp_err_t result = esp_wifi_set_mode(WIFI_MODE_STA);
+    if (NetConnected()) esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+    std::printf("HC wifi ap stop\n");
+    return result;
+}
+
+bool NetApActive() { return ap_active; }
+
+int NetApStations() {
+    if (!ap_active) return 0;
+    wifi_sta_list_t list{};
+    if (esp_wifi_ap_get_sta_list(&list) != ESP_OK) return 0;
+    return list.num;
+}
 
 esp_err_t NetHubCheck(HubReport* report) {
     std::memset(report, 0, sizeof(*report));

@@ -108,6 +108,12 @@ struct ResultIn {
     bool receipt_verified;        // the provider's signed receipt matched this task
 };
 
+// A handler's answer to on_call meaning "not now": the call is left in the
+// mailbox and offered again at a later poll (at most 8 times in
+// a row, then it is refused as "busy"). For a shortage on the handler's side,
+// such as a store that cannot be read, so that a call is not refused for it.
+inline constexpr char kDefer[] = "defer";
+
 // Callbacks run inside poll(), while the hub's answer is being read; they
 // must not call the node's network methods. Replies are sent after poll()
 // returns.
@@ -115,8 +121,8 @@ class Handler {
 public:
     virtual ~Handler() = default;
     // Return nullptr to accept the call (reply later with respond_status()
-    // and respond_result()), or a reason code to refuse it ("denied",
-    // "busy", "capability_not_public", ...).
+    // and respond_result()), a reason code to refuse it ("denied", "busy",
+    // "capability_not_public", ...), or kDefer to see it again later.
     virtual const char* on_call(const CallIn& c) = 0;
     virtual void on_message(const MessageIn& m) { (void)m; }
     virtual void on_status(const StatusIn& s) { (void)s; }
@@ -126,6 +132,9 @@ public:
     // "task_not_found", ...), "duplicate" for a message already handled, or
     // "undecryptable" for one not sealed to this node's keys.
     virtual void on_dropped(uint64_t mailbox_id, const char* reason) { (void)mailbox_id; (void)reason; }
+    // A message left unanswered for a later poll (an allocation failed while
+    // it was opened); why is the opener's reason.
+    virtual void on_deferred(uint64_t mailbox_id, const char* why) { (void)mailbox_id; (void)why; }
 };
 
 // Delivery of the last message sent on a task, as the recipient's node
@@ -176,6 +185,8 @@ public:
 
     // Loads the stored state. Returns NoIdentity when none exists yet.
     Status begin();
+    // Diagnostics: bytes of state a node holds besides its buffers.
+    static size_t impl_size();
     bool has_identity() const;
     bool registered() const;
     const char* aid() const;            // "" without an identity

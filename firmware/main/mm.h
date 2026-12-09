@@ -19,6 +19,8 @@ esp_err_t SetVoice(const char* voice_id);
 const char* Voice();
 // Closes the kept connection once it has been idle for a while.
 void Idle();
+// How long "a while" is (memmode).
+void SetIdleDropMs(uint32_t ms);
 
 // Streaming speech-to-text: a mu-law WAV (16 kHz mono, one byte a sample)
 // goes up as a chunked multipart body while it is recorded, so no utterance

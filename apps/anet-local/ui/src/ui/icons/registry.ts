@@ -7,7 +7,7 @@ import {
   FileAudio, FlaskConical, FolderOpen, Globe, HardDrive, ImageUp, Info, KeyRound, LayoutGrid, Link, ListChecks, ListTodo,
   LoaderCircle, Lock, MessageSquareText, MessagesSquare, Mic, Microchip, Minus, Network, Pencil, Play, Plus, Power,
   RefreshCw, RotateCcw, RotateCw, ScanEye, Search, SendHorizontal, Server, ServerOff, Settings, Square, Stethoscope, Target, Terminal,
-  TriangleAlert, Trash, Unlink, Users, Volume2, Waypoints, Wifi, X,
+  TriangleAlert, Trash, Unlink, Users, Volume2, Waypoints, Wifi, X, Bot, Inbox, ShieldAlert,
 } from 'lucide'
 import type { IconNode } from './types'
 
@@ -79,6 +79,9 @@ export const ICONS = {
   'move.down': ArrowDown,
   'reset': RotateCcw,
   'audio.play': Play,             // alt: Square (play / stop of an archived voice message)
+  'agent': Bot,                   // an agent (Claude Code and others) through the ANet Inbox
+  'inbox': Inbox,
+  'risk.high': ShieldAlert,
 } as const satisfies Record<string, IconNode>
 
 export type IconKey = keyof typeof ICONS

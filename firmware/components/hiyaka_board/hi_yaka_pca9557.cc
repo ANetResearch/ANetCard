@@ -42,6 +42,8 @@ HiYaKaPca9557::~HiYaKaPca9557() {
 // Shared-bus lock provided by the application (weak no-op default).
 extern "C" __attribute__((weak)) bool anet_i2c_lock(uint32_t) { return true; }
 extern "C" __attribute__((weak)) void anet_i2c_unlock(void) {}
+// Transaction outcome for the application's bus recovery (weak no-op default).
+extern "C" __attribute__((weak)) void anet_i2c_result(esp_err_t) {}
 
 esp_err_t HiYaKaPca9557::WriteRegisterLocked(uint8_t reg, uint8_t value) {
     if (device_ == nullptr) {
@@ -55,6 +57,7 @@ esp_err_t HiYaKaPca9557::WriteRegisterLocked(uint8_t reg, uint8_t value) {
         }
         result = i2c_master_transmit(device_, data, sizeof(data), 100);
         anet_i2c_unlock();
+        anet_i2c_result(result);
         if (result == ESP_OK) {
             return ESP_OK;
         }
@@ -81,6 +84,7 @@ esp_err_t HiYaKaPca9557::ReadRegisterLocked(uint8_t reg, uint8_t* value) {
     }
     const esp_err_t result = i2c_master_transmit_receive(device_, &reg, 1, value, 1, 100);
     anet_i2c_unlock();
+    anet_i2c_result(result);
     return result;
 }
 

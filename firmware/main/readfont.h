@@ -11,5 +11,9 @@ namespace readfont {
 void Init();
 const anet_font_t& Get();
 bool Loaded();
+// The 28 px pager face (full GB2312) in the "pagerfont" partition (0.5 layout);
+// the reading face when the partition is missing (a card still on the 0.4 layout).
+const anet_font_t& Pager();
+bool PagerLoaded();
 
 }  // namespace readfont

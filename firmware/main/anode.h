@@ -24,10 +24,18 @@ struct Status {
 };
 
 void Init();
-// From the UI loop (screen on and off): starts a cycle when one is due.
-void Tick(int64_t now_us);
+// From the UI loop (screen on and off): finishes a cycle that has ended
+// (Busy() turns false) and, with may_start, starts one when it is due.
+void Tick(int64_t now_us, bool may_start = true);
 // A message was queued or a contact changed: run a cycle soon.
-void Kick();
+void Kick(int delay_ms = 2000);
+// The card answered a request: a cycle starts at once to send the answer.
+void AnswerQueued();
+// An answer is awaited: cycles come every few seconds for this long (at
+// most 15 minutes). Thread safe; Kick() starts the next one at once.
+void Hurry(int seconds);
+// An answer is awaited (within the time given to Hurry): deep sleep waits.
+bool Waiting();
 // A cycle runs (state sync waits for it: both need the heap).
 bool Busy();
 Status Get();
@@ -35,5 +43,6 @@ const char* Aid();   // "" before the identity exists
 // Forgets the identity (a new one is made on the next cycle).
 void Reset();
 void PrintStatus();
+void PrintWait();   // console only (needs the voice module)
 
 }  // namespace anode

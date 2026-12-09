@@ -344,9 +344,67 @@ static void test_two_layer_roundtrip() {
     for (auto& p : pm) CHECK(padme(p[0]) == p[1]);
 }
 
+static void test_every_size_opens() {
+    // One layer, every body size up to 1200 bytes. When the Wrap with an
+    // empty pad already has a Padme length, the pad is a zero-length byte
+    // string (key 21, a valid Wrap; ANetCore seals the same), which the push
+    // parser reports as an item, not as a string.
+    uint8_t rsk[32], rpk[32], skE[32], pk[32];
+    uint8_t s1[32] = {11}, s3[32] = {13};
+    hpke_derive_keypair(Span(s1, 32), rsk, rpk);
+    hpke_derive_keypair(Span(s3, 32), skE, pk);
+    uint8_t seed[32] = {19};
+    uint8_t sk64[64], spk[32];
+    ed25519_keypair(seed, sk64, spk);
+    const char* from = "bafyreihjkjlaqcgiz43x6oekddpxhshgg2el6klrlfpar65jjfonxx7wa4";
+    const char* to = "bafyreicykynnr3ymuas3q4zjvarapygy4rfan3zats5kp7m6ipi6bpluai";
+    Keys keys;
+    keys.sk.assign(rsk, rsk + 32);
+    keys.kid.resize(16);
+    enc_kid(rpk, keys.kid.data());
+    int failed = 0, empty_pads = 0;
+    std::string first_reason;
+    for (size_t n = 1; n <= 1200; ++n) {
+        InnerSpec sp;
+        sp.from = from;
+        sp.to = to;
+        sp.type = kTypeMessage;
+        memset(sp.mid, static_cast<int>(n & 0xff), 16);
+        sp.ts = 1760000000000ull;
+        sp.exp = sp.ts + 86400000;
+        std::vector<uint8_t> body(n);
+        for (size_t i = 0; i < n; ++i) body[i] = static_cast<uint8_t>(i * 13 + n);
+        MemSource src(body.data(), body.size());
+        SegList bl;
+        bl.src(&src, 0, body.size());
+        SeedSigner signer(seed);
+        Sealer s;
+        if (!s.init(sp, &bl, rpk, nullptr, skE, skE, 0, signer)) {
+            ++failed;
+            continue;
+        }
+        if (s.pad_len() == 0) ++empty_pads;
+        uint8_t acc[] = {0xa1, 0x01, 0x00};
+        if (!s.set_access(Span(acc, 3))) {
+            ++failed;
+            continue;
+        }
+        auto env = drain(s.reader());
+        OpenResult r = open_env(env, to, keys, spk, n);
+        if (!(r.opened && r.sig_ok && r.body == body)) {
+            if (!failed) first_reason = "size " + std::to_string(n) + ": " + r.reason;
+            ++failed;
+        }
+    }
+    if (failed) fprintf(stderr, "  every size: %d failed, first %s\n", failed, first_reason.c_str());
+    CHECK(failed == 0);
+    CHECK(empty_pads > 0);  // the case is covered
+}
+
 void run_seal_tests() {
     test_sealed_2a();
     test_sealed_2b();
     test_sealed_2c();
     test_two_layer_roundtrip();
+    test_every_size_opens();
 }

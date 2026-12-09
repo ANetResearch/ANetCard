@@ -124,7 +124,59 @@ void I2cUnlock() {
     if (i2c_lock) xSemaphoreGiveRecursive(i2c_lock);
 }
 void I2cNfcSession(bool active) { nfc_holds_bus = active; }
+
+std::atomic<int> i2c_errors_in_row{0};
+std::atomic<uint32_t> i2c_recoveries{0};
+std::atomic<int64_t> i2c_recovered_at{0};
+
+void I2cResult(esp_err_t result) {
+    if (result == ESP_OK) {
+        i2c_errors_in_row = 0;
+        return;
+    }
+    if (result != ESP_ERR_TIMEOUT && result != ESP_ERR_INVALID_STATE && result != ESP_FAIL) return;
+    const int errors = ++i2c_errors_in_row;
+    const int64_t now = esp_timer_get_time();
+    if (errors < 3 || now - i2c_recovered_at.load() < 1000000 || !bus) return;
+    // Nine clocks and a stop release a device that holds SDA in the middle of a byte.
+    if (!I2cLock(50)) return;
+    const int sda = gpio_get_level(static_cast<gpio_num_t>(YAKA_I2C_SDA_GPIO));
+    const int scl = gpio_get_level(static_cast<gpio_num_t>(YAKA_I2C_SCL_GPIO));
+    const esp_err_t reset = i2c_master_bus_reset(bus);
+    I2cUnlock();
+    i2c_recovered_at = now;
+    i2c_errors_in_row = 0;
+    ++i2c_recoveries;
+    std::printf("HC i2c recover errors=%d last=%s sda=%d scl=%d reset=%s\n", errors, esp_err_to_name(result), sda, scl,
+                esp_err_to_name(reset));
+}
+
+uint32_t I2cRecoveries() { return i2c_recoveries.load(); }
 bool I2cNfcActive() { return nfc_holds_bus.load(); }
+
+// Pins that float in deep sleep and would wake something: the LED data
+// lines (a WS2812 latches noise) and the amplifier enable.
+constexpr gpio_num_t kHeldInSleep[] = {YAKA_STATUS_RGB_GPIO, YAKA_LED_ARRAY_GPIO,
+                                       static_cast<gpio_num_t>(YAKA_AUDIO_PA_ENABLE_GPIO)};
+
+void PrepareDeepSleep() {
+    LedsOff();
+    vTaskDelay(pdMS_TO_TICKS(5));
+    AudioPower(false);
+    ImuSuspend();
+    DisplayBacklight(false);
+    DisplaySleep(true);
+    for (gpio_num_t pin : kHeldInSleep) {
+        gpio_reset_pin(pin);
+        gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+        gpio_set_level(pin, 0);
+        gpio_hold_en(pin);
+    }
+}
+
+void ReleaseDeepSleepHolds() {
+    for (gpio_num_t pin : kHeldInSleep) gpio_hold_dis(pin);
+}
 
 esp_err_t BoardInit() {
     // The amplifier enable is active high; keep it off until audio is stable.
@@ -354,3 +406,4 @@ extern "C" bool anet_i2c_lock(uint32_t timeout_ms) {
     return hw::I2cLock(hw::I2cNfcActive() ? 0 : timeout_ms);
 }
 extern "C" void anet_i2c_unlock(void) { hw::I2cUnlock(); }
+extern "C" void anet_i2c_result(esp_err_t result) { hw::I2cResult(result); }

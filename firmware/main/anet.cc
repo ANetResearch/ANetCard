@@ -659,6 +659,28 @@ void Init() {
 
 bool Configured() { return base_url[0] && have_secret; }
 
+const char* VerifyNudge(const char* card, const char* seconds, const char* nonce, const char* mac_hex) {
+    if (!have_secret) return "not_paired";
+    char* end = nullptr;
+    const long long t = std::strtoll(seconds, &end, 10);
+    if (!end || *end || t <= 0) return "format";
+    // The gateway's clock, as the card last learned it.
+    const long long gateway_now = static_cast<long long>(time(nullptr)) + clock_offset_s;
+    if (t < gateway_now - 300 || t > gateway_now + 300) return "clock";
+    char msg[160];
+    const int len = std::snprintf(msg, sizeof(msg), "ANETCARD-NUDGE\n%s\n%s\n%s", card, seconds, nonce);
+    if (len <= 0 || len >= static_cast<int>(sizeof(msg))) return "format";
+    uint8_t mac[32];
+    if (!Hmac(msg, len, mac)) return "internal";
+    static const char kHex[] = "0123456789abcdef";
+    uint8_t diff = 0;
+    for (int i = 0; i < 32; ++i) {
+        diff |= static_cast<uint8_t>(mac_hex[2 * i] ^ kHex[mac[i] >> 4]);
+        diff |= static_cast<uint8_t>(mac_hex[2 * i + 1] ^ kHex[mac[i] & 15]);
+    }
+    return diff ? "signature" : nullptr;
+}
+
 const char* Url() { return base_url; }
 
 esp_err_t SetUrl(const char* url) {

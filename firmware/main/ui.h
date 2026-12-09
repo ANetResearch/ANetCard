@@ -70,6 +70,9 @@ public:
     virtual bool CursorVisible() const { return true; }
     // Modal pages (dialogs) rise from the bottom over the dimmed page below.
     virtual bool Modal() const { return false; }
+    // Opens and closes through black (fade out, then in) instead of sliding
+    // over the page below: for full-screen states such as the voice page.
+    virtual bool FadeTransition() const { return false; }
     // Colour behind the page. Product pages use pure black, matching the sprites.
     virtual gfx::Color Background() const { return gfx::kCarbon; }
     // Milliseconds without input before the screen turns off; 0 keeps it on.
@@ -88,6 +91,8 @@ void Pop(bool animate = true);
 Page* TopPage();
 void PopToRoot();
 int Depth();
+// Whether a page is anywhere in the stack.
+bool Contains(const Page* page);
 void SetFocus(Page* page, int index);
 void Toast(const char* text, bool failure = false);
 void RequestFullRedraw();
@@ -133,6 +138,8 @@ void SetPowerHooks(const PowerHooks* hooks);
 void Wake();
 // Prints the framebuffer as base64 RGB565 rows ("HC shot ..."); UI task only.
 void DumpFrame();
+// "home > messages > conversation" (diagnostics; any task).
+void DescribeStack(char* out, size_t size);
 
 // Frame statistics for the display test.
 struct FrameStats {
@@ -141,6 +148,9 @@ struct FrameStats {
     uint32_t last_flush_us;
 };
 FrameStats Stats();
+
+// Priority of the frame loop's task (see Run).
+constexpr int kTaskPriority = 5;
 
 // Runs the frame loop with root at the bottom of the stack and, optionally,
 // first shown above it without animation. Never returns.

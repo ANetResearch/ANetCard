@@ -11,6 +11,7 @@
 
 #include "anet.h"
 #include "hw.h"
+#include "i18n.h"
 #include "json.h"
 
 namespace turn {
@@ -203,14 +204,18 @@ esp_err_t Answer(anet::Stream* stream, int status, const Events& events) {
     if (status != 200) {
         if (status > 0) LogRefusal(stream, status);
         if (status < 0 || status >= 500) NoteFailure();
-        if (events.error) events.error(status == 403 ? "not_allowed" : "gateway", status == 403 ? "本地节点未向本卡开放语音服务" : "本地节点暂时不可用");
+        if (events.error) {
+            events.error(status == 403 ? "not_allowed" : "gateway",
+                         status == 403 ? T("Not authorized", "本地节点未向本卡开放语音服务")
+                                       : T("Node unavailable", "本地节点暂时不可用"));
+        }
         return ESP_FAIL;
     }
     Reader reader(stream, events);
     const esp_err_t result = reader.Run();
     if (result == ESP_ERR_TIMEOUT || result == ESP_ERR_INVALID_RESPONSE) {
         NoteFailure();
-        if (events.error) events.error("gateway", "本地节点的应答中断");
+        if (events.error) events.error("gateway", T("Reply interrupted", "本地节点的应答中断"));
     }
     return result;
 }

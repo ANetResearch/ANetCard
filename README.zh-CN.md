@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ANetResearch/ANetCard/releases"><img alt="固件 0.4.1" src="https://img.shields.io/badge/firmware-0.4.1-E93024?style=flat-square"></a>
+  <a href="https://github.com/ANetResearch/ANetCard/releases"><img alt="固件 0.5.0" src="https://img.shields.io/badge/firmware-0.5.0-E93024?style=flat-square"></a>
   <a href="https://anetresearch.github.io/ANetCard/flash.html"><img alt="网页刷写" src="https://img.shields.io/badge/web%20flasher-Chrome%20%7C%20Edge-0D0D0F?style=flat-square"></a>
   <a href="docs/index.rst"><img alt="文档" src="https://img.shields.io/badge/docs-Sphinx-0D0D0F?style=flat-square"></a>
   <a href="https://anetresearch.github.io/ANetCard/"><img alt="项目站点" src="https://img.shields.io/badge/site-GitHub%20Pages-0D0D0F?style=flat-square"></a>
@@ -33,6 +33,8 @@
 
 ## 最新动态
 
+- **2026-12-09** · 固件 **0.5.0**：智能体请求（ANet Inbox）的确认与通知页面，支持局域网唤醒；三档待机与闹钟；不经 Wi-Fi 的卡片近场连接；回答与对话页使用大字体；可用内存增加约 30 KB，新增“运行模式”设置，取信周期之间沿用 TLS 会话。从 0.4 经网络更新的卡片保留 0.4 版分区表，用网页刷写工具完整刷写一次即启用大字体。见 [docs/memory.rst](docs/memory.rst) 与 [docs/ota.rst](docs/ota.rst)。
+- **2026-12-07** · 固件 **0.4.2**：网页刷写与网络更新默认从境内镜像 [agentnetwork.org.cn/card](https://agentnetwork.org.cn/card/) 获取固件，GitHub Pages 作为备用；下载中断后可从断点继续。见 [docs/ota.rst](docs/ota.rst)。
 - **2026-12-06** · 固件 **0.4.1**：签名网络更新与自动回滚、浏览器[网页刷写](https://anetresearch.github.io/ANetCard/flash.html)，以及独立的硬件检测固件。见 [docs/ota.rst](docs/ota.rst)。
 - **2026-12-06** · 卡片之间经 ANet hub 收发文字与语音消息，附签名送达回执；联系人当面添加。见 [docs/card-protocol.rst](docs/card-protocol.rst)。
 - **2026-12-05** · 产品固件 0.3.0：锁屏与主页、按住说话、静默记录与摘要、待办与提醒。见 [docs/product.rst](docs/product.rst)。
@@ -73,7 +75,7 @@ ANet Card 作为 ANet 轻量节点运行，首次启动时在卡片上生成 ANe
 
 ### 方式一：网页刷写（推荐）
 
-1. 在桌面版 Chrome 或 Microsoft Edge 中打开 **[固件刷写页面](https://anetresearch.github.io/ANetCard/flash.html)**。
+1. 在桌面版 Chrome 或 Microsoft Edge 中打开 **[固件刷写页面](https://agentnetwork.org.cn/card/)**（备用：[GitHub Pages](https://anetresearch.github.io/ANetCard/flash.html)）。
 2. 用支持数据传输的 USB 线连接卡片。macOS 可能需要先安装 CH34x 串口驱动（[docs/bringup.rst](docs/bringup.rst)）。
 3. 选择应用固件或硬件检测固件，然后选择“连接卡片并刷写”。
 
@@ -86,11 +88,11 @@ ANet Card 作为 ANet 轻量节点运行，首次启动时在卡片上生成 ANe
 ```sh
 esptool --chip esp32c6 --baud 460800 write-flash \
   0x0 bootloader.bin  0x8000 partition-table.bin  0x10000 ota_data_initial.bin \
-  0x20000 anet-card-app-0.4.1.bin \
-  0x7b0000 bootanim.bin  0xb60000 uianim.bin  0xc20000 readfont.bin
+  0x20000 anet-card-app-0.5.0.bin \
+  0x7b0000 bootanim.bin  0x870000 pagerfont.bin  0xb60000 uianim.bin  0xc20000 readfont.bin
 ```
 
-写入硬件检测固件时，将 `0x20000` 处的映像换为 `anet-card-health-0.4.1.bin`。各偏移列于发布中的 `flash.json`（[docs/ota.rst](docs/ota.rst)）。
+写入硬件检测固件时，将 `0x20000` 处的映像换为 `anet-card-health-0.5.0.bin`。各偏移列于发布中的 `flash.json`（[docs/ota.rst](docs/ota.rst)）。
 
 ### 方式三：从源代码构建
 

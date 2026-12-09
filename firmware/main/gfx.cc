@@ -8,6 +8,7 @@
 
 #include <esp_heap_caps.h>
 
+#include "diag.h"
 #include "hw.h"
 
 namespace gfx {
@@ -18,6 +19,11 @@ constexpr int kBandRows = 5;   // two LCD chunks (320 x 5 x 2 = 3200 bytes)
 uint16_t band[kWidth * kBandRows];
 int origin_x = 0;
 int origin_y = 0;
+int shear_q8 = 0;   // SetShear
+int shear_y = 0;
+
+// Horizontal shift of screen row sy under the current shear.
+inline int Shear(int sy) { return shear_q8 ? ((shear_y - sy) * shear_q8) / 256 : 0; }
 Rect clip{0, 0, kWidth, kHeight};
 
 // x / 255 for x in 0..65535 without a division (the C6 has no FPU and a slow divider).
@@ -242,7 +248,106 @@ void Outline(int x, int y, int w, int h, Color color) {
 
 void Pixel(int x, int y, Color color) { Plot(x + origin_x, y + origin_y, color, 255); }
 
+namespace {
+uint32_t Isqrt(uint32_t v) {
+    uint32_t root = 0, bit = 1u << 30;
+    while (bit > v) bit >>= 2;
+    while (bit) {
+        if (v >= root + bit) {
+            v -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    return root;
+}
+}  // namespace
+
+void Ring(int cx, int cy, int radius, Color color) {
+    // Anti-aliased one-pixel circle (Wu): one octant in integers, mirrored.
+    if (radius <= 0 || radius > 250) return;
+    const int ox = cx + origin_x, oy = cy + origin_y;
+    const uint32_t r2 = static_cast<uint32_t>(radius * radius);
+    auto put = [&](int a, int b, uint32_t alpha) {
+        if (!alpha) return;
+        Plot(ox + a, oy + b, color, alpha);
+        Plot(ox - a, oy + b, color, alpha);
+        Plot(ox + a, oy - b, color, alpha);
+        Plot(ox - a, oy - b, color, alpha);
+        if (a == b) return;
+        Plot(ox + b, oy + a, color, alpha);
+        Plot(ox - b, oy + a, color, alpha);
+        Plot(ox + b, oy - a, color, alpha);
+        Plot(ox - b, oy - a, color, alpha);
+    };
+    for (int x = 0;; ++x) {
+        const uint32_t y8 = Isqrt((r2 - static_cast<uint32_t>(x * x)) << 16);   // y, 8 fractional bits
+        const int y = static_cast<int>(y8 >> 8);
+        if (x > y) break;
+        const uint32_t frac = y8 & 0xff;
+        put(x, y, 255 - frac);
+        if (x < y) put(x, y + 1, frac);
+    }
+}
+
 void Disc(int cx, int cy, int radius, Color color) { RoundFill(cx - radius, cy - radius, 2 * radius + 1, 2 * radius + 1, radius, color); }
+
+void SetShear(int per_row_q8, int y_ref) {
+    shear_q8 = per_row_q8;
+    shear_y = y_ref + origin_y;
+}
+
+void Slant(int x, int y, int w, int h, int skew, Color color) {
+    if (w <= 0 || h <= 0) return;
+    const int sx0 = x + origin_x;
+    const int sy0 = y + origin_y;
+    for (int row = 0; row < h; ++row) {
+        const int sy = sy0 + row;
+        if (sy < clip.y || sy >= clip.Bottom()) continue;
+        // Left edge at this row's vertical centre, in 1/256 px.
+        const int shift = h > 1 ? (skew * 256 * (2 * (h - 1 - row) + 1)) / (2 * h) : 0;
+        const int left = sx0 * 256 + shift;
+        const int right = left + w * 256;
+        const int full_l = (left + 255) >> 8;   // first fully covered pixel
+        const int full_r = right >> 8;          // one past the last fully covered pixel
+        Color* line = frame + sy * kWidth;
+        const int a = std::max(full_l, clip.x), b = std::min(full_r, clip.Right());
+        if (a < b) std::fill(line + a, line + b, color);
+        // Partly covered pixels at both ends.
+        const int lp = left >> 8;
+        if (lp < full_l && lp >= clip.x && lp < clip.Right()) Plot(lp, sy, color, static_cast<uint32_t>(full_l * 256 - left) * 255 / 256);
+        if ((right & 255) && full_r >= clip.x && full_r < clip.Right()) Plot(full_r, sy, color, static_cast<uint32_t>(right & 255) * 255 / 256);
+    }
+}
+
+void Triangle(int x0, int y0, int x1, int y1, int x2, int y2, Color color) {
+    // Sort by y.
+    if (y1 < y0) { std::swap(x0, x1); std::swap(y0, y1); }
+    if (y2 < y0) { std::swap(x0, x2); std::swap(y0, y2); }
+    if (y2 < y1) { std::swap(x1, x2); std::swap(y1, y2); }
+    if (y2 == y0) return;
+    for (int y = y0; y <= y2; ++y) {
+        // Long edge 0-2 and the short edge of this half.
+        const int xa = x0 + (x2 - x0) * (y - y0) / (y2 - y0);
+        int xb;
+        if (y < y1) xb = y1 == y0 ? x1 : x0 + (x1 - x0) * (y - y0) / (y1 - y0);
+        else xb = y2 == y1 ? x1 : x1 + (x2 - x1) * (y - y1) / (y2 - y1);
+        const int l = std::min(xa, xb), r = std::max(xa, xb);
+        Fill(l, y, r - l + 1, 1, color);
+    }
+}
+
+void Halftone(int x, int y, int w, int h, int step, int radius, Color color) {
+    step = std::max(2, step);
+    for (int row = 0, gy = y; gy < y + h; gy += step, ++row) {
+        for (int gx = x + ((row & 1) ? step / 2 : 0); gx < x + w; gx += step) {
+            if (radius <= 0) Pixel(gx, gy, color);
+            else Fill(gx - radius / 2, gy - radius / 2, radius, radius, color);
+        }
+    }
+}
 
 void Line(int x0, int y0, int x1, int y1, Color color) {
     const int dx = std::abs(x1 - x0);
@@ -295,11 +400,16 @@ const anet_cjk_glyph_t* FindCjk(const anet_cjk_font_t* cjk, uint32_t code) {
 // characters stay visible as spacing instead of collapsing the line.
 int MissingAdvance(const anet_font_t& font) { return font.height / 2; }
 
+// Advances are measured in quarter pixels: Latin glyph tables store them so
+// (Inter's widths are fractional; rounding each glyph to whole pixels made
+// uneven gaps), and glyphs are placed at the rounded running position.
 int Advance(const anet_font_t& font, uint32_t code) {
     if (code <= 126) return font.glyphs[code].advance;
     const anet_cjk_glyph_t* glyph = FindCjk(font.cjk, code);
-    return glyph ? glyph->advance : MissingAdvance(font);
+    return 4 * (glyph ? glyph->advance : MissingAdvance(font));
 }
+
+int QuarterToPixels(int q) { return (q + 2) >> 2; }
 
 void DrawCjk(const anet_font_t& font, const anet_cjk_glyph_t& glyph, int x, int y, Color color) {
     // Baseline shared with the Latin glyphs of the same font.
@@ -310,26 +420,29 @@ void DrawCjk(const anet_font_t& font, const anet_cjk_glyph_t& glyph, int x, int 
     const int stride = (glyph.width + 1) / 2;
     for (int row = 0; row < glyph.height; ++row) {
         const uint8_t* line = bitmap + row * stride;
+        const int dx = Shear(gy + row);
         for (int col = 0; col < glyph.width; ++col) {
             const uint8_t nibble = (col & 1) ? (line[col >> 1] & 0x0F) : (line[col >> 1] >> 4);
-            if (nibble) Plot(gx + col, gy + row, color, nibble * 17u);
+            if (nibble) Plot(gx + col + dx, gy + row, color, nibble * 17u);
         }
     }
 }
 
 }  // namespace
 
-int Text(const anet_font_t& font, int x, int y, const char* text, Color color) {
-    const int start = x;
+int Text(const anet_font_t& font, int x0, int y, const char* text, Color color) {
+    int q = 0;   // running position, quarter pixels
     for (const char* p = text; *p;) {
         const uint32_t code = NextCodePoint(p);
+        const int x = x0 + QuarterToPixels(q);
         if (code > 126) {
             const anet_cjk_glyph_t* glyph = FindCjk(font.cjk, code);
             if (glyph) {
                 DrawCjk(font, *glyph, x, y, color);
-                x += glyph->advance;
+                q += 4 * glyph->advance;
             } else {
-                x += MissingAdvance(font);
+                diag::Glyph(code);   // drawn as a gap: the journal says which character
+                q += 4 * MissingAdvance(font);
             }
             continue;
         }
@@ -339,28 +452,29 @@ int Text(const anet_font_t& font, int x, int y, const char* text, Color color) {
         const int gy = y + origin_y;
         if (gx + glyph.width >= clip.x && gx < clip.Right() && gy + font.height >= clip.y && gy < clip.Bottom()) {
             for (int row = 0; row < font.height; ++row) {
+                const int dx = Shear(gy + row);
                 for (int col = 0; col < glyph.width; ++col) {
                     const uint8_t alpha = bitmap[row * glyph.width + col];
-                    if (alpha) Plot(gx + col, gy + row, color, alpha);
+                    if (alpha) Plot(gx + col + dx, gy + row, color, alpha);
                 }
             }
         }
-        x += glyph.advance;
+        q += glyph.advance;
     }
-    return x - start;
+    return QuarterToPixels(q);
 }
 
 int TextWidth(const anet_font_t& font, const char* text) {
     int width = 0;
     for (const char* p = text; *p;) width += Advance(font, NextCodePoint(p));
-    return width;
+    return QuarterToPixels(width);
 }
 
 int TextFit(const anet_font_t& font, int x, int y, const char* text, int max_width, Color color) {
     if (TextWidth(font, text) <= max_width) return Text(font, x, y, text, color);
     // Cut at a code point boundary and end with an ellipsis.
     const char* ellipsis = "\xE2\x80\xA6";
-    const int budget = max_width - TextWidth(font, ellipsis);
+    const int budget = 4 * (max_width - TextWidth(font, ellipsis));
     char buffer[160];
     size_t used = 0;
     int width = 0;
@@ -377,35 +491,19 @@ int TextFit(const anet_font_t& font, int x, int y, const char* text, int max_wid
 
 int TextWrap(const anet_font_t& font, int x, int y, int width, const char* text, Color color, int max_lines,
              int line_height) {
-    // Breaks at any code point (Chinese has no spaces); a newline forces a break.
-    int lines = 0;
-    const char* p = text;
-    char buffer[160];
-    while (*p && lines < max_lines) {
-        size_t used = 0;
-        int w = 0;
-        const char* line_end = p;
-        while (*line_end && *line_end != '\n') {
-            const char* begin = line_end;
-            const char* probe = line_end;
-            const int advance = Advance(font, NextCodePoint(probe));
-            if (w + advance > width || used + (probe - begin) + 4 >= sizeof(buffer)) break;
-            w += advance;
-            while (begin < probe) buffer[used++] = *begin++;
-            line_end = probe;
-        }
-        buffer[used] = '\0';
-        const bool last = lines == max_lines - 1;
-        if (last && *line_end && *line_end != '\n') {
-            TextFit(font, x, y + lines * line_height, p, width, color);
+    // The lines of Wrap; the last one ends with an ellipsis when text remains.
+    Span spans[12];
+    const int n = Wrap(font, width, text, spans, std::min(max_lines, 12));
+    for (int i = 0; i < n; ++i) {
+        const char* rest = text + spans[i].end;
+        while (*rest == ' ' || *rest == '\n') ++rest;
+        if (i == n - 1 && *rest && n == max_lines) {
+            TextFit(font, x, y + i * line_height, text + spans[i].begin, width, color);
         } else {
-            Text(font, x, y + lines * line_height, buffer, color);
+            TextSpan(font, x, y + i * line_height, text, spans[i], color);
         }
-        ++lines;
-        p = *line_end == '\n' ? line_end + 1 : line_end;
-        if (line_end == p && *p && *p != '\n' && used == 0) break;  // a glyph wider than the line
     }
-    return lines;
+    return n;
 }
 
 namespace {
@@ -424,22 +522,31 @@ bool NoLineStart(uint32_t c) {
 
 }  // namespace
 
+// Latin letters, digits and punctuation join into words that are not split;
+// Chinese breaks between any two characters.
+static bool WordChar(uint32_t c) { return c > ' ' && c <= 126; }
+
 int Wrap(const anet_font_t& font, int width, const char* text, Span* lines, int max_lines) {
     int count = 0;
     const char* p = text;
     while (*p && count < max_lines) {
         while (*p == ' ') ++p;
         const char* begin = p;
+        const char* soft = nullptr;   // the last place before p where the line may end
+        uint32_t prev = 0;
         int w = 0;
         while (*p && *p != '\n') {
             const char* probe = p;
             const uint32_t code = NextCodePoint(probe);
+            if (p != begin && !(WordChar(code) && WordChar(prev))) soft = p;
             const int advance = Advance(font, code);
-            if (w + advance > width && p != begin) {
-                if (NoLineStart(code)) p = probe;   // hang the punctuation
+            if (w + advance > 4 * width && p != begin) {
+                if (NoLineStart(code)) p = probe;                                   // hang the punctuation
+                else if (WordChar(code) && WordChar(prev) && soft) p = soft;        // keep the word whole
                 break;
             }
             w += advance;
+            prev = code;
             p = probe;
         }
         lines[count++] = {static_cast<uint16_t>(begin - text), static_cast<uint16_t>(p - text)};
@@ -477,11 +584,114 @@ void Blit(int x, int y, int w, int h, const Color* pixels) {
     }
 }
 
+namespace {
+
+// Bilinear scaling of a w x h source to dw x dh; pixel(i) is source pixel i.
+template <typename Pixel>
+void Scale(int x, int y, int dw, int dh, int w, int h, Pixel pixel) {
+    if (dw <= 0 || dh <= 0) return;
+    const int32_t step_x = (w << 16) / dw, step_y = (h << 16) / dh;
+    for (int row = 0; row < dh; ++row) {
+        const int sy = y + row + origin_y;
+        if (sy < clip.y || sy >= clip.Bottom()) continue;
+        int32_t fy = row * step_y + step_y / 2 - 32768;
+        if (fy < 0) fy = 0;
+        const int y0 = std::min(h - 1, static_cast<int>(fy >> 16));
+        const int y1 = std::min(h - 1, y0 + 1);
+        const uint32_t wy = (fy >> 11) & 31;   // 5-bit weights keep the products in 32 bits
+        Color* line = frame + sy * kWidth;
+        for (int col = 0; col < dw; ++col) {
+            const int sx = x + col + origin_x;
+            if (sx < clip.x || sx >= clip.Right()) continue;
+            int32_t fx = col * step_x + step_x / 2 - 32768;
+            if (fx < 0) fx = 0;
+            const int x0 = std::min(w - 1, static_cast<int>(fx >> 16));
+            const int x1 = std::min(w - 1, x0 + 1);
+            const uint32_t wx = (fx >> 11) & 31;
+            const uint32_t c00 = pixel(y0 * w + x0), c01 = pixel(y0 * w + x1);
+            const uint32_t c10 = pixel(y1 * w + x0), c11 = pixel(y1 * w + x1);
+            if (c00 == c01 && c00 == c10 && c00 == c11) {
+                line[sx] = static_cast<Color>(c00);
+                continue;
+            }
+            // Spread RGB565 so the three channels interpolate in one word.
+            auto spread = [](uint32_t c) { return (c | (c << 16)) & 0x07E0F81Fu; };
+            const uint32_t a = spread(c00), b = spread(c01), c = spread(c10), d = spread(c11);
+            const uint32_t top = (a * (32 - wx) + b * wx) >> 5 & 0x07E0F81Fu;
+            const uint32_t bottom = (c * (32 - wx) + d * wx) >> 5 & 0x07E0F81Fu;
+            const uint32_t mix = (top * (32 - wy) + bottom * wy) >> 5 & 0x07E0F81Fu;
+            line[sx] = static_cast<Color>(mix | (mix >> 16));
+        }
+    }
+}
+
+}  // namespace
+
+void BlitScaled(int x, int y, int dw, int dh, const Color* pixels, int w, int h) {
+    if (dw == w && dh == h) {
+        Blit(x, y, w, h, pixels);
+        return;
+    }
+    Scale(x, y, dw, dh, w, h, [pixels](int i) { return pixels[i]; });
+}
+
+void BlitIndexed(int x, int y, int w, int h, const uint8_t* index, const Color* palette) {
+    int sx = x;
+    int sy = y;
+    int sw = w;
+    int sh = h;
+    if (!ToScreen(sx, sy, sw, sh)) return;
+    const int col0 = sx - (x + origin_x);
+    const int row0 = sy - (y + origin_y);
+    for (int row = 0; row < sh; ++row) {
+        Color* out = frame + (sy + row) * kWidth + sx;
+        const uint8_t* in = index + (row0 + row) * w + col0;
+        for (int col = 0; col < sw; ++col) out[col] = palette[in[col]];
+    }
+}
+
+void BlitScaledIndexed(int x, int y, int dw, int dh, const uint8_t* index, const Color* palette, int w, int h) {
+    if (dw == w && dh == h) {
+        BlitIndexed(x, y, w, h, index, palette);
+        return;
+    }
+    Scale(x, y, dw, dh, w, h, [index, palette](int i) { return palette[index[i]]; });
+}
+
 void Mask(int x, int y, int w, int h, const uint8_t* alpha, Color color) {
     for (int row = 0; row < h; ++row) {
+        const int sy = y + row + origin_y;
+        const int dx = Shear(sy);
         for (int col = 0; col < w; ++col) {
             const uint8_t a = alpha[row * w + col];
-            if (a) Plot(x + col + origin_x, y + row + origin_y, color, a);
+            if (a) Plot(x + col + origin_x + dx, sy, color, a);
+        }
+    }
+}
+
+void MaskScaled(int x, int y, int dw, int dh, const uint8_t* alpha, int w, int h, Color color) {
+    if (dw <= 0 || dh <= 0) return;
+    // 16.16 source steps; sample at pixel centres.
+    const int32_t step_x = (w << 16) / dw, step_y = (h << 16) / dh;
+    for (int row = 0; row < dh; ++row) {
+        const int sy = y + row + origin_y;
+        if (sy < clip.y || sy >= clip.Bottom()) continue;
+        const int dx = Shear(sy);
+        int32_t fy = row * step_y + step_y / 2 - 32768;
+        if (fy < 0) fy = 0;
+        const int y0 = std::min(h - 1, static_cast<int>(fy >> 16));
+        const int y1 = std::min(h - 1, y0 + 1);
+        const uint32_t wy = (fy >> 8) & 255;
+        for (int col = 0; col < dw; ++col) {
+            int32_t fx = col * step_x + step_x / 2 - 32768;
+            if (fx < 0) fx = 0;
+            const int x0 = std::min(w - 1, static_cast<int>(fx >> 16));
+            const int x1 = std::min(w - 1, x0 + 1);
+            const uint32_t wx = (fx >> 8) & 255;
+            const uint32_t top = alpha[y0 * w + x0] * (256 - wx) + alpha[y0 * w + x1] * wx;
+            const uint32_t bottom = alpha[y1 * w + x0] * (256 - wx) + alpha[y1 * w + x1] * wx;
+            const uint32_t a = (top * (256 - wy) + bottom * wy) >> 16;
+            if (a) Plot(x + col + origin_x + dx, sy, color, std::min<uint32_t>(a, 255));
         }
     }
 }

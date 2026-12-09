@@ -64,7 +64,10 @@ class Storage {
 public:
     virtual ~Storage() = default;
     // Returns the stored length (which may exceed cap: then nothing is
-    // copied), or -1 when the key is absent.
+    // copied), -1 when the key is absent, or kStorageUnavailable when the
+    // store cannot be read now (for example for want of memory): a message
+    // being handled is then left for a later poll.
+    static constexpr int kStorageUnavailable = -2;
     virtual int get(const char* key, uint8_t* buf, size_t cap) = 0;
     virtual bool set(const char* key, const uint8_t* data, size_t n) = 0;
     virtual bool erase(const char* key) = 0;

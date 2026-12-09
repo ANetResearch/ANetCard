@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <new>
 
 #include <esp_app_desc.h>
@@ -23,16 +24,21 @@
 #include "anode.h"
 #include "cardsync.h"
 #include "hw.h"
+#include "i18n.h"
 #include "json.h"
 #include "store.h"
 
 namespace ota {
 namespace {
 
-constexpr char kWebManifest[] = CONFIG_ANETCARD_OTA_URL;
+// Web update sources in order: the mainland mirror first, GitHub Pages after
+// it. A release is fetched from the source whose manifest answered.
+constexpr const char* kWebManifests[] = {CONFIG_ANETCARD_OTA_URL, CONFIG_ANETCARD_OTA_URL_FALLBACK};
 constexpr char kMacManifest[] = "/v2/firmware/ota.json";
 constexpr char kMacFiles[] = "/v2/firmware/";
-constexpr int kTimeoutMs = 20000;
+constexpr int kTimeoutMs = 30000;
+// A download that breaks off is resumed (HTTP Range) this many times.
+constexpr int kAttempts = 6;
 constexpr size_t kManifestMax = 2048;
 constexpr size_t kChunk = 2048;
 constexpr uint32_t kTaskStack = 8 * 1024;
@@ -48,6 +54,7 @@ bool verified = false;
 
 struct Release {
     Source source;
+    int web;               // index into kWebManifests
     char version[24];
     char file[96];
     char sha256[65];
@@ -86,14 +93,17 @@ bool IsHex64(const char* s) {
 class Reader {
 public:
     virtual ~Reader() = default;
-    virtual int Open(const char* path) = 0;   // HTTP status, or -1
+    // HTTP status, or -1. With offset > 0 the body starts there (206), or
+    // the reader cannot resume (-1).
+    virtual int Open(const char* path, uint32_t offset = 0) = 0;
     virtual int Read(void* out, size_t len) = 0;
 };
 
 // ANet Local: paths below /v2/firmware/, signed like every gateway request.
 class MacReader : public Reader {
 public:
-    int Open(const char* path) override {
+    int Open(const char* path, uint32_t offset) override {
+        if (offset) return -1;   // the gateway answers whole files; the LAN rarely breaks off
         if (stream_.Open("GET", path, nullptr, kTimeoutMs) != ESP_OK) return -1;
         return stream_.Finish();
     }
@@ -112,7 +122,12 @@ public:
             esp_http_client_cleanup(client_);
         }
     }
-    int Open(const char* url) override {
+    int Open(const char* url, uint32_t offset) override {
+        if (client_) {
+            esp_http_client_close(client_);
+            esp_http_client_cleanup(client_);
+            client_ = nullptr;
+        }
         esp_http_client_config_t cfg = {};
         cfg.url = url;
         cfg.timeout_ms = kTimeoutMs;
@@ -121,7 +136,13 @@ public:
         cfg.crt_bundle_attach = esp_crt_bundle_attach;
         cfg.max_redirection_count = 3;
         client_ = esp_http_client_init(&cfg);
-        if (!client_ || esp_http_client_open(client_, 0) != ESP_OK) return -1;
+        if (!client_) return -1;
+        if (offset) {
+            char range[32];
+            std::snprintf(range, sizeof(range), "bytes=%lu-", static_cast<unsigned long>(offset));
+            esp_http_client_set_header(client_, "Range", range);
+        }
+        if (esp_http_client_open(client_, 0) != ESP_OK) return -1;
         if (esp_http_client_fetch_headers(client_) < 0) return -1;
         return esp_http_client_get_status_code(client_);
     }
@@ -144,9 +165,10 @@ void FileLocation(Source source, const char* file, char* out, size_t size) {
         std::snprintf(out, size, "%s%s", kMacFiles, file);
         return;
     }
-    const char* slash = std::strrchr(kWebManifest, '/');
-    const int base = slash ? static_cast<int>(slash - kWebManifest + 1) : 0;
-    std::snprintf(out, size, "%.*s%s", base, kWebManifest, file);
+    const char* manifest = kWebManifests[release.web];
+    const char* slash = std::strrchr(manifest, '/');
+    const int base = slash ? static_cast<int>(slash - manifest + 1) : 0;
+    std::snprintf(out, size, "%.*s%s", base, manifest, file);
 }
 
 // The other network users finish first: a check or an installation needs the
@@ -156,11 +178,12 @@ void QuietNetwork() {
     store::Release();
 }
 
-bool ParseManifest(const char* doc, size_t len, Source source) {
+bool ParseManifest(const char* doc, size_t len, Source source, int web) {
     const json::Value app = json::Parse(doc, len).Get("app");
     if (!app.IsObject()) return false;
     Release r{};
     r.source = source;
+    r.web = web;
     double size = 0;
     if (!app.Get("version").Str(r.version, sizeof(r.version)) || !app.Get("file").Str(r.file, sizeof(r.file)) ||
         !app.Get("sha256").Str(r.sha256, sizeof(r.sha256)) || !app.Get("size").Num(&size)) {
@@ -183,17 +206,29 @@ void CheckTask(void* arg) {
     Reader* reader = doc ? NewReader(source) : nullptr;
     const char* error = nullptr;
     if (!reader) {
-        error = "内存不足";
+        error = T("Out of memory", "内存不足");
     } else {
-        const int http = reader->Open(source == Source::kMac ? kMacManifest : kWebManifest);
-        size_t len = 0;
-        if (http == 200) {
-            for (int n; len < kManifestMax - 1 && (n = reader->Read(doc + len, kManifestMax - 1 - len)) > 0;) len += n;
+        // The Mac has one manifest; the web sources are tried in order.
+        const int sources = source == Source::kMac ? 1 : static_cast<int>(std::size(kWebManifests));
+        for (int i = 0; i < sources; ++i) {
+            const char* where = source == Source::kMac ? kMacManifest : kWebManifests[i];
+            if (!where[0]) continue;
+            const int http = reader->Open(where, 0);
+            size_t len = 0;
+            if (http == 200) {
+                for (int n; len < kManifestMax - 1 && (n = reader->Read(doc + len, kManifestMax - 1 - len)) > 0;) len += n;
+            }
+            error = nullptr;
+            if (http != 200) {
+                error = http == 404 ? T("No version available", "没有可用的版本")
+                                    : T("Update service unreachable", "无法连接更新服务");
+            } else if (!ParseManifest(doc, len, source, i)) {
+                error = T("Invalid update manifest", "更新清单无效");
+            }
+            std::printf("HC ota check source=%s url=%d http=%d bytes=%u\n", source == Source::kMac ? "mac" : "web", i,
+                        http, static_cast<unsigned>(len));
+            if (!error) break;
         }
-        if (http != 200) error = http == 404 ? "没有可用的版本" : "无法连接更新服务";
-        else if (!ParseManifest(doc, len, source)) error = "更新清单无效";
-        std::printf("HC ota check source=%s http=%d bytes=%u\n", source == Source::kMac ? "mac" : "web", http,
-                    static_cast<unsigned>(len));
     }
     delete reader;
     heap_caps_free(doc);
@@ -224,29 +259,40 @@ void InstallTask(void*) {
     Reader* reader = buf ? NewReader(r.source) : nullptr;
     psa_crypto_init();   // idempotent; TLS has normally done it already
     psa_hash_operation_t sha = PSA_HASH_OPERATION_INIT;
-    if (psa_hash_setup(&sha, PSA_ALG_SHA_256) != PSA_SUCCESS) error = "内存不足";
+    if (psa_hash_setup(&sha, PSA_ALG_SHA_256) != PSA_SUCCESS) error = T("Out of memory", "内存不足");
     uint32_t done = 0;
     const int64_t t0 = esp_timer_get_time();
     if (error) {
     } else if (!slot || r.size > slot->size) {
-        error = "映像超出分区大小";
+        error = T("Image too large for partition", "映像超出分区大小");
     } else if (!reader) {
-        error = "内存不足";
+        error = T("Out of memory", "内存不足");
     } else {
         char where[192];
         FileLocation(r.source, r.file, where, sizeof(where));
-        const int http = reader->Open(where);
-        if (http != 200) {
-            error = "无法下载映像";
-        } else if (esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &handle) != ESP_OK) {
-            error = "无法写入备用分区";
-        } else {
-            begun = true;
+        // A connection that fails or breaks off is retried; a web download
+        // continues where it stopped (Range), feeding the same hash and the
+        // same sequential write.
+        for (int attempt = 0; attempt < kAttempts && !error && done < r.size; ++attempt) {
+            if (attempt) vTaskDelay(pdMS_TO_TICKS(2000 * attempt));
+            const int http = reader->Open(where, done);
+            std::printf("HC ota fetch attempt=%d offset=%lu http=%d\n", attempt, static_cast<unsigned long>(done), http);
+            if (http != (done ? 206 : 200)) {
+                if (done && http == -1 && r.source == Source::kMac) break;   // cannot resume: give up
+                continue;
+            }
+            if (!begun) {
+                if (esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &handle) != ESP_OK) {
+                    error = T("Cannot write OTA partition", "无法写入备用分区");
+                    break;
+                }
+                begun = true;
+            }
             int n = 0;
             while (done < r.size && (n = reader->Read(buf, std::min<size_t>(kChunk, r.size - done))) > 0) {
                 psa_hash_update(&sha, buf, n);
                 if (esp_ota_write(handle, buf, n) != ESP_OK) {
-                    error = "写入失败";
+                    error = T("Write failed", "写入失败");
                     break;
                 }
                 done += n;
@@ -254,18 +300,20 @@ void InstallTask(void*) {
                 status.done = done;
                 xSemaphoreGive(lock);
             }
-            if (!error && done != r.size) error = "下载中断";
+        }
+        if (!error && done != r.size) {
+            error = done ? T("Download interrupted", "下载中断") : T("Cannot download image", "无法下载映像");
         }
     }
     uint8_t digest[32];
     size_t digest_len = 0;
     const bool hashed = psa_hash_finish(&sha, digest, sizeof(digest), &digest_len) == PSA_SUCCESS && digest_len == 32;
     psa_hash_abort(&sha);
-    if (!error && !hashed) error = "校验和不符";
+    if (!error && !hashed) error = T("Checksum mismatch", "校验和不符");
     if (!error) {
         char hex[65];
         for (int i = 0; i < 32; ++i) std::snprintf(hex + i * 2, 3, "%02x", digest[i]);
-        if (std::strcmp(hex, r.sha256) != 0) error = "校验和不符";
+        if (std::strcmp(hex, r.sha256) != 0) error = T("Checksum mismatch", "校验和不符");
     }
     delete reader;
     heap_caps_free(buf);
@@ -275,9 +323,9 @@ void InstallTask(void*) {
         } else {
             // Checks the image and its signature against the running image's key.
             const esp_err_t end = esp_ota_end(handle);
-            if (end == ESP_ERR_OTA_VALIDATE_FAILED) error = "签名或映像校验失败";
-            else if (end != ESP_OK) error = "映像校验失败";
-            else if (esp_ota_set_boot_partition(slot) != ESP_OK) error = "无法切换启动分区";
+            if (end == ESP_ERR_OTA_VALIDATE_FAILED) error = T("Image or signature invalid", "签名或映像校验失败");
+            else if (end != ESP_OK) error = T("Image check failed", "映像校验失败");
+            else if (esp_ota_set_boot_partition(slot) != ESP_OK) error = T("Cannot switch boot partition", "无法切换启动分区");
         }
     }
     std::printf("HC ota install version=%s bytes=%lu ms=%lld slot=%s result=%s\n", r.version,
@@ -295,7 +343,7 @@ bool Start(TaskFunction_t fn, void* arg, const char* name, Phase phase) {
     Set(phase);
     if (xTaskCreate(fn, name, kTaskStack, arg, 3, nullptr) != pdPASS) {
         active = false;
-        Set(Phase::kFailed, "内存不足");
+        Set(Phase::kFailed, T("Out of memory", "内存不足"));
         return false;
     }
     return true;
@@ -339,7 +387,7 @@ void Tick(int64_t now) {
 bool Check(bool prefer_web) {
     const Source source = !prefer_web && anet::Configured() ? Source::kMac : Source::kWeb;
     if (!hw::NetConnected()) {
-        Set(Phase::kFailed, "未连接网络");
+        Set(Phase::kFailed, T("No network", "未连接网络"));
         return false;
     }
     return Start(CheckTask, reinterpret_cast<void*>(static_cast<uintptr_t>(source)), "ota_check", Phase::kChecking);

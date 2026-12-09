@@ -2,13 +2,15 @@
 // here is removed on this Mac at once and leaves the card the next time the card synchronises.
 import * as React from 'react'
 import { mutate, useQuery } from '@/api/store'
-import type { CardsInfo, Contact, ContactsCard, ContactsInfo } from '@/api/types'
+import type { CardsInfo, Contact, ContactsCard, ContactsInfo, InboxPairResult } from '@/api/types'
 import { T, fill } from '@/text'
 import { int, stamp } from '@/lib/format'
+import { Badge } from '@/ui/components/ui/badge'
 import { Button } from '@/ui/components/ui/button'
+import { Textarea } from '@/ui/components/ui/textarea'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/components/ui/tooltip'
-import { notify } from '@/ui/common/hooks'
+import { notify, notifyError } from '@/ui/common/hooks'
 import { Aid, Section } from '@/ui/common/parts'
 import { StatusWord } from '@/ui/common/status'
 import { Icon } from '@/ui/icons'
@@ -38,6 +40,7 @@ export function ContactsBody({ go }: { go: (to: string) => void }) {
           ) : (
             <div className="flex flex-col gap-8">
               <p className="-mb-3 max-w-[72ch] text-hud-sub text-muted-foreground">{T['comms.contacts_desc']}</p>
+              <AddAgent />
               {info.cards.map((c) => (
                 <CardContacts
                   key={c.id}
@@ -66,6 +69,51 @@ export function ContactsBody({ go }: { go: (to: string) => void }) {
         }}
       />
     </>
+  )
+}
+
+// 添加智能体: joins an ANet Inbox (the node of the computer where agents run) for every card on this Mac that has
+// an ANet identity. The Inbox shows the pairing text with `anet-inbox pair`; the code in it is proven, never sent.
+function AddAgent() {
+  const [text, setText] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const value = text.trim()
+  const valid = value.startsWith('anet-inbox:1;')
+  const submit = async () => {
+    setBusy(true)
+    try {
+      const r = await mutate<InboxPairResult>('/api/inbox/pair', { text: value })
+      notify('已添加智能体', `“${r.inbox.name}”已加入 ${int(r.cards.length)} 张卡片的联系人，卡片在下次同步时生效。`)
+      setText('')
+    } catch (e) {
+      notifyError(e, '未能添加智能体')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Section
+      title="添加智能体"
+      description="在运行智能体的电脑上执行 anet-inbox pair，将显示的配对文本粘贴到此处。配对后，该智能体成为本机各卡片的联系人，可向卡片发送通知和待确认请求。"
+    >
+      <div className="flex flex-col gap-3">
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="anet-inbox:1;aid=…;code=…;name=…;exp=…"
+          rows={2}
+          spellCheck={false}
+          className="num text-ed-value"
+          aria-label="配对文本"
+        />
+        <div className="flex items-center justify-end gap-3">
+          {value && !valid ? <span className="text-hud-sub text-muted-foreground">配对文本以 anet-inbox:1 开头</span> : null}
+          <Button size="sm" disabled={!valid || busy} onClick={submit}>
+            {busy ? '正在添加' : '添加'}
+          </Button>
+        </div>
+      </div>
+    </Section>
   )
 }
 
@@ -102,7 +150,14 @@ function CardContacts({ card, pending, onDelete }: { card: ContactsCard; pending
             <TableBody>
               {card.contacts.map((c) => (
                 <TableRow key={c.aid} data-contact={c.aid}>
-                  <TableCell className="truncate px-0 py-2 text-ed-value">{c.name || <span className="text-muted-foreground">未命名</span>}</TableCell>
+                  <TableCell className="truncate px-0 py-2 text-ed-value">
+                    {c.name || <span className="text-muted-foreground">未命名</span>}
+                    {c.role === 'agent' ? (
+                      <Badge variant="outline" className="ml-2 align-middle">
+                        智能体
+                      </Badge>
+                    ) : null}
+                  </TableCell>
                   <TableCell className="py-1.5">
                     <Aid aid={c.aid} reason="卡片未提供对方的 AID" className="max-w-full" />
                   </TableCell>

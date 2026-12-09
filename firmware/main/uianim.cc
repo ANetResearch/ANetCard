@@ -27,7 +27,7 @@ namespace {
 
 constexpr char kTag[] = "uianim";
 constexpr esp_partition_subtype_t kSubtype = static_cast<esp_partition_subtype_t>(0x41);
-constexpr int kMaxAnims = 96;
+constexpr int kMaxAnims = 64;   // the asset blob holds 60
 
 Anim anims[kMaxAnims];
 int anim_count = 0;
@@ -48,11 +48,23 @@ esp_err_t Init() {
     if (anim_count) return ESP_OK;
     const esp_partition_t* partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, kSubtype, "uianim");
     if (!partition) return ESP_ERR_NOT_FOUND;
+    // Only the pack is mapped (its end is the furthest entry), not the whole
+    // partition: the flash address space is shared with the fonts.
+    uint8_t head[8];
+    if (esp_partition_read(partition, 0, head, sizeof(head)) != ESP_OK || std::memcmp(head, "ANBP", 4) != 0) {
+        return ESP_ERR_INVALID_VERSION;
+    }
+    uint32_t end = 8;
+    for (int i = 0; i < std::min<int>(U16(head + 6), kMaxAnims); ++i) {
+        uint8_t entry[24];
+        if (esp_partition_read(partition, 8 + 24 * i, entry, sizeof(entry)) != ESP_OK) return ESP_FAIL;
+        end = std::max(end, U32(entry + 16) + U32(entry + 20));
+    }
+    if (end > partition->size) return ESP_ERR_INVALID_SIZE;
     const void* data = nullptr;
-    esp_err_t result = esp_partition_mmap(partition, 0, partition->size, ESP_PARTITION_MMAP_DATA, &data, &mapping);
+    esp_err_t result = esp_partition_mmap(partition, 0, end, ESP_PARTITION_MMAP_DATA, &data, &mapping);
     if (result != ESP_OK) return result;
     const auto* p = static_cast<const uint8_t*>(data);
-    if (std::memcmp(p, "ANBP", 4) != 0) return ESP_ERR_INVALID_VERSION;
     const int count = std::min<int>(U16(p + 6), kMaxAnims);
     for (int i = 0; i < count; ++i) {
         const uint8_t* entry = p + 8 + 24 * i;
@@ -88,7 +100,7 @@ Player::Player(const char* size) {
     std::snprintf(size_, sizeof(size_), "%s", size);
     px_ = std::strcmp(size, "lg") == 0 ? 76 : std::strcmp(size, "md") == 0 ? 48 : 28;
     // Allocated up front, at boot, before Wi-Fi and TLS fragment the heap.
-    pixels_ = static_cast<gfx::Color*>(heap_caps_malloc(px_ * px_ * sizeof(gfx::Color), MALLOC_CAP_INTERNAL));
+    pixels_ = static_cast<uint8_t*>(heap_caps_malloc(px_ * px_, MALLOC_CAP_INTERNAL));
 }
 
 Player::~Player() { heap_caps_free(pixels_); }
@@ -98,9 +110,9 @@ void Player::Start(const Anim* anim) {
     frame_ = -1;
     clock_ms_ = 0.0f;
     if (!pixels_) {
-        pixels_ = static_cast<gfx::Color*>(heap_caps_malloc(px_ * px_ * sizeof(gfx::Color), MALLOC_CAP_INTERNAL));
+        pixels_ = static_cast<uint8_t*>(heap_caps_malloc(px_ * px_, MALLOC_CAP_INTERNAL));
     }
-    if (pixels_) std::memset(pixels_, 0, px_ * px_ * sizeof(gfx::Color));
+    if (pixels_) std::memset(pixels_, 0, px_ * px_);
     DecodeTo(0);
 }
 
@@ -127,8 +139,10 @@ void Player::Progress(const char* state, float progress) {
         next_ = nullptr;
         frame_ = -1;
         if (!pixels_) {
-            pixels_ = static_cast<gfx::Color*>(heap_caps_malloc(px_ * px_ * sizeof(gfx::Color), MALLOC_CAP_INTERNAL));
+            pixels_ = static_cast<uint8_t*>(heap_caps_malloc(px_ * px_, MALLOC_CAP_INTERNAL));
         }
+        // Frame 0 of a delta animation is encoded against black.
+        if (pixels_) std::memset(pixels_, 0, px_ * px_);
     }
     const int frame = std::clamp(static_cast<int>(std::lround(progress * (anim->frames - 1))), 0, anim->frames - 1);
     if (frame != frame_) DecodeTo(frame);
@@ -141,11 +155,11 @@ bool Player::DecodeTo(int frame) {
     // decode forward from the last decoded frame (or from the start).
     int from = frame_ + 1;
     if (a.keyframes || frame < from) {
-        if (!a.keyframes) std::memset(pixels_, 0, px_ * px_ * sizeof(gfx::Color));
+        if (!a.keyframes) std::memset(pixels_, 0, px_ * px_);
         from = a.keyframes ? frame : 0;
     }
     for (int f = from; f <= frame; ++f) {
-        if (a.keyframes) std::memset(pixels_, 0, px_ * px_ * sizeof(gfx::Color));
+        if (a.keyframes) std::memset(pixels_, 0, px_ * px_);
         const uint8_t* p = a.base + a.offsets[f];
         const uint8_t* end = a.base + a.offsets[f + 1];
         const int rects = p[3];
@@ -158,7 +172,7 @@ bool Player::DecodeTo(int frame) {
             auto put = [&](int index, uint8_t value, bool skip) {
                 const int x = rx + index % rw;
                 const int y = ry + index / rw;
-                if (!skip && x < px_ && y < px_) pixels_[y * px_ + x] = a.palette[value];
+                if (!skip && x < px_ && y < px_) pixels_[y * px_ + x] = value;
             };
             while (done < total && p < end) {
                 const uint8_t code = *p++;
@@ -198,7 +212,7 @@ bool Player::Update(float dt) {
         }
         if (std::strstr(a.name, "_loop")) {
             clock_ms_ = std::fmod(clock_ms_, static_cast<float>(a.duration_ms));
-            std::memset(pixels_, 0, px_ * px_ * sizeof(gfx::Color));
+            std::memset(pixels_, 0, px_ * px_);
             frame_ = -1;
             target = static_cast<int>(clock_ms_ / period);
         } else {
@@ -210,7 +224,11 @@ bool Player::Update(float dt) {
 }
 
 void Player::Draw(int x, int y) const {
-    if (pixels_ && current_) gfx::Blit(x, y, px_, px_, pixels_);
+    if (pixels_ && current_) gfx::BlitIndexed(x, y, px_, px_, pixels_, current_->palette);
+}
+
+void Player::DrawScaled(int x, int y, int size) const {
+    if (pixels_ && current_) gfx::BlitScaledIndexed(x, y, size, size, pixels_, current_->palette, px_, px_);
 }
 
 bool Player::Settled() const {

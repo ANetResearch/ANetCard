@@ -36,6 +36,8 @@ public:
     bool Update(float dt);
     // Draws the current picture with its top-left corner at (x, y).
     void Draw(int x, int y) const;
+    // The same picture scaled to size x size (bilinear).
+    void DrawScaled(int x, int y, int size) const;
     int Pixels() const { return px_; }
     const char* State() const { return state_; }
     // True once a state without a loop has reached its last frame.
@@ -47,7 +49,7 @@ private:
     char size_[4];
     char state_[12] = "";
     int px_ = 0;
-    gfx::Color* pixels_ = nullptr;
+    uint8_t* pixels_ = nullptr;   // palette indices of the decoded frame (0 is black)
     const Anim* current_ = nullptr;
     const Anim* next_ = nullptr;   // the loop after "in"
     int frame_ = -1;               // last decoded frame of current_

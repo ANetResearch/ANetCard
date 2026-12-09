@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include <esp_heap_caps.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -56,6 +57,8 @@ std::atomic<bool> lights{true};
 std::atomic<bool> haptics{true};
 std::atomic<bool> breathing{true};
 std::atomic<bool> suspended{false};
+std::atomic<bool> muted{false};
+std::atomic<uint8_t> style{static_cast<uint8_t>(Style::kActive)};
 
 portMUX_TYPE spin = portMUX_INITIALIZER_UNLOCKED;
 struct Active {
@@ -99,6 +102,9 @@ uint32_t ChainMs(Cue c) {
         case Cue::kPairFound: return 700;
         case Cue::kPaired: return 900;
         case Cue::kPing: return 1100;
+        case Cue::kAlarm: return 2000;
+        case Cue::kCelebrate: return 1800;
+        case Cue::kAccent: return 260;
         default: return 0;
     }
 }
@@ -113,13 +119,15 @@ uint32_t StatusMs(Cue c) {
         case Cue::kError: return 420;
         case Cue::kPaired: return 900;
         case Cue::kPing: return 1100;
+        case Cue::kAlarm: return 2000;
+        case Cue::kCelebrate: return 1800;
         default: return 0;
     }
 }
 
 // Vibration for each cue: (offset ms, length ms) pairs.
 void Haptic(Cue c, int64_t now) {
-    const bool alert = c == Cue::kReminder || c == Cue::kPing;
+    const bool alert = c == Cue::kReminder || c == Cue::kPing || c == Cue::kAlarm;
     if (!alert && !haptics.load()) return;
     switch (c) {
         case Cue::kKey: AddPulse(now, 0, 12); break;
@@ -129,14 +137,22 @@ void Haptic(Cue c, int64_t now) {
             AddPulse(now, 0, 18);
             AddPulse(now, 90, 34);
             break;
-        case Cue::kCaptureStart:   // long, short, short
-            AddPulse(now, 0, 90);
-            AddPulse(now, 230, 28);
-            AddPulse(now, 380, 28);
+        case Cue::kCaptureStart:   // two even pulses: recording, discreetly
+            AddPulse(now, 0, 45);
+            AddPulse(now, 260, 45);
             break;
-        case Cue::kCaptureEnd:     // short, short
-            AddPulse(now, 0, 28);
-            AddPulse(now, 150, 28);
+        case Cue::kCaptureEnd:     // one long pulse
+            AddPulse(now, 0, 110);
+            break;
+        case Cue::kAlarm:          // two triplets
+            for (int k = 0; k < 3; ++k) AddPulse(now, k * 150, 80);
+            for (int k = 0; k < 3; ++k) AddPulse(now, 800 + k * 150, 80);
+            break;
+        case Cue::kCelebrate:      // a quick roll and a firm end
+            AddPulse(now, 0, 16);
+            AddPulse(now, 70, 16);
+            AddPulse(now, 140, 16);
+            AddPulse(now, 260, 70);
             break;
         case Cue::kPairStart:      // short, short, long
             AddPulse(now, 0, 20);
@@ -154,6 +170,7 @@ void Haptic(Cue c, int64_t now) {
             break;
         case Cue::kCaptureChosen: AddPulse(now, 0, 22); break;
         case Cue::kMark: AddPulse(now, 0, 20); break;
+        case Cue::kAccent: AddPulse(now, 0, 9); break;
         case Cue::kDone:
             AddPulse(now, 0, 16);
             AddPulse(now, 110, 16);
@@ -235,26 +252,20 @@ uint32_t RenderAmbient(const State& s, float t, Frame* f) {
             f->status = Scale(kGreen, 0.2f + 0.6f * Breath(t, 1.0f));
             return 33;
         case Ambient::kCapture: {
+            // Silent: nothing lights or moves while the screen is off. With
+            // the screen on, the minutes show as a still bar (no breath).
+            if (!s.screen_on) return 0;
             const uint32_t minutes = s.capture_ms / 60000;
             const int lap = static_cast<int>(minutes / kChain);
             const int filled = static_cast<int>(minutes % kChain);
             const Rgb now_c = kLaps[lap % 5];
             const Rgb prev_c = lap ? kLaps[(lap - 1) % 5] : kBlack;
-            const float dim = s.screen_on ? 1.0f : 0.4f;
-            const float sec = s.capture_ms / 1000.0f;
             for (int i = 0; i < kChain; ++i) {
-                if (i < filled) {
-                    f->chain[i] = Scale(now_c, 0.9f * dim);
-                } else if (i == filled) {
-                    float k;
-                    if (s.screen_on) k = 0.2f + 0.7f * Breath(sec, 2.0f);
-                    else k = std::fmod(sec, 3.0f) < 0.25f ? 0.9f : 0.25f;
-                    f->chain[i] = Brighter(Scale(now_c, k * dim), Scale(prev_c, 0.25f * dim));
-                } else {
-                    f->chain[i] = Scale(prev_c, 0.25f * dim);
-                }
+                if (i < filled) f->chain[i] = Scale(now_c, 0.45f);
+                else if (i == filled) f->chain[i] = Brighter(Scale(now_c, 0.18f), Scale(prev_c, 0.12f));
+                else f->chain[i] = Scale(prev_c, 0.12f);
             }
-            return s.screen_on ? 50 : 200;
+            return 1000;
         }
     }
     return 0;
@@ -314,6 +325,16 @@ bool RenderCues(int64_t now, Frame* f) {
                 case Cue::kMark:
                     for (int i = 0; i < kChain; ++i) g.chain[i] = Brighter(f->chain[i], Scale(kWhite, 1.0f - t / d));
                     break;
+                case Cue::kAccent: {
+                    // A wipe from left to right in the colour, fading behind.
+                    const Rgb col{((c.arg >> 16) & 255) / 255.0f, ((c.arg >> 8) & 255) / 255.0f, (c.arg & 255) / 255.0f};
+                    const float head = t / d * (kChain + 1.5f);
+                    for (int i = 0; i < kChain; ++i) {
+                        const float k = std::clamp(1.0f - std::fabs(head - i - 0.5f) / 1.6f, 0.0f, 1.0f);
+                        g.chain[i] = Brighter(f->chain[i], Scale(col, 0.8f * k));
+                    }
+                    break;
+                }
                 case Cue::kAnswered:
                     for (int i = 0; i < kChain; ++i) g.chain[i] = Scale(kGreen, (0.7f - 0.15f * FromCentre(i)) * (1.0f - t / d));
                     break;
@@ -354,6 +375,24 @@ bool RenderCues(int64_t now, Frame* f) {
                     for (int i = 0; i < kChain; ++i) g.chain[i] = Scale(kGreen, k);
                     break;
                 }
+                case Cue::kAlarm: {
+                    // Violet and white sweeping across, twice a second.
+                    for (int i = 0; i < kChain; ++i) {
+                        const float w = 0.5f + 0.5f * std::sin(kTwoPi * (t * 2.0f - i / static_cast<float>(kChain)));
+                        g.chain[i] = Brighter(Scale(kViolet, 0.25f + 0.75f * w), Scale(kWhite, w > 0.92f ? 0.8f : 0.0f));
+                    }
+                    break;
+                }
+                case Cue::kCelebrate: {
+                    // A rainbow running round, then fading.
+                    constexpr Rgb kRainbow[] = {kRed, kAmber, kGreen, kCyan, kBlue, kViolet};
+                    const float fade = t > 1.2f ? 1.0f - (t - 1.2f) / 0.6f : 1.0f;
+                    for (int i = 0; i < kChain; ++i) {
+                        const int k = (static_cast<int>(t * 10.0f) + i) % 6;
+                        g.chain[i] = Scale(kRainbow[k], fade);
+                    }
+                    break;
+                }
                 case Cue::kVolume: {
                     const float lit = std::clamp(c.arg, 0, 10) / 2.0f;
                     const float fade = t > 0.9f ? 1.0f - (t - 0.9f) / 0.3f : 1.0f;
@@ -390,6 +429,8 @@ bool RenderCues(int64_t now, Frame* f) {
                 case Cue::kError: f->status = Scale(kRed, (t < 0.12f || (t > 0.22f && t < 0.34f)) ? 1.0f : 0.0f); break;
                 case Cue::kPaired: f->status = Scale(kGreen, 1.0f - t / d); break;
                 case Cue::kPing: f->status = Scale(kGreen, std::fmod(t, 0.36f) < 0.22f ? 1.0f : 0.0f); break;
+                case Cue::kAlarm: f->status = Scale(kViolet, std::fmod(t, 0.5f) < 0.3f ? 1.0f : 0.1f); break;
+                case Cue::kCelebrate: f->status = Scale(kGreen, 1.0f - t / d); break;
                 default: break;
             }
         } else {
@@ -435,7 +476,23 @@ void Task(void*) {
             const State s = state_fn ? state_fn() : State{};
             Frame f{};
             interval_ms = RenderAmbient(s, (now - epoch) / 1e6f, &f);
-            if (RenderCues(now, &f)) interval_ms = 20;
+            const bool cue_running = RenderCues(now, &f);
+            if (cue_running) interval_ms = 20;
+            if (static_cast<Style>(style.load()) == Style::kQuiet) {
+                // Quiet: no light while recording; elsewhere the chain stays
+                // dark unless an alert runs, and the status LED is softer.
+                Active c;
+                taskENTER_CRITICAL(&spin);
+                c = chain_cue;
+                taskEXIT_CRITICAL(&spin);
+                const bool alert = c.on && (c.cue == Cue::kReminder || c.cue == Cue::kAlarm || c.cue == Cue::kPing ||
+                                            c.cue == Cue::kCelebrate || c.cue == Cue::kError);
+                const bool recording = s.ambient == Ambient::kCapture;
+                for (int i = 0; i < kChain; ++i) {
+                    f.chain[i] = recording ? kBlack : alert ? Scale(f.chain[i], 0.45f) : Scale(f.chain[i], 0.0f);
+                }
+                f.status = recording && !alert ? kBlack : Scale(f.status, 0.35f);
+            }
             uint8_t bytes[3 * (kChain + 1)] = {};
             if (lights.load()) {
                 for (int i = 0; i < kChain; ++i) {
@@ -486,9 +543,16 @@ void Init(StateFn state) {
         lights = LoadFlag(h, "fx_light", true);
         haptics = LoadFlag(h, "fx_haptic", true);
         breathing = LoadFlag(h, "fx_breath", true);
+        uint8_t st = 0;
+        if (nvs_get_u8(h, "fx_style", &st) == ESP_OK && st <= 1) style = st;
         nvs_close(h);
     }
-    if (!task) xTaskCreate(Task, "fx", 3072, nullptr, 3, &task);
+    // The stack lives in the LP RAM (unused otherwise), leaving the DMA-capable
+    // RAM to the Wi-Fi driver's buffers.
+    if (!task && xTaskCreateWithCaps(Task, "fx", 3072, nullptr, 3, &task, MALLOC_CAP_RTCRAM | MALLOC_CAP_8BIT) != pdPASS) {
+        task = nullptr;
+        xTaskCreate(Task, "fx", 3072, nullptr, 3, &task);
+    }
     std::printf("HC fx init lights=%d haptics=%d breathing=%d\n", lights.load(), haptics.load(), breathing.load());
 }
 
@@ -497,6 +561,7 @@ void Poke() {
 }
 
 void Play(Cue cue, int arg) {
+    if (muted.load() && cue != Cue::kAlarm) return;
     const int64_t now = esp_timer_get_time();
     taskENTER_CRITICAL(&spin);
     if (ChainMs(cue)) chain_cue = {cue, arg, now, true};
@@ -513,6 +578,11 @@ void UnlockProgress(float p) {
     Poke();
 }
 
+void Mute(bool m) {
+    muted = m;
+    Suspend(m);
+}
+
 void Suspend(bool s) {
     if (suspended.exchange(s) != s) Poke();
 }
@@ -527,6 +597,17 @@ bool Haptics() { return haptics.load(); }
 void SetHaptics(bool on) {
     haptics = on;
     SaveFlag("fx_haptic", on);
+}
+Style GetStyle() { return static_cast<Style>(style.load()); }
+void SetStyle(Style value) {
+    style = static_cast<uint8_t>(value);
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, "fx_style", static_cast<uint8_t>(value));
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    Poke();
 }
 bool Breathing() { return breathing.load(); }
 void SetBreathing(bool on) {

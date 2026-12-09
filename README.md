@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ANetResearch/ANetCard/releases"><img alt="Firmware 0.4.1" src="https://img.shields.io/badge/firmware-0.4.1-E93024?style=flat-square"></a>
+  <a href="https://github.com/ANetResearch/ANetCard/releases"><img alt="Firmware 0.5.0" src="https://img.shields.io/badge/firmware-0.5.0-E93024?style=flat-square"></a>
   <a href="https://anetresearch.github.io/ANetCard/flash.html"><img alt="Web flasher" src="https://img.shields.io/badge/web%20flasher-Chrome%20%7C%20Edge-0D0D0F?style=flat-square"></a>
   <a href="docs/index.rst"><img alt="Documentation" src="https://img.shields.io/badge/docs-Sphinx-0D0D0F?style=flat-square"></a>
   <a href="https://anetresearch.github.io/ANetCard/"><img alt="Project site" src="https://img.shields.io/badge/site-GitHub%20Pages-0D0D0F?style=flat-square"></a>
@@ -33,6 +33,8 @@
 
 ## Latest news
 
+- **2026-12-09** · Firmware **0.5.0**: approval and notice pages for agent requests from ANet Inbox, with wake-up over the local network; standby levels and alarm clocks; a card-to-card nearby link without Wi-Fi; large type for answers and conversations; about 30 KB more free memory, an operating mode setting, and hub sessions resumed between fetch cycles. Cards updated over the air from 0.4 keep the 0.4 partition layout; one full install with the web flasher adds the large type. See [docs/memory.rst](docs/memory.rst) and [docs/ota.rst](docs/ota.rst).
+- **2026-12-07** · Firmware **0.4.2**: firmware is served from a mainland mirror at [agentnetwork.org.cn/card](https://agentnetwork.org.cn/card/) first, with GitHub Pages as fallback, for both the web flasher and over-the-air updates; interrupted downloads resume. See [docs/ota.rst](docs/ota.rst).
 - **2026-12-06** · Firmware **0.4.1**: signed over-the-air updates with automatic rollback, a browser-based [web flasher](https://anetresearch.github.io/ANetCard/flash.html), and a separate hardware check image. See [docs/ota.rst](docs/ota.rst).
 - **2026-12-06** · Card-to-card text and voice messages through the ANet hub, with signed delivery receipts; contacts are added in person. See [docs/card-protocol.rst](docs/card-protocol.rst).
 - **2026-12-05** · Product firmware 0.3.0: lock screen and home, hold-to-talk voice, silent recording with summaries, to-dos and reminders. See [docs/product.rst](docs/product.rst).
@@ -73,7 +75,7 @@ Details: [card network protocol](docs/card-protocol.rst) · [ANet Local](docs/an
 
 ### Option A: Web flasher (recommended)
 
-1. Open the **[web flasher](https://anetresearch.github.io/ANetCard/flash.html)** in desktop Chrome or Microsoft Edge.
+1. Open the **[web flasher](https://agentnetwork.org.cn/card/)** (mirror: [GitHub Pages](https://anetresearch.github.io/ANetCard/flash.html)) in desktop Chrome or Microsoft Edge.
 2. Connect the card with a USB data cable. On macOS the CH34x serial driver may be required ([docs/bringup.rst](docs/bringup.rst)).
 3. Choose the product firmware (应用固件) or the hardware check firmware (硬件检测固件), then select **连接卡片并刷写** (connect and flash).
 
@@ -86,11 +88,11 @@ With the files of a [release](https://github.com/ANetResearch/ANetCard/releases)
 ```sh
 esptool --chip esp32c6 --baud 460800 write-flash \
   0x0 bootloader.bin  0x8000 partition-table.bin  0x10000 ota_data_initial.bin \
-  0x20000 anet-card-app-0.4.1.bin \
-  0x7b0000 bootanim.bin  0xb60000 uianim.bin  0xc20000 readfont.bin
+  0x20000 anet-card-app-0.5.0.bin \
+  0x7b0000 bootanim.bin  0x870000 pagerfont.bin  0xb60000 uianim.bin  0xc20000 readfont.bin
 ```
 
-For the hardware check firmware, write `anet-card-health-0.4.1.bin` at `0x20000` instead. The offsets are listed in the release's `flash.json` ([docs/ota.rst](docs/ota.rst)).
+For the hardware check firmware, write `anet-card-health-0.5.0.bin` at `0x20000` instead. The offsets are listed in the release's `flash.json` ([docs/ota.rst](docs/ota.rst)).
 
 ### Option C: Build from source
 

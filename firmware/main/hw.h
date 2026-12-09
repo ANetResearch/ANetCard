@@ -15,6 +15,11 @@ namespace hw {
 // ---------------------------------------------------------------- board ----
 // I2C bus, PCA9557 safe state, amplifier safe state. Call first.
 esp_err_t BoardInit();
+// Deep sleep (standby.h): LEDs, amplifier, codecs, motion sensor and panel
+// off; the pins that would float are held at their idle level.
+void PrepareDeepSleep();
+// First thing after a wake from deep sleep: the held pins return to the drivers.
+void ReleaseDeepSleepHolds();
 i2c_master_bus_handle_t I2cBus();
 // The level of the console UART's RX line: the USB serial bridge holds it high
 // while it is powered. Whether it falls on battery depends on how the bridge is
@@ -26,6 +31,10 @@ void I2cUnlock();
 void I2cNfcSession(bool active);   // set by the NFC module while it holds the bus
 bool I2cNfcActive();
 bool I2cPresent(uint8_t address);
+// Drivers report each transaction result: after a few timeouts in a row the
+// bus is reset (nine clocks and a stop), which frees a device that holds SDA.
+void I2cResult(esp_err_t result);
+uint32_t I2cRecoveries();
 esp_err_t I2cReadRegister(uint8_t address, uint8_t reg, uint8_t* value);
 
 struct I2cDevice {
@@ -127,7 +136,17 @@ esp_err_t AudioChipIds(uint8_t es8311[2], uint8_t es7210[2]);
 // Stops (or restarts) I2S and both codecs between uses. Running I2S DMA keeps
 // the chip out of light sleep.
 esp_err_t AudioPower(bool on);
+// How often the I2S channels were created (they are released 10 s after power-off).
+uint32_t AudioChannelOpens();
+// How long the channels stay after power-off (memmode; at least a few seconds).
+void AudioSetReleaseDelayMs(uint32_t ms);
 bool AudioPowered();
+// Switches I2S and both codecs to another sample rate (16000 or 48000); the
+// streaming functions keep their 240-frame blocks at any rate.
+esp_err_t AudioSetRate(uint32_t rate);
+uint32_t AudioRate();
+// AudioRecordStream: -1 (default) mixes both microphones, 0 or 1 takes one.
+void AudioRecordChannel(int channel);
 // Streams mono (left+right mix) 16 kHz blocks of 240 samples to `block`
 // until it returns false. Level of each block is in peak dBFS.
 using BlockCallback = bool (*)(const int16_t* samples, size_t count, float peak_dbfs, void* context);
@@ -183,6 +202,8 @@ ImuCalibration ImuGetCalibration();
 esp_err_t ImuFastMode(bool enable);
 // Standby: accelerometer only at the 21 Hz low-power rate, gyroscope off.
 esp_err_t ImuLowPowerMode(bool enable);
+// All sensors off (deep sleep).
+esp_err_t ImuSuspend();
 esp_err_t ImuReadAccel(float* ax, float* ay, float* az);
 
 // -------------------------------------------------------------- storage ----
@@ -200,12 +221,19 @@ esp_err_t StorageCheck(StorageReport* report);
 constexpr char kStorageRoot[] = "/sdcard";
 esp_err_t StorageMount();
 void StorageUnmount();
+// Prints the card's first sector (partition types) when it will not mount.
+void StorageProbe();
+// Whether a usable card was in the slot at the last mount (a mount that ran
+// out of memory does not count).
+enum class CardState : int8_t { kUnknown = -1, kAbsent = 0, kPresent = 1 };
+CardState StorageCardState();
 
 // ------------------------------------------------------------------ net ----
 struct WifiAp {
     char ssid[33];
     int8_t rssi;
     uint8_t channel;
+    bool secure;
 };
 struct HubReport {
     int http_status;
@@ -233,5 +261,27 @@ bool TimeValid();
 esp_err_t NetConnect(uint32_t timeout_ms, char* ip, size_t ip_len);
 bool NetConnected();
 esp_err_t NetHubCheck(HubReport* report);
+// The station's IPv4 address when connected.
+bool NetIp(char* out, size_t len);
+// Forgets one saved network.
+esp_err_t NetForget(const char* ssid);
+// Joins `ssid` now with `password` (auto-connect pauses meanwhile). On success
+// the network is saved. *reason on failure: "wrong_password", "not_found" or
+// "timeout".
+esp_err_t NetJoin(const char* ssid, const char* password, uint32_t timeout_ms, const char** reason,
+                  bool remember = true);
+// Leaves the current network and lets auto-connect pick a saved one (after a
+// test join with remember = false).
+void NetReturnToSaved();
+// Setup access point next to the station (AP+STA, WPA2). Its address is
+// 7.7.7.7 (short to type; the network has no upstream, so nothing is shadowed).
+constexpr uint8_t kApIp[4] = {7, 7, 7, 7};
+constexpr char kApHost[] = "7.7.7.7";
+// captive_uri: DHCP option 114 (RFC 8910) so phones open the page at once;
+// nullptr for none. The AP follows the station's channel.
+esp_err_t NetApStart(const char* ssid, const char* password, const char* captive_uri);
+esp_err_t NetApStop();
+bool NetApActive();
+int NetApStations();
 
 }  // namespace hw

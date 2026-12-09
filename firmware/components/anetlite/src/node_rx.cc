@@ -177,6 +177,7 @@ struct MsgCtx {
     uint64_t id = 0, accepted_at = 0;
     bool have_id = false;
     bool feed_failed = false;
+    uint32_t alloc_failures_at = alloc_failures().load(std::memory_order_relaxed);
 };
 
 class PollReader : public HttpResponse, public JsonHandler {
@@ -280,7 +281,8 @@ private:
         return true;
     }
     void finish_message();
-    void answer(uint64_t id, const uint8_t* ack_key, uint8_t outcome, const char* reason);
+    // detail: what the log shows instead of the reason sent back.
+    void answer(uint64_t id, const uint8_t* ack_key, uint8_t outcome, const char* reason, const char* detail = nullptr);
 
     Node::Impl& d_;
     JsonTok tok_;
@@ -290,8 +292,8 @@ private:
     MsgCtx* m_ = nullptr;
 };
 
-void PollReader::answer(uint64_t id, const uint8_t* ack_key, uint8_t outcome, const char* reason) {
-    if (outcome == kOutcomeRefused && reason) d_.h.on_dropped(id, reason);
+void PollReader::answer(uint64_t id, const uint8_t* ack_key, uint8_t outcome, const char* reason, const char* detail) {
+    if (outcome == kOutcomeRefused && reason) d_.h.on_dropped(id, detail && *detail ? detail : reason);
     else if (!ack_key) d_.h.on_dropped(id, "undecryptable");
     if (n_items == 4) return;
     AckItem& it = items[n_items++];
@@ -358,7 +360,11 @@ void PollReader::finish_message() {
     bool opened = !m.feed_failed && op.finish();
     if (!opened) {
         if (m.body.unavailable()) return;  // a sink was refused: offered again later
-        if (op.layer1_open()) answer(m.id, op.ack_key(), kOutcomeRefused, "invalid");
+        if (alloc_failures().load(std::memory_order_relaxed) != m.alloc_failures_at && d_.defer(m.id)) {
+            d_.h.on_deferred(m.id, op.reason());  // short of memory: offered again later
+            return;
+        }
+        if (op.layer1_open()) answer(m.id, op.ack_key(), kOutcomeRefused, "invalid", op.reason());
         else answer(m.id, nullptr, 0, nullptr);  // not for this node's keys: dropped
         return;
     }
@@ -460,6 +466,8 @@ void PollReader::finish_message() {
     };
     const char* refuse = nullptr;
     bool commit = false;
+    bool by_handler = false;   // the refusal is the handler's own
+    bool handler_defers = false;   // the handler answered kDefer
     switch (body.type()) {
         case BodyType::Delegate: {
             DelegateView dv;
@@ -516,6 +524,8 @@ void PollReader::finish_message() {
             have_task = true;
             keep_grant();
             refuse = d_.h.on_call(c);
+            by_handler = true;
+            if (refuse && strcmp(refuse, kDefer) == 0) handler_defers = true;
             if (!refuse) {
                 d_.save_task(*t);
                 commit = true;
@@ -631,6 +641,17 @@ void PollReader::finish_message() {
         default:
             refuse = "invalid";
     }
+    // Refused by this library while an allocation failed, or deferred by
+    // the handler: the message is left in the mailbox, and handled at a
+    // later poll.
+    const bool shortage = refuse && !by_handler && alloc_failures().load(std::memory_order_relaxed) != m.alloc_failures_at;
+    if ((shortage || handler_defers) && d_.defer(m.id)) {
+        body.close(false);
+        d_.seen_forget(Span(from), in.mid);
+        d_.h.on_deferred(m.id, refuse);
+        return;
+    }
+    if (handler_defers) refuse = "busy";   // deferred too often
     body.close(commit);
     ++handled;
     answer(m.id, ack, refuse ? kOutcomeRefused : kOutcomeProcessed, refuse);

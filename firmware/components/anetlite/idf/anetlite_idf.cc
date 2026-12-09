@@ -76,6 +76,8 @@ void HttpTransport::drop() {
     sent_count_ = 0;
 }
 
+void HttpTransport::reset() { drop(); }
+
 void HttpTransport::use_ca(const char* pem) {
     drop();   // the trust setting is part of the client's configuration
     ca_pem = pem;

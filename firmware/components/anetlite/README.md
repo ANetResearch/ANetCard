@@ -105,7 +105,31 @@ REGPOW-1 and RFC 9180 A.2.1. The node test runs two nodes through
 of work and access credentials. The scenarios are registration, lookup, calls
 in both directions, a 256 KiB attachment from source to sink, refusals,
 delivery status, key republishing and the mailbox cursor. The heap accounting
-uses `--wrap` and needs GNU ld.
+uses `--wrap` and needs GNU ld; it also fails chosen allocations, to show
+that a message which cannot be opened for want of memory is neither refused
+nor lost.
+
+The seal tests also seal and open one-layer envelopes of every body size from
+1 to 1200 bytes, in uneven pieces. About one size in 32 gives a Wrap that
+already has a Padmé length; its pad (key 21) is then an empty byte string,
+which the push parser reports as an item rather than as a string. The opener
+accepts it there (ANetCore seals such envelopes as well).
+
+A handler that cannot take a call for a reason of its own (its store cannot
+be read, its queue is full) returns `anetlite::kDefer` from `on_call`: the
+call stays in the mailbox and is offered again at a later poll, at most 8
+times in a row, after which it is refused as `busy`. The node test checks
+both outcomes.
+
+## Memory shortage on receipt
+
+A message that cannot be opened or handled because an allocation failed, or
+because the store could not be read (`Storage::get` returned
+`kStorageUnavailable`, for example when a mount failed), is not answered: it stays in the mailbox and is handled at a later poll, and the
+handler's `on_deferred` reports it. The same message is deferred at most
+eight times in a row; after that it is answered as before (refused, or
+dropped when its first layer could not be opened). Refusals made by the
+handler itself are never deferred.
 
 The command-line client keeps its state, including private keys, in one
 directory (mode 0700, files 0600):

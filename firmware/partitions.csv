@@ -7,6 +7,9 @@
 # 20 px reading face (tools/gen_assets.py, 0x42). store is a FAT volume with
 # wear levelling for contacts, messages, voice clips and the node's state.
 # App slots are 3.75 MiB (the 0.4 image is about 3.0 MiB).
+# 0.5: bootanim shrinks to 768 KiB (the pack is about 470 KiB) and its former
+# tail holds pagerfont, the 28 px face for large type (subtype 0x43). Offsets
+# of nvs, otadata, the app slots, uianim, fonts and store are unchanged.
 # Name,   Type, SubType, Offset,   Size,
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,
@@ -14,7 +17,8 @@ otadata,  data, ota,     0x10000,  0x2000,
 ota_0,    app,  ota_0,   0x20000,  0x3C0000,
 ota_1,    app,  ota_1,   0x3E0000, 0x3C0000,
 coredump, data, coredump,0x7A0000, 0x10000,
-bootanim, data, 0x40,    0x7B0000, 0x3B0000,
+bootanim, data, 0x40,    0x7B0000, 0xC0000,
+pagerfont,data, 0x43,    0x870000, 0x2F0000,
 uianim,   data, 0x41,    0xB60000, 0xC0000,
 fonts,    data, 0x42,    0xC20000, 0x100000,
 store,    data, fat,     0xD20000, 0x2E0000,

@@ -196,6 +196,19 @@ struct Node::Impl : public OpenerKeys {
     bool save_task(const TaskRec& t);
     bool save_allow();
     bool seen_check_add(Span from, Span mid);
+    void seen_forget(Span from, Span mid);
+    // A message left for a later poll for want of memory: at most
+    // kMaxDeferrals times in a row, then it is answered as it stands.
+    static constexpr uint8_t kMaxDeferrals = 8;
+    uint64_t deferred_id = 0;
+    uint8_t deferred_n = 0;
+    bool defer(uint64_t id) {
+        if (id != deferred_id) {
+            deferred_id = id;
+            deferred_n = 0;
+        }
+        return ++deferred_n <= kMaxDeferrals;
+    }
 
     // directory and sending (node.cc)
     Status resolve(const char* peer, PeerRec* out);

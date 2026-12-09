@@ -1,5 +1,5 @@
 // The menu-bar panel (/panel, 380 x 580, opaque). Header: smiley, name, node status, settings. Body: the pairing
-// request when one waits; the node, the cards and the local model; the last 24 hours in three numbers; the services
+// request when one waits; the agents' requests (ANet Inbox) when an Inbox is installed; the node, the cards and the local model; the last 24 hours in three numbers; the services
 // with their switches. Footer: open settings, quit. Everything comes from GET /api/status, polled every 2 s while the
 // panel is visible.
 import * as React from 'react'
@@ -17,6 +17,7 @@ import { Skeleton } from '@/ui/components/ui/skeleton'
 import { Switch } from '@/ui/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/components/ui/tooltip'
 import { useAction, useNow } from '@/ui/common/hooks'
+import { AgentRequests } from './AgentRequests'
 import { appAction, Smiley } from '@/ui/common/parts'
 import { StatusPill, StatusWord } from '@/ui/common/status'
 import { Icon, StateIcon } from '@/ui/icons'
@@ -49,6 +50,7 @@ export function Panel() {
         <div className="flex flex-col gap-2 p-3">
           {error && !s ? <ConnectionError text={error.text} /> : null}
           {s ? <PairingBanner s={s} /> : null}
+          {s ? <AgentRequests /> : null}
           {s ? <Health s={s} /> : <PanelSkeleton />}
           {s ? <UsageBlock s={s} /> : null}
           {s ? <ServiceList services={s.services} /> : null}

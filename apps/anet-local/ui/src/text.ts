@@ -106,6 +106,7 @@ export const T = {
   'general.launch_at_login': '登录 macOS 时自动启动 ANet Local，保持卡片随时可连接。',
   'general.llm_autostart': '应用启动时载入所选的本机大模型；关闭时在首次调用时载入。',
   'general.reduce_motion': '关闭界面过渡与图表入场动画。系统开启“减少动态效果”时此项始终生效。',
+  'general.wake_cards': '智能体请求到达本机 ANet Inbox 时，向局域网内已配对的卡片发送唤醒信号，卡片随即取回请求。唤醒信号不含请求内容。',
   'general.about': '将这台 Mac 作为个人能力节点接入 ANet，提供大模型、语音、意图识别、文本向量与本机存储能力，同时作为 ANet Card 的局域网网关。',
 } as const
 

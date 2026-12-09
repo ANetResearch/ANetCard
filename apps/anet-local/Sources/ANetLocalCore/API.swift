@@ -61,6 +61,30 @@ public final class API {
             engine.onChange?()
             return view
         case ("contacts", 1, false): return contacts()
+        case ("inbox", 2, true) where p[1] == "pair":
+            // {"text": "anet-inbox:1;…", "cards": [ids]?}: joins an ANet Inbox for the paired cards.
+            guard let text = args.str("text") else { throw ServiceError(400, "missing_text") }
+            let result = try InboxLink(node: engine.node, gateway: engine.gateway).pair(text, cards: args["cards"] as? [String])
+            engine.onChange?()
+            return result
+        // The menu bar's requests: the Mac's Inbox and the Inboxes it belongs to.
+        case ("inbox", 2, false) where p[1] == "panel":
+            guard FileManager.default.fileExists(atPath: MacInbox.socket.path) else { return ["installed": false] }
+            do {
+                var panel = (try MacInbox.call("GET", "/v1/panel", timeout: 5) as? JSONObject) ?? [:]
+                panel["installed"] = true
+                return panel
+            } catch let e as ServiceError {
+                return ["installed": true, "running": false, "error": e.code]
+            }
+        case ("inbox", 2, true) where p[1] == "answer":
+            // {"id", "inbox", "choice", "hold"}
+            return try MacInbox.call("POST", "/v1/panel/answer", args)
+        case ("inbox", 2, true) where p[1] == "send":
+            // {"text", "inbox"}
+            return try MacInbox.call("POST", "/v1/panel/send", args)
+        case ("inbox", 2, true) where p[1] == "nudge":
+            return ["cards": engine.waker.nudgeAll()]
         case ("contacts", 3, true) where p[2] == "delete":
             let card = try pairedCard(p[1])
             guard let aid = args.str("aid") else { throw ServiceError(400, "aid_required") }
@@ -111,7 +135,7 @@ public final class API {
             return ["result": result, "ms": Int(Date().timeIntervalSince(started) * 1000)]
         case ("settings", 1, false): return settings()
         case ("settings", 1, true):
-            for key in ["llm.autostart", "llm.mirror", "llm.pypi", "llm.source", "ui.reduceMotion", "app.apiSocket"] where args[key] != nil {
+            for key in ["llm.autostart", "llm.mirror", "llm.pypi", "llm.source", "ui.reduceMotion", "app.apiSocket", "inbox.wakeCards"] where args[key] != nil {
                 store.setSetting(key, args[key]!)
             }
             if let login = args.bool("launchAtLogin"), let action = engine.appActions["login-item"] {
@@ -357,6 +381,7 @@ public final class API {
         var out: JSONObject = ["llm.autostart": store.setting("llm.autostart") as? Bool ?? false,
                                "llm.mirror": engine.llm.mirror, "llm.pypi": engine.llm.pypi, "llm.source": engine.llm.source,
                                "app.apiSocket": store.setting("app.apiSocket") as? Bool ?? false,
+                               "inbox.wakeCards": store.setting("inbox.wakeCards") as? Bool ?? true,
                                "ui.reduceMotion": store.setting("ui.reduceMotion") as? Bool ?? false,
                                "dataDir": Paths.support.path, "log": Paths.log.path, "version": Engine.version,
                                "secretsBackend": Secrets.backend]

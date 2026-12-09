@@ -221,10 +221,13 @@ bool Node::Impl::save_blob(const char* key, Span v) { return st.set(key, v.p, v.
 bool Node::Impl::load_blob(const char* key, Buf& out, size_t max) {
     out.clear();
     int n = st.get(key, nullptr, 0);
+    if (n == Storage::kStorageUnavailable) alloc_failures().fetch_add(1, std::memory_order_relaxed);
     if (n < 0) return false;
     if (static_cast<size_t>(n) > max || !out.resize(static_cast<size_t>(n))) return false;
     if (n == 0) return true;
-    return st.get(key, out.data(), out.size()) == n;
+    const int got = st.get(key, out.data(), out.size());
+    if (got == Storage::kStorageUnavailable) alloc_failures().fetch_add(1, std::memory_order_relaxed);
+    return got == n;
 }
 
 bool Node::Impl::save_id() {
@@ -424,13 +427,19 @@ bool Node::Impl::save_allow() {
     return b.ok() && save_blob(kStAllow, b.span());
 }
 
-bool Node::Impl::seen_check_add(Span from, Span mid) {
+namespace {
+void seen_digest(Span from, Span mid, uint8_t d[32]) {
     Sha256 h;
     h.update(from.p, from.n);
     h.update_byte(0);
     h.update(mid.p, mid.n);
-    uint8_t d[32];
     h.final(d);
+}
+}  // namespace
+
+bool Node::Impl::seen_check_add(Span from, Span mid) {
+    uint8_t d[32];
+    seen_digest(from, mid, d);
     for (int i = 0; i < kSeenSlots; ++i)
         if (memcmp(seen[i], d, 8) == 0) return true;
     memcpy(seen[seen_pos], d, 8);
@@ -440,6 +449,25 @@ bool Node::Impl::seen_check_add(Span from, Span mid) {
     b.append(&seen[0][0], sizeof seen);
     save_blob(kStSeen, b.span());
     return false;
+}
+
+// A message that was not handled after all (left for a later poll) is
+// handled when it comes again, not answered as a duplicate.
+void Node::Impl::seen_forget(Span from, Span mid) {
+    uint8_t d[32];
+    seen_digest(from, mid, d);
+    bool found = false;
+    for (int i = 0; i < kSeenSlots; ++i) {
+        if (memcmp(seen[i], d, 8) == 0) {
+            memset(seen[i], 0, 8);
+            found = true;
+        }
+    }
+    if (!found) return;
+    Buf b(8 * kSeenSlots + 1);
+    b.push(static_cast<uint8_t>(seen_pos));
+    b.append(&seen[0][0], sizeof seen);
+    save_blob(kStSeen, b.span());
 }
 
 Node::Impl::~Impl() {
@@ -465,6 +493,8 @@ Node::~Node() {
         free(d_);
     }
 }
+
+size_t Node::impl_size() { return sizeof(Impl); }
 
 Status Node::begin() {
     if (!d_) return mk(Err::NoMemory);

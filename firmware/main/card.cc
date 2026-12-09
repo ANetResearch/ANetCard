@@ -12,6 +12,10 @@
 
 #include <esp_app_desc.h>
 #include <esp_heap_caps.h>
+#ifdef CONFIG_HEAP_TASK_TRACKING
+#include <esp_heap_task_info.h>
+#endif
+#include <esp_random.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
@@ -26,22 +30,41 @@
 #include "assets/icons.h"
 #include "bootanim.h"
 #include "fx.h"
+#include "hero.h"
+#include "i18n.h"
 #include "hlink.h"
 #include "gfx.h"
 #include "hw.h"
 #include "island.h"
+#include "look.h"
+#include "morph.h"
+#include "nearby.h"
+#include "wake.h"
+#include "pairlab.h"
+#include "ultra.h"
 #include "json.h"
+#include "memmode.h"
 #include "mm.h"
 #include "macpair.h"
 #include "nfc.h"
 #include "anode.h"
 #include "ota.h"
 #include "cardsync.h"
+#include "diag.h"
 #include "social.h"
 #include "store.h"
 #include "pair.h"
 #include "power.h"
+#include "alarm.h"
+#include "standby.h"
+#include "avatar_page.h"
+#include "celebrate.h"
+#include "pager.h"
+#include "portal.h"
 #include "readfont.h"
+#include "rec.h"
+#include "rec_page.h"
+#include "setup_page.h"
 #include "tasks.h"
 #include "ui.h"
 #include "uianim.h"
@@ -70,9 +93,11 @@ constexpr int kSmiley = 76;
 // running job keep the screen on regardless.
 // 0 keeps the screen on (常亮); it is last so that stored indices stay valid.
 constexpr uint32_t kScreenChoicesMs[] = {15000, 30000, 60000, 120000, 300000, 600000, 0};
-constexpr const char* kScreenNames[] = {"15 秒", "30 秒", "1 分钟", "2 分钟", "5 分钟", "10 分钟", "常亮"};
+constexpr hero::Word kScreenNames[] = {{"15 s", "15 秒"}, {"30 s", "30 秒"}, {"1 min", "1 分钟"}, {"2 min", "2 分钟"},
+                                       {"5 min", "5 分钟"}, {"10 min", "10 分钟"}, {"Always on", "常亮"}};
 constexpr uint32_t kLockChoicesS[] = {0, 60, 300, 900, 3600};
-constexpr const char* kLockNames[] = {"熄屏时", "熄屏 1 分钟后", "熄屏 5 分钟后", "熄屏 15 分钟后", "熄屏 1 小时后"};
+constexpr hero::Word kLockNames[] = {{"Screen off", "熄屏时"}, {"1 min after", "熄屏 1 分钟后"}, {"5 min after", "熄屏 5 分钟后"},
+                                     {"15 min after", "熄屏 15 分钟后"}, {"1 h after", "熄屏 1 小时后"}};
 constexpr int kScreenChoices = sizeof(kScreenChoicesMs) / sizeof(kScreenChoicesMs[0]);
 constexpr int kLockChoices = sizeof(kLockChoicesS) / sizeof(kLockChoicesS[0]);
 constexpr char kPrefsNamespace[] = "cardprefs";
@@ -117,6 +142,9 @@ int pending_count = 0;
 // The inbox entry the island is announcing; the island clears once it has
 // been read or removed.
 char notice_id[24] = "";
+// Notices leave the island on their own: what is still open shows as an icon
+// on the lock screen and at home.
+int64_t notice_until = 0;
 SemaphoreHandle_t pending_lock = nullptr;
 
 void Battery() {
@@ -159,8 +187,9 @@ void FormatDuration(uint32_t ms, char* out, size_t n) {
     else std::snprintf(out, n, "%02lu:%02lu", static_cast<unsigned long>(s / 60), static_cast<unsigned long>(s % 60));
 }
 
-// "15:00", "明天 15:00" or "12月8日 15:00".
-void FormatDue(uint32_t due, char* out, size_t n) {
+// "15:00", "Tomorrow 15:00" or "Dec 8, 15:00" ("明天 15:00", "12月8日 15:00").
+// zh: Chinese whatever the interface language (text that is spoken).
+void FormatDue(uint32_t due, char* out, size_t n, bool zh = i18n::Zh()) {
     if (!due) {
         out[0] = '\0';
         return;
@@ -172,14 +201,15 @@ void FormatDue(uint32_t due, char* out, size_t n) {
     localtime_r(&now, &today);
     const int days = (t.tm_year - today.tm_year) * 366 + t.tm_yday - today.tm_yday;
     if (days == 0) std::snprintf(out, n, "%02d:%02d", t.tm_hour, t.tm_min);
-    else if (days == 1) std::snprintf(out, n, "明天 %02d:%02d", t.tm_hour, t.tm_min);
-    else std::snprintf(out, n, "%d月%d日 %02d:%02d", t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
+    else if (days == 1) std::snprintf(out, n, zh ? "明天 %02d:%02d" : "Tomorrow %02d:%02d", t.tm_hour, t.tm_min);
+    else if (zh) std::snprintf(out, n, "%d月%d日 %02d:%02d", t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
+    else std::snprintf(out, n, "%s %d, %02d:%02d", hero::kMonths[t.tm_mon], t.tm_mday, t.tm_hour, t.tm_min);
 }
 
 // The label an inbox row shows on the right.
 void TaskBadge(const tasks::Task& t, char* out, size_t n) {
     if (t.status == tasks::Status::kTodo && t.due && !t.fired) FormatDue(t.due, out, n);
-    else if (t.status == tasks::Status::kTodo && t.fired) std::snprintf(out, n, "%s", "已提醒");
+    else if (t.status == tasks::Status::kTodo && t.fired) std::snprintf(out, n, "%s", T("Reminded", "已提醒"));
     else std::snprintf(out, n, "%s", tasks::StatusLabel(t.status));
 }
 
@@ -189,13 +219,13 @@ void DrawStatus(int right, int y) {
     char text[8];
     if (battery_percent >= 0) std::snprintf(text, sizeof(text), "%d%%", battery_percent);
     else std::snprintf(text, sizeof(text), "--");
-    gfx::TextRight(kFontSmall, right - 22, y, text, gfx::kGray400);
+    gfx::TextRight(kFontSmall, right - 22, y, text, look::kMuted);
     // Battery outline with its fill.
     const int bx = right - 18, by = y + 2;
-    gfx::RoundOutline(bx, by, 16, 9, 2, gfx::kGray400);
-    gfx::Fill(bx + 16, by + 3, 2, 3, gfx::kGray400);
+    gfx::RoundOutline(bx, by, 16, 9, 2, look::kMuted);
+    gfx::Fill(bx + 16, by + 3, 2, 3, look::kMuted);
     const int fill = battery_percent > 0 ? std::max(1, battery_percent * 12 / 100) : 0;
-    gfx::Fill(bx + 2, by + 2, fill, 5, battery_percent >= 0 && battery_percent < 15 ? gfx::kRed500 : gfx::kGray300);
+    gfx::Fill(bx + 2, by + 2, fill, 5, look::kFg);
     // Wi-Fi: three bars by signal, grey when disconnected.
     char ssid[33];
     int rssi = -100;
@@ -204,7 +234,7 @@ void DrawStatus(int right, int y) {
     const int wx = right - 22 - gfx::TextWidth(kFontSmall, text) - 16;
     for (int i = 0; i < 3; ++i) {
         const int h = 3 + i * 3;
-        gfx::Fill(wx + i * 4, y + 11 - h, 3, h, i < bars ? gfx::kGray300 : gfx::kGray700);
+        gfx::Fill(wx + i * 4, y + 11 - h, 3, h, i < bars ? look::kFg : look::kBorder);
     }
 }
 
@@ -216,7 +246,7 @@ const char* SmileyState() {
         case voice::Mode::kListen:
         case voice::Mode::kConversation:
             if (v.replying) return "speak";
-            if (v.busy && !v.speech) return "think";
+            if (v.busy && !v.hearing) return "think";
             return "listen";
         case voice::Mode::kCapture:
         case voice::Mode::kMessage:
@@ -237,19 +267,21 @@ void Headline(char* out, size_t n) {
         if (t.status == tasks::Status::kTodo) {
             char due[24];
             FormatDue(t.due, due, sizeof(due));
-            std::snprintf(out, n, "%s%s%s", t.fired ? "提醒 · " : due, t.fired || !due[0] ? "" : " · ", t.title);
+            std::snprintf(out, n, "%s%s%s", t.fired ? T("Reminder · ", "提醒 · ") : due, t.fired || !due[0] ? "" : " · ",
+                          t.title);
             return;
         }
         std::snprintf(out, n, "%s · %s", tasks::StatusLabel(t.status), t.title);
         return;
     }
-    std::snprintf(out, n, "%s", "没有待处理的事");
+    std::snprintf(out, n, "%s", T("Nothing pending", "没有待处理的事"));
 }
 
 void SummaryLine(char* out, size_t n) {
     const tasks::Summary s = tasks::Summarize();
     if (!s.working && !s.ask && !s.done_unread && !s.todo) {
-        std::snprintf(out, n, "%s", voice::Configured() ? "随时可以说话" : "未配置 AI 服务");
+        std::snprintf(out, n, "%s",
+                      voice::Configured() ? T("Ready to talk", "随时可以说话") : T("AI service not configured", "未配置 AI 服务"));
         return;
     }
     char* p = out;
@@ -262,10 +294,10 @@ void SummaryLine(char* out, size_t n) {
             left -= w;
         }
     };
-    add("待回复", s.ask);
-    add("新结果", s.done_unread);
-    add("处理中", s.working);
-    add("待办", s.todo);
+    add(hero::Reply(), s.ask);
+    add(hero::Results(), s.done_unread);
+    add(hero::Working(), s.working);
+    add(hero::Todo(), s.todo);
 }
 
 // Smiley player shared by the lock screen, home and the voice page; it keeps
@@ -300,19 +332,322 @@ void FacePlay(const char* state) {
     face->Play(state, true);
 }
 
+// ------------------------------------------------------------- signals ----
+// What the lock screen and home show as icons instead of words: each open
+// matter is one icon with its count, and can be opened for a closer look.
+
+enum class Sig : uint8_t { kRec, kMessages, kTodo, kBell, kAlarm, kCloud, kUpdate, kOffline, kBattery };
+
+struct Signal {
+    Sig kind;
+    int count;   // 0: no number
+};
+
+constexpr int kMaxSignals = 6;
+bool demo_signals = false;   // console "uidemo signals": a fixed set for layout checks
+
+int CollectSignals(Signal* out) {
+    int n = 0;
+    if (demo_signals) {
+        const Signal demo[] = {{Sig::kMessages, 3}, {Sig::kTodo, 2}, {Sig::kCloud, 1}, {Sig::kUpdate, 0}, {Sig::kBell, 1}};
+        for (const Signal& s : demo) out[n++] = s;
+        return n;
+    }
+    auto add = [&](Sig kind, int count) {
+        if (n < kMaxSignals) out[n++] = {kind, count};
+    };
+    const voice::Status v = voice::Get();
+    const tasks::Summary s = tasks::Summarize();
+    if (v.mode == voice::Mode::kCapture) add(Sig::kRec, 0);
+    if (const int unread = store::UnreadTotal()) add(Sig::kMessages, unread);
+    if (const int open = s.ask + s.done_unread + s.todo) add(Sig::kTodo, open);
+    if (s.fired) add(Sig::kBell, s.fired);
+    char next_alarm[8];
+    alarms::NextClockText(next_alarm, sizeof(next_alarm));
+    if (next_alarm[0]) add(Sig::kAlarm, 0);
+    const rec::Progress rp = rec::GetProgress();
+    if (const int cloud = s.working + rp.queued + (rp.id[0] ? 1 : 0)) add(Sig::kCloud, cloud);
+    const ota::Phase op = ota::Get().phase;
+    if (op == ota::Phase::kAvailable || op == ota::Phase::kInstalling || op == ota::Phase::kReady) add(Sig::kUpdate, 0);
+    char ssid[33];
+    int rssi = 0;
+    if (!hw::NetLink(ssid, sizeof(ssid), &rssi)) add(Sig::kOffline, 0);
+    if (battery_percent >= 0 && battery_percent < 15) add(Sig::kBattery, battery_percent);
+    return n;
+}
+
+const uint8_t* SignalIcon(Sig k) {
+    switch (k) {
+        case Sig::kRec: return kIconRec;
+        case Sig::kMessages: return kIconMessage;
+        case Sig::kTodo: return kIconTodo;
+        case Sig::kBell: return kIconBell;
+        case Sig::kAlarm: return kIconAlarm;
+        case Sig::kCloud: return kIconCloud;
+        case Sig::kUpdate: return kIconUpdate;
+        case Sig::kOffline: return kIconWifiOff;
+        case Sig::kBattery: return kIconBatteryLow;
+    }
+    return kIconSummary;
+}
+
+const uint8_t* SignalIconBig(Sig k) {
+    switch (k) {
+        case Sig::kRec: return kIconRecBig;
+        case Sig::kMessages: return kIconMessageBig;
+        case Sig::kTodo: return kIconTodoBig;
+        case Sig::kBell: return kIconBellBig;
+        case Sig::kAlarm: return kIconAlarmBig;
+        case Sig::kCloud: return kIconCloudBig;
+        case Sig::kUpdate: return kIconUpdateBig;
+        case Sig::kOffline: return kIconWifiOffBig;
+        case Sig::kBattery: return nullptr;
+    }
+    return nullptr;
+}
+
+// Recording is the one signal in brand red (it is live); the rest are text-coloured.
+gfx::Color SignalColor(Sig k) { return k == Sig::kRec ? look::kPrimary : k == Sig::kOffline ? look::kMuted : look::kFg; }
+
+const char* SignalWord(Sig k) {
+    switch (k) {
+        case Sig::kRec: return hero::Recording();
+        case Sig::kMessages: return hero::Unread();
+        case Sig::kTodo: return hero::Todo();
+        case Sig::kBell: return hero::Reminder();
+        case Sig::kAlarm: {
+            // The word is the next alarm's time.
+            static char text[24];
+            char next[8];
+            alarms::NextClockText(next, sizeof(next));
+            std::snprintf(text, sizeof(text), "%s %s", T("Alarm", "闹钟"), next);
+            return text;
+        }
+        case Sig::kCloud: return hero::Cloud();
+        case Sig::kUpdate: return hero::Update();
+        case Sig::kOffline: return hero::Offline();
+        case Sig::kBattery: return hero::Battery();
+    }
+    return "";
+}
+
+// Opens the page behind a signal (defined after the pages).
+void OpenSignal(Sig kind);
+void UnlockTo(Sig kind);
+
+// The hold-▲ gesture shared by the lock screen and the peek: a progress bar
+// along the bottom edge (shadcn Progress).
+void DrawHoldBar(float p, int dy = 0) {
+    if (p <= 0.0f) return;
+    look::Progress(look::kInset, gfx::kHeight - 12 + dy, gfx::kWidth - 2 * look::kInset, 4, p);
+}
+
+// The date line: "Tue, Dec 8" or "12月8日 周二".
+void FormatDate(const struct tm& t, char* out, size_t size) {
+    if (i18n::Zh()) {
+        std::snprintf(out, size, "%d月%d日 %s", t.tm_mon + 1, t.tm_mday, hero::kWeekdays[t.tm_wday].zh);
+    } else {
+        std::snprintf(out, size, "%s, %s %d", hero::kWeekdays[t.tm_wday].en, hero::kMonths[t.tm_mon], t.tm_mday);
+    }
+}
+
+// Text fading in: the colour from the background toward `to` (no alpha on
+// glyphs, and the background is black).
+gfx::Color Fade(gfx::Color to, float a) {
+    a = std::clamp(a, 0.0f, 1.0f);
+    const int r = ((to >> 11) & 31) * a, g = ((to >> 5) & 63) * a, b = (to & 31) * a;
+    return static_cast<gfx::Color>((r << 11) | (g << 5) | b);
+}
+
+// ---------------------------------------------------------------- peek ----
+// A full-screen look at one signal from the lock screen: its icon and word
+// in large type, the count, and up to three lines. Holding ▲ unlocks
+// straight into the matter; B goes back. Opens as a modal does on
+// transitions.dev: 250 ms, rising 8 px while it fades in.
+
+class PeekPage : public ui::Page {
+public:
+    const char* Name() const override { return "peek"; }
+    gfx::Color Background() const override { return gfx::kBlack; }
+    uint32_t IdleTimeoutMs() const override { return ScreenTimeoutMs(); }
+    bool CursorVisible() const override { return false; }
+
+    void Open(const Signal& s) {
+        signal_ = s;
+        lines_ = 0;
+        held_ = 0;
+        Fill();
+    }
+
+    void Enter() override {
+        clock_ = 0.0f;
+        fx::Play(fx::Cue::kAccent, 0x404040);
+    }
+
+    bool Update(float dt) override {
+        bool changed = clock_ < look::kFast;
+        clock_ += dt;
+        if (held_) {
+            if (hw::InputKeysDown() & hw::kKeyUp) {
+                const float p = std::min(1.0f, static_cast<float>(esp_timer_get_time() - held_) / kUnlockUs);
+                fx::UnlockProgress(p);
+                if (p >= 1.0f) {
+                    held_ = 0;
+                    fx::UnlockProgress(-1.0f);
+                    UnlockTo(signal_.kind);
+                    return true;
+                }
+            } else {
+                held_ = 0;
+                fx::UnlockProgress(-1.0f);
+            }
+            changed = true;
+        }
+        return changed;
+    }
+
+    void Draw() override {
+        const float e = look::EaseOut(clock_ / look::kFast);
+        const int rise = static_cast<int>((1.0f - e) * look::kTravel);
+        const gfx::Color fg = Fade(look::kFg, e), muted = Fade(look::kMuted, e);
+        // Icon, word, count.
+        const int y = 22 + rise;
+        int x = look::kInset;
+        if (const uint8_t* big = SignalIconBig(signal_.kind)) {
+            gfx::Mask(x, y, ANET_BIG_ICON_SIZE, ANET_BIG_ICON_SIZE, big, Fade(SignalColor(signal_.kind), e));
+            x += ANET_BIG_ICON_SIZE + 12;
+        }
+        const char* word = SignalWord(signal_.kind);
+        gfx::Text(kFontBig, x, y + (ANET_BIG_ICON_SIZE - kFontBig.height) / 2, word, fg);
+        x += gfx::TextWidth(kFontBig, word) + 10;
+        if (signal_.count && e > 0.5f) look::Count(x, y + (ANET_BIG_ICON_SIZE - 16) / 2, signal_.count);
+        look::Separator(look::kInset, y + ANET_BIG_ICON_SIZE + 10, gfx::kWidth - 2 * look::kInset);
+        // Lines.
+        for (int i = 0; i < lines_; ++i) {
+            const int ly = y + ANET_BIG_ICON_SIZE + 20 + i * 24;
+            gfx::TextFit(kFontUi, look::kInset, ly, text_[i], gfx::kWidth - 2 * look::kInset, i ? muted : fg);
+        }
+        DrawHoldBar(held_ ? static_cast<float>(esp_timer_get_time() - held_) / kUnlockUs : 0.0f);
+    }
+
+    bool HandleKey(const hw::KeyEvent& event) override {
+        if (event.key == hw::kKeyUp) {
+            if (event.pressed && signal_.kind != Sig::kBattery) held_ = esp_timer_get_time();
+            return true;
+        }
+        if (event.key == hw::kKeyActB || event.key == hw::kKeyPwrB) {
+            if (!event.pressed) ui::Pop();
+            return true;
+        }
+        return true;   // nothing else acts on a locked card
+    }
+
+private:
+    void Add(const char* text) {
+        if (lines_ < 3) std::snprintf(text_[lines_++], sizeof(text_[0]), "%s", text);
+    }
+
+    void Fill() {
+        char line[72];
+        switch (signal_.kind) {
+            case Sig::kRec: {
+                const voice::Status v = voice::Get();
+                char d[16];
+                FormatDuration(v.elapsed_ms, d, sizeof(d));
+                std::snprintf(line, sizeof(line), T("Recorded %s", "已录 %s"), d);
+                Add(line);
+                Add(v.archive ? T("Saved to the TF card", "保存在 TF 卡") : T("No TF card: transcription only", "未插 TF 卡，仅在线转写"));
+                break;
+            }
+            case Sig::kMessages:
+                for (int i = 0; i < store::ContactCount() && lines_ < 3; ++i) {
+                    store::Contact c{};
+                    if (!store::ContactAt(i, &c) || !c.unread) continue;
+                    std::snprintf(line, sizeof(line), T("%s · %d new", "%s · %d 条"), c.name[0] ? c.name : c.card, c.unread);
+                    Add(line);
+                }
+                break;
+            case Sig::kTodo:
+            case Sig::kBell:
+            case Sig::kCloud:
+                for (int i = 0; i < tasks::Count() && lines_ < 3; ++i) {
+                    const tasks::Task& t = tasks::At(i);
+                    const bool fits = signal_.kind == Sig::kCloud ? t.status == tasks::Status::kWorking
+                                      : signal_.kind == Sig::kBell ? (t.status == tasks::Status::kTodo && t.fired)
+                                                                   : (t.status == tasks::Status::kAsk || t.unread ||
+                                                                      t.status == tasks::Status::kTodo);
+                    if (fits) Add(t.title);
+                }
+                if (signal_.kind == Sig::kCloud) {
+                    const rec::Progress p = rec::GetProgress();
+                    if (p.id[0]) {
+                        std::snprintf(line, sizeof(line), T("Recording: %d of %d parts", "录音 %d / %d 段"),
+                                      p.segments_done, p.segments_total);
+                        Add(line);
+                    }
+                    if (p.queued) {
+                        std::snprintf(line, sizeof(line), T("%d recordings queued", "%d 条录音等待整理"), p.queued);
+                        Add(line);
+                    }
+                }
+                break;
+            case Sig::kUpdate: {
+                const ota::Status st = ota::Get();
+                std::snprintf(line, sizeof(line), "%s → %s", st.current, st.available[0] ? st.available : "?");
+                Add(line);
+                Add(st.phase == ota::Phase::kReady        ? T("Downloaded; applies on restart", "已下载，重启后生效")
+                    : st.phase == ota::Phase::kInstalling ? T("Downloading", "正在下载")
+                                                          : T("Available", "可以更新"));
+                break;
+            }
+            case Sig::kOffline:
+                Add(hw::NetHasCredentials() ? T("No saved network in range", "已保存的网络都不在范围内")
+                                            : T("No Wi-Fi saved", "还没有保存 Wi-Fi"));
+                break;
+            case Sig::kBattery:
+                std::snprintf(line, sizeof(line), T("%d%% remaining", "剩余 %d%%"), battery_percent);
+                Add(line);
+                break;
+            case Sig::kAlarm: {
+                char next[8];
+                alarms::NextClockText(next, sizeof(next));
+                std::snprintf(line, sizeof(line), T("Next alarm at %s", "下一个闹钟 %s"), next);
+                Add(line);
+                std::snprintf(line, sizeof(line), T("Standby: %s", "待机：%s"), standby::Name(standby::Get()));
+                Add(line);
+                break;
+            }
+        }
+    }
+
+    Signal signal_{};
+    char text_[3][64] = {};
+    int lines_ = 0;
+    int64_t held_ = 0;
+    float clock_ = 0.0f;
+};
+
+PeekPage peek_page;
+
 // ---------------------------------------------------------------- lock ----
+// Standby: the face lives on the left and moves on its own; the time, the
+// date and the open matters as icons on the right, centred on the screen's
+// height. No instructions: hold ▲ to unlock (a bar fills along the bottom),
+// ◀ ▶ pick an icon, A or Start looks at it, hold A to talk.
 
 class LockPage : public ui::Page {
 public:
     const char* Name() const override { return "lock"; }
     gfx::Color Background() const override { return gfx::kBlack; }
     uint32_t IdleTimeoutMs() const override { return unlocking_ ? 0 : ScreenTimeoutMs(); }
+    bool CursorVisible() const override { return false; }
 
     void Enter() override {
         exit_.Snap(0.0f);
         unlocking_ = false;
         up_down_ = 0;
         minute_ = Minute();
+        signals_at_ = 0;
     }
 
     void Woken(power::Reason reason) {
@@ -320,21 +655,50 @@ public:
         unlocking_ = false;
         up_down_ = 0;
         minute_ = Minute();
+        selected_ = -1;
+        signals_at_ = 0;
         if (reason == power::Reason::kMotion || reason == power::Reason::kKey || reason == power::Reason::kBoot) {
             FacePlay("wake");
         }
+        next_whim_ = esp_timer_get_time() + 12000000;
     }
 
     bool Update(float dt) override {
         bool changed = false;
         only_face_ = true;
+        clock_ += dt;
         const int minute = Minute();
         if (minute != minute_) {
             minute_ = minute;
             changed = true;
             only_face_ = false;
         }
+        if (swap_ < look::kQuick * 2) {
+            swap_ += dt;
+            changed = true;
+            only_face_ = false;
+        }
         const int64_t now = esp_timer_get_time();
+        // Signals: on a change, or twice a second.
+        if (tasks::TakeChanged() || voice_dirty.exchange(false) || now - signals_at_ > 500000) {
+            signals_at_ = now;
+            Signal fresh[kMaxSignals];
+            const int n = CollectSignals(fresh);
+            bool same = n == count_;
+            for (int i = 0; same && i < n; ++i) same = fresh[i].kind == signals_[i].kind && fresh[i].count == signals_[i].count;
+            if (!same) {
+                std::memcpy(signals_, fresh, sizeof(Signal) * n);
+                count_ = n;
+                if (selected_ >= count_) selected_ = count_ - 1;
+                changed = true;
+                only_face_ = false;
+            }
+        }
+        if (selected_ >= 0 && now - selected_at_ > 8000000) {   // the pick lapses after a while
+            Select(-1);
+            changed = true;
+            only_face_ = false;
+        }
         if (up_down_ && !unlocking_) {
             if (hw::InputKeysDown() & hw::kKeyUp) {
                 const float p = std::min(1.0f, static_cast<float>(now - up_down_) / kUnlockUs);
@@ -342,6 +706,7 @@ public:
                 face->Progress("unlock", p);
                 fx::UnlockProgress(p);
                 changed = true;
+                only_face_ = false;
                 if (p >= 1.0f) Unlock();
             } else {
                 up_down_ = 0;
@@ -351,7 +716,13 @@ public:
                 only_face_ = false;
             }
         } else {
+            // A whim now and then: the face is alive, not a picture.
+            if (now > next_whim_ && std::strcmp(face_state, "idle") == 0) {
+                next_whim_ = now + 18000000 + (esp_random() % 16000000);
+                FacePlay("happy");
+            }
             changed |= FaceUpdate(dt);
+            if (DriftX() != drawn_dx_ || DriftY() != drawn_dy_) changed = true;
         }
         if (unlocking_) {
             changed = true;
@@ -362,43 +733,61 @@ public:
                 ui::Pop(false);
             }
         }
-        if (tasks::TakeChanged() || voice_dirty.exchange(false)) {
-            changed = true;
-            only_face_ = false;
-        }
         return changed;
     }
 
     bool PartialDirty(Rect* r) const override {
         if (!only_face_) return false;
-        *r = {kFaceX, kFaceY + Offset(), kSmiley, kSmiley};
+        *r = {kFaceX - kDriftX - 1, kFaceY - kDriftY - 1 + Offset(), kFace + 2 * kDriftX + 2, kFace + 2 * kDriftY + 2};
         return true;
     }
 
     void Draw() override {
         const int dy = Offset();
-        char text[96];
-        DrawStatus(gfx::kWidth - 22, 10 + dy);
-        face->Draw(kFaceX, kFaceY + dy);
+        drawn_dx_ = DriftX();
+        drawn_dy_ = DriftY();
+        face->Draw(kFaceX + drawn_dx_, kFaceY + drawn_dy_ + dy);
+        // The right column (time, date or the picked icon's word, icons) is
+        // centred on the screen's height, whatever it holds.
+        char text[40];
+        struct tm t;
+        const bool dated = LocalTime(&t);
+        const bool line = selected_ >= 0 || dated;
+        constexpr int kClockH = 46, kLineH = 26, kIconsH = 22, kGapA = 6, kGapB = 16;
+        const int height = kClockH + (line ? kGapA + kLineH : 0) + (count_ ? kGapB + kIconsH : 0);
+        int y = (gfx::kHeight - height) / 2 + dy;
         FormatClock(text, sizeof(text));
-        gfx::Text(kFontClock, 112, 28 + dy, text, gfx::kWhite);
-        FormatDate(text, sizeof(text));
-        gfx::Text(kFontUi, 116, 86 + dy, text, gfx::kGray400);
-        Headline(text, sizeof(text));
-        gfx::TextFit(kFontUi, 116, 108 + dy, text, gfx::kWidth - 116 - 22, gfx::kGray300);
-        const voice::Status v = voice::Get();
-        if (v.mode == voice::Mode::kCapture) {
-            char d[16];
-            FormatDuration(v.elapsed_ms, d, sizeof(d));
-            std::snprintf(text, sizeof(text), "记录中 %s · %s", d, v.archive ? "已存到 TF 卡" : "未存卡");
-            gfx::Disc(119, 135 + dy, 3, gfx::kRed500);
-            gfx::TextFit(kFontSmall, 127, 129 + dy, text, gfx::kWidth - 127 - 22, gfx::kGray400);
-        } else {
-            SummaryLine(text, sizeof(text));
-            gfx::TextFit(kFontSmall, 116, 129 + dy, text, gfx::kWidth - 116 - 22, gfx::kGray500);
+        // Inter's figures sit low in the line box: lift the clock to its ink.
+        gfx::Text(kFontClock, kRightX - 3, y - 12, text, look::kFg);
+        y += kClockH;
+        if (line) {
+            y += kGapA;
+            // transitions.dev text swap: the new line rises 4 px as it fades in.
+            const float e = look::EaseInOut(std::min(1.0f, swap_ / look::kQuick));
+            const int lift = static_cast<int>((1.0f - e) * 4);
+            if (selected_ >= 0) {
+                const Signal& s = signals_[selected_];
+                const char* word = SignalWord(s.kind);
+                gfx::Text(kFontBig, kRightX, y + lift + (kLineH - kFontBig.height) / 2, word, Fade(look::kFg, e));
+                if (s.count && s.kind != Sig::kBattery) {
+                    look::Count(kRightX + gfx::TextWidth(kFontBig, word) + 8, y + lift + (kLineH - 16) / 2, s.count);
+                }
+            } else {
+                FormatDate(t, text, sizeof(text));
+                gfx::Text(kFontUi, kRightX, y + lift + (kLineH - kFontUi.height) / 2, text, Fade(look::kMuted, e));
+            }
+            y += kLineH;
         }
-        const char* hint = up_down_ ? "继续按住" : "按住 \x01 解锁    按住 A 说话";
-        gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 150 + dy, hint, up_down_ ? gfx::kWhite : gfx::kGray500);
+        // Open matters as icons.
+        if (count_) {
+            y += kGapB;
+            for (int i = 0; i < count_; ++i) {
+                const Signal& s = signals_[i];
+                look::StatusIcon(kRightX + 2 + i * 34, y, SignalIcon(s.kind), s.kind == Sig::kBattery ? 0 : s.count,
+                                 i == selected_, SignalColor(s.kind));
+            }
+        }
+        DrawHoldBar(up_down_ ? static_cast<float>(esp_timer_get_time() - up_down_) / kUnlockUs : 0.0f, dy);
     }
 
     bool HandleKey(const hw::KeyEvent& event) override {
@@ -407,20 +796,56 @@ public:
             if (event.pressed) up_down_ = esp_timer_get_time();
             return true;
         }
-        if (!event.pressed) {
-            if (event.key == hw::kKeyActA) voice::Listen();
-            else if (event.key == hw::kKeyActB || event.key == hw::kKeyPwrB) power::RequestSleep();
+        if (event.key == hw::kKeyLeft || event.key == hw::kKeyRight) {
+            if (!event.pressed) return true;
+            if (count_ == 0) {
+                ui::Bump(event.key == hw::kKeyLeft ? -4 : 4, 0);
+                return true;
+            }
+            const int step = event.key == hw::kKeyRight ? 1 : -1;
+            Select(selected_ < 0 ? (step > 0 ? 0 : count_ - 1) : (selected_ + step + count_) % count_);
+            fx::Play(fx::Cue::kAccent, 0x404040);
             return true;
         }
-        if (event.key != hw::kKeyActA && event.key != hw::kKeyActB && event.key != hw::kKeyPwrB) ui::Bump(0, -3);
+        if (event.key == hw::kKeyDown) {
+            if (event.pressed && selected_ >= 0) Select(-1);
+            return true;
+        }
+        if (!event.pressed) {
+            const bool look_closer = event.key == hw::kKeyActA || event.key == hw::kKeyPwrA;
+            if (look_closer && selected_ >= 0) {
+                peek_page.Open(signals_[selected_]);
+                selected_at_ = esp_timer_get_time();
+                ui::Push(&peek_page);
+            } else if (event.key == hw::kKeyActA) {
+                voice::Listen();
+            } else if (event.key == hw::kKeyActB || event.key == hw::kKeyPwrB) {
+                if (selected_ >= 0) Select(-1);
+                else power::RequestSleep();
+            }
+            return true;
+        }
         return true;
     }
 
 private:
+    static constexpr int kFace = 76;   // the face's native size: drawn 1:1, sharp
     static constexpr int kFaceX = 22;
-    static constexpr int kFaceY = 36;
+    static constexpr int kFaceY = (gfx::kHeight - kFace) / 2;
+    static constexpr int kDriftX = 5;
+    static constexpr int kDriftY = 4;
+    static constexpr int kRightX = 132;
 
     int Offset() const { return -static_cast<int>(std::lround(exit_.value * gfx::kHeight)); }
+    int DriftX() const { return static_cast<int>(std::lround(kDriftX * std::sin(clock_ * 0.70f))); }
+    int DriftY() const { return static_cast<int>(std::lround(kDriftY * std::sin(clock_ * 1.05f + 1.0f))); }
+
+    void Select(int index) {
+        if (index == selected_) return;
+        selected_ = index;
+        selected_at_ = esp_timer_get_time();
+        swap_ = 0.0f;
+    }
 
     void Unlock() {
         unlocking_ = true;
@@ -437,6 +862,15 @@ private:
     bool only_face_ = false;
     int64_t up_down_ = 0;
     int minute_ = -1;
+    float clock_ = 0.0f;
+    float swap_ = 1.0f;
+    int drawn_dx_ = 0, drawn_dy_ = 0;
+    int64_t next_whim_ = 0;
+    Signal signals_[kMaxSignals] = {};
+    int count_ = 0;
+    int selected_ = -1;
+    int64_t selected_at_ = 0;
+    int64_t signals_at_ = 0;
 };
 
 LockPage lock_page;
@@ -448,169 +882,149 @@ public:
     const char* Name() const override { return "voice"; }
     gfx::Color Background() const override { return gfx::kBlack; }
     uint32_t IdleTimeoutMs() const override { return ScreenTimeoutMs(); }
+    bool FadeTransition() const override { return true; }
 
     void Enter() override {
         idle_since_ = 0;
         reply_id_ = ~0u;
-        line_count_ = 0;
-        page_ = 0;
-        manual_ = false;
-        slide_.Snap(1.0f);
         volume_until_ = 0;
         level_at_ = 0;
         for (float& l : levels_) l = 0.0f;
-        face_ = island::SharedFace();
-        face_state_ = "";
+        body_.SetText("");
+        shown_ = pending_ = Phase::kReady;
+        shown_at_ = pending_at_ = esp_timer_get_time();
+        swap_ = 1.0f;
     }
 
     bool Update(float dt) override {
         const voice::Status v = voice::Get();
         const int64_t now = esp_timer_get_time();
-        bool face_changed = false;
-        if (face_) {
-            const char* want = SmileyState();
-            if (std::strcmp(want, face_state_) != 0) {
-                face_state_ = want;
-                face_->Play(want, true);
-                face_changed = true;
-            }
-            face_changed |= face_->Update(dt);
-        }
-        bool full = voice_dirty.exchange(false);
-        bool text = false;
-        // A new answer: lay it out in pages.
+        clock_ += dt;
+        bool changed = voice_dirty.exchange(false);
+        // A new answer: large type, following the voice.
         if (v.reply_id != reply_id_ && v.reply[0]) {
             reply_id_ = v.reply_id;
-            std::snprintf(reply_, sizeof(reply_), "%s", v.reply);
-            Paginate();
-            page_ = 0;
-            manual_ = false;
-            slide_.Snap(1.0f);
-            full = true;
+            body_.SetText(v.reply);
+            body_.SetAuto(true, false);
+            changed = true;
         }
-        // Pages follow the voice: a page turns as the answer reaches it.
-        if (ShowsReply(v) && !manual_ && Pages() > 1 && v.replying) {
-            const int target = PageForSpeech(v);
-            if (target > page_) Turn(target, 1);
+        // The state shown changes only once the new one has held for a
+        // moment: a breath between words, or a click the gate refuses, no
+        // longer flips the page between listening and thinking.
+        const Phase raw = RawPhase(v);
+        if (raw != pending_) {
+            pending_ = raw;
+            pending_at_ = now;
         }
-        if (slide_.Step(dt, ui::kPage.response, ui::kPage.damping)) text = true;
-        // Level history for the waveform (one bar per 60 ms).
-        if (!ShowsReply(v) && !v.transcript[0] && now - level_at_ > 60000) {
+        if (pending_ != shown_) {
+            const bool at_once = pending_ == Phase::kAnswering || pending_ == Phase::kDone;
+            const int64_t hold = at_once ? 0 : pending_ == Phase::kThinking ? 250000 : 150000;
+            if (now - pending_at_ >= hold && (at_once || now - shown_at_ >= 400000)) {
+                shown_ = pending_;
+                shown_at_ = now;
+                swap_ = 0.0f;
+                changed = true;
+            }
+        }
+        if (swap_ < look::kQuick) {
+            swap_ += dt;
+            changed = true;
+        }
+        if (!ShowsReply(v)) changed |= FaceUpdate(dt);
+        if (ShowsReply(v)) {
+            if (v.replying) {
+                const float total_ms = v.total_ms ? static_cast<float>(v.total_ms)
+                                                  : std::max(1, body_.Lines()) * 9.0f * 240.0f;
+                body_.Follow(std::min(1.0f, (v.played_ms + 500.0f) / std::max(1.0f, total_ms)));
+            } else {
+                body_.Follow(-1.0f);
+            }
+            changed |= body_.Update(dt);
+        }
+        // The voice line: what the microphone hears, or the answer's voice
+        // (one step per 60 ms).
+        if (now - level_at_ > 60000) {
             level_at_ = now;
             std::memmove(levels_, levels_ + 1, sizeof(levels_) - sizeof(levels_[0]));
-            levels_[kBars - 1] = std::clamp((v.level_db + 58.0f) / 46.0f, 0.0f, 1.0f);
-            text = true;
+            float level = 0.0f;
+            if (shown_ == Phase::kAnswering) level = std::clamp(v.play_level, 0.0f, 1.0f);
+            else if (shown_ == Phase::kReady || shown_ == Phase::kHearing) level = std::clamp((v.level_db + 58.0f) / 46.0f, 0.0f, 1.0f);
+            levels_[kBars - 1] = level;
+            changed |= !ShowsReply(v);
         }
+        if (shown_ == Phase::kThinking) changed = true;   // the line's sweep
         if (volume_until_ && now > volume_until_) {
             volume_until_ = 0;
-            full = true;
+            changed = true;
         }
-        // Leave the answer readable, longer when it has several pages.
+        // Leave the answer readable, longer when it is long.
         if (v.mode == voice::Mode::kIdle && !v.busy && !v.replying) {
             if (!idle_since_) idle_since_ = now;
-            const int64_t linger = Pages() > 1 ? 12000000 : 5000000;
+            const int64_t linger = body_.Overflows() ? 4000000 + body_.Lines() * 1500000LL : 6000000;
             if (now - idle_since_ > linger) ui::Pop();
         } else {
             idle_since_ = 0;
         }
         if (v.mode == voice::Mode::kCapture && ui::TopPage() == this) ui::Pop();
-        partial_ = full ? Partial::kNone : text && face_changed ? Partial::kNone : text ? Partial::kText
-                                                                  : face_changed    ? Partial::kFace
-                                                                                    : Partial::kNone;
-        return full || text || face_changed;
-    }
-
-    bool PartialDirty(Rect* r) const override {
-        if (partial_ == Partial::kFace) {
-            *r = {kFaceX, kFaceY, 48, 48};
-            return true;
-        }
-        if (partial_ == Partial::kText) {
-            *r = {0, kTextY - 4, gfx::kWidth, gfx::kHeight - kTextY + 4};
-            return true;
-        }
-        return false;
+        return changed;
     }
 
     void Draw() override {
         const voice::Status v = voice::Get();
-        DrawStatus(gfx::kWidth - 22, 10);
-        if (face_) face_->Draw(kFaceX, kFaceY);
-        const char* title = "正在听";
-        const char* hint = "松开 A 发送";
-        if (v.mode == voice::Mode::kListen) {
-            title = "请说话";
-            hint = "停顿后自动发送";
+        if (ShowsReply(v)) {
+            DrawReply(v);
+            DrawVolume();
+            return;
         }
-        if (v.mode == voice::Mode::kConversation) {
-            title = "请继续说";
-            hint = "B 结束对话";
+        // The face where the lock screen has it; the state in display type
+        // at the right, one line of guidance, what was heard, and the voice
+        // line at the bottom.
+        if (face) face->Draw(kFaceX, kFaceY);
+        const float e = look::EaseInOut(std::min(1.0f, swap_ / look::kQuick));
+        const int lift = static_cast<int>((1.0f - e) * 4);
+        const char* title = hero::Voice(hero::VoiceWord::kListening);
+        const char* hint = T("Speak now", "请说话");
+        switch (shown_) {
+            case Phase::kReady:
+                hint = v.mode == voice::Mode::kConversation ? T("Ask a follow-up, or B to end", "可继续提问，按 B 结束")
+                       : v.note[0]                          ? v.note
+                                                            : T("Speak now", "请说话");
+                break;
+            case Phase::kHearing:
+                hint = T("Sends after a pause", "停顿后自动发送");
+                break;
+            case Phase::kThinking:
+                title = hero::Voice(hero::VoiceWord::kThinking);
+                hint = T("B to cancel", "按 B 取消");
+                break;
+            case Phase::kAnswering:
+                title = hero::Voice(hero::VoiceWord::kAnswering);
+                hint = T("B to stop", "按 B 停止");
+                break;
+            case Phase::kDone:
+                title = hero::Voice(v.note[0] ? hero::VoiceWord::kNoAnswer : hero::VoiceWord::kNoSpeech);
+                hint = v.note[0] ? v.note : T("Hold A to speak again", "按住 A 再说一句");
+                break;
         }
-        if (v.busy && !v.speech && !v.replying) {
-            title = v.note[0] ? v.note : "思考中";
-            hint = "B 取消";
-        }
-        if (v.replying) {
-            title = "正在回答";
-            hint = Pages() > 1 ? "\x03 \x04 翻页    \x01 \x02 音量" : "\x01 \x02 音量    B 停止";
-        }
-        if (v.mode == voice::Mode::kIdle && !v.busy && !v.replying) {
-            title = reply_[0] && ShowsReply(v) ? "回答" : v.note[0] ? v.note : "没有听到";
-            hint = Pages() > 1 ? "\x03 \x04 翻页    按住 A 再说一句" : "按住 A 再说一句";
-        }
-        gfx::TextFit(kFontTitle, kHeadX, 13, title, gfx::kWidth - kHeadX - 70, gfx::kWhite);
-        gfx::TextFit(kFontSmall, kHeadX, 38, hint, gfx::kWidth - kHeadX - 16, gfx::kGray500);
-
-        const anet_font_t& font = readfont::Get();
-        gfx::ClipLocal({kTextX - 2, kTextY - 4, kTextW + 8, kLines * kLineH + 6});
-        if (ShowsReply(v) && line_count_) {
-            const float s = slide_.value;
-            const int h = kLines * kLineH;
-            if (s < 0.999f) {
-                DrawPage(font, prev_page_, kTextY - static_cast<int>(std::lround(dir_ * s * h)), gfx::kGray400);
-                DrawPage(font, page_, kTextY + static_cast<int>(std::lround(dir_ * (1.0f - s) * h)), gfx::kWhite);
-            } else {
-                DrawPage(font, page_, kTextY, gfx::kWhite);
-            }
-        } else if (v.transcript[0]) {
-            // What was heard, last lines first.
-            gfx::Span lines[8];
-            const int n = gfx::Wrap(font, kTextW, v.transcript, lines, 8);
-            const int first = std::max(0, n - kLines);
+        const int room = gfx::kWidth - kRightX - look::kInset;
+        const anet_font_t& display = gfx::TextWidth(kFontHero, title) <= room ? kFontHero : kFontBig;
+        gfx::Text(display, kRightX, kTitleY + lift, title, Fade(look::kFg, e));
+        if (v.transcript[0] && (shown_ == Phase::kThinking || shown_ == Phase::kAnswering)) {
+            // What was heard takes the guidance line while it is answered
+            // (the last two lines).
+            const anet_font_t& font = readfont::Get();
+            gfx::Span lines[6];
+            const int n = gfx::Wrap(font, room, v.transcript, lines, 6);
+            const int first = std::max(0, n - 2);
             for (int i = first; i < n; ++i) {
-                gfx::TextSpan(font, kTextX, kTextY + (i - first) * kLineH, v.transcript, lines[i], gfx::kGray400);
+                gfx::TextSpan(font, kRightX, kHintY - 4 + lift + (i - first) * (font.height + 2), v.transcript, lines[i],
+                              Fade(look::kMuted, e));
             }
         } else {
-            // Live waveform while listening.
-            const int mid = kTextY + kLines * kLineH / 2 - 2;
-            const int step = kTextW / kBars;
-            for (int i = 0; i < kBars; ++i) {
-                const int hh = 4 + static_cast<int>(levels_[i] * 56.0f);
-                gfx::RoundFill(kTextX + i * step + 1, mid - hh / 2, step - 4, hh, 2,
-                               i == kBars - 1 ? gfx::kWhite : levels_[i] > 0.15f ? gfx::kGray300 : gfx::kGray700);
-            }
+            gfx::TextFit(kFontUi, kRightX, kHintY + lift, hint, room, Fade(look::kMuted, e));
         }
-        gfx::UnclipLocal();
-        // Footer: page dots, or the volume while it changes.
-        const int64_t now = esp_timer_get_time();
-        if (volume_until_ && now < volume_until_) {
-            const int level = voice::Volume();
-            gfx::Text(kFontSmall, kTextX, 154, "音量", gfx::kGray400);
-            const int x0 = kTextX + 36;
-            const int w = kTextW - 36 - 30;
-            gfx::RoundFill(x0, 159, w, 5, 2, gfx::kGray800);
-            gfx::RoundFill(x0, 159, std::max(5, w * level / voice::kVolumeMax), 5, 2, gfx::kWhite);
-            char text[8];
-            std::snprintf(text, sizeof(text), "%d", level);
-            gfx::TextRight(kFontSmall, kTextX + kTextW, 154, text, gfx::kWhite);
-        } else if (ShowsReply(v) && Pages() > 1) {
-            const int n = Pages();
-            const int x0 = gfx::kWidth / 2 - (n * 14 - 8) / 2;
-            for (int i = 0; i < n; ++i) {
-                if (i == page_) gfx::RoundFill(x0 + i * 14 - 2, 158, 10, 6, 3, gfx::kWhite);
-                else gfx::Disc(x0 + i * 14 + 3, 161, 3, gfx::kGray700);
-            }
-        }
+        DrawVoiceLine();
+        DrawVolume();
     }
 
     bool HandleKey(const hw::KeyEvent& event) override {
@@ -627,98 +1041,123 @@ public:
             fx::Play(fx::Cue::kVolume, voice::Volume());
             volume_until_ = esp_timer_get_time() + 1500000;
             voice_dirty = true;
-        } else if (event.key == hw::kKeyRight && page_ + 1 < Pages()) {
-            manual_ = true;
-            Turn(page_ + 1, 1);
-        } else if (event.key == hw::kKeyLeft && page_ > 0) {
-            manual_ = true;
-            Turn(page_ - 1, -1);
-        } else if (event.key == hw::kKeyLeft || event.key == hw::kKeyRight) {
-            ui::Bump(event.key == hw::kKeyLeft ? 4 : -4, 0);
+        } else if (event.key == hw::kKeyRight || event.key == hw::kKeyLeft) {
+            const int before = body_.First();
+            body_.Scroll(event.key == hw::kKeyRight ? pager::kVisibleLines - 1 : -(pager::kVisibleLines - 1));
+            if (body_.First() == before) ui::Bump(event.key == hw::kKeyLeft ? 4 : -4, 0);
+            voice_dirty = true;
         }
         return true;
     }
 
 private:
-    enum class Partial { kNone, kFace, kText };
-    static constexpr int kFaceX = 16;
-    static constexpr int kFaceY = 8;
-    static constexpr int kHeadX = 74;
-    static constexpr int kTextX = 18;
-    static constexpr int kTextY = 66;
-    static constexpr int kTextW = gfx::kWidth - 36;
-    static constexpr int kLineH = 28;
-    static constexpr int kLines = 3;
-    static constexpr int kBars = 24;
-    static constexpr int kMaxLines = 24;
+    enum class Phase : uint8_t { kReady, kHearing, kThinking, kAnswering, kDone };
+    static constexpr int kBars = 26;
+    static constexpr int kFaceX = 22;                       // as on the lock screen
+    static constexpr int kFaceY = (gfx::kHeight - 76) / 2;
+    static constexpr int kRightX = 124;
+    // The right column centres on the face: title, a line, the voice line.
+    static constexpr int kTitleY = 30;
+    static constexpr int kHintY = 68;
+    static constexpr int kLineY = 136;                      // the voice line's middle
 
-    static bool ShowsReply(const voice::Status& v) {
-        return v.reply[0] && (v.replying || v.mode == voice::Mode::kIdle || v.mode == voice::Mode::kConversation) &&
-               !(v.busy && !v.replying);
+    static Phase RawPhase(const voice::Status& v) {
+        if (v.replying) return Phase::kAnswering;
+        if (v.mode == voice::Mode::kIdle) return v.busy ? Phase::kThinking : Phase::kDone;
+        if (v.hearing) return Phase::kHearing;
+        if (v.busy) return Phase::kThinking;
+        return Phase::kReady;
     }
 
-    int Pages() const { return (line_count_ + kLines - 1) / kLines; }
+    bool ShowsReply(const voice::Status& v) const {
+        if (!v.reply[0]) return false;
+        return shown_ == Phase::kAnswering || shown_ == Phase::kDone ||
+               (shown_ == Phase::kReady && v.mode == voice::Mode::kConversation);
+    }
 
-    void Paginate() {
-        line_count_ = gfx::Wrap(readfont::Get(), kTextW, reply_, lines_, kMaxLines);
-        // Characters before each line, for following the voice.
-        int total = 0;
-        for (int i = 0; i < line_count_; ++i) {
-            chars_before_[i] = total;
-            for (int b = lines_[i].begin; b < lines_[i].end; ++b) {
-                if ((static_cast<uint8_t>(reply_[b]) & 0xC0) != 0x80) ++total;
+    // One line of capsules, mirrored about its middle. Listening: the
+    // microphone's level, bright once speech is being recorded. Thinking: a
+    // soft sweep. Answering: the voice of the answer. No other ornament.
+    void DrawVoiceLine() const {
+        constexpr int kPitch = 7;
+        constexpr int kHalfMax = 12;
+        for (int i = 0; i < kBars; ++i) {
+            const int x = kRightX + i * kPitch;
+            if (x + 3 > gfx::kWidth - look::kInset) break;
+            int half = 1;
+            gfx::Color c = look::kFaint;
+            switch (shown_) {
+                case Phase::kReady:
+                    half = 1 + static_cast<int>(levels_[i] * kHalfMax * 0.6f);
+                    c = look::kFaint;
+                    break;
+                case Phase::kHearing:
+                case Phase::kAnswering:
+                    half = 1 + static_cast<int>(levels_[i] * kHalfMax);
+                    c = levels_[i] > 0.12f ? look::kFg : look::kFaint;
+                    break;
+                case Phase::kThinking: {
+                    const float head = std::fmod(clock_ / 1.2f, 1.0f) * (kBars + 8) - 4;
+                    const float k = std::max(0.0f, 1.0f - std::fabs(i - head) / 4.0f);
+                    half = 1 + static_cast<int>(k * 3);
+                    c = k > 0.05f ? Fade(look::kFg, 0.35f + 0.65f * k) : look::kFaint;
+                    break;
+                }
+                case Phase::kDone:
+                    break;
             }
-        }
-        chars_total_ = std::max(1, total);
-    }
-
-    // The page the voice has reached: a page turns about half a second
-    // before its first word, so the reader is never behind the voice.
-    int PageForSpeech(const voice::Status& v) const {
-        const float total_ms = v.total_ms ? static_cast<float>(v.total_ms) : chars_total_ * 240.0f;
-        const float spoken = std::min(1.0f, (v.played_ms + 500.0f) / std::max(1.0f, total_ms)) * chars_total_;
-        int page = 0;
-        for (int p = 1; p < Pages(); ++p) {
-            if (chars_before_[p * kLines] <= spoken) page = p;
-        }
-        return page;
-    }
-
-    void Turn(int page, int dir) {
-        std::printf("HC voice page=%d/%d\n", page + 1, Pages());
-        prev_page_ = page_;
-        page_ = page;
-        dir_ = dir;
-        slide_.Snap(0.0f);
-        slide_.target = 1.0f;
-    }
-
-    void DrawPage(const anet_font_t& font, int page, int y, gfx::Color color) const {
-        for (int i = 0; i < kLines; ++i) {
-            const int line = page * kLines + i;
-            if (line >= line_count_) break;
-            gfx::TextSpan(font, kTextX, y + i * kLineH, reply_, lines_[line], color);
+            gfx::RoundFill(x, kLineY - half, 3, half * 2 + 1, 1, c);
         }
     }
 
-    uianim::Player* face_ = nullptr;
-    const char* face_state_ = "";
-    char reply_[480] = "";
+    void DrawReply(const voice::Status& v) {
+        char meta[24] = "";
+        if (body_.Overflows()) {
+            std::snprintf(meta, sizeof(meta), "%d / %d", std::min(body_.Lines(), body_.First() + pager::kVisibleLines),
+                          body_.Lines());
+        }
+        const pager::Tone tone = v.replying ? pager::Tone::kSpeak : pager::Tone::kNeutral;
+        pager::DrawHeader(v.replying ? T("Answering", "正在回答") : T("Answer", "回答"), meta, tone, clock_, v.replying);
+        // Under the header: how much of the answer has been read out.
+        pager::DrawAccent(pager::Tone::kNeutral, clock_);
+        if (v.replying && v.total_ms) {
+            const float played = std::clamp(static_cast<float>(v.played_ms) / v.total_ms, 0.0f, 1.0f);
+            gfx::Fill(0, pager::kHeaderH, static_cast<int>(gfx::kWidth * played), 2, look::kMuted);
+        }
+        body_.Draw(gfx::kWhite);
+        body_.DrawScrollbar();
+    }
+
+    void DrawVolume() const {
+        const int64_t now = esp_timer_get_time();
+        if (!volume_until_ || now >= volume_until_) return;
+        // A card over the bottom while the volume changes.
+        const int level = voice::Volume();
+        constexpr int kY = 128, kH = 36;
+        look::Card(look::kInset, kY, gfx::kWidth - 2 * look::kInset, kH);
+        const char* label = T("Volume", "音量");
+        const int text_y = kY + (kH - kFontUi.height) / 2;
+        gfx::Text(kFontUi, look::kInset + 12, text_y, label, look::kMuted);
+        const int x0 = look::kInset + 12 + gfx::TextWidth(kFontUi, label) + 12;
+        const int w = gfx::kWidth - look::kInset - 40 - x0;
+        look::Progress(x0, kY + kH / 2 - 2, w, 4, static_cast<float>(level) / voice::kVolumeMax);
+        char text[8];
+        std::snprintf(text, sizeof(text), "%d", level);
+        gfx::TextRight(kFontUi, gfx::kWidth - look::kInset - 12, text_y, text, look::kFg);
+    }
+
+    pager::Body body_;
     uint32_t reply_id_ = ~0u;
-    gfx::Span lines_[kMaxLines];
-    int chars_before_[kMaxLines] = {};
-    int chars_total_ = 1;
-    int line_count_ = 0;
-    int page_ = 0;
-    int prev_page_ = 0;
-    int dir_ = 1;
-    bool manual_ = false;
-    ui::Spring slide_;
     float levels_[kBars] = {};
+    float clock_ = 0.0f;
+    float swap_ = 1.0f;
+    Phase shown_ = Phase::kReady;
+    Phase pending_ = Phase::kReady;
+    int64_t shown_at_ = 0;
+    int64_t pending_at_ = 0;
     int64_t level_at_ = 0;
     int64_t idle_since_ = 0;
     int64_t volume_until_ = 0;
-    Partial partial_ = Partial::kNone;
 };
 
 VoicePage voice_page;
@@ -756,9 +1195,10 @@ public:
 
     void Draw() override {
         const voice::Status v = voice::Get();
-        gfx::Text(kFontTitle, 24, 12, "记录", gfx::kWhite);
-        gfx::TextRight(kFontSmall, gfx::kWidth - 24, 16, v.archive || !rec_ ? "保存到 TF 卡" : "TF 卡不可用",
-                       v.archive || !rec_ ? gfx::kGray500 : gfx::kRed400);
+        look::Header(T("Record", "记录"));
+        gfx::TextRight(kFontSmall, gfx::kWidth - look::kInset - 2, look::kHeaderY + 4,
+                       v.archive || !rec_ ? T("Saved to the TF card", "保存到 TF 卡") : T("TF card unavailable", "TF 卡不可用"),
+                       v.archive || !rec_ ? look::kMuted : look::kFg);
         char d[16];
         FormatDuration(rec_ ? v.elapsed_ms : 0, d, sizeof(d));
         const int w = gfx::TextWidth(kFontClock, d);
@@ -766,10 +1206,11 @@ public:
         if (rec_ && (v.elapsed_ms / 600) % 2 == 0) gfx::Disc((gfx::kWidth - w) / 2 - 8, 60, 6, gfx::kRed500);
         char line[64];
         if (rec_) {
-            std::snprintf(line, sizeof(line), "片段 %d · 标记 %d · 说话 %lu 秒", v.segments, v.marks,
+            std::snprintf(line, sizeof(line), T("Parts %d · Marks %d · Speech %lu s", "片段 %d · 标记 %d · 说话 %lu 秒"),
+                          v.segments, v.marks,
                           static_cast<unsigned long>(v.speech_ms / 1000));
         } else {
-            std::snprintf(line, sizeof(line), "%s", "静默记录，不打断；安静十分钟后自动结束");
+            std::snprintf(line, sizeof(line), "%s", T("Local recording; processed when online", "本地录音，结束后联网自动整理"));
         }
         gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 92, line, gfx::kGray400);
         if (rec_) {
@@ -778,20 +1219,22 @@ public:
             if (bars) gfx::RoundFill(80, 112, bars, 4, 2, v.speech ? gfx::kWhite : gfx::kGray500);
         }
         if (rec_) {
-            ui::DrawButton(Button(0), "标记", nullptr, 0, this);
-            ui::DrawButton(Button(1), "结束", nullptr, 1, this);
+            ui::DrawButton(Button(0), T("Mark", "标记"), nullptr, 0, this);
+            ui::DrawButton(Button(1), T("Stop", "结束"), nullptr, 1, this);
         } else {
-            ui::DrawButton(Button(0), "开始记录", nullptr, 0, this);
+            ui::DrawButton(Button(0), T("Start recording", "开始录音"), nullptr, 0, this);
+            ui::DrawButton(Button(1), T("Recordings", "录音列表"), nullptr, 1, this);
         }
     }
 
-    int FocusCount() const override { return rec_ ? 2 : 1; }
+    int FocusCount() const override { return 2; }
     Rect FocusRect(int index) const override { return Button(index); }
     int FocusRadius(int) const override { return 12; }
 
     void Activate(int index) override {
         if (!rec_) {
-            voice::ToggleCapture(false);
+            if (index == 0) voice::ToggleCapture(false);
+            else ui::Push(rec_page::List());
         } else if (index == 0) {
             voice::Mark();
         } else {
@@ -800,10 +1243,7 @@ public:
     }
 
 private:
-    Rect Button(int index) const {
-        if (!rec_) return {90, 126, 140, 36};
-        return {index == 0 ? 52 : 164, 126, 104, 36};
-    }
+    Rect Button(int index) const { return {index == 0 ? 40 : 166, 126, 114, 36}; }
     uint32_t second_ = 0;
     bool rec_ = false;
     bool partial_ = false;
@@ -830,7 +1270,7 @@ public:
     void Draw() override {
         const int i = tasks::Find(id_);
         if (i < 0) {
-            gfx::TextCentered(kFontUi, gfx::kWidth / 2, 76, "此项已删除", gfx::kGray500);
+            gfx::TextCentered(kFontUi, gfx::kWidth / 2, 76, T("Item deleted", "此项已删除"), gfx::kGray500);
             return;
         }
         const tasks::Task& t = tasks::At(i);
@@ -843,17 +1283,24 @@ public:
         if (t.status == tasks::Status::kTodo && t.due) {
             char due[24];
             FormatDue(t.due, due, sizeof(due));
-            std::snprintf(when, sizeof(when), "%s %s", t.fired ? "已于" : "提醒", due);
+            std::snprintf(when, sizeof(when), "%s %s", t.fired ? T("Reminded", "已于") : T("Due", "提醒"), due);
         } else if (t.updated && hw::TimeValid()) {
             const time_t at = t.updated;
             struct tm tm;
             localtime_r(&at, &tm);
-            std::snprintf(when, sizeof(when), "%d月%d日 %02d:%02d", tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
+            if (i18n::Zh()) {
+                std::snprintf(when, sizeof(when), "%d月%d日 %02d:%02d", tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
+            } else {
+                std::snprintf(when, sizeof(when), "%s %d, %02d:%02d", hero::kMonths[tm.tm_mon], tm.tm_mday, tm.tm_hour,
+                              tm.tm_min);
+            }
         }
         if (when[0]) gfx::Text(kFontSmall, 24 + cw + 10, 16, when, gfx::kGray400);
         gfx::TextWrap(kFontUi, 24, 40, gfx::kWidth - 48, t.title, gfx::kWhite, 2, 21);
         gfx::TextWrap(kFontUi, 24, 84, gfx::kWidth - 48, t.detail, gfx::kGray300, 3, 19);
-        gfx::Text(kFontSmall, 24, 150, t.status == tasks::Status::kTodo ? "▼ 完成并删除 · B 返回" : "▼ 删除 · B 返回",
+        gfx::Text(kFontSmall, 24, 150,
+                  t.status == tasks::Status::kTodo ? T("▼ Complete and remove · B Back", "▼ 完成并删除 · B 返回")
+                                                   : T("▼ Delete · B Back", "▼ 删除 · B 返回"),
                   gfx::kGray500);
     }
 
@@ -862,7 +1309,7 @@ public:
             const int i = tasks::Find(id_);
             const bool todo = i >= 0 && tasks::At(i).status == tasks::Status::kTodo;
             tasks::Remove(id_);
-            ui::Toast(todo ? "已完成" : "已删除");
+            ui::Toast(todo ? T("Completed", "已完成") : T("Deleted", "已删除"));
             ui::Pop();
             return true;
         }
@@ -890,16 +1337,17 @@ public:
     }
 
     void Draw() override {
-        gfx::Text(kFontTitle, 24, 12, "待办", gfx::kWhite);
+        look::Header(hero::Todo());
         if (tasks::Count() > 4) {
             char page[16];
             std::snprintf(page, sizeof(page), "%d / %d", focus + 1, tasks::Count());
-            gfx::TextRight(kFontSmall, gfx::kWidth - 24, 16, page, gfx::kGray500);
+            gfx::TextRight(kFontSmall, gfx::kWidth - look::kInset - 2, look::kHeaderY + 4, page, gfx::kGray500);
         }
         const int n = tasks::Count();
         if (n == 0) {
-            gfx::TextCentered(kFontUi, gfx::kWidth / 2, 70, "暂无内容", gfx::kGray500);
-            gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 94, "待办、提醒与记录摘要会出现在这里", gfx::kGray600);
+            gfx::TextCentered(kFontUi, gfx::kWidth / 2, 70, T("No items", "暂无内容"), gfx::kGray500);
+            gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 94,
+                              T("To-dos, reminders and summaries appear here", "待办、提醒与记录摘要会出现在这里"), gfx::kGray600);
             return;
         }
         for (int i = first_; i < std::min(n, first_ + 4); ++i) {
@@ -959,26 +1407,28 @@ public:
 
     void Draw() override {
         drawn_first_ = first_;
-        gfx::Text(kFontTitle, 24, 12, "设置", gfx::kWhite);
         char text[16];
         std::snprintf(text, sizeof(text), "%d / %d", focus + 1, kRows);
-        gfx::TextRight(kFontSmall, gfx::kWidth - 24, 16, text, gfx::kGray600);
+        look::Header(T("Settings", "设置"), text);
         char value[64];
         for (int i = first_; i < std::min<int>(kRows, first_ + kVisible); ++i) {
             const Rect r = Row(i);
             ui::DrawTile(r, gfx::kGray900, 9);
-            gfx::Text(kFontSmall, r.x + 12, r.y + (r.h - kFontSmall.height) / 2, kLabels[i], gfx::kWhite);
+            gfx::Text(kFontSmall, r.x + 12, r.y + (r.h - kFontSmall.height) / 2, Label(i), look::kFg);
+            const int toggle = Toggle(i);
+            if (toggle >= 0) {
+                look::Switch(r.Right() - 12 - look::kSwitchW, r.y + (r.h - look::kSwitchH) / 2, toggle == 1);
+                continue;
+            }
             Value(i, value, sizeof(value));
             if (i == kVolume) {
-                // A small level meter.
-                const int level = voice::Volume();
-                const int x0 = r.Right() - 12 - 10 * 7;
-                for (int k = 0; k < 10; ++k) {
-                    gfx::RoundFill(x0 + k * 7, r.y + r.h / 2 - 3, 5, 7, 2, k < level ? gfx::kWhite : gfx::kGray700);
-                }
-                gfx::TextRight(kFontSmall, x0 - 8, r.y + (r.h - kFontSmall.height) / 2, value, gfx::kGray400);
+                // The level as a slider (shadcn): track, range, thumb.
+                const int w = 70, x0 = r.Right() - 12 - w;
+                look::Progress(x0, r.y + r.h / 2 - 2, w, 4, static_cast<float>(voice::Volume()) / voice::kVolumeMax);
+                gfx::Disc(x0 + w * voice::Volume() / voice::kVolumeMax, r.y + r.h / 2, 5, look::kFg);
+                gfx::TextRight(kFontSmall, x0 - 10, r.y + (r.h - kFontSmall.height) / 2, value, look::kMuted);
             } else {
-                gfx::TextRight(kFontSmall, r.Right() - 12, r.y + (r.h - kFontSmall.height) / 2, value, gfx::kGray400);
+                gfx::TextRight(kFontSmall, r.Right() - 12, r.y + (r.h - kFontSmall.height) / 2, value, look::kMuted);
             }
         }
         // Scroll indicator.
@@ -999,6 +1449,12 @@ public:
         if (!event.pressed || (event.key != hw::kKeyLeft && event.key != hw::kKeyRight)) return false;
         const int step = event.key == hw::kKeyRight ? 1 : -1;
         switch (focus) {
+            case kLanguage:
+                ToggleLanguage();
+                break;
+            case kStyle:
+                fx::SetStyle(fx::GetStyle() == fx::Style::kActive ? fx::Style::kQuiet : fx::Style::kActive);
+                break;
             case kVolume:
                 voice::SetVolume(voice::Volume() + step);
                 fx::Play(fx::Cue::kVolume, voice::Volume());
@@ -1017,6 +1473,12 @@ public:
                 SavePref("lock", lock_choice);
                 cardsync::MarkDirty();
                 break;
+            case kStandby:
+                standby::Set(static_cast<standby::Level>(std::clamp(static_cast<int>(standby::Get()) + step, 0, 2)));
+                break;
+            case kMode:
+                memmode::Set(static_cast<memmode::Setting>(std::clamp(static_cast<int>(memmode::Get()) + step, 0, 2)));
+                break;
             default:
                 return false;
         }
@@ -1026,6 +1488,9 @@ public:
 
     void Activate(int index) override {
         switch (index) {
+            case kLanguage:
+                ToggleLanguage();
+                break;
             case kVolume:
                 voice::SetVolume(voice::Volume() >= voice::kVolumeMax ? voice::kVolumeMin : voice::Volume() + 1);
                 fx::Play(fx::Cue::kVolume, voice::Volume());
@@ -1045,34 +1510,62 @@ public:
                 SavePref("lock", lock_choice);
                 cardsync::MarkDirty();
                 break;
+            case kStandby:
+                standby::Set(static_cast<standby::Level>((static_cast<int>(standby::Get()) + 1) % 3));
+                ui::Toast(standby::Get() == standby::Level::kStandard
+                              ? T("Standard: messages arrive at once", "标准：消息即时送达")
+                          : standby::Get() == standby::Level::kLong
+                              ? T("Long: messages every 30 min; B wakes the card", "长待机：每 30 分钟收消息，按 B 唤醒")
+                              : T("Ultra-long: alarms only; B wakes the card", "超长待机：仅保留闹钟，按 B 唤醒"));
+                break;
+            case kMode:
+                memmode::Set(static_cast<memmode::Setting>((static_cast<int>(memmode::Get()) + 1) % 3));
+                ui::Toast(memmode::Get() == memmode::Setting::kAuto
+                              ? T("Automatic: responsive with a TF card, lean without", "自动：插有 TF 卡时体验优先，否则稳定优先")
+                          : memmode::Get() == memmode::Setting::kResponsive
+                              ? T("Responsive: voice stays ready after use, using more memory", "体验优先：语音在使用后保持就绪，占用更多内存")
+                              : T("Lean: memory is released soon after use; messages come first", "稳定优先：使用后尽快释放内存，消息收发优先"));
+                break;
             case kNetwork: {
                 const anet::Stats st = anet::GetStats();
                 char text[96];
                 if (!st.configured) {
-                    std::snprintf(text, sizeof(text), "%s", "尚未连接 ANet 网关：在 Mac 的 ANet Local 中配对");
+                    std::snprintf(text, sizeof(text), "%s",
+                                  T("No ANet gateway: pair in ANet Local on the Mac",
+                                    "尚未连接 ANet 网关：在 Mac 的 ANet Local 中配对"));
                 } else {
-                    std::snprintf(text, sizeof(text), "%s · 本次开机调用 %d 次%s", NetworkName(), st.calls,
-                                  st.failures ? "，有失败" : "");
+                    std::snprintf(text, sizeof(text), T("%s · %d calls since start%s", "%s · 本次开机调用 %d 次%s"),
+                                  NetworkName(), st.calls, st.failures ? T(", with failures", "，有失败") : "");
                 }
                 ui::Toast(text, st.configured && st.failures > 0);
                 break;
             }
             case kLights:
                 fx::SetLights(!fx::Lights());
-                ui::Toast(fx::Lights() ? "灯光反馈已开启" : "灯光反馈已关闭");
+                ui::Toast(fx::Lights() ? T("Light feedback on", "灯光反馈已开启") : T("Light feedback off", "灯光反馈已关闭"));
+                break;
+            case kAvatar:
+                ui::Push(avatar_page::Editor());
+                break;
+            case kStyle:
+                fx::SetStyle(fx::GetStyle() == fx::Style::kActive ? fx::Style::kQuiet : fx::Style::kActive);
+                ui::Toast(fx::GetStyle() == fx::Style::kActive
+                              ? T("Active lights: every state shows on the light bar", "积极灯光：状态均以灯条显示")
+                              : T("Quiet lights: none while recording", "静默灯光：录音不亮灯，其余仅轻微呼吸"));
                 break;
             case kHaptics:
                 fx::SetHaptics(!fx::Haptics());
                 if (fx::Haptics()) fx::Play(fx::Cue::kHold);
-                ui::Toast(fx::Haptics() ? "振动反馈已开启" : "振动反馈已关闭");
+                ui::Toast(fx::Haptics() ? T("Haptics on", "振动反馈已开启") : T("Haptics off", "振动反馈已关闭"));
                 break;
             case kBreath:
                 fx::SetBreathing(!fx::Breathing());
-                ui::Toast(fx::Breathing() ? "待机呼吸灯已开启" : "待机呼吸灯已关闭");
+                ui::Toast(fx::Breathing() ? T("Standby light on", "待机呼吸灯已开启") : T("Standby light off", "待机呼吸灯已关闭"));
                 break;
             case kCapture:
                 voice::SetAlwaysCapture(!voice::AlwaysCapture());
-                ui::Toast(voice::AlwaysCapture() ? "随身记录已开启" : "随身记录已关闭");
+                ui::Toast(voice::AlwaysCapture() ? T("Always-on recording on", "随身记录已开启")
+                                                 : T("Always-on recording off", "随身记录已关闭"));
                 break;
             case kCall:
                 if (!pair::PeerCount()) {
@@ -1080,7 +1573,8 @@ public:
                 } else {
                     const int last = pair::PeerCount() - 1;
                     char text[48];
-                    std::snprintf(text, sizeof(text), pair::Ping(last) ? "已呼叫 %s" : "未连接网络，无法呼叫 %s",
+                    std::snprintf(text, sizeof(text),
+                                  pair::Ping(last) ? T("Called %s", "已呼叫 %s") : T("Offline: cannot call %s", "未连接网络，无法呼叫 %s"),
                                   pair::Peer(last));
                     ui::Toast(text);
                 }
@@ -1091,20 +1585,24 @@ public:
             case kBoot:
                 ui::Push(app::BootAnimations());
                 break;
+            case kWifi:
+                setup_page::Open(portal::Mode::kSetup);
+                break;
             case kCheck:
                 ui::Push(app::HardwareCheck());
                 break;
             case kUpdate: {
                 const ota::Status st = ota::Get();
                 if (st.phase == ota::Phase::kAvailable) {
-                    ui::Toast(ota::Install() ? "正在下载并验证新版本" : "暂时无法开始安装", false);
+                    ui::Toast(ota::Install() ? T("Downloading and verifying the update", "正在下载并验证新版本")
+                                             : T("Cannot start the installation now", "暂时无法开始安装"), false);
                 } else if (st.phase == ota::Phase::kReady) {
-                    ui::Toast("正在重新启动");
+                    ui::Toast(T("Restarting", "正在重新启动"));
                     restart_at_ = esp_timer_get_time() + 1500000;
                 } else if (st.phase == ota::Phase::kChecking || st.phase == ota::Phase::kInstalling) {
-                    ui::Toast("更新正在进行");
+                    ui::Toast(T("Update in progress", "更新正在进行"));
                 } else if (!ota::Check(false)) {
-                    ui::Toast(ota::Get().error[0] ? ota::Get().error : "暂时无法检查更新", true);
+                    ui::Toast(ota::Get().error[0] ? ota::Get().error : T("Cannot check for updates now", "暂时无法检查更新"), true);
                 }
                 break;
             }
@@ -1122,99 +1620,133 @@ public:
 
 private:
     enum Row_ {
-        kVolume, kReadout, kScreen, kLock, kLights, kHaptics, kBreath, kCapture,
+        kLanguage, kAvatar, kVolume, kReadout, kScreen, kLock, kStandby, kMode, kLights, kStyle, kHaptics, kBreath, kCapture,
         kNetwork, kCall, kPairNew, kBoot, kWifi, kAi, kCheck, kUpdate, kAbout, kRows
     };
     static constexpr int kVisible = 5;
     static constexpr int kTop = 40;
     static constexpr int kRowH = 26;
-    static constexpr const char* kLabels[kRows] = {
-        "音量",     "朗读回答", "熄屏时间",       "自动锁定",   "灯光反馈", "振动反馈", "待机呼吸灯", "随身记录",
-        "ANet 网关", "呼叫已配对卡片", "配对新卡片", "开机动画", "Wi-Fi",    "AI 服务",  "硬件检测",   "系统更新", "关于"};
+    static constexpr hero::Word kLabels[kRows] = {
+        {"Language", "语言"}, {"Avatar", "卡片头像"}, {"Volume", "音量"}, {"Read answers aloud", "朗读回答"},
+        {"Screen timeout", "熄屏时间"}, {"Auto-lock", "自动锁定"}, {"Standby", "待机"}, {"Operating mode", "运行模式"},
+        {"Light feedback", "灯光反馈"},
+        {"Light style", "灯光风格"}, {"Haptics", "振动反馈"}, {"Standby light", "待机呼吸灯"},
+        {"Always-on recording", "随身记录"}, {"ANet gateway", "ANet 网关"}, {"Call paired card", "呼叫已配对卡片"},
+        {"Pair new card", "配对新卡片"}, {"Boot animation", "开机动画"}, {"Wi-Fi", "Wi-Fi"}, {"AI service", "AI 服务"},
+        {"Hardware check", "硬件检测"}, {"System update", "系统更新"}, {"About", "关于"}};
+    static const char* Label(int i) { return hero::Pick(kLabels[i]); }
+
+    // On/off rows draw a switch: 1 on, 0 off, -1 not a switch.
+    static int Toggle(int i) {
+        switch (i) {
+            case kLights: return fx::Lights();
+            case kHaptics: return fx::Haptics();
+            case kBreath: return fx::Breathing();
+            case kCapture: return voice::AlwaysCapture();
+            default: return -1;
+        }
+    }
+
+    void ToggleLanguage() {
+        i18n::Set(i18n::Zh() ? i18n::Lang::kEn : i18n::Lang::kZh);
+        std::printf("HC i18n set=%s\n", i18n::Zh() ? "zh" : "en");
+        cardsync::MarkDirty();
+    }
 
     // The gateway this card is connected to, by name (never a model provider).
     static const char* NetworkName() {
         const char* name = macpair::GatewayName();
-        return name && name[0] ? name : "已设置的网关";
+        return name && name[0] ? name : T("Configured gateway", "已设置的网关");
     }
 
     Rect Row(int i) const { return {16, kTop + (i - first_) * kRowH, gfx::kWidth - 32, kRowH - 3}; }
 
     void Value(int i, char* out, size_t n) const {
         switch (i) {
+            case kLanguage:
+                std::snprintf(out, n, "\x03 %s \x04", i18n::Name(i18n::Get()));
+                break;
             case kVolume:
-                std::snprintf(out, n, "\x03 %d \x04", voice::Volume());
+                std::snprintf(out, n, "%d", voice::Volume());
                 break;
-            case kLights:
-                std::snprintf(out, n, "%s", fx::Lights() ? "开" : "关");
+            case kStyle:
+                std::snprintf(out, n, "\x03 %s \x04",
+                              fx::GetStyle() == fx::Style::kActive ? T("Active", "积极") : T("Quiet", "静默"));
                 break;
-            case kHaptics:
-                std::snprintf(out, n, "%s", fx::Haptics() ? "开" : "关（提醒仍振动）");
-                break;
-            case kBreath:
-                std::snprintf(out, n, "%s", fx::Breathing() ? "熄屏时呼吸" : "关");
-                break;
-            case kCapture:
-                std::snprintf(out, n, "%s", voice::AlwaysCapture() ? "已开启" : "已关闭");
+            case kAvatar:
+                avatar_page::Describe(out, n);
                 break;
             case kCall:
                 if (pair::PeerCount()) std::snprintf(out, n, "%s", pair::Peer(pair::PeerCount() - 1));
-                else std::snprintf(out, n, "%s", "尚未配对");
+                else std::snprintf(out, n, "%s", T("Not paired", "尚未配对"));
                 break;
             case kPairNew:
-                std::snprintf(out, n, "%s", "或同时按住 A 与 B");
+                std::snprintf(out, n, "%s", T("Or hold A and B", "或同时按住 A 与 B"));
                 break;
             case kBoot: {
                 bootanim::Info info{};
                 const int s = bootanim::Selected();
                 if (s >= 0 && bootanim::Describe(s, &info)) std::snprintf(out, n, "%s", info.name);
-                else std::snprintf(out, n, "%s", "静态页");
+                else std::snprintf(out, n, "%s", T("Still image", "静态页"));
                 break;
             }
             case kWifi: {
                 char ssid[33];
                 int rssi = 0;
                 if (hw::NetLink(ssid, sizeof(ssid), &rssi)) std::snprintf(out, n, "%s  %d dBm", ssid, rssi);
-                else std::snprintf(out, n, "%s", "未连接");
+                else std::snprintf(out, n, "%s", T("Not connected · set up by phone", "未连接 · 用手机配置"));
                 break;
             }
             case kReadout: {
-                static constexpr const char* kNames[] = {"始终", "仅熄屏时", "关闭"};
-                std::snprintf(out, n, "\x03 %s \x04", kNames[static_cast<int>(voice::GetReadout())]);
+                static constexpr hero::Word kNames[] = {{"Always", "始终"}, {"Screen off only", "仅熄屏时"}, {"Off", "关闭"}};
+                std::snprintf(out, n, "\x03 %s \x04", hero::Pick(kNames[static_cast<int>(voice::GetReadout())]));
                 break;
             }
             case kScreen:
-                std::snprintf(out, n, "\x03 %s \x04", kScreenNames[screen_choice]);
+                std::snprintf(out, n, "\x03 %s \x04", hero::Pick(kScreenNames[screen_choice]));
                 break;
             case kLock:
-                std::snprintf(out, n, "\x03 %s \x04", kLockNames[lock_choice]);
+                std::snprintf(out, n, "\x03 %s \x04", hero::Pick(kLockNames[lock_choice]));
                 break;
+            case kStandby:
+                std::snprintf(out, n, "\x03 %s \x04", standby::Name(standby::Get()));
+                break;
+            case kMode: {
+                const char* effect = memmode::Responsive() ? T("responsive", "体验优先") : T("lean", "稳定优先");
+                if (memmode::Get() == memmode::Setting::kAuto) {
+                    std::snprintf(out, n, "\x03 %s · %s \x04", T("Auto", "自动"), effect);
+                } else {
+                    std::snprintf(out, n, "\x03 %s \x04", memmode::Responsive() ? T("Responsive", "体验优先") : T("Lean", "稳定优先"));
+                }
+                break;
+            }
             case kNetwork: {
                 const anet::Stats st = anet::GetStats();
-                if (!st.configured) std::snprintf(out, n, "%s", "未连接");
-                else std::snprintf(out, n, "%.30s%s", NetworkName(), st.last_error[0] ? " · 异常" : "");
+                if (!st.configured) std::snprintf(out, n, "%s", T("Not connected", "未连接"));
+                else std::snprintf(out, n, "%.30s%s", NetworkName(), st.last_error[0] ? T(" · error", " · 异常") : "");
                 break;
             }
             case kAi:
-                std::snprintf(out, n, "%s", voice::Configured() ? "已配置" : "未配置");
+                std::snprintf(out, n, "%s", voice::Configured() ? T("Configured", "已配置") : T("Not configured", "未配置"));
                 break;
             case kCheck:
-                std::snprintf(out, n, "%s", "模块与压力测试");
+                std::snprintf(out, n, "%s", T("Modules and stress tests", "模块与压力测试"));
                 break;
             case kUpdate: {
                 const ota::Status st = ota::Get();
                 switch (st.phase) {
-                    case ota::Phase::kChecking: std::snprintf(out, n, "%s", "正在检查"); break;
-                    case ota::Phase::kUpToDate: std::snprintf(out, n, "%s", "已是最新版本"); break;
-                    case ota::Phase::kAvailable: std::snprintf(out, n, "可安装 %s", st.available); break;
+                    case ota::Phase::kChecking: std::snprintf(out, n, "%s", T("Checking", "正在检查")); break;
+                    case ota::Phase::kUpToDate: std::snprintf(out, n, "%s", T("Up to date", "已是最新版本")); break;
+                    case ota::Phase::kAvailable: std::snprintf(out, n, T("Install %s", "可安装 %s"), st.available); break;
                     case ota::Phase::kInstalling:
-                        std::snprintf(out, n, "正在安装 %lu%%",
+                        std::snprintf(out, n, T("Installing %lu%%", "正在安装 %lu%%"),
                                       static_cast<unsigned long>(st.size ? 100ull * st.done / st.size : 0));
                         break;
-                    case ota::Phase::kReady: std::snprintf(out, n, "%s", "重新启动以完成"); break;
+                    case ota::Phase::kReady: std::snprintf(out, n, "%s", T("Restart to finish", "重新启动以完成")); break;
                     case ota::Phase::kFailed: std::snprintf(out, n, "%.40s", st.error); break;
                     default:
-                        std::snprintf(out, n, "%s", st.pending_verify ? "正在验证当前版本" : "检查更新");
+                        std::snprintf(out, n, "%s",
+                                      st.pending_verify ? T("Verifying this version", "正在验证当前版本") : T("Check for updates", "检查更新"));
                         break;
                 }
                 break;
@@ -1239,121 +1771,118 @@ class PairPage : public ui::Page {
 public:
     const char* Name() const override { return "pair"; }
     gfx::Color Background() const override { return gfx::kBlack; }
-    uint32_t IdleTimeoutMs() const override { return std::max<uint32_t>(ScreenTimeoutMs(), 130000); }   // the pairing window
+    bool FadeTransition() const override { return true; }   // through black, like the voice page
+    uint32_t IdleTimeoutMs() const override { return std::max<uint32_t>(ScreenTimeoutMs(), 180000); }
+    bool CursorVisible() const override { return false; }
 
-    void Enter() override { seen_ = pair::Phase::kOff; }
+    void Enter() override {
+        clock_ = 0.0f;
+        mood_ = nullptr;
+        done_at_ = 0;
+        confirmed_ = false;
+        // Finding the other card and the tune can take longer than the
+        // screen timeout; the screen stays on while this page shows.
+        power::KeepAwake("pair", true);
+    }
+    void Leave() override { power::KeepAwake("pair", false); }
 
-    bool Update(float) override {
-        const pair::Status st = pair::Get();
-        if (st.phase == pair::Phase::kOff && seen_ != pair::Phase::kOff) {
-            ui::Pop();
-            return false;
+    bool Update(float dt) override {
+        clock_ += dt;
+        const pairlab::Status st = pairlab::Get();
+        // The smiley says what is going on: looking around while it searches,
+        // listening (or singing) while the cards confirm, happy at the end.
+        const char* mood = "search";
+        if (st.phase == pairlab::Phase::kTesting) mood = st.leader ? "speak" : "listen";
+        else if (st.phase == pairlab::Phase::kDone) mood = Paired(st) ? "happy" : "ask";
+        else if (st.phase == pairlab::Phase::kNotFound) mood = "error";
+        if (mood != mood_) {
+            mood_ = mood;
+            FacePlay(mood);
         }
-        const uint32_t second = st.remaining_ms / 1000;
-        const bool changed = st.phase != seen_ || second != second_ || (esp_timer_get_time() / 100000) != tick_;
-        seen_ = st.phase;
-        second_ = second;
-        tick_ = esp_timer_get_time() / 100000;
-        return changed;
+        face->Update(dt);
+        // About 30 frames a second: smooth, and the sound task keeps its time.
+        const int64_t now = esp_timer_get_time();
+        const bool frame = now - drawn_at_ >= 33000;
+        if (frame) drawn_at_ = now;
+        // Paired by sound: the friend is added without a question, and the
+        // celebration leads into the chat.
+        if (st.phase == pairlab::Phase::kDone && Paired(st) && !confirmed_) {
+            if (!done_at_) done_at_ = esp_timer_get_time();
+            if (esp_timer_get_time() - done_at_ > 1300000) {
+                confirmed_ = true;
+                pair::Cancel();
+                if (!pairlab::Confirm()) ui::Toast(T("Friend not added", "未能添加好友"), true);
+            }
+        }
+        return frame;   // the ripples never stop
     }
 
     void Draw() override {
-        const pair::Status st = pair::Get();
-        gfx::Text(kFontTitle, 24, 12, "配对", gfx::kWhite);
-        char text[64];
-        if (st.phase == pair::Phase::kSearching || st.phase == pair::Phase::kFound || st.phase == pair::Phase::kWaiting ||
-            st.phase == pair::Phase::kMac) {
-            std::snprintf(text, sizeof(text), "%lu 秒", static_cast<unsigned long>(st.remaining_ms / 1000));
-            gfx::TextRight(kFontSmall, gfx::kWidth - 24, 16, text, gfx::kGray500);
+        const pair::Status lan = pair::Get();
+        if (lan.phase == pair::Phase::kMac || lan.phase == pair::Phase::kMacDone ||
+            (lan.phase == pair::Phase::kFailed && macpair::Get().state == macpair::State::kFailed)) {
+            DrawMac(lan);
+            return;
         }
+        const pairlab::Status st = pairlab::Get();
+        const bool sound = st.phase == pairlab::Phase::kTesting &&
+                           st.result[static_cast<int>(pairlab::Step::kSound)] == pairlab::Result::kRunning;
+        const bool paired = st.phase == pairlab::Phase::kDone && Paired(st);
+        Ripples(st.phase == pairlab::Phase::kNotFound ? 0.0f : sound ? 1.7f : paired ? 2.4f : 0.55f,
+                st.phase == pairlab::Phase::kSearching || st.phase == pairlab::Phase::kOff ? 0.45f : 0.8f);
+        if (sound) Notes();
+        if (paired) Burst();
+        face->Draw(kCx - kFace / 2, kCy - kFace / 2);
+        // One line under the smiley, one faint hint at the bottom.
+        char line[48] = "";
+        const char* hint = nullptr;
+        const char* who = st.name[0] ? st.name : st.card;
         switch (st.phase) {
-            case pair::Phase::kSearching: {
-                // Ripples from the card.
-                const float t = (esp_timer_get_time() % 1500000) / 1500000.0f;
-                for (int k = 0; k < 3; ++k) {
-                    const float f = std::fmod(t + k / 3.0f, 1.0f);
-                    const int r = 8 + static_cast<int>(f * 34);
-                    gfx::RoundOutline(60 - r, 92 - r, 2 * r, 2 * r, r, f < 0.5f ? gfx::kGray500 : gfx::kGray700);
+            case pairlab::Phase::kOff:
+            case pairlab::Phase::kSearching:
+                std::snprintf(line, sizeof(line), "%s", T("Looking nearby", "正在寻找"));
+                hint = T("Hold A+B on the other card too", "另一张卡片也长按 A+B");
+                break;
+            case pairlab::Phase::kTesting: std::snprintf(line, sizeof(line), "%s", who); break;
+            case pairlab::Phase::kDone:
+                if (paired) {
+                    std::snprintf(line, sizeof(line), "%s", who);
+                } else {
+                    // Not confirmed by sound: the people compare the code.
+                    std::snprintf(line, sizeof(line), "%s  %04d", who, st.code);
+                    hint = T("Same number on both? A to add", "两张卡片号码相同时按 A 添加");
                 }
-                gfx::Disc(60, 92, 7, gfx::kGreen500);
-                gfx::Text(kFontUi, 118, 62, "正在寻找附近的卡片", gfx::kWhite);
-                gfx::TextWrap(kFontSmall, 118, 88, gfx::kWidth - 118 - 20,
-                              "在另一张卡片上同时按住 A 与 B，或在 Mac 的 ANet Local 中开始配对。需连接同一网络。",
-                              gfx::kGray400, 3, 16);
-                gfx::Text(kFontSmall, 24, 150, "B 取消", gfx::kGray600);
                 break;
-            }
-            case pair::Phase::kFound:
-            case pair::Phase::kWaiting: {
-                std::snprintf(text, sizeof(text), "%04d", st.code);
-                gfx::Text(kFontClock, 24, 46, text, gfx::kWhite);
-                std::snprintf(text, sizeof(text), "对方 %s", st.peer);
-                gfx::Text(kFontUi, 196, 56, text, gfx::kWhite);
-                gfx::TextWrap(kFontSmall, 196, 80, gfx::kWidth - 196 - 16,
-                              st.phase == pair::Phase::kFound ? "两张卡片的数字一致时确认" : "已确认，等待对方确认",
-                              gfx::kGray400, 3, 16);
-                gfx::Text(kFontSmall, 24, 150,
-                          st.phase == pair::Phase::kFound ? "A 确认    B 取消" : "B 取消", gfx::kGray600);
-                break;
-            }
-            case pair::Phase::kPaired:
-                gfx::Disc(60, 92, 26, gfx::kGreen500);
-                gfx::Text(kFontBig, 49, 76, "\x05", gfx::kBlack);
-                std::snprintf(text, sizeof(text), "已与 %s 配对", st.peer);
-                gfx::Text(kFontUi, 118, 70, text, gfx::kWhite);
-                gfx::Text(kFontSmall, 118, 96, "可在“设置 → 呼叫已配对卡片”中呼叫对方", gfx::kGray400);
-                break;
-            case pair::Phase::kMac: {
-                const macpair::Status m = macpair::Get();
-                if (m.state != macpair::State::kCode) {
-                    gfx::Text(kFontUi, 24, 62, "正在连接 Mac", gfx::kWhite);
-                    gfx::TextWrap(kFontSmall, 24, 88, gfx::kWidth - 48, m.name, gfx::kGray400, 2, 16);
-                    gfx::Text(kFontSmall, 24, 150, "B 取消", gfx::kGray600);
-                    break;
-                }
-                std::snprintf(text, sizeof(text), "%06d", m.code);
-                const int w = gfx::TextWidth(kFontClock, text);
-                gfx::Text(kFontClock, (gfx::kWidth - w) / 2, 40, text, gfx::kWhite);
-                std::snprintf(text, sizeof(text), "在 %s 上核对此代码并确认", m.name);
-                gfx::TextWrap(kFontSmall, 24, 112, gfx::kWidth - 48, text, gfx::kGray400, 2, 16);
-                gfx::Text(kFontSmall, 24, 150, "B 取消", gfx::kGray600);
-                break;
-            }
-            case pair::Phase::kMacDone: {
-                const macpair::Status m = macpair::Get();
-                gfx::Disc(60, 92, 26, gfx::kGreen500);
-                gfx::Text(kFontBig, 49, 76, "\x05", gfx::kBlack);
-                gfx::Text(kFontUi, 118, 62, "已连接 Mac", gfx::kWhite);
-                gfx::TextWrap(kFontSmall, 118, 88, gfx::kWidth - 118 - 16, m.name, gfx::kGray400, 2, 16);
-                gfx::Text(kFontSmall, 118, 124, "通过这台 Mac 使用 ANet 服务", gfx::kGray400);
-                break;
-            }
-            case pair::Phase::kFailed: {
-                const macpair::Status m = macpair::Get();
-                if (m.state == macpair::State::kFailed) {
-                    const char* why = "请在 Mac 上重新开始配对";
-                    if (std::strstr(m.error, "closed")) why = "Mac 上的配对窗口已关闭";
-                    else if (std::strstr(m.error, "declined")) why = "已在 Mac 上拒绝此卡片";
-                    else if (std::strstr(m.error, "in time")) why = "Mac 上未在规定时间内确认";
-                    else if (std::strstr(m.error, "no answer")) why = "无法连接这台 Mac";
-                    gfx::Text(kFontUi, 24, 70, "没有连接到 Mac", gfx::kWhite);
-                    gfx::Text(kFontSmall, 24, 96, why, gfx::kGray400);
-                    break;
-                }
-                gfx::Text(kFontUi, 24, 70, "没有完成配对", gfx::kWhite);
-                gfx::Text(kFontSmall, 24, 96, "请两张卡片同时进入配对，并连接同一网络", gfx::kGray400);
-                break;
-            }
-            case pair::Phase::kOff:
+            case pairlab::Phase::kNotFound:
+                std::snprintf(line, sizeof(line), "%s", T("Not found", "没有找到"));
+                hint = T("A Try again  ·  B Back", "A 重试  ·  B 返回");
                 break;
         }
+        const float e = look::EaseOut(std::min(1.0f, clock_ / look::kFast));
+        gfx::TextCentered(kFontUi, kCx, 124, line, Fade(look::kFg, e));
+        if (hint) gfx::TextCentered(kFontSmall, kCx, 150, hint, look::kFaint);
     }
 
     bool HandleKey(const hw::KeyEvent& event) override {
         if (event.pressed) return true;
-        if (event.key == hw::kKeyActA || event.key == hw::kKeyPwrA) {
-            pair::Confirm();
-        } else if (event.key == hw::kKeyActB || event.key == hw::kKeyPwrB) {
+        const bool a = event.key == hw::kKeyActA || event.key == hw::kKeyPwrA;
+        const bool b = event.key == hw::kKeyActB || event.key == hw::kKeyPwrB;
+        const pair::Status lan = pair::Get();
+        if (lan.phase == pair::Phase::kMac) {
+            if (a) pair::Confirm();
+        } else if (a) {
+            const pairlab::Status st = pairlab::Get();
+            if (st.phase == pairlab::Phase::kDone && !confirmed_) {
+                confirmed_ = true;
+                pair::Cancel();
+                if (!pairlab::Confirm()) ui::Toast(T("Friend not added", "未能添加好友"), true);
+            } else if (st.phase == pairlab::Phase::kNotFound) {
+                Enter();
+                PairAction();
+            }
+        }
+        if (b) {
+            pairlab::Cancel();
             pair::Cancel();
             ui::Pop();
         }
@@ -1361,9 +1890,98 @@ public:
     }
 
 private:
-    pair::Phase seen_ = pair::Phase::kOff;
-    uint32_t second_ = 0;
-    int64_t tick_ = 0;
+    static constexpr int kFace = 76;          // drawn 1:1, sharp
+    static constexpr int kCx = gfx::kWidth / 2;
+    static constexpr int kCy = 62;
+
+    static bool Paired(const pairlab::Status& st) {
+        return st.result[static_cast<int>(pairlab::Step::kSound)] == pairlab::Result::kPassed;
+    }
+
+    // Rings leaving the smiley: `rate` rings a second, brightest near it.
+    void Ripples(float rate, float strength) const {
+        if (rate <= 0.0f) return;
+        constexpr int kRings = 4;
+        for (int k = 0; k < kRings; ++k) {
+            const float f = std::fmod(clock_ * rate / kRings + static_cast<float>(k) / kRings, 1.0f);
+            const int r = kFace / 2 + 4 + static_cast<int>(look::EaseOut(f) * 150);
+            gfx::Ring(kCx, kCy, r, Fade(look::kMuted, (1.0f - f) * (1.0f - f) * strength));
+        }
+    }
+
+    // Notes drifting out while the tune plays (and the other card listens).
+    void Notes() const {
+        constexpr int kNotes = 7;
+        for (int k = 0; k < kNotes; ++k) {
+            const float life = 2.2f;
+            const float t = std::fmod(clock_ + k * life / kNotes, life) / life;
+            const float angle = -2.6f + k * 0.83f + 0.25f * std::sin(clock_ * 0.7f + k);   // fanned around the top half
+            const float r = kFace / 2 + 6 + t * 120;
+            const int x = kCx + static_cast<int>(std::cos(angle) * r * 1.35f);
+            const int y = kCy + static_cast<int>(std::sin(angle) * r * 0.75f) - static_cast<int>(t * 10);
+            const float a = t < 0.15f ? t / 0.15f : 1.0f - (t - 0.15f) / 0.85f;
+            const int size = 14 + static_cast<int>(4 * std::sin(t * 3.14159f));
+            gfx::MaskScaled(x - size / 2, y - size / 2, size, size, kIconMusic, ANET_ICON_SIZE, ANET_ICON_SIZE,
+                            Fade(look::kFg, a * 0.9f));
+        }
+    }
+
+    // A ring of dots thrown out once, when the cards are paired.
+    void Burst() const {
+        if (!done_at_) return;
+        const float t = (esp_timer_get_time() - done_at_) / 1000000.0f;
+        if (t > 1.2f) return;
+        const float f = look::EaseOut(t / 1.2f);
+        for (int k = 0; k < 16; ++k) {
+            const float angle = k * 0.3927f;
+            const int r = kFace / 2 + 6 + static_cast<int>(f * 70);
+            gfx::Disc(kCx + static_cast<int>(std::cos(angle) * r * 1.3f), kCy + static_cast<int>(std::sin(angle) * r),
+                      2, Fade(look::kFg, 1.0f - f));
+        }
+    }
+
+    static void Footer(const char* left, const char* right) {
+        gfx::Text(kFontSmall, look::kInset + 4, 152, left, look::kFaint);
+        if (right) gfx::TextRight(kFontSmall, gfx::kWidth - look::kInset - 4, 152, right, look::kFaint);
+    }
+
+    void DrawMac(const pair::Status& st) {
+        look::Header(T("Pairing with Mac", "与 Mac 配对"));
+        const macpair::Status m = macpair::Get();
+        char text[80];
+        if (st.phase == pair::Phase::kMac && m.state != macpair::State::kCode) {
+            gfx::Text(kFontUi, 24, 62, T("Connecting to Mac", "正在连接 Mac"), look::kFg);
+            gfx::TextWrap(kFontSmall, 24, 88, gfx::kWidth - 48, m.name, look::kMuted, 2, 16);
+            Footer(T("B Cancel", "B 取消"), nullptr);
+        } else if (st.phase == pair::Phase::kMac) {
+            std::snprintf(text, sizeof(text), "%06d", m.code);
+            gfx::TextCentered(kFontClock, gfx::kWidth / 2, 40, text, look::kFg);
+            std::snprintf(text, sizeof(text), T("Check this code on %s and confirm", "在 %s 上核对此代码并确认"), m.name);
+            gfx::TextWrap(kFontSmall, 24, 112, gfx::kWidth - 48, text, look::kMuted, 2, 16);
+            Footer(T("B Cancel", "B 取消"), nullptr);
+        } else if (st.phase == pair::Phase::kMacDone) {
+            gfx::Mask(look::kInset + 8, 56, 22, 22, kIconCheck, look::kFg);
+            gfx::Text(kFontUi, 48, 58, T("Mac connected", "已连接 Mac"), look::kFg);
+            gfx::TextWrap(kFontSmall, 48, 84, gfx::kWidth - 64, m.name, look::kMuted, 2, 16);
+            gfx::Text(kFontSmall, 48, 118, T("ANet services run through this Mac", "通过这台 Mac 使用 ANet 服务"), look::kMuted);
+            Footer(T("B Close", "B 关闭"), nullptr);
+        } else {
+            const char* why = T("Start pairing again on the Mac", "请在 Mac 上重新开始配对");
+            if (std::strstr(m.error, "closed")) why = T("The pairing window on the Mac was closed", "Mac 上的配对窗口已关闭");
+            else if (std::strstr(m.error, "declined")) why = T("This card was declined on the Mac", "已在 Mac 上拒绝此卡片");
+            else if (std::strstr(m.error, "in time")) why = T("The Mac did not confirm in time", "Mac 上未在规定时间内确认");
+            else if (std::strstr(m.error, "no answer")) why = T("Cannot reach this Mac", "无法连接这台 Mac");
+            gfx::Text(kFontUi, 24, 70, T("Not connected to the Mac", "没有连接到 Mac"), look::kFg);
+            gfx::Text(kFontSmall, 24, 96, why, look::kMuted);
+            Footer(T("B Close", "B 关闭"), nullptr);
+        }
+    }
+
+    float clock_ = 0.0f;
+    const char* mood_ = nullptr;
+    int64_t drawn_at_ = 0;
+    int64_t done_at_ = 0;
+    bool confirmed_ = false;
 };
 
 PairPage pair_page;
@@ -1371,8 +1989,8 @@ PairPage pair_page;
 void OnPing(const char* from) {
     fx::Play(fx::Cue::kPing);
     char title[48];
-    std::snprintf(title, sizeof(title), "%s 在呼叫你", from);
-    island::Show(island::Kind::kHappy, title, "已配对的卡片", 6000);
+    std::snprintf(title, sizeof(title), T("%s is calling", "%s 在呼叫你"), from);
+    island::Show(island::Kind::kHappy, title, T("Paired card", "已配对的卡片"), 6000);
     if (!power::ScreenOn()) power::RequestWake(power::Reason::kNotify);
 }
 
@@ -1380,7 +1998,9 @@ void OnPing(const char* from) {
 
 // The home screens: the first holds the four most used functions (chosen for
 // the user; editable in ANet Local), the second the rest.
-enum Action : uint8_t { kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kActions };
+// kAlarm (0.6) follows the eight of the Mac's layout (home_screens), which
+// ANet Local arranges; it is always last.
+enum Action : uint8_t { kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kAlarm, kActions };
 Action home_screens[2][4] = {{kMessages, kRecord, kContacts, kTodo}, {kAsk, kToday, kNetwork, kSettings}};
 uint16_t use_counts[kActions] = {};   // opens per function, shown in ANet Local; never uploaded elsewhere
 
@@ -1402,18 +2022,38 @@ void SetFirstScreen(const Action first[4]) {
     }
 }
 
+// Functions in the order of the Mac's layout (first screen, then the rest),
+// shown one at a time in large type; the icon morphs from one to the next.
+const uint8_t* const kActionIconsSmall[kActions] = {kIconMessage, kIconRec,     kIconFriends, kIconTodo, kIconAsk,
+                                                    kIconToday,   kIconNetwork, kIconGear,    kIconAlarm};
+const uint8_t* const kActionIconsBig[kActions] = {kIconMessageBig, kIconRecBig,     kIconFriendsBig,
+                                                  kIconTodoBig,    kIconAskBig,     kIconTodayBig,
+                                                  kIconNetworkBig, kIconGearBig,    kIconAlarmBig};
+const anet_outline_t* const kActionOutlines[kActions] = {&kOutlineMessage, &kOutlineRec,     &kOutlineFriends,
+                                                         &kOutlineTodo,    &kOutlineAsk,     &kOutlineToday,
+                                                         &kOutlineNetwork, &kOutlineGear,    &kOutlineAlarm};
+
 class HomePage : public ui::Page {
 public:
     const char* Name() const override { return "home"; }
     gfx::Color Background() const override { return gfx::kBlack; }
     uint32_t IdleTimeoutMs() const override { return ScreenTimeoutMs(); }
+    bool CursorVisible() const override { return false; }
 
-    void Enter() override { minute_ = Minute(); }
+    void Enter() override {
+        minute_ = Minute();
+        if (!icon_.Moving()) icon_.Set(kActionOutlines[At(index_)]);
+    }
 
     bool Update(float dt) override {
         only_face_ = true;
         bool changed = FaceUpdate(dt);
-        if (slide_.Step(dt, ui::kSnappy.response, ui::kSnappy.damping) || store::TakeChanged()) {
+        bool moving = icon_.Step(dt);
+        if (swap_ < look::kFast) {
+            swap_ += dt;
+            moving = true;
+        }
+        if (moving || store::TakeChanged()) {
             changed = true;
             only_face_ = false;
         }
@@ -1431,90 +2071,49 @@ public:
 
     bool PartialDirty(Rect* r) const override {
         if (!only_face_) return false;
-        *r = {kFaceX, kFaceY, kSmiley, kSmiley};
+        *r = {kFaceX, kFaceY, kFace, kFace};
         return true;
     }
 
     void Draw() override {
-        char text[64];
+        char text[24];
         FormatClock(text, sizeof(text));
-        gfx::Text(kFontUi, 24, 10, text, gfx::kWhite);
-        DrawStatus(gfx::kWidth - 22, 10);
-        // Left: the smiley and what it is doing.
-        const Rect left{8, 38, 116, 126};
-        gfx::RoundFill(left.x, left.y, left.w, left.h, ui::TileRadius(left), gfx::kBlack);
-        gfx::RoundOutline(left.x, left.y, left.w, left.h, ui::TileRadius(left), gfx::kGray800);
-        face->Draw(kFaceX, kFaceY);
+        gfx::Text(kFontTitle, look::kInset, 8, text, look::kFg);
+        DrawStatus(gfx::kWidth - look::kInset, 11);
+        // Left: the face, small; under it what it is doing (nothing when idle).
+        face->DrawScaled(kFaceX, kFaceY, kFace);
         const voice::Status v = voice::Get();
         const tasks::Summary s = tasks::Summarize();
-        const char* line = "就绪";
-        if (v.mode == voice::Mode::kCapture) line = "记录中";
-        else if (s.ask) line = "等你回复";
-        else if (s.working) line = "处理中";
-        gfx::TextCentered(kFontUi, left.x + left.w / 2, 120, line, gfx::kWhite);
-        gfx::TextCentered(kFontSmall, left.x + left.w / 2, 141, "按住 A 说话", gfx::kGray500);
-        // Screen dots under the tiles (the header centre belongs to the status island).
-        {
-            const int cx = Tile(0).x + (Tile(1).Right() - Tile(0).x) / 2;
-            for (int i = 0; i < kScreens; ++i) {
-                const int x = cx - 9 + i * 14;
-                if (i == screen_) gfx::RoundFill(x - 3, 166, 10, 4, 2, gfx::kWhite);
-                else gfx::Disc(x + 2, 168, 2, gfx::kGray600);
-            }
+        const char* state = nullptr;
+        look::Badge variant = look::Badge::kSecondary;
+        if (v.mode == voice::Mode::kCapture) state = hero::Recording(), variant = look::Badge::kPrimary;
+        else if (s.ask) state = hero::Waiting();
+        else if (s.working) state = hero::Working();
+        if (state) {
+            const int w = look::PillWidth(state);
+            look::Pill(std::max(4, kFaceX + (kFace - w) / 2), kFaceY + kFace + 8, state, variant);
         }
-        // Right: four tiles of the current screen, sliding in when it changes.
-        const int dx = static_cast<int>(std::lround(slide_.value));
-        gfx::ClipLocal({128, 34, gfx::kWidth - 128, 134});
-        for (int i = 0; i < 4; ++i) {
-            Rect r = Tile(i);
-            r.x += dx;
-            const Action a = home_screens[screen_][i];
-            ui::DrawTile(r, gfx::kGray900, ui::TileRadius(Tile(i)));
-            gfx::Mask(r.x + 10, r.y + 9, ANET_ICON_SIZE, ANET_ICON_SIZE, kIcons[a], gfx::kWhite);
-            gfx::Text(kFontUi, r.x + 10, r.y + 36, kTitles[a], gfx::kWhite);
-            // Badges and live values.
-            int badge = 0;
-            if (a == kMessages) badge = store::UnreadTotal();
-            if (a == kTodo) badge = s.ask + s.done_unread;
-            if (badge) {
-                std::snprintf(text, sizeof(text), "%d", std::min(badge, 99));
-                gfx::Disc(r.Right() - 16, r.y + 18, 9, a == kMessages ? gfx::kGreen500 : gfx::kRed500);
-                gfx::TextCentered(kFontSmall, r.Right() - 16, r.y + 12, text, gfx::kWhite);
-            }
-            if (a == kRecord && v.mode == voice::Mode::kCapture) {
-                FormatDuration(v.elapsed_ms, text, sizeof(text));
-                gfx::Disc(r.Right() - 14, r.y + 18, 4, gfx::kRed500);
-                gfx::TextRight(kFontSmall, r.Right() - 22, r.y + 12, text, gfx::kGray300);
-            }
-        }
-        gfx::UnclipLocal();
+        DrawCarousel(v, s);
     }
 
     bool HandleKey(const hw::KeyEvent& event) override {
         if (!event.pressed) return false;
-        // At the edge, left and right turn the screen; the row is kept.
-        if (event.key == hw::kKeyRight && focus % 2 == 1 && screen_ + 1 < kScreens) {
-            Turn(screen_ + 1, focus - 1);
-            return true;
-        }
-        if (event.key == hw::kKeyLeft && focus % 2 == 0 && screen_ > 0) {
-            Turn(screen_ - 1, focus + 1);
-            return true;
-        }
-        if (event.key == hw::kKeyActB && screen_ != 0) {
-            Turn(0, focus);
-            return true;
-        }
-        return false;
+        int step = 0;
+        if (event.key == hw::kKeyDown || event.key == hw::kKeyRight) step = 1;
+        else if (event.key == hw::kKeyUp || event.key == hw::kKeyLeft) step = -1;
+        else if (event.key == hw::kKeyActB && index_ != 0) step = -index_;
+        if (!step) return false;
+        Turn(step);
+        return true;
     }
 
-    int FocusCount() const override { return 4; }
-    Rect FocusRect(int index) const override { return Tile(index); }
-    int FocusRadius(int index) const override { return ui::TileRadius(Tile(index)); }
+    int FocusCount() const override { return 1; }
+    Rect FocusRect(int) const override { return {kIconX, kRowY, gfx::kWidth - kIconX - 16, ANET_BIG_ICON_SIZE}; }
 
-    void Activate(int index) override {
-        CountUse(home_screens[screen_][index]);
-        switch (home_screens[screen_][index]) {
+    void Activate(int) override {
+        const Action a = At(index_);
+        CountUse(a);
+        switch (a) {
             case kMessages: ui::Push(social::MessagesPage()); break;
             case kRecord: ui::Push(&capture_page); break;
             case kContacts: ui::Push(social::ContactsPage()); break;
@@ -1523,36 +2122,78 @@ public:
             case kToday: ui::Push(social::TodayPage()); break;
             case kNetwork: ui::Push(social::NetworkPage()); break;
             case kSettings: ui::Push(&settings_page); break;
+            case kAlarm: ui::Push(alarms::ListPage()); break;
             case kActions: break;
         }
     }
 
 private:
-    static constexpr int kFaceX = 28;
-    static constexpr int kFaceY = 40;
-    static constexpr int kScreens = 2;
-    static constexpr const char* kTitles[kActions] = {"消息", "记录", "联系人", "待办", "随口问", "今日", "ANet 网络", "设置"};
-    static constexpr const uint8_t* kIcons[kActions] = {kIconSummary, kIconMicrophone, kIconNfc,   kIconList,
-                                                        kIconSpeaker, kIconGauge,      kIconWifi,  kIconSystem};
+    static constexpr int kFace = 60;
+    static constexpr int kFaceX = 12;
+    static constexpr int kFaceY = 50;
+    static constexpr int kIconX = 90;          // the carousel's left edge
+    static constexpr int kWordX = kIconX + 56;
+    static constexpr int kRowY = 64;           // the current function's icon
+    static constexpr int kCount = kActions;
 
-    void Turn(int screen, int new_focus) {
-        slide_.value = screen > screen_ ? 190.0f : -190.0f;
-        slide_.velocity = 0.0f;
-        slide_.target = 0.0f;
-        screen_ = screen;
-        ui::SetFocus(this, new_focus);
-        fx::Play(fx::Cue::kKey);
+    static Action At(int i) {
+        const int k = (i + kCount) % kCount;
+        return k < 8 ? home_screens[k / 4][k % 4] : static_cast<Action>(k);
     }
 
-    int screen_ = 0;
-    ui::Spring slide_;
-
-    Rect Tile(int i) const {
-        const int x = 130 + (i % 2) * 93;
-        const int y = 38 + (i / 2) * 66;
-        return {x, y, 87, 60};
+    int Badge(Action a, const tasks::Summary& s) const {
+        if (a == kMessages) return store::UnreadTotal();
+        if (a == kTodo) return s.ask + s.done_unread;
+        return 0;
     }
 
+    void Turn(int step) {
+        index_ = (index_ + step + kCount) % kCount;
+        direction_ = step > 0 ? 1 : -1;
+        swap_ = 0.0f;
+        icon_.To(kActionOutlines[At(index_)]);
+        fx::Play(fx::Cue::kAccent, 0x303030);
+    }
+
+    // A neighbour above or below: a small icon and the word in capitals.
+    void Neighbour(int i, int y, float e) const {
+        const Action a = At(i);
+        const gfx::Color c = Fade(look::kFaint, e);
+        gfx::Mask(kIconX + 11, y, ANET_ICON_SIZE, ANET_ICON_SIZE, kActionIconsSmall[a], c);
+        const anet_font_t& font = i18n::Zh() ? kFontSmall : kFontCaps;
+        gfx::Text(font, kWordX, y + (ANET_ICON_SIZE - font.height) / 2, hero::Action(a), c);
+    }
+
+    void DrawCarousel(const voice::Status& v, const tasks::Summary& s) const {
+        // transitions.dev: the new word arrives 8 px from where the list
+        // moved, fading in, over 250 ms on the smooth-out curve.
+        const float e = look::EaseOut(std::min(1.0f, swap_ / look::kFast));
+        const int shift = static_cast<int>((1.0f - e) * look::kTravel * direction_);
+        Neighbour(index_ - 1, 28 + shift, e);
+        Neighbour(index_ + 1, 122 + shift, e);
+        const Action a = At(index_);
+        if (icon_.Moving()) icon_.Draw(kIconX, kRowY, ANET_BIG_ICON_SIZE, 1.75f, look::kFg);
+        else gfx::Mask(kIconX, kRowY, ANET_BIG_ICON_SIZE, ANET_BIG_ICON_SIZE, kActionIconsBig[a], look::kFg);
+        char word[16];
+        std::snprintf(word, sizeof(word), "%s", hero::Action(a));
+        if (a == kRecord && v.mode == voice::Mode::kCapture) FormatDuration(v.elapsed_ms, word, sizeof(word));
+        const int room = gfx::kWidth - kWordX - 12;   // the dots sit in the last 8 px
+        const anet_font_t& font = gfx::TextWidth(kFontHero, word) <= room ? kFontHero : kFontBig;
+        gfx::Text(font, kWordX, kRowY + (ANET_BIG_ICON_SIZE - font.height) / 2 + shift, word, Fade(look::kFg, e));
+        // Unread work: a count at the icon's corner (brand red).
+        if (const int badge = Badge(a, s)) look::Count(kIconX + ANET_BIG_ICON_SIZE - 8, kRowY - 8, badge);
+        // Where in the list: one dot per function along the right edge.
+        const int top = (gfx::kHeight - (kCount - 1) * 11) / 2;
+        for (int i = 0; i < kCount; ++i) {
+            const bool on = i == index_;
+            gfx::RoundFill(gfx::kWidth - 8, top + i * 11 - (on ? 2 : 0), 3, on ? 8 : 4, 1, on ? look::kFg : look::kBorder);
+        }
+    }
+
+    int index_ = 0;
+    int direction_ = 1;
+    float swap_ = 1.0f;
+    morph::Morph icon_;
     int minute_ = -1;
     uint32_t second_ = 0;
     bool only_face_ = false;
@@ -1560,12 +2201,42 @@ private:
 
 HomePage home_page;
 
+// ------------------------------------------------------- signal targets ----
+
+void OpenSignal(Sig kind) {
+    switch (kind) {
+        case Sig::kRec: ui::Push(&capture_page); break;
+        case Sig::kMessages: ui::Push(social::MessagesPage()); break;
+        case Sig::kTodo:
+        case Sig::kBell: ui::Push(&inbox_page); break;
+        case Sig::kAlarm: ui::Push(alarms::ListPage()); break;
+        case Sig::kCloud: {
+            const rec::Progress p = rec::GetProgress();
+            if (p.id[0] || p.queued) ui::Push(rec_page::List());
+            else ui::Push(&inbox_page);
+            break;
+        }
+        case Sig::kUpdate:
+        case Sig::kOffline: ui::Push(&settings_page); break;
+        case Sig::kBattery: break;
+    }
+}
+
+void UnlockTo(Sig kind) {
+    fx::Play(fx::Cue::kUnlock);
+    FacePlay("happy");
+    std::printf("HC card unlock to=%d\n", static_cast<int>(kind));
+    ui::PopToRoot();
+    OpenSignal(kind);
+}
+
 // -------------------------------------------------------------- glue ----
 
 bool IsProductPage(const ui::Page* page) {
-    return page == &home_page || page == &lock_page || page == &voice_page || page == &capture_page ||
+    return page == &home_page || page == &lock_page || page == &peek_page || page == &voice_page || page == &capture_page ||
            page == &inbox_page || page == &task_page || page == &settings_page || page == &pair_page ||
-           social::IsSocialPage(page);
+           social::IsSocialPage(page) || setup_page::IsSetupPage(page) || rec_page::IsRecPage(page) ||
+           alarms::IsAlarmPage(page) || avatar_page::IsAvatarPage(page) || celebrate::IsCelebratePage(page);
 }
 
 // ------------------------------------------------------------ social env ----
@@ -1582,15 +2253,21 @@ void NetStatus(social::NetStatus* out) {
     if (n) std::snprintf(out->identity, sizeof(out->identity), "…%s", n > 6 ? node.aid + n - 6 : node.aid);
     out->registered = node.registered;
     const anet::Stats st = anet::GetStats();
-    out->path = !hw::NetConnected() ? "离线" : st.configured ? "局域网直连" : node.registered ? "ANet 中继" : "未连接";
+    out->path = !hw::NetConnected() ? hero::Offline()
+                : st.configured       ? T("LAN direct", "局域网直连")
+                : node.registered     ? T("ANet relay", "ANet 中继")
+                                      : T("Not connected", "未连接");
     const char* home = macpair::GatewayName();
     std::snprintf(out->home, sizeof(out->home), "%s", home && home[0] ? home : "");
     out->calls_today = st.calls;
 }
 
 void SendMessage(const store::Message& m) {
-    std::printf("HC social send id=%s kind=%u peer=%.12s… (queued)\n", m.id, static_cast<unsigned>(m.kind), m.peer);
-    anode::Kick();
+    // A friend within radio range gets it directly; otherwise (or when that fails) the relay.
+    const bool direct = nearby::Offer(m);
+    std::printf("HC social send id=%s kind=%u peer=%.12s… (queued, %s)\n", m.id, static_cast<unsigned>(m.kind), m.peer,
+                direct ? "direct" : "relay");
+    if (!direct) anode::Kick();
 }
 
 void ContactChanged(const store::Contact& c, bool added) {
@@ -1601,6 +2278,16 @@ void ContactChanged(const store::Contact& c, bool added) {
 }
 
 bool PlayClip(const char* path) { return voice::PlayFile(path); }
+
+const char* AvatarCode() { return avatar_page::MineText(); }
+
+void Celebrate(const store::Contact& c) {
+    avatar::Code peer{};
+    const bool has = (c.flags & store::kContactAvatar) != 0;
+    if (has) std::memcpy(peer.v, c.avatar, sizeof(peer.v));
+    while (ui::TopPage() == &lock_page) ui::Pop(false);
+    celebrate::Show(c.name, c.card, has ? &peer : nullptr, avatar_page::Mine(), c.aid);
+}
 
 // Pairing in person (both cards hold PWR A + PWR B on the same network) also
 // adds the other card as a contact when it has an ANet identity.
@@ -1634,15 +2321,18 @@ void OnPaired(const char* card, const char* aid, const char* name) {
     c.added = static_cast<uint32_t>(time(nullptr));
     if (store::SaveContact(c) == ESP_OK) {
         ContactChanged(c, true);
-        social::SendText(c.aid, "已添加为联系人");
+        social::SendText(c.aid, T("Added as a contact", "已添加为联系人"));
         std::printf("HC pair contact added card=%s aid=%.20s\n", card, aid);
+        char cmd[96];
+        std::snprintf(cmd, sizeof(cmd), "celebrate %s", c.aid);
+        ui::PostCommand(cmd);
     }
 }
 
 // --------------------------------------------------------- state sync ----
 
-constexpr const char* kActionKeys[kActions] = {"messages", "records", "contacts", "todos",
-                                                "ask",      "today",   "anet",     "settings"};
+constexpr const char* kActionKeys[kActions] = {"messages", "records", "contacts", "todos", "ask",
+                                                "today",    "anet",    "settings", "alarm"};
 char network_setting[8] = "ask";   // Mac offline: use ANet network services (ask, allow, deny)
 
 void SaveSyncedPrefs() {
@@ -1776,7 +2466,7 @@ void SyncIsland() {
     if (v.mode == voice::Mode::kCapture) {
         char d[16], title[32];
         FormatDuration(v.elapsed_ms, d, sizeof(d));
-        std::snprintf(title, sizeof(title), "记录 %s", d);
+        std::snprintf(title, sizeof(title), T("Recording %s", "记录 %s"), d);
         if (island::Current() != island::Kind::kRec) island::Show(island::Kind::kRec, title, "", 0);
         else island::SetText(title);
     } else if (last == voice::Mode::kCapture && island::Current() == island::Kind::kRec) {
@@ -1809,26 +2499,39 @@ void Tick(float) {
         for (int i = 0; i < pending_count; ++i) {
             const Pending& p = pending[i];
             std::snprintf(notice_id, sizeof(notice_id), "%s", p.task.id);
-            if (p.loud) {
-                char title[80];
-                std::snprintf(title, sizeof(title), "%s%s", p.task.status == tasks::Status::kTodo ? "提醒：" : "",
-                              p.task.title);
+            if (p.loud && alarms::IsAlarm(p.task) && p.task.fired) {
+                if (!power::ScreenOn()) power::RequestWake(power::Reason::kNotify);
+                alarms::Ring(p.task);
+            } else if (p.loud) {
+                char title[88];   // the prefix and a full title (tasks::Task::title is 72 bytes)
+                std::snprintf(title, sizeof(title), "%s%s",
+                              p.task.status == tasks::Status::kTodo ? T("Reminder: ", "提醒：") : "", p.task.title);
                 island::Show(KindFor(p.task.status), title, p.task.detail, 6000);
+                notice_until = esp_timer_get_time() + 12000000;
                 if (!power::ScreenOn()) power::RequestWake(power::Reason::kNotify);
             } else if (power::ScreenOn()) {
                 island::Show(KindFor(p.task.status), p.task.title, p.task.detail, 3500);
+                notice_until = esp_timer_get_time() + 6000000;
             }
         }
         pending_count = 0;
         xSemaphoreGive(pending_lock);
     }
+    const island::Kind shown = island::Current();
+    const bool notice_kind = shown == island::Kind::kDone || shown == island::Kind::kAsk ||
+                             shown == island::Kind::kError || shown == island::Kind::kWork;
     if (notice_id[0] && voice::Current() != voice::Mode::kCapture) {
         const int i = tasks::Find(notice_id);
         if (i < 0 || !tasks::At(i).unread) {
             notice_id[0] = '\0';
-            const island::Kind k = island::Current();
-            if (k == island::Kind::kDone || k == island::Kind::kAsk || k == island::Kind::kError) island::Clear();
+            if (notice_kind) island::Clear();
         }
+    }
+    // A notice has had its moment (a finished recording "being processed"
+    // used to stay at the top until it was read).
+    if (notice_until && esp_timer_get_time() > notice_until) {
+        notice_until = 0;
+        if (notice_kind) island::Clear();
     }
 }
 
@@ -1842,15 +2545,20 @@ void OverlayDraw() { island::Draw(); }
 const ui::Overlay overlay = {OverlayUpdate, OverlayDraw};
 
 void OnSleep() {
+    diag::Record(diag::Event::kScreen, 0);
+    diag::Flush();   // the journal goes to the TF card while the card rests
     // Low-power Wi-Fi with the screen off (wakes every third beacon); a voice
     // session keeps the fast setting until it ends. (The screen still counts
     // as on during this callback.)
-    if (voice::Current() == voice::Mode::kIdle && !voice::Get().busy) esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+    if (voice::Current() == voice::Mode::kIdle && !voice::Get().busy && !hw::NetApActive()) {
+        esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+    }
     if (voice::Current() == voice::Mode::kIdle) fx::Play(fx::Cue::kLock);
     // The lock page is the product: its key layout and lights apply in the dark.
     power::SetDiagnostics(false);
     hw::InputSetSwap(true);
     fx::Suspend(false);
+    if (standby::Dark()) fx::Mute(true);   // a timed wake from standby stays dark and silent
     pair::Cancel();
     ui::Page* top = ui::TopPage();
     if (top == &voice_page) {
@@ -1865,6 +2573,9 @@ void OnSleep() {
 }
 
 void OnWake(power::Reason reason) {
+    diag::Record(diag::Event::kScreen, 1, static_cast<uint16_t>(reason));
+    standby::Woken();
+    fx::Mute(false);
     // Interactive: round trips without the beacon wait (a TLS handshake drops
     // from about three seconds to well under one).
     voice::UpdateWifiPower();
@@ -1969,7 +2680,7 @@ bool MemoStart() {
     social::NewId(memo.id, sizeof(memo.id));
     store::VoicePath(memo.id, memo.path, sizeof(memo.path));
     if (!voice::MessageBegin(memo.path)) {
-        ui::Toast("暂时无法录音", true);
+        ui::Toast(T("Cannot record now", "暂时无法录音"), true);
         return true;
     }
     std::snprintf(memo.aid, sizeof(memo.aid), "%s", aid);
@@ -1979,17 +2690,65 @@ bool MemoStart() {
     return true;
 }
 
+// A recorded message waits (at most 12 s) for its words from speech-to-text,
+// then goes out with them; without the service or the network it goes at once.
+struct MemoOut {
+    bool waiting;
+    char aid[72];
+    char id[24];
+    uint32_t ms;
+    char text[sizeof(store::Message::text)];
+    std::atomic<bool> ready;
+} memo_out{};
+esp_timer_handle_t memo_timer = nullptr;
+
+void MemoSend() {   // UI task
+    if (!memo_out.waiting) return;
+    memo_out.waiting = false;
+    if (memo_timer) esp_timer_stop(memo_timer);
+    social::VoiceRecorded(memo_out.aid, memo_out.id, memo_out.ms, memo_out.ready.load() ? memo_out.text : "");
+    std::printf("HC card memo sent ms=%lu text=%u\n", static_cast<unsigned long>(memo_out.ms),
+                static_cast<unsigned>(memo_out.ready.load() ? std::strlen(memo_out.text) : 0));
+}
+
+void MemoText(const char* text, bool ok) {   // voice task
+    if (!memo_out.waiting) return;
+    std::snprintf(memo_out.text, sizeof(memo_out.text), "%s", ok ? text : "");
+    memo_out.ready = ok && text[0];
+    ui::PostCommand("memosent");
+}
+
 void MemoStop() {
     memo.active = false;
     const uint32_t ms = voice::MessageEnd();
     if (ms < 800) {
         unlink(memo.path);
-        ui::Toast(ms ? "录音过短，未发送" : "录音未能保存", ms == 0);
+        ui::Toast(ms ? T("Too short; not sent", "录音过短，未发送") : T("Recording not saved", "录音未能保存"), ms == 0);
         return;
     }
     fx::Play(fx::Cue::kRelease);
-    social::VoiceRecorded(memo.aid, memo.id, ms, "");
     std::printf("HC card gesture=memo_end ms=%lu\n", static_cast<unsigned long>(ms));
+    if (memo_out.waiting) MemoSend();   // the one before goes as it is
+    std::snprintf(memo_out.aid, sizeof(memo_out.aid), "%s", memo.aid);
+    std::snprintf(memo_out.id, sizeof(memo_out.id), "%s", memo.id);
+    memo_out.ms = ms;
+    memo_out.text[0] = '\0';
+    memo_out.ready = false;
+    memo_out.waiting = true;
+    social::VoicePending(memo.aid, ms);
+    if (!voice::MessageText(memo.path, MemoText)) {
+        MemoSend();
+        return;
+    }
+    if (!memo_timer) {
+        esp_timer_create_args_t args{};
+        args.callback = [](void*) { ui::PostCommand("memosent"); };
+        args.dispatch_method = ESP_TIMER_TASK;
+        args.name = "memo";
+        esp_timer_create(&args, &memo_timer);
+    }
+    esp_timer_stop(memo_timer);
+    esp_timer_start_once(memo_timer, 12000000);
 }
 
 void TalkStart() {
@@ -2048,7 +2807,7 @@ void MessagesAction() {
         const tasks::Summary s = tasks::Summarize();
         if (s.next_due) {
             char due[24];
-            FormatDue(s.next_due, due, sizeof(due));
+            FormatDue(s.next_due, due, sizeof(due), true);   // spoken: Chinese
             std::snprintf(text, sizeof(text), "没有新消息。下一个提醒在%s。", due);
         } else {
             std::snprintf(text, sizeof(text), "%s", "没有新消息。");
@@ -2102,7 +2861,11 @@ void PairAction() {
     if (!power::ScreenOn()) power::RequestWake(power::Reason::kKey);
     const voice::Mode m = voice::Current();
     if (m != voice::Mode::kIdle && m != voice::Mode::kCapture) voice::Stop();
-    pair::Start();
+    pair::Start();   // the Mac (ANet Local) answers on the local network
+    static char line[176];
+    std::snprintf(line, sizeof(line), "anet-card:1;aid=%s;card=%s;name=%s;av=%s", anode::Aid(), app::DeviceId(), display_name,
+                  AvatarCode());
+    pairlab::Start(line);   // the other card: radio, then every channel in turn
     if (ui::TopPage() != &pair_page) ui::Push(&pair_page);
 }
 
@@ -2174,16 +2937,69 @@ void ProbeRx(int64_t now) {
     }
 }
 
+// Wi-Fi that does not work: a card without any saved network opens the setup
+// portal once it is unlocked; a card whose saved networks cannot be reached
+// for a minute offers it once per boot.
+void WifiWatch(int64_t now) {
+    static int64_t checked = 0;
+    static int64_t down_since = 0;
+    static bool offered = false;
+    static bool has_credentials = true;
+    if (offered || now - checked < 2000000) return;
+    checked = now;
+    if (hw::NetConnected()) {
+        down_since = 0;
+        return;
+    }
+    has_credentials = hw::NetHasCredentials();
+    if (!down_since) down_since = now;
+    if (!power::ScreenOn() || ui::TopPage() != &home_page || portal::Active() || voice::Current() != voice::Mode::kIdle) {
+        return;
+    }
+    if (!has_credentials) {
+        offered = true;
+        std::printf("HC wifi none saved: opening setup\n");
+        setup_page::Open(portal::Mode::kSetup);
+    } else if (now - down_since > 60000000) {
+        offered = true;
+        std::printf("HC wifi unreachable: offering setup\n");
+        setup_page::OfferSetup();
+    }
+}
+
+int PortalBattery() { return battery_percent; }
+const char* PortalName() {
+    static char name[48];
+    std::snprintf(name, sizeof(name), "%s", display_name[0] ? display_name : "");
+    if (!name[0]) std::snprintf(name, sizeof(name), "ANet Card %s", app::DeviceId());
+    return name;
+}
+
 void OnTick(int64_t now) {
     GestureTick(now);
     pair::Poll(now);
+    {
+        static int64_t mode_at = 0;
+        if (now - mode_at > 5 * 1000000LL) {
+            mode_at = now;
+            memmode::Poll();   // a TF card that came or went changes the automatic mode
+        }
+    }
     battlog::Poll();   // runs screen on and off, at least every 500 ms
     ProbeRx(now);
     ota::Tick(now);
-    if (!ota::Active()) {   // an update check or installation has the network to itself
-        anode::Tick(now);
-        cardsync::Tick(now);
-    }
+    // An update check or installation has the network to itself: no new hub
+    // cycle or sync starts, but a cycle that has ended is still finished here,
+    // or the update would wait for it (ota.cc, QuietNetwork) until its limit.
+    // The setup portal needs the memory and a quiet radio as well.
+    const bool updating = ota::Active() || portal::Busy();
+    const bool network = standby::NetworkAllowed();
+    anode::Tick(now, !updating && network);
+    if (!updating && network) cardsync::Tick(now);
+    rec::SetPaused(updating);
+    WifiWatch(now);
+    alarms::Tick();
+    standby::Tick(now);   // last: it may not return (deep sleep)
 }
 
 bool OnKey(const hw::KeyEvent& event, bool screen_on) {
@@ -2264,7 +3080,9 @@ void OnNotify(const tasks::Task& task, bool loud) {
     xSemaphoreTake(pending_lock, portMAX_DELAY);
     if (pending_count < 4) pending[pending_count++] = {task, loud};
     xSemaphoreGive(pending_lock);
-    fx::Play(loud ? fx::Cue::kReminder : task.status == tasks::Status::kDone ? fx::Cue::kDone : fx::Cue::kNotice);
+    if (!(loud && alarms::IsAlarm(task))) {   // an alarm's own page rings
+        fx::Play(loud ? fx::Cue::kReminder : task.status == tasks::Status::kDone ? fx::Cue::kDone : fx::Cue::kNotice);
+    }
     // The UI tick that shows it only runs with the screen on.
     if (loud && !power::ScreenOn()) power::RequestWake(power::Reason::kNotify);
     ui::Wake();
@@ -2272,9 +3090,37 @@ void OnNotify(const tasks::Task& task, bool loud) {
 
 // Console lines posted to the UI task.
 void UiCommand(const char* line) {
-    // "converse <aid>": opens the conversation with a contact (tests).
+    // "wake": a wake datagram from the gateway (wake.h).
+    if (std::strcmp(line, "wake") == 0) {
+        wake::Process();
+        return;
+    }
+    // "choose <n>": option n on the approval page on top, as its button would
+    // (tests of arbitration without a hand on the card).
+    if (std::strncmp(line, "choose ", 7) == 0) {
+        ui::Page* top = ui::TopPage();
+        if (top && std::strcmp(top->Name(), "approval") == 0) top->Activate(std::atoi(line + 7));
+        else std::printf("HC social choose no approval page\n");
+        return;
+    }
+    // "decide <id> <aid>": an agent's request for a decision (social::Received).
+    if (std::strncmp(line, "decide ", 7) == 0) {
+        social::Decide(line + 7);
+        return;
+    }
+    // "converse <aid | aid prefix | card>": opens the chat with a friend (tests).
     if (std::strncmp(line, "converse ", 9) == 0) {
-        social::OpenConversation(line + 9);
+        const char* want = line + 9;
+        const size_t n = std::strlen(want);
+        for (int i = 0; i < store::ContactCount(); ++i) {
+            store::Contact c{};
+            if (!store::ContactAt(i, &c)) continue;
+            if (std::strncmp(c.aid, want, n) == 0 || strcasecmp(c.card, want) == 0) {
+                social::OpenConversation(c.aid);
+                return;
+            }
+        }
+        social::OpenConversation(want);
         return;
     }
     char page[24] = "";
@@ -2285,8 +3131,72 @@ void UiCommand(const char* line) {
         power::Touch();
         return;
     }
+    if (strcasecmp(page, "memosent") == 0) {
+        MemoSend();
+        return;
+    }
     if (strcasecmp(page, "pairmode") == 0) {
+        power::Touch();   // as the A+B hold would
         PairAction();
+        return;
+    }
+    if (strcasecmp(page, "celebrate") == 0) {
+        // celebrate <aid>: the new-friend page for a stored contact; "demo": a sample.
+        power::Touch();
+        store::Contact c{};
+        const int i = action[0] ? store::FindContact(line + 10) : -1;
+        if (i >= 0 && store::ContactAt(i, &c)) {
+            Celebrate(c);
+        } else {
+            std::snprintf(c.name, sizeof(c.name), "%s", "陈");
+            std::snprintf(c.card, sizeof(c.card), "%s", "AA74");
+            avatar::Code demo = avatar::Default();
+            avatar::Decode("a1-0000610304", &demo);
+            std::memcpy(c.avatar, demo.v, sizeof(c.avatar));
+            c.flags = store::kContactAvatar;
+            Celebrate(c);
+        }
+        return;
+    }
+    if (strcasecmp(page, "avatar") == 0) {
+        while (ui::TopPage() == &lock_page) ui::Pop(false);
+        ui::Push(avatar_page::Editor());
+        return;
+    }
+    if (strcasecmp(page, "standbynow") == 0) {
+        standby::SleepNow();   // on the UI task, like the timed entry
+        return;
+    }
+    if (strcasecmp(page, "alarms") == 0) {
+        while (ui::TopPage() == &lock_page) ui::Pop(false);
+        ui::Push(alarms::ListPage());
+        return;
+    }
+    if (strcasecmp(page, "voicepage") == 0) {
+        while (ui::TopPage() == &lock_page) ui::Pop(false);
+        if (ui::TopPage() != &voice_page) ui::Push(&voice_page);
+        return;
+    }
+    if (strcasecmp(page, "alarmtest") == 0) {
+        // Rings a test alarm now (the inbox is not touched).
+        tasks::Task t{};
+        std::snprintf(t.id, sizeof(t.id), "A%s", "TEST");
+        std::snprintf(t.title, sizeof(t.title), "%s", action[0] ? action : "测试闹钟");
+        t.status = tasks::Status::kTodo;
+        t.fired = true;
+        while (ui::TopPage() == &lock_page) ui::Pop(false);
+        alarms::Ring(t);
+        return;
+    }
+    if (strcasecmp(page, "portal") == 0) {
+        power::Touch();
+        if (strcasecmp(action, "stop") == 0) {
+            if (setup_page::IsSetupPage(ui::TopPage())) ui::Pop();
+            else portal::Stop();
+        } else {
+            while (ui::TopPage() == &lock_page) ui::Pop(false);
+            setup_page::Open(strcasecmp(action, "files") == 0 ? portal::Mode::kFiles : portal::Mode::kSetup);
+        }
         return;
     }
     if (strcasecmp(page, "unlock") == 0) {
@@ -2294,6 +3204,7 @@ void UiCommand(const char* line) {
         return;
     }
     if (strcasecmp(page, "lock") == 0) {
+        lock_requested.store(true);   // lock now, whatever the auto-lock delay
         OnSleep();
         return;
     }
@@ -2305,6 +3216,10 @@ void UiCommand(const char* line) {
     if (strcasecmp(page, "inbox") == 0) target = &inbox_page;
     if (strcasecmp(page, "capture") == 0) target = &capture_page;
     if (strcasecmp(page, "settings") == 0) target = &settings_page;
+    if (strcasecmp(page, "contacts") == 0) target = social::ContactsPage();
+    if (strcasecmp(page, "addtap") == 0) target = social::TapToAdd();
+    if (strcasecmp(page, "messages") == 0) target = social::MessagesPage();
+    if (strcasecmp(page, "recordings") == 0) target = rec_page::List();
     if (strcasecmp(page, "task") == 0 && action[0]) {
         task_page.Open(action);
         target = &task_page;
@@ -2500,6 +3415,82 @@ bool HandleConsole(const char* line) {
         vTaskDelay(pdMS_TO_TICKS(seconds * 1000));
         voice::TalkEnd();
         std::printf("console: talk %d s\n", seconds);
+    } else if (strcasecmp(word, "portal") == 0) {
+        // portal [setup|files|stop]: no argument prints the state.
+        if (strcasecmp(rest, "lan on") == 0 || strcasecmp(rest, "lan off") == 0) {
+            portal::SetLanAccess(strcasecmp(rest, "lan on") == 0);
+            std::printf("HC portal lan=%s\n", rest + 4);
+        } else if (!rest[0] || strcasecmp(rest, "status") == 0) {
+            // The session password is the one on the screen (console access is physical access).
+            const portal::Status st = portal::Get();
+            std::printf("HC portal active=%d mode=%s ssid=%s password=%s stations=%d join=%d join_ssid=\"%s\" reason=%s "
+                        "requests=%lu\n",
+                        st.active, st.mode == portal::Mode::kSetup ? "setup" : "files", st.ssid, st.password, st.stations,
+                        static_cast<int>(st.join), st.join_ssid, st.reason[0] ? st.reason : "-",
+                        static_cast<unsigned long>(st.requests));
+        } else if (std::strncmp(rest, "probe ", 6) == 0) {
+            // portal probe <ssid> <password>: this card tests another card's access point.
+            char ssid[33] = "", password[65] = "";
+            std::sscanf(rest + 6, "%32s %64s", ssid, password);
+            portal::Probe(ssid, password);
+        } else {
+            char cmd[40];
+            std::snprintf(cmd, sizeof(cmd), "portal %s", rest);
+            ui::PostCommand(cmd);
+        }
+    } else if (strcasecmp(word, "celebrate") == 0 || strcasecmp(word, "avatar") == 0) {
+        // celebrate [aid|demo]: the new-friend page; avatar: the avatar editor;
+        // avatar set <code>: sets the card's avatar.
+        if (strcasecmp(word, "avatar") == 0 && std::strncmp(rest, "set ", 4) == 0) {
+            avatar::Code code{};
+            if (avatar::Decode(rest + 4, &code)) avatar_page::SetMine(code);
+            std::printf("HC avatar code=%s\n", avatar_page::MineText());
+        } else {
+            char cmd[96];
+            std::snprintf(cmd, sizeof(cmd), "%s %s", word, rest);
+            ui::PostCommand(cmd);
+        }
+    } else if (strcasecmp(word, "diag") == 0) {
+        // diag [log N|mark|flush|files|cat NAME]: the operation journal (diag.h).
+        if (std::strncmp(rest, "log", 3) == 0) {
+            const int n = std::atoi(rest + 3);
+            diag::PrintJournal(n > 0 ? n : 40);
+        } else if (strcasecmp(rest, "mark") == 0) {
+            diag::Record(diag::Event::kMark);
+            diag::Capture(diag::Incident::kMark, true);
+        } else if (strcasecmp(rest, "flush") == 0) {
+            diag::Flush();
+        } else if (strcasecmp(rest, "files") == 0) {
+            diag::ListFiles();
+        } else if (std::strncmp(rest, "cat ", 4) == 0) {
+            diag::PrintFile(rest + 4);
+        }
+        diag::PrintStatus();
+    } else if (strcasecmp(word, "heap") == 0 && std::strcmp(rest, "tasks") == 0) {
+        // heap tasks: current and peak heap per task (diagnostic builds with
+        // CONFIG_HEAP_TASK_TRACKING; ended tasks too with HEAP_TRACK_DELETED_TASKS).
+#ifdef CONFIG_HEAP_TASK_TRACKING
+        heap_caps_print_all_task_stat_overview(stdout);
+#else
+        std::printf("HC heap tasks: not tracked in this build\n");
+#endif
+    } else if (strcasecmp(word, "heap") == 0) {
+        // heap: free memory by capability (DMA-capable is what Wi-Fi buffers need).
+        std::printf("HC heap all=%u dma=%u dma_largest=%u rtc=%u rtc_largest=%u internal_min=%u\n",
+                    heap_caps_get_free_size(MALLOC_CAP_8BIT), heap_caps_get_free_size(MALLOC_CAP_DMA),
+                    heap_caps_get_largest_free_block(MALLOC_CAP_DMA), heap_caps_get_free_size(MALLOC_CAP_RTCRAM),
+                    heap_caps_get_largest_free_block(MALLOC_CAP_RTCRAM), heap_caps_get_minimum_free_size(MALLOC_CAP_DMA));
+        heap_caps_print_heap_info(MALLOC_CAP_8BIT);
+    } else if (strcasecmp(word, "uidemo") == 0) {
+        // uidemo answer <text>: shows <text> as an answer (layout tests, no network).
+        // uidemo signals on|off: sample icons on the lock screen.
+        if (std::strncmp(rest, "signals", 7) == 0) {
+            demo_signals = std::strstr(rest, "off") == nullptr;
+            ui::Wake();
+        } else if (std::strncmp(rest, "answer ", 7) == 0) {
+            voice::DemoReply(rest + 7);
+            ui::PostCommand("voicepage");
+        }
     } else if (strcasecmp(word, "listen") == 0) {
         voice::Listen();
     } else if (strcasecmp(word, "capture") == 0) {
@@ -2510,6 +3501,22 @@ bool HandleConsole(const char* line) {
         voice::Stop();
     } else if (strcasecmp(word, "vstatus") == 0) {
         voice::PrintStatus();
+    } else if (strcasecmp(word, "nearby") == 0) {
+        nearby::Console(rest);
+    } else if (strcasecmp(word, "ultra") == 0) {
+        ultra::Console(rest);
+    } else if (strcasecmp(word, "standby") == 0) {
+        // standby: status; standby now: deep sleep at once; standby level <0|1|2>.
+        if (std::strncmp(rest, "level ", 6) == 0) standby::Set(static_cast<standby::Level>(std::clamp(std::atoi(rest + 6), 0, 2)));
+        else if (std::strcmp(rest, "now") == 0) ui::PostCommand("standbynow");
+        else if (std::strncmp(rest, "test ", 5) == 0) standby::TestPeriod(static_cast<uint32_t>(std::atoi(rest + 5)));
+        standby::PrintStatus();
+    } else if (strcasecmp(word, "alarm") == 0) {
+        alarms::Console(rest);
+    } else if (strcasecmp(word, "storage") == 0) {
+        hw::StorageProbe();
+    } else if (strcasecmp(word, "vlevels") == 0) {
+        voice::LogLevels(std::strcmp(rest, "off") != 0);
     } else if (strcasecmp(word, "always") == 0) {
         voice::SetAlwaysCapture(std::strcmp(rest, "on") == 0);
         std::printf("console: always capture %s\n", voice::AlwaysCapture() ? "on" : "off");
@@ -2553,25 +3560,78 @@ bool HandleConsole(const char* line) {
         if (strcasecmp(rest, "kick") == 0) anode::Kick();
         if (strcasecmp(rest, "reset") == 0) anode::Reset();
         anode::PrintStatus();
+        anode::PrintWait();
     } else if (strcasecmp(word, "social") == 0) {
         // social demo: a sample contact with a few messages, to check the pages.
-        // social add <aid> <name>: adds a contact; social send <aid> <text>: queues a text.
-        // social: lists the stored contacts.
+        // social add <aid> <name>: adds a contact; social agent <aid> <name>: adds
+        // an ANet Inbox (an agent's node, which may ask for decisions);
+        // social send <aid> <text>: queues a text. social: lists the stored contacts.
         char sub[8] = "", aid[72] = "";
         int consumed = 0;
         std::sscanf(rest, "%7s %71s %n", sub, aid, &consumed);
-        if (strcasecmp(sub, "add") == 0 && aid[0]) {
+        const bool agent = strcasecmp(sub, "agent") == 0;
+        if ((strcasecmp(sub, "add") == 0 || agent) && aid[0]) {
             store::Contact c{};
             std::snprintf(c.aid, sizeof(c.aid), "%s", aid);
-            std::snprintf(c.name, sizeof(c.name), "%s", consumed ? rest + consumed : "测试");
-            std::snprintf(c.card, sizeof(c.card), "%s", "TEST");
+            std::snprintf(c.name, sizeof(c.name), "%s", consumed ? rest + consumed : agent ? "Agent" : "测试");
+            std::snprintf(c.card, sizeof(c.card), "%s", agent ? "AGENT" : "TEST");
+            if (agent) c.flags |= store::kContactAgent;
             c.added = static_cast<uint32_t>(time(nullptr));
             store::SaveContact(c);
             ContactChanged(c, true);
         } else if (strcasecmp(sub, "send") == 0 && aid[0] && consumed) {
             std::printf("HC social send queued=%d\n", social::SendText(aid, rest + consumed));
         }
+        if (strcasecmp(sub, "tone") == 0 && aid[0]) {
+            // social tone <aid> <seconds>: a voice message of a 500 Hz tone (transfer tests).
+            const int seconds = consumed ? std::max(1, std::min(60, std::atoi(rest + consumed))) : 3;
+            char id[24], path[48];
+            social::NewId(id, sizeof(id));
+            store::VoicePath(id, path, sizeof(path));
+            store::Pin(true);
+            FILE* f = std::fopen(path, "wb");
+            if (f) {
+                // 500 Hz: one period is 32 samples at 16 kHz.
+                uint8_t period[32];
+                for (int k = 0; k < 32; ++k) {
+                    int pcm = static_cast<int>(8000.0f * std::sin(2.0f * 3.14159265f * k / 32.0f));
+                    const int sign = pcm < 0 ? 0x80 : 0;
+                    pcm = std::min(std::abs(pcm), 32635) + 0x84;
+                    int e = 7;
+                    for (int mask = 0x4000; e > 0 && !(pcm & mask); mask >>= 1) --e;
+                    period[k] = static_cast<uint8_t>(~(sign | (e << 4) | ((pcm >> (e + 3)) & 0x0F)));
+                }
+                uint8_t block[1024];
+                for (size_t k = 0; k < sizeof(block); ++k) block[k] = period[k % 32];
+                for (int i = 0; i < seconds * 16000; i += sizeof(block)) {
+                    std::fwrite(block, 1, sizeof(block), f);
+                    vTaskDelay(1);   // flash writes hold the CPU: let the idle task run
+                }
+                std::fclose(f);
+            }
+            store::Pin(false);
+            social::VoiceRecorded(aid, id, static_cast<uint32_t>(seconds) * 1000, "Test tone");
+        }
         if (strcasecmp(sub, "ring") == 0) store::PrintRing();
+        // social choose <n>: option n on the open approval page.
+        if (strcasecmp(sub, "choose") == 0 && aid[0]) {
+            char command[16];
+            std::snprintf(command, sizeof(command), "choose %d", std::atoi(aid));
+            ui::PostCommand(command);
+            ui::Wake();
+        }
+        if (strcasecmp(sub, "stt") == 0 && aid[0]) {
+            // social stt <voice id>: speech-to-text of a stored voice message (tests).
+            char path[40];
+            store::VoicePath(aid, path, sizeof(path));
+            std::printf("HC social stt heap_free=%u largest=%u\n", static_cast<unsigned>(esp_get_free_heap_size()),
+                        static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
+            const bool queued = voice::MessageText(path, [](const char* text, bool ok) {
+                std::printf("HC social stt ok=%d text=\"%s\" heap_min=%u\n", ok, text,
+                            static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
+            });
+            std::printf("HC social stt queued=%d\n", queued);
+        }
         if (strcasecmp(sub, "open") == 0 && aid[0]) {
             char cmd[96];
             std::snprintf(cmd, sizeof(cmd), "converse %s", aid);
@@ -2584,7 +3644,9 @@ bool HandleConsole(const char* line) {
             std::snprintf(c.card, sizeof(c.card), "%s", "AA74");
             c.added = static_cast<uint32_t>(time(nullptr));
             store::SaveContact(c);
-            const char* lines[] = {"晚上一起吃饭吗？", "七点，老地方。", "资料发你邮箱了"};
+            const char* lines[] = {"晚上一起吃饭吗？", "七点，老地方。",
+                                   "资料发你邮箱了。合同第三条的付款节点改成验收后三十日内，第五条违约金比例按上次讨论的百分之五写入，"
+                                   "其余条款不变。明天上午十点前请回复是否同意，我好安排盖章。"};
             for (int i = 0; i < 3; ++i) {
                 store::Message m{};
                 social::NewId(m.id, sizeof(m.id));
@@ -2600,8 +3662,8 @@ bool HandleConsole(const char* line) {
         for (int i = 0; i < store::ContactCount(); ++i) {
             store::Contact c{};
             store::ContactAt(i, &c);
-            std::printf("HC social contact name=%s card=%s unread=%u messages=%d last=\"%s\"\n", c.name, c.card,
-                        c.unread, store::MessageCount(c.aid), c.last);
+            std::printf("HC social contact name=%s card=%s aid=%.24s unread=%u messages=%d last=\"%s\"\n", c.name, c.card,
+                        c.aid, c.unread, store::MessageCount(c.aid), c.last);
         }
         uint32_t used = 0, total = 0;
         store::Usage(&used, &total);
@@ -2635,6 +3697,12 @@ bool HandleConsole(const char* line) {
         power::RequestWake(power::Reason::kConsole);
         voice::Ask(rest);
         std::printf("console: ask queued\n");
+    } else if (strcasecmp(word, "memmode") == 0) {
+        // memmode [auto|responsive|lean]: no argument prints the mode in effect.
+        if (strcasecmp(rest, "auto") == 0) memmode::Set(memmode::Setting::kAuto);
+        else if (strcasecmp(rest, "responsive") == 0) memmode::Set(memmode::Setting::kResponsive);
+        else if (strcasecmp(rest, "lean") == 0) memmode::Set(memmode::Setting::kLean);
+        memmode::Print();
     } else if (strcasecmp(word, "say") == 0) {
         voice::Say(rest);
         std::printf("console: say queued\n");
@@ -2714,7 +3782,13 @@ bool HandleConsole(const char* line) {
         char sub[12] = "";
         int index = -1;
         std::sscanf(rest, "%11s %d", sub, &index);
-        if (strcasecmp(sub, "start") == 0) {
+        if (strcasecmp(sub, "channels") == 0) {
+            // pair channels all | sound: the NFC and vibration steps for tests
+            char which[8] = "";
+            std::sscanf(rest, "%*s %7s", which);
+            if (which[0]) pairlab::SetFullTest(strcasecmp(which, "all") == 0);
+            std::printf("HC pair channels=%s\n", pairlab::FullTest() ? "all" : "sound");
+        } else if (strcasecmp(sub, "start") == 0) {
             ui::PostCommand("pairmode");
         } else if (strcasecmp(sub, "confirm") == 0) {
             pair::Confirm();
@@ -2815,10 +3889,18 @@ bool HandleConsole(const char* line) {
     return true;
 }
 
+// Free heap after a start-up step, for the memory budget ("HC heap_mark").
+void HeapMark(const char* step) {
+    std::printf("HC heap_mark step=%s free=%lu largest=%u\n", step, static_cast<unsigned long>(esp_get_free_heap_size()),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+}
+
 void Run(bool boot_animation_shown) {
     app::Prepare();
+    HeapMark("app");
     LoadPrefs();
     battlog::Start();
+    HeapMark("battlog");
     {
         const uint32_t before = esp_get_free_heap_size();
         const esp_err_t r = store::Init();
@@ -2837,9 +3919,19 @@ void Run(bool boot_animation_shown) {
         env.contact_changed = ContactChanged;
         env.play_clip = PlayClip;
         env.start_pairing = PairAction;
+        env.avatar_code = AvatarCode;
+        env.celebrate = Celebrate;
         social::Init(env);
+        HeapMark("social");
+        celebrate::SetOpenConversation(social::OpenConversation);
         ota::Init();
+        HeapMark("ota");
         anode::Init();
+        HeapMark("anode");
+        nearby::Init();
+        HeapMark("nearby");
+        wake::Init();
+        HeapMark("wake");
         anode::PrintStatus();
         LoadSyncedPrefs();
         cardsync::Hooks hooks{};
@@ -2847,27 +3939,38 @@ void Run(bool boot_animation_shown) {
         hooks.apply = ApplyState;
         hooks.counts = UseCounts;
         cardsync::Init(hooks);
+        HeapMark("cardsync");
     }
     pending_lock = xSemaphoreCreateMutex();
     std::printf("HC init step=uianim result=%s\n", esp_err_to_name(uianim::Init()));
     readfont::Init();
+    HeapMark("readfont");
     face = new uianim::Player("lg");
     island::Init();
+    HeapMark("island");
     tasks::Load();
+    alarms::Load();
+    standby::Load();
     voice::SetNotify(OnNotify);
     voice::SetChanged(OnVoiceChanged);
     voice::Init();
+    HeapMark("voice");
     fx::Init(FeedbackState);
+    HeapMark("fx");
     pair::Init();
+    HeapMark("pair");
     anet::Init();
+    HeapMark("anet");
     pair::SetPingHandler(OnPing);
     pair::SetIdentity(PairIdentity);
     pair::SetPairedHandler(OnPaired);
     // Audio buffers and codec state are allocated now, low in the heap, so
     // the large free block stays whole for TLS once Wi-Fi is up.
     std::printf("HC init step=audio result=%s\n", esp_err_to_name(hw::AudioInit()));
+    HeapMark("audio");
     hw::AudioPower(false);
     std::printf("HC init step=wifi_auto result=%s\n", esp_err_to_name(hw::NetAutoConnect(true)));
+    HeapMark("wifi_auto");
     // The PN532 stays powered down until a contact exchange or a tag read.
     {
         const uint32_t before = esp_get_free_heap_size();
@@ -2882,9 +3985,24 @@ void Run(bool boot_animation_shown) {
     callbacks.on_tick = OnTick;
     callbacks.on_key = OnKey;
     power::Init(callbacks);
+    HeapMark("power");
     ui::SetOverlay(&overlay);
     ui::SetCommandHandler(UiCommand);
-    if (!boot_animation_shown) hw::DisplayBacklight(true);
+    portal::SetInfo({app::DeviceId, PortalName, PortalBattery, [] { return anode::Busy() || cardsync::Busy(); }});
+    // The journal waits for the TF card while a recording or an answer uses it.
+    diag::SetWriteAllowed([] {
+        return voice::Current() == voice::Mode::kIdle && !voice::Get().busy && !ota::Active() && !portal::Active();
+    });
+    rec::Init();
+    HeapMark("rec");
+    memmode::Init();
+    HeapMark("memmode");
+    avatar_page::Load();
+    avatar_page::SetOnChanged([] { cardsync::MarkDirty(); });
+    // A timed wake from standby starts dark: the screen stays off until an
+    // alarm rings or the user wakes the card.
+    if (standby::Dark()) power::RequestSleep();
+    else if (!boot_animation_shown) hw::DisplayBacklight(true);
     lock_page.Woken(power::Reason::kBoot);
     std::printf("HC card ready card=%s firmware=%s heap_free=%u heap_largest=%u\n", app::DeviceId(),
                 esp_app_get_description()->version, heap_caps_get_free_size(MALLOC_CAP_INTERNAL),

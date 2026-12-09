@@ -17,6 +17,8 @@
 #include <pn532-mifare.h>
 #include <pn532-ndef.h>
 
+#include "i18n.h"
+
 namespace {
 constexpr char kTag[] = "HiYaKaPN532";
 constexpr uint32_t kNfcClockHz = YAKA_I2C_FREQUENCY_HZ;
@@ -232,7 +234,7 @@ void DescribeRecord(const pn532_ndef_record_t& record, HiYaKaNdefDetails* detail
     size_t text_size = 0;
     bool utf16 = false;
     if (pn532_ndef_extract_text(&record, &text, &text_size, nullptr, 0, &utf16)) {
-        details->content_type = "文本";
+        details->content_type = T("Text", "文本");
         details->content =
             utf16 ? Utf16Preview(Bytes(text, text_size)) : Utf8Preview(Bytes(text, text_size));
         return;
@@ -266,7 +268,7 @@ void DescribeMessage(const pn532_ndef_message_parsed_t& message, HiYaKaNdefDetai
         DescribeRecord(message.records[0], details);
         return;
     }
-    details->content_type = "NDEF 记录";
+    details->content_type = T("NDEF records", "NDEF 记录");
     std::string combined;
     constexpr size_t kMaxPreviewRecords = 4;
     const size_t preview_count = std::min(message.record_count, kMaxPreviewRecords);

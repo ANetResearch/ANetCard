@@ -40,6 +40,15 @@ uint8_t es8311_id[2];
 uint8_t es7210_id[2];
 int16_t block[2 * kBlockFrames];
 bool powered = false;
+bool codecs_ready = false;
+// The I2S channels hold about 7.7 KB of DMA buffers. They exist only while
+// audio is in use: deleted release_us after power-off (a read or write that
+// was under way has failed on the disabled channel long before), created
+// again by AudioPower(true). The lock orders power changes and the release.
+std::atomic<int64_t> release_us{10 * 1000000LL};   // memmode
+SemaphoreHandle_t power_lock = nullptr;
+esp_timer_handle_t release_timer = nullptr;
+uint32_t channel_opens = 0;
 
 std::atomic<uint32_t> send_overflows{0};
 std::atomic<uint32_t> receive_overflows{0};
@@ -76,29 +85,42 @@ esp_err_t DrainAndMute() {
 
 }  // namespace
 
+// The rate the codecs and I2S run at: 16 kHz for speech; 48 kHz while the
+// near-ultrasonic link (17.5–20.5 kHz) plays or listens.
+uint32_t current_rate = kAudioSampleRate;
+// AudioRecordStream: -1 mixes both microphones, 0 or 1 takes one. Mixing two
+// microphones a centimetre apart cancels some near-ultrasonic frequencies.
+int record_channel = -1;
+
+void AudioRecordChannel(int channel) { record_channel = channel < 0 ? -1 : (channel > 1 ? 1 : channel); }
+
 esp_err_t AudioChipIds(uint8_t out_es8311[2], uint8_t out_es7210[2]) {
     std::memcpy(out_es8311, es8311_id, 2);
     std::memcpy(out_es7210, es7210_id, 2);
     return ESP_OK;
 }
 
-bool AudioReady() { return tx && rx && dac && adc; }
+bool AudioReady() { return codecs_ready; }
 
-esp_err_t AudioInit() {
-    if (AudioReady()) return ESP_OK;
-    Amplifier(false);
-    I2cReadRegister(YAKA_ES8311_I2C_ADDRESS, 0xFD, &es8311_id[0]);
-    I2cReadRegister(YAKA_ES8311_I2C_ADDRESS, 0xFE, &es8311_id[1]);
-    I2cReadRegister(YAKA_ES7210_I2C_ADDRESS, 0x3D, &es7210_id[0]);
-    I2cReadRegister(YAKA_ES7210_I2C_ADDRESS, 0x3E, &es7210_id[1]);
+namespace {
 
+void Lock() { xSemaphoreTakeRecursive(power_lock, portMAX_DELAY); }
+void Unlock() { xSemaphoreGiveRecursive(power_lock); }
+
+// Creates and enables both channels at the current rate.
+esp_err_t OpenChannels() {
+    if (tx && rx) return ESP_OK;
     i2s_chan_config_t channel = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     channel.dma_desc_num = 4;
     channel.dma_frame_num = 240;
     channel.auto_clear = true;
-    ESP_RETURN_ON_ERROR(i2s_new_channel(&channel, &tx, &rx), kTag, "I2S channels");
+    if (i2s_new_channel(&channel, &tx, &rx) != ESP_OK) {
+        tx = rx = nullptr;
+        ESP_LOGE(kTag, "I2S channels: no memory");
+        return ESP_ERR_NO_MEM;
+    }
     i2s_std_config_t config{};
-    config.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(kAudioSampleRate);
+    config.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(current_rate);
     config.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
     config.gpio_cfg.mclk = static_cast<gpio_num_t>(YAKA_AUDIO_MCLK_GPIO);
     config.gpio_cfg.bclk = static_cast<gpio_num_t>(YAKA_AUDIO_BCLK_GPIO);
@@ -115,11 +137,51 @@ esp_err_t AudioInit() {
     i2s_channel_register_event_callback(rx, &rx_events, nullptr);
     ESP_RETURN_ON_ERROR(i2s_channel_enable(tx), kTag, "TX enable");
     ESP_RETURN_ON_ERROR(i2s_channel_enable(rx), kTag, "RX enable");
+    ++channel_opens;
+    return ESP_OK;
+}
+
+void CloseChannels() {
+    if (tx) i2s_del_channel(tx);
+    if (rx) i2s_del_channel(rx);
+    tx = rx = nullptr;
+}
+
+void Release(void*) {
+    if (xSemaphoreTakeRecursive(power_lock, 0) != pdTRUE) {
+        esp_timer_start_once(release_timer, release_us.load());
+        return;
+    }
+    if (!powered) CloseChannels();
+    Unlock();
+}
+
+}  // namespace
+
+esp_err_t AudioInit() {
+    if (AudioReady()) return ESP_OK;
+    if (!power_lock) {
+        power_lock = xSemaphoreCreateRecursiveMutex();
+        esp_timer_create_args_t args{};
+        args.callback = Release;
+        args.name = "audio_release";
+        if (!power_lock || esp_timer_create(&args, &release_timer) != ESP_OK) return ESP_ERR_NO_MEM;
+    }
+    Lock();
+    struct Unlocker {
+        ~Unlocker() { Unlock(); }
+    } unlocker;
+    Amplifier(false);
+    I2cReadRegister(YAKA_ES8311_I2C_ADDRESS, 0xFD, &es8311_id[0]);
+    I2cReadRegister(YAKA_ES8311_I2C_ADDRESS, 0xFE, &es8311_id[1]);
+    I2cReadRegister(YAKA_ES7210_I2C_ADDRESS, 0x3D, &es7210_id[0]);
+    I2cReadRegister(YAKA_ES7210_I2C_ADDRESS, 0x3E, &es7210_id[1]);
+    ESP_RETURN_ON_ERROR(OpenChannels(), kTag, "channels");
 
     esp_codec_dev_sample_info_t format{};
     format.bits_per_sample = 16;
     format.channel = 2;
-    format.sample_rate = kAudioSampleRate;
+    format.sample_rate = current_rate;
     format.mclk_multiple = 256;
 
     audio_codec_i2c_cfg_t dac_i2c{};
@@ -164,17 +226,59 @@ esp_err_t AudioInit() {
     ESP_LOGI(kTag, "ready rate=%d es8311=%02x%02x es7210=%02x%02x", kAudioSampleRate, es8311_id[0],
              es8311_id[1], es7210_id[0], es7210_id[1]);
     powered = true;
+    codecs_ready = true;
     return ESP_OK;
 }
 
 bool AudioPowered() { return AudioReady() && powered; }
 
+uint32_t AudioRate() { return current_rate; }
+
+esp_err_t AudioSetRate(uint32_t rate) {
+    if (!AudioReady()) ESP_RETURN_ON_ERROR(AudioInit(), kTag, "init");
+    if (rate == current_rate) return ESP_OK;
+    ESP_RETURN_ON_ERROR(AudioPower(true), kTag, "power");
+    Amplifier(false);
+    i2s_channel_disable(tx);
+    i2s_channel_disable(rx);
+    i2s_std_clk_config_t clock = I2S_STD_CLK_DEFAULT_CONFIG(rate);
+    esp_err_t result = i2s_channel_reconfig_std_clock(tx, &clock);
+    if (result == ESP_OK) result = i2s_channel_reconfig_std_clock(rx, &clock);
+    i2s_channel_enable(tx);
+    i2s_channel_enable(rx);
+    vTaskDelay(pdMS_TO_TICKS(2));
+    esp_codec_dev_sample_info_t format{};
+    format.bits_per_sample = 16;
+    format.channel = 2;
+    format.sample_rate = rate;
+    format.mclk_multiple = 256;
+    if (result == ESP_OK && (dac->set_fs(dac, &format) != ESP_CODEC_DEV_OK || adc->set_fs(adc, &format) != ESP_CODEC_DEV_OK)) {
+        result = ESP_FAIL;
+    }
+    dac->enable(dac, true);
+    dac->set_vol(dac, dac_volume_db);
+    adc->enable(adc, true);
+    adc->set_mic_gain(adc, kMicGainDb);
+    if (result == ESP_OK) current_rate = rate;
+    ESP_LOGI(kTag, "rate %lu: %s", static_cast<unsigned long>(rate), esp_err_to_name(result));
+    return result;
+}
+
 esp_err_t AudioPower(bool on) {
     if (!AudioReady()) return on ? AudioInit() : ESP_OK;
+    Lock();
+    struct Unlocker {
+        ~Unlocker() { Unlock(); }
+    } unlocker;
     if (on == powered) return ESP_OK;
     if (on) {
-        ESP_RETURN_ON_ERROR(i2s_channel_enable(tx), kTag, "TX enable");
-        ESP_RETURN_ON_ERROR(i2s_channel_enable(rx), kTag, "RX enable");
+        esp_timer_stop(release_timer);
+        if (!tx || !rx) {
+            ESP_RETURN_ON_ERROR(OpenChannels(), kTag, "channels");
+        } else {
+            ESP_RETURN_ON_ERROR(i2s_channel_enable(tx), kTag, "TX enable");
+            ESP_RETURN_ON_ERROR(i2s_channel_enable(rx), kTag, "RX enable");
+        }
         // The codecs need running clocks before they leave standby.
         vTaskDelay(pdMS_TO_TICKS(2));
         dac->enable(dac, true);
@@ -187,11 +291,17 @@ esp_err_t AudioPower(bool on) {
         adc->enable(adc, false);
         i2s_channel_disable(tx);
         i2s_channel_disable(rx);
+        esp_timer_stop(release_timer);
+        esp_timer_start_once(release_timer, release_us.load());
     }
     powered = on;
     ESP_LOGI(kTag, "power %s", on ? "on" : "off");
     return ESP_OK;
 }
+
+uint32_t AudioChannelOpens() { return channel_opens; }
+
+void AudioSetReleaseDelayMs(uint32_t ms) { release_us = static_cast<int64_t>(ms) * 1000; }
 
 esp_err_t AudioPlayStream(const int16_t* samples, size_t count) {
     ESP_RETURN_ON_ERROR(AudioPower(true), kTag, "power");
@@ -235,8 +345,9 @@ esp_err_t AudioRecordStream(BlockCallback callback, void* context) {
         if (result != ESP_OK) return result;
         const size_t frames = got / (2 * sizeof(int16_t));
         int peak = 0;
+        const int channel = record_channel;
         for (size_t i = 0; i < frames; ++i) {
-            const int v = (stereo[2 * i] + stereo[2 * i + 1]) / 2;
+            const int v = channel < 0 ? (stereo[2 * i] + stereo[2 * i + 1]) / 2 : stereo[2 * i + channel];
             peak = std::max(peak, std::abs(v));
             mono[i] = static_cast<int16_t>(v);
         }
@@ -246,10 +357,11 @@ esp_err_t AudioRecordStream(BlockCallback callback, void* context) {
 
 esp_err_t AudioPlayTone(float frequency_hz, uint32_t duration_ms, float amplitude) {
     if (!AudioReady() || AudioPower(true) != ESP_OK) return ESP_ERR_INVALID_STATE;
-    const int total = kAudioSampleRate * duration_ms / 1000;
-    const int fade = kAudioSampleRate / 100;  // 10 ms ramps avoid clicks
+    const int rate = static_cast<int>(current_rate);
+    const int total = rate * static_cast<int>(duration_ms) / 1000;
+    const int fade = rate / 100;  // 10 ms ramps avoid clicks
     float phase = 0.0f;
-    const float step = 2.0f * static_cast<float>(M_PI) * frequency_hz / kAudioSampleRate;
+    const float step = 2.0f * static_cast<float>(M_PI) * frequency_hz / rate;
     Amplifier(true);
     for (int done = 0; done < total;) {
         const int frames = std::min(kBlockFrames, total - done);

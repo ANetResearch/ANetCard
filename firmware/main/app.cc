@@ -34,6 +34,7 @@
 #include "assets/fonts.h"
 #include "assets/icons.h"
 #include "gfx.h"
+#include "look.h"
 #include "haptic.h"
 #include "hw.h"
 #include "nfc.h"
@@ -305,7 +306,7 @@ protected:
     }
 
     void DrawHeaderBar() {
-        gfx::Text(kFontTitle, 22, 5, title_, gfx::kWhite);
+        look::Header(title_);
         int right = gfx::kWidth - 22;
         if (check_ >= 0) {
             StatusMark(right, 14, checks[check_].status);
@@ -722,7 +723,8 @@ protected:
             {hw::kKeyRight, {102, 66, 40, 28}, "\x04"}, {hw::kKeyDown, {58, 98, 40, 28}, "\x02"},
             // As on the board: Start and Select between the D-pad and A/B.
             {hw::kKeyActA, {154, 40, 56, 26}, "Start"},  {hw::kKeyActB, {154, 94, 56, 26}, "Select"},
-            {hw::kKeyPwrB, {222, 76, 40, 40}, "B"},      {hw::kKeyPwrA, {266, 48, 40, 40}, "A"},
+            // A sits low and B high on this board.
+            {hw::kKeyPwrA, {222, 76, 40, 40}, "A"},      {hw::kKeyPwrB, {266, 48, 40, 40}, "B"},
         };
         const uint32_t down = hw::InputKeysDown();
         for (const KeyBox& box : boxes) {

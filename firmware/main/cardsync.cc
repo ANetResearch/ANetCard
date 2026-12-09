@@ -103,9 +103,21 @@ void Apply(const json::Value& doc) {
         if (!c.Get("aid").Str(contact.aid, sizeof(contact.aid)) || !contact.aid[0]) continue;
         bool gone = false;
         for (int k = 0; k < removed_count; ++k) gone |= std::strcmp(removed[k], contact.aid) == 0;
-        if (gone || store::FindContact(contact.aid) >= 0) continue;
+        if (gone) continue;
+        const bool agent = c.Get("role").Equals("agent");   // an ANet Inbox (an agent's node)
+        const int known = store::FindContact(contact.aid);
+        if (known >= 0) {
+            // A contact the Mac marks as an Inbox becomes one; nothing else changes here.
+            store::Contact stored{};
+            if (agent && store::ContactAt(known, &stored) && !(stored.flags & store::kContactAgent)) {
+                stored.flags |= store::kContactAgent;
+                store::SaveContact(stored);
+            }
+            continue;
+        }
         c.Get("name").Str(contact.name, sizeof(contact.name));
         c.Get("card").Str(contact.card, sizeof(contact.card));
+        if (agent) contact.flags |= store::kContactAgent;
         double added = 0;
         contact.added = c.Get("added").Num(&added) ? static_cast<uint32_t>(added) : static_cast<uint32_t>(time(nullptr));
         store::SaveContact(contact);
@@ -150,6 +162,7 @@ size_t BuildPut(char* buf, size_t size) {
         o.Str(c.name);
         o.Add(",\"card\":");
         o.Str(c.card);
+        if (c.flags & store::kContactAgent) o.Add(",\"role\":\"agent\"");
         o.Add(",\"added\":%lu}", static_cast<unsigned long>(c.added));
     }
     o.Add("]");

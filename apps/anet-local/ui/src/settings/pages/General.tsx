@@ -62,6 +62,13 @@ export function GeneralPage(_: PageProps) {
               void save({ 'ui.reduceMotion': v })
             }}
           />
+          <SwitchRow
+            title="局域网唤醒卡片"
+            description={T['general.wake_cards']}
+            checked={s?.['inbox.wakeCards'] !== false}
+            disabled={!s}
+            onChange={(v) => void save({ 'inbox.wakeCards': v })}
+          />
         </div>
       </Section>
 

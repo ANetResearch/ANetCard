@@ -178,8 +178,11 @@ public final class Node {
     /// update adds a capability. Who may call each capability is decided
     /// separately (publish), without a restart. Capabilities of other
     /// backends are left as they are.
+    ///
+    /// `extra`: the ANet Inbox's entries (its service.d drop-ins); ANet Local
+    /// writes them for it, so that this file has one writer.
     @discardableResult
-    public func declare(offers: [Offer], socket: URL, tokenFile: URL) throws -> Bool {
+    public func declare(offers: [Offer], socket: URL, tokenFile: URL, extra: [JSONObject] = []) throws -> Bool {
         let url = data.appendingPathComponent("config.json")
         let current = config()
         guard !current.isEmpty else { throw ServiceError(503, "node_not_initialised", "\(url.path) is missing") }
@@ -187,12 +190,16 @@ public final class Node {
         let prefix = "unix://\(socket.path):"
         var modules = cfg.obj("modules") ?? [:]
         var service = modules.obj("service") ?? [:]
-        var caps = (service["capabilities"] as? [JSONObject] ?? []).filter { !isOurs($0, prefix: prefix) }
+        var caps = (service["capabilities"] as? [JSONObject] ?? []).filter { !isOurs($0, prefix: prefix) && !MacInbox.isInbox($0) }
         let others = Set(caps.compactMap { $0.str("id") })
         for offer in offers where !others.contains(offer.id) {
             caps.append(["id": offer.id, "url": "\(prefix)/v1/cap/\(offer.id)", "name": offer.name,
                          "description": offer.description, "token_file": tokenFile.path, "tags": offer.tags,
                          "timeout_ms": 120000])
+        }
+        let taken = Set(caps.compactMap { $0.str("id") })
+        for cap in extra where !taken.contains(cap.str("id") ?? "") {
+            caps.append(cap)
         }
         service["capabilities"] = caps
         modules["service"] = service
@@ -257,10 +264,15 @@ public final class Node {
     /// Sets which declared capabilities are offered on the network: "people"
     /// as allow_only (only callers on the allow list), "public" to anyone;
     /// "mine" and "off" are not listed. Entries of other capabilities are kept.
-    public func publish(offers: [Offer]) throws {
-        let ours = Set(offers.map(\.id))
+    ///
+    /// `extra`: the ANet Inbox's public entries; `previousExtra`: the ids it
+    /// had before, removed when it no longer declares them.
+    public func publish(offers: [Offer], extra: [JSONObject] = [], previousExtra: Set<String> = []) throws {
+        let extraIDs = Set(extra.compactMap { $0.str("id") })
+        let ours = Set(offers.map(\.id)).union(extraIDs).union(previousExtra)
         let current = (config().obj("inbound")?["public_capabilities"] as? [JSONObject]) ?? []
         var list = current.filter { !ours.contains($0.str("id") ?? "") }
+        list.append(contentsOf: extra)
         for offer in offers where offer.scope == .people || offer.scope == .public {
             var pub: JSONObject = ["id": offer.id, "allow_only": offer.scope == .people, "per_caller_per_min": 30,
                                    "per_caller_inflight": 2, "max_args_bytes": 65536]

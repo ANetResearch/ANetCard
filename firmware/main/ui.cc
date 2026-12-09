@@ -1,12 +1,16 @@
 #include "ui.h"
+#include "ultra.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include <esp_log.h>
+#include <esp_system.h>
+#include <esp_heap_caps.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -14,6 +18,8 @@
 #include <freertos/task.h>
 
 #include "assets/fonts.h"
+#include "diag.h"
+#include "look.h"
 
 namespace ui {
 namespace {
@@ -29,6 +35,13 @@ const Overlay* overlay = nullptr;
 const PowerHooks* power = nullptr;
 TaskHandle_t ui_task = nullptr;
 Spring transition;      // pixels: 0 = settled, kWidth = top page fully off to the right
+// Through-black transition (Page::FadeTransition): the old page darkens, then
+// the new one comes up from black. transitions.dev quick/fast durations.
+constexpr float kFadeOut = 0.15f;
+constexpr float kFadeIn = 0.25f;
+float fade_t = -1.0f;      // seconds into the fade; < 0: none
+bool fade_pop = false;     // closing (the leaving page darkens first)
+Page* fade_from = nullptr; // opening: the page that darkens first
 bool popping = false;
 Page* leaving = nullptr;
 Spring peek;            // Back press preview
@@ -176,6 +189,7 @@ bool IsOk(uint32_t key) { return key == hw::kKeyActA || key == hw::kKeyPwrA; }
 bool IsBack(uint32_t key) { return key == hw::kKeyActB || key == hw::kKeyPwrB; }
 
 void HandleKey(const hw::KeyEvent& event) {
+    if (event.pressed) ultra::Stop();   // a key always silences a sound transfer
     Page* top = Top();
     if (!top || transition.target != 0.0f) return;
     if (top->HandleKey(event)) {
@@ -242,11 +256,13 @@ void DrawPage(Page* page, int offset_x, int offset_y = 0) {
 void DrawToast() {
     if (toast_y.value >= gfx::kHeight - 1) return;
     gfx::ResetView();
-    const int w = gfx::TextWidth(kFontUi, toast_text) + 28;
+    // A sonner toast: card surface, hairline border, 8 px corners.
+    const int w = std::min(gfx::kWidth - 2 * look::kInset, gfx::TextWidth(kFontUi, toast_text) + 28);
     const int x = (gfx::kWidth - w) / 2;
     const int y = static_cast<int>(std::lround(toast_y.value));
-    gfx::RoundFill(x, y, w, 24, 12, toast_failure ? gfx::kRed600 : gfx::kGray800);
-    gfx::Text(kFontUi, x + 14, y + 4, toast_text, gfx::kWhite);
+    gfx::RoundFill(x, y, w, 26, 8, look::kCard);
+    gfx::RoundOutline(x, y, w, 26, 8, toast_failure ? look::kMuted : look::kBorder);
+    gfx::TextFit(kFontUi, x + 14, y + 5, toast_text, w - 28, look::kFg);
 }
 
 }  // namespace
@@ -274,7 +290,20 @@ bool Spring::Step(float dt, float response, float damping) {
 }
 
 void Push(Page* page, bool animate) {
-    if (depth >= kMaxDepth) return;
+    if (depth >= kMaxDepth || page == Top()) return;
+    // A page is on the stack at most once (one object, one state): pushing
+    // one that is already below goes back to it, closing what covers it.
+    for (int i = 0; i < depth - 1; ++i) {
+        if (stack[i] != page) continue;
+        std::printf("HC ui push=%s again: back to depth=%d\n", page->Name(), i + 1);
+        while (depth > i + 2) {
+            Top()->Leave();
+            Top()->Removed();
+            --depth;
+        }
+        Pop(animate);
+        return;
+    }
     if (Page* top = Top()) {
         top->saved_scroll = scroll.value;
         top->Leave();
@@ -282,12 +311,17 @@ void Push(Page* page, bool animate) {
     stack[depth++] = page;
     gfx::TrimCache();
     std::printf("HC ui push=%s depth=%d\n", page->Name(), depth);
+    diag::Record(diag::Event::kPush, static_cast<uint8_t>(depth), 0, 0, page->Name());
     page->Enter();
     scroll_owner = page;
     scroll.Snap(0);
     UpdateScrollTarget(page);
     scroll.Snap(scroll.target);
-    transition.Snap(animate ? static_cast<float>(gfx::kWidth) : 0.0f);
+    const bool fade = animate && page->FadeTransition();
+    fade_t = fade ? 0.0f : -1.0f;
+    fade_pop = false;
+    fade_from = fade && depth > 1 ? stack[depth - 2] : nullptr;
+    transition.Snap(animate && !fade ? static_cast<float>(gfx::kWidth) : 0.0f);
     transition.target = 0.0f;
     popping = false;
     cursor_focus = -1;
@@ -325,6 +359,23 @@ void DumpFrame() {
     std::printf("HC shot end\n");
 }
 
+bool Contains(const Page* page) {
+    for (int i = 0; i < depth; ++i) {
+        if (stack[i] == page) return true;
+    }
+    return false;
+}
+
+void DescribeStack(char* out, size_t size) {
+    size_t used = 0;
+    out[0] = '\0';
+    for (int i = 0; i < depth && used < size; ++i) {
+        const int n = std::snprintf(out + used, size - used, "%s%s", i ? " > " : "", stack[i] ? stack[i]->Name() : "?");
+        if (n < 0) break;
+        used += static_cast<size_t>(n);
+    }
+}
+
 void Pop(bool animate) {
     if (depth <= 1 || popping) return;
     if (!animate) {
@@ -333,6 +384,7 @@ void Pop(bool animate) {
         --depth;
         gfx::TrimCache();
         std::printf("HC ui pop depth=%d\n", depth);
+        diag::Record(diag::Event::kPop, static_cast<uint8_t>(depth), 0, 0, Top()->Name());
         transition.Snap(0.0f);
         peek.Snap(0.0f);
         Page* top = Top();
@@ -348,7 +400,15 @@ void Pop(bool animate) {
     popping = true;
     leaving = Top();
     transition.Snap(0.0f);
-    transition.target = static_cast<float>(gfx::kWidth);
+    if (leaving->FadeTransition()) {
+        // The pop completes at black (see the frame loop); no slide.
+        fade_t = 0.0f;
+        fade_pop = true;
+        fade_from = nullptr;
+        transition.target = 0.0f;
+    } else {
+        transition.target = static_cast<float>(gfx::kWidth);
+    }
     full_redraw = true;
 }
 
@@ -359,6 +419,7 @@ void PopToRoot() {
         --depth;
     }
     gfx::TrimCache();
+    diag::Record(diag::Event::kPop, static_cast<uint8_t>(depth), 0, 0, Top()->Name());
     popping = false;
     leaving = nullptr;
     transition.Snap(0.0f);
@@ -444,7 +505,7 @@ void PostCommand(const char* command) {
     if (!commands) return;
     char item[kCommandSize];
     std::snprintf(item, sizeof(item), "%s", command);
-    xQueueSend(commands, item, 0);
+    if (xQueueSend(commands, item, 0) != pdTRUE) std::printf("HC ui command dropped (queue full): %.24s\n", command);
 }
 
 FrameStats Stats() { return stats; }
@@ -467,7 +528,15 @@ int TileRadius(const Rect& r, int base) {
     return base;
 }
 
-void DrawTile(const Rect& r, gfx::Color fill, int radius) { gfx::RoundFill(r.x, r.y, r.w, r.h, radius, fill); }
+void DrawTile(const Rect& r, gfx::Color fill, int radius) {
+    // The standard tile is a shadcn card: dark surface with a hairline border.
+    if (fill == gfx::kGray900) {
+        gfx::RoundFill(r.x, r.y, r.w, r.h, radius, look::kCard);
+        gfx::RoundOutline(r.x, r.y, r.w, r.h, radius, look::kBorder);
+        return;
+    }
+    gfx::RoundFill(r.x, r.y, r.w, r.h, radius, fill);
+}
 
 void DrawLoadingDots(int cx, int cy, gfx::Color color) {
     const float t = esp_timer_get_time() / 1e6f;
@@ -493,7 +562,7 @@ void DrawButton(const Rect& r, const char* label, const uint8_t* icon, int focus
         return;
     }
     if (mine && state == JobState::kFailed) {
-        gfx::TextCentered(kFontTitle, cx, cy - kFontTitle.height / 2, "\x06", gfx::kRed400);
+        gfx::TextCentered(kFontTitle, cx, cy - kFontTitle.height / 2, "\x06", look::kMuted);
         return;
     }
     if (icon && r.h >= 60) {
@@ -512,13 +581,111 @@ void DrawButton(const Rect& r, const char* label, const uint8_t* icon, int focus
     gfx::Text(*font, x + icon_w, cy - font->height / 2, label, gfx::kWhite);
 }
 
-void DrawHeader(const char* title, const char* right) {
-    gfx::Text(kFontTitle, 22, 5, title, gfx::kWhite);
-    if (right) gfx::TextRight(kFontSmall, gfx::kWidth - 22, 9, right, gfx::kGray400);
+void DrawHeader(const char* title, const char* right) { look::Header(title, right); }
+
+namespace {
+
+// UI stall watchdog: the frame loop beats at least every 500 ms, screen on or
+// off. A loop that stops for kStallUs (a driver call that never returns, a
+// lock that is never released) is turned into a panic, so the card restarts
+// and keeps a core dump of every task instead of freezing until the battery
+// is unplugged.
+std::atomic<int64_t> heartbeat_us{0};
+constexpr int64_t kStallUs = 25 * 1000000LL;
+
+void WatchdogTask(void*) {
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(2000));
+        const int64_t beat = heartbeat_us.load();
+        const int64_t stalled = esp_timer_get_time() - beat;
+        if (beat && stalled > kStallUs) {
+            Page* top = depth > 0 ? stack[depth - 1] : nullptr;
+            std::printf("HC ui stalled ms=%lld page=%s\n", static_cast<long long>(stalled / 1000), top ? top->Name() : "-");
+            // Kept across the restart (the journal is in LP RAM).
+            diag::Record(diag::Event::kStall, 0, 0, static_cast<uint32_t>(stalled / 1000), top ? top->Name() : nullptr);
+            vTaskDelay(pdMS_TO_TICKS(100));   // let the line reach the console
+            esp_system_abort("ui stalled");
+        }
+    }
 }
+
+// ------------------------------------------------------------ panel audit ----
+// What the panel shows, as a hash per 16 px tile of the frame last sent there
+// (0: unknown, a tile only partly sent). When the loop is idle the frame is
+// compared with it: a tile that differs is stale on the panel (a page that
+// changed outside the rectangle it reported, or a transfer that failed). The
+// journal records it and the next frame is sent whole.
+constexpr int kTile = 16;
+constexpr int kTilesX = gfx::kWidth / kTile;
+constexpr int kTilesY = (gfx::kHeight + kTile - 1) / kTile;
+uint32_t panel_hash[kTilesX * kTilesY];
+
+uint32_t TileHash(int tx, int ty) {
+    const gfx::Color* fb = gfx::Framebuffer();
+    const int y0 = ty * kTile;
+    const int rows = std::min(kTile, gfx::kHeight - y0);
+    uint32_t h = 2166136261u;
+    for (int y = 0; y < rows; ++y) {
+        const auto* p = reinterpret_cast<const uint32_t*>(fb + (y0 + y) * gfx::kWidth + tx * kTile);
+        for (int i = 0; i < kTile / 2; ++i) h = (h ^ p[i]) * 16777619u;
+    }
+    return h | 1u;
+}
+
+void NoteFlushed(const Rect& r) {
+    for (int ty = 0; ty < kTilesY; ++ty) {
+        for (int tx = 0; tx < kTilesX; ++tx) {
+            const Rect t{tx * kTile, ty * kTile, kTile, std::min(kTile, gfx::kHeight - ty * kTile)};
+            const Rect in = gfx::Intersect(t, r);
+            uint32_t& h = panel_hash[ty * kTilesX + tx];
+            if (in.Empty()) continue;
+            h = (in.w == t.w && in.h == t.h) ? TileHash(tx, ty) : 0u;
+        }
+    }
+}
+
+// Returns the number of stale tiles and their bounding box in tiles
+// (x0 | y0 << 8 | x1 << 16 | y1 << 24).
+int Audit(uint32_t* box) {
+    int stale = 0;
+    int x0 = kTilesX, y0 = kTilesY, x1 = -1, y1 = -1;
+    for (int ty = 0; ty < kTilesY; ++ty) {
+        for (int tx = 0; tx < kTilesX; ++tx) {
+            const uint32_t h = panel_hash[ty * kTilesX + tx];
+            if (!h || TileHash(tx, ty) == h) continue;
+            ++stale;
+            x0 = std::min(x0, tx);
+            y0 = std::min(y0, ty);
+            x1 = std::max(x1, tx);
+            y1 = std::max(y1, ty);
+        }
+    }
+    if (stale) *box = x0 | (y0 << 8) | (x1 << 16) | (static_cast<uint32_t>(y1) << 24);
+    return stale;
+}
+
+void StartWatchdog() {
+    heartbeat_us = esp_timer_get_time();
+    // Its stack lives in the LP RAM, which nothing else uses: the DMA-capable
+    // RAM is what the Wi-Fi driver's buffers need.
+    if (xTaskCreateWithCaps(WatchdogTask, "ui_watch", 2048, nullptr, 12, nullptr, MALLOC_CAP_RTCRAM | MALLOC_CAP_8BIT) !=
+        pdPASS) {
+        xTaskCreate(WatchdogTask, "ui_watch", 2048, nullptr, 12, nullptr);
+    }
+}
+
+}  // namespace
 
 void Run(Page* root, Page* first) {
     ui_task = xTaskGetCurrentTaskHandle();
+    // The loop runs on app_main's task, which starts at priority 1: below the
+    // hub cycle, sync and network tasks (2..3) and the voice work (5). A TLS
+    // handshake there held the processor for seconds and froze the screen
+    // mid-frame (journal: slow_frame draw=2996 ms). At 5 the interface shares
+    // the processor with the voice work and stays above everything that only
+    // waits for the network; recording (6) and playback (7) stay above it.
+    vTaskPrioritySet(nullptr, kTaskPriority);
+    StartWatchdog();
     job_signal = xSemaphoreCreateBinary();
     commands = xQueueCreate(8, kCommandSize);
     stack[0] = root;
@@ -534,13 +701,28 @@ void Run(Page* root, Page* first) {
     if (first) Push(first, false);
     if (pending_toast[0]) Toast(pending_toast, pending_toast_failure);
     int64_t last = esp_timer_get_time();
+    int64_t iteration_end = 0;     // when the previous iteration finished
+    bool was_on = false;           // the screen during the previous iteration
+    int64_t key_at = 0;            // a key waiting for its frame to reach the panel
+    int64_t rendered_at = 0;       // the last frame sent
+    bool audited = true;           // the panel has been checked since that frame
     while (true) {
         gfx::ServiceCache();
         const int64_t now = esp_timer_get_time();
+        heartbeat_us.store(now, std::memory_order_relaxed);
         const float dt = std::clamp((now - last) / 1e6f, 0.0f, 0.05f);
         last = now;
+        // The loop waits at most a few milliseconds while the screen is on:
+        // a longer absence means other work held the processor.
+        if (was_on && iteration_end && now - iteration_end > 250000) {
+            Page* p = Top();
+            diag::Record(diag::Event::kGap, 0, 0, static_cast<uint32_t>((now - iteration_end) / 1000),
+                         p ? p->Name() : nullptr);
+        }
 
         const bool screen_on = !power || power->tick(now);
+        was_on = screen_on;
+        const bool capturing = diag::Tick(now);
         char command[kCommandSize];
         while (commands && xQueueReceive(commands, command, 0) == pdTRUE) {
             if (command_handler) command_handler(command);
@@ -548,8 +730,29 @@ void Run(Page* root, Page* first) {
         }
         hw::KeyEvent event;
         while (hw::InputNextEvent(&event, 0)) {
+            diag::Key(event);
+            if (diag::SwallowKey(event)) {   // Start + Select: the user's mark
+                press.target = 0.0f;
+                peek.target = 0.0f;
+                continue;
+            }
             if (power && power->key(event)) continue;
-            if (screen_on) HandleKey(event);
+            if (screen_on) {
+                const int64_t t0 = esp_timer_get_time();
+                Page* p = Top();
+                HandleKey(event);
+                const int64_t spent = esp_timer_get_time() - t0;
+                if (spent > 80000) {
+                    diag::Record(diag::Event::kSlowKey, 0, 0, static_cast<uint32_t>(spent / 1000), p ? p->Name() : nullptr);
+                }
+                if (event.pressed && !key_at) key_at = t0;
+            }
+        }
+        if (capturing) {   // a screenshot is being written from the frame
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(8));
+            full_redraw = true;
+            iteration_end = esp_timer_get_time();
+            continue;
         }
         if (!screen_on) {
             // Screen off: nothing to draw. Sleep until a key, a command or a
@@ -557,6 +760,9 @@ void Run(Page* root, Page* first) {
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(500));
             last = esp_timer_get_time();
             full_redraw = true;
+            key_at = 0;
+            std::fill(std::begin(panel_hash), std::end(panel_hash), 0u);   // the panel was asleep
+            iteration_end = esp_timer_get_time();
             continue;
         }
 
@@ -575,12 +781,24 @@ void Run(Page* root, Page* first) {
 
         bool animating = false;
         animating |= transition.Step(dt, kPage.response, kPage.damping);
-        if (popping && transition.value >= transition.target && transition.velocity == 0.0f) {
+        if (fade_t >= 0.0f) {
+            fade_t += std::min(dt, 0.05f);   // a slow frame must not skip the black
+            animating = true;
+            if (fade_t >= kFadeOut + kFadeIn) {
+                fade_t = -1.0f;
+                fade_from = nullptr;
+                fade_pop = false;
+                full_redraw = true;
+            }
+        }
+        const bool fade_holds_pop = popping && fade_pop && fade_t >= 0.0f && fade_t < kFadeOut;
+        if (popping && !fade_holds_pop && transition.value >= transition.target && transition.velocity == 0.0f) {
             leaving->Leave();
             leaving->Removed();
             --depth;
             gfx::TrimCache();
             std::printf("HC ui pop depth=%d\n", depth);
+            diag::Record(diag::Event::kPop, static_cast<uint8_t>(depth), 0, 0, Top()->Name());
             popping = false;
             leaving = nullptr;
             transition.Snap(0.0f);
@@ -607,6 +825,7 @@ void Run(Page* root, Page* first) {
 
         // Pages update first: an update may add focusable elements, push or
         // pop a page, and the cursor must follow in the same frame.
+        const int64_t update_start = esp_timer_get_time();
         bool content = top->Update(dt);
         if (popping && leaving && leaving != top) content |= leaving->Update(dt);
         top = Top();
@@ -640,12 +859,51 @@ void Run(Page* root, Page* first) {
         cursor_moving |= press.Step(dt, kSnappy.response, 0.7f);
 
         if (!page_motion && !cursor_moving && !content && !full_redraw && !overlay_changed) {
+            if (key_at && now - key_at > 400000) key_at = 0;   // a key that changed nothing
+            // Idle: check that the panel shows the frame.
+            if (!audited && now - rendered_at > 300000) {
+                audited = true;
+                uint32_t box = 0;
+                const int stale = Audit(&box);
+                if (stale) {
+                    diag::Record(diag::Event::kStale, 0, static_cast<uint16_t>(stale), box, top->Name());
+                    std::printf("HC ui stale tiles=%d page=%s\n", stale, top->Name());
+                    diag::Capture(diag::Incident::kStale, true);
+                    full_redraw = true;
+                    iteration_end = esp_timer_get_time();
+                    continue;
+                }
+            }
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(8));
+            iteration_end = esp_timer_get_time();
             continue;
         }
 
         // ---- render ----
         gfx::ResetView();
+        Page* darkening = fade_t >= 0.0f && fade_t < kFadeOut ? (fade_pop ? leaving : fade_from) : nullptr;
+        if (fade_t >= 0.0f && fade_t < kFadeOut && !darkening) darkening = top;   // nothing below: hold the new page dark
+        if (darkening) {
+            gfx::Clear(darkening->Background());
+            DrawPage(darkening, 0);
+            darkening->DrawOverlay();
+            gfx::ResetView();
+            const float k = darkening == top && !fade_pop && !fade_from ? 1.0f : fade_t / kFadeOut;
+            gfx::Dim(static_cast<uint8_t>(std::clamp(k, 0.0f, 1.0f) * 255.0f));
+            if (overlay) {
+                overlay->draw();
+                gfx::ResetView();
+            }
+            const Rect whole{0, 0, gfx::kWidth, gfx::kHeight};
+            if (gfx::FlushRect(whole) == ESP_OK) NoteFlushed(whole);
+            else std::fill(std::begin(panel_hash), std::end(panel_hash), 0u);
+            rendered_at = esp_timer_get_time();
+            audited = false;
+            full_redraw = true;   // the first frame after the black is whole
+            iteration_end = esp_timer_get_time();
+            vTaskDelay(1);
+            continue;
+        }
         gfx::Clear((popping ? leaving : top)->Background());
         const int width = gfx::kWidth;
         const int t_px = static_cast<int>(std::lround(transition.value));
@@ -699,6 +957,11 @@ void Run(Page* root, Page* first) {
             overlay->draw();
             gfx::ResetView();
         }
+        if (fade_t >= kFadeOut) {
+            // Coming up from black (smooth-out curve).
+            const float k = look::EaseOut(std::min(1.0f, (fade_t - kFadeOut) / kFadeIn));
+            gfx::Dim(static_cast<uint8_t>((1.0f - k) * 255.0f));
+        }
 
         Rect dirty{0, 0, gfx::kWidth, gfx::kHeight};
         if (!page_motion && !content && !full_redraw && !overlay_changed && cursor_moving && !last_cursor.Empty() &&
@@ -717,14 +980,37 @@ void Run(Page* root, Page* first) {
             }
         }
         const int64_t flush_start = esp_timer_get_time();
-        gfx::FlushRect(dirty);
-        stats.last_flush_us = static_cast<uint32_t>(esp_timer_get_time() - flush_start);
+        const esp_err_t flushed = gfx::FlushRect(dirty);
+        const int64_t flush_end = esp_timer_get_time();
+        stats.last_flush_us = static_cast<uint32_t>(flush_end - flush_start);
+        if (flushed == ESP_OK) {
+            NoteFlushed(dirty);
+        } else {
+            // Part of the panel kept the previous picture: send the next frame whole.
+            diag::Record(diag::Event::kFlushError, 0, 0, static_cast<uint32_t>(flushed));
+            std::printf("HC ui flush failed %s\n", esp_err_to_name(flushed));
+            std::fill(std::begin(panel_hash), std::end(panel_hash), 0u);
+        }
+        if (flush_start - update_start > 100000 || flush_end - flush_start > 80000) {
+            diag::Record(diag::Event::kSlowFrame, 0,
+                         static_cast<uint16_t>(std::min<int64_t>((flush_start - update_start) / 1000, 0xFFFF)),
+                         static_cast<uint32_t>((flush_end - flush_start) / 1000), front->Name());
+        }
+        if (key_at) {
+            if (flush_end - key_at > 150000) {
+                diag::Record(diag::Event::kLag, 0, 0, static_cast<uint32_t>((flush_end - key_at) / 1000), front->Name());
+            }
+            key_at = 0;
+        }
+        rendered_at = flush_end;
+        audited = false;
         stats.frames++;
         stats.flushed_pixels += static_cast<uint32_t>(dirty.w * dirty.h);
         last_cursor = cursor;
         cursor_shown = !cursor.Empty();
         if (power && full_redraw && power->frame_shown) power->frame_shown();
-        full_redraw = false;
+        full_redraw = flushed != ESP_OK;
+        iteration_end = esp_timer_get_time();
         vTaskDelay(1);
     }
 }

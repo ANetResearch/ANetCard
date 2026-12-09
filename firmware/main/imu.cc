@@ -47,6 +47,7 @@ esp_err_t Write(uint8_t reg, uint8_t value) {
     if (!I2cLock(I2cNfcActive() ? 0 : 200)) return ESP_ERR_NOT_FINISHED;
     const esp_err_t result = i2c_master_transmit(device, frame, sizeof(frame), 50);
     I2cUnlock();
+    I2cResult(result);
     return result;
 }
 
@@ -54,6 +55,7 @@ esp_err_t Read(uint8_t reg, uint8_t* data, size_t size) {
     if (!I2cLock(I2cNfcActive() ? 0 : 200)) return ESP_ERR_NOT_FINISHED;
     const esp_err_t result = i2c_master_transmit_receive(device, &reg, 1, data, size, 50);
     I2cUnlock();
+    I2cResult(result);
     return result;
 }
 
@@ -108,6 +110,11 @@ esp_err_t ImuLowPowerMode(bool enable) {
     ESP_RETURN_ON_ERROR(Write(kCtrl7, enable ? 0x01 : 0x03), kTag, "ctrl7 on");
     vTaskDelay(pdMS_TO_TICKS(enable ? 60 : 5));
     return ESP_OK;
+}
+
+esp_err_t ImuSuspend() {
+    if (device == nullptr) return ESP_ERR_INVALID_STATE;
+    return Write(kCtrl7, 0x00);   // accelerometer and gyroscope disabled
 }
 
 esp_err_t ImuFastMode(bool enable) {

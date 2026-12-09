@@ -4,6 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// advance is in quarter pixels.
 typedef struct { uint32_t offset; uint8_t width; uint8_t advance; int8_t left; } anet_glyph_t;
 // Chinese fallback: 4-bit alpha, two pixels per byte (high nibble first), rows padded to a byte;
 // top is the distance from the baseline up to the first row. Sorted by code point.
@@ -17,6 +18,8 @@ extern const anet_font_t kFontSmall;
 extern const anet_font_t kFontBig;
 extern const anet_font_t kFontMono;
 extern const anet_font_t kFontClock;
+extern const anet_font_t kFontHero;
+extern const anet_font_t kFontCaps;
 #ifdef __cplusplus
 }
 #endif

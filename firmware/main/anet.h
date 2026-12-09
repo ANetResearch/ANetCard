@@ -105,6 +105,9 @@ bool Configured();
 const char* Url();
 esp_err_t SetUrl(const char* url);  // e.g. "http://10.7.7.62:47300"; "" clears
 esp_err_t SetKey(const char* hex);  // 64 hex digits; "" clears
+// Checks a wake datagram's time and HMAC (wake.h); returns the reason it
+// is refused, or nullptr.
+const char* VerifyNudge(const char* card, const char* seconds, const char* nonce, const char* mac_hex);
 
 esp_err_t Invoke(const Call& call, Result* result);
 

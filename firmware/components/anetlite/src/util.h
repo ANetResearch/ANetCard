@@ -4,6 +4,7 @@
 // caller can check (Buf::ok()).
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -23,6 +24,14 @@ struct Span {
 
 // Owned, growable byte buffer. Move-only. A failed allocation sets the
 // sticky oom flag; later appends become no-ops.
+//
+// Allocations that failed since boot. A message that could not be opened
+// while one failed is left for a later poll instead of being refused.
+inline std::atomic<uint32_t>& alloc_failures() {
+    static std::atomic<uint32_t> n{0};
+    return n;
+}
+
 class Buf {
 public:
     Buf() = default;
@@ -45,7 +54,7 @@ public:
         if (oom_) return false;
         if (want <= cap_) return true;
         void* q = realloc(p_, want);
-        if (!q) { oom_ = true; return false; }
+        if (!q) { oom_ = true; alloc_failures().fetch_add(1, std::memory_order_relaxed); return false; }
         p_ = static_cast<uint8_t*>(q);
         cap_ = want;
         return true;
@@ -56,7 +65,7 @@ public:
         size_t nc = cap_ ? cap_ : 32;
         while (nc < want) nc = nc + nc / 2 + 16;
         void* q = realloc(p_, nc);
-        if (!q) { oom_ = true; return false; }
+        if (!q) { oom_ = true; alloc_failures().fetch_add(1, std::memory_order_relaxed); return false; }
         p_ = static_cast<uint8_t*>(q);
         cap_ = nc;
         return true;

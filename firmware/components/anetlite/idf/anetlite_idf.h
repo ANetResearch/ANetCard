@@ -36,8 +36,13 @@ public:
     HttpTransport(const HttpTransport&) = delete;
     HttpTransport& operator=(const HttpTransport&) = delete;
     bool exchange(const anetlite::HttpRequest& req, anetlite::HttpResponse& resp) override;
-    // Closes a kept connection (it is opened again by the next exchange).
+    // Closes a kept connection (it is opened again by the next exchange). A
+    // persistent transport keeps its TLS session: the next connection resumes
+    // it, without the certificate chain and the key exchange.
     void close();
+    // Forgets the client: the connection and the saved TLS session (the next
+    // exchange makes a full handshake).
+    void reset();
     // Trusts only the given PEM certificates (nullptr: the IDF bundle) from
     // the next connection on.
     void use_ca(const char* pem);

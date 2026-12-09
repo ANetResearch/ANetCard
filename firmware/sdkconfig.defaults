@@ -100,3 +100,10 @@ CONFIG_SECURE_BOOT_ECDSA_KEY_LEN_256_BITS=y
 CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
 CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
 CONFIG_SECURE_BOOT_SIGNING_KEY="/signing/ota-signing-key.pem"
+
+# 0.5: the setup portal keeps up to seven browser connections (docs/wifi-setup.rst).
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# Measured stack use: esp_timer under 0.5 KB, tcpip under 0.5 KB (power command, 2026-12-09).
+CONFIG_ESP_TIMER_TASK_STACK_SIZE=2560
+CONFIG_LWIP_TCPIP_TASK_STACK_SIZE=2560

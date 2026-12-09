@@ -178,7 +178,10 @@ public final class CardStates {
             let card = String((c.str("card") ?? "").prefix(32))
             let added = c.int("added") ?? 0
             out.removeAll { $0.str("aid") == aid }
-            out.append(["aid": aid, "name": name, "card": card, "added": added])
+            var entry: JSONObject = ["aid": aid, "name": name, "card": card, "added": added]
+            // An ANet Inbox (an agent's node): the card lets it ask for decisions.
+            if c.str("role") == "agent" { entry["role"] = "agent" }
+            out.append(entry)
         }
         return out
     }
@@ -322,6 +325,30 @@ public final class CardStates {
             }
         }
         return view(card)
+    }
+
+    /// Adds or updates a contact on the Mac (an ANet Inbox after pairing); the
+    /// card takes it when it next synchronises.
+    public func addContact(_ card: String, _ contact: JSONObject) throws {
+        guard let entry = try Self.contacts([contact]).first, let aid = entry.str("aid") else {
+            throw ServiceError(400, "bad_contacts")
+        }
+        try mutate(card) { row, doc, touched in
+            var list = doc["contacts"] as? [JSONObject] ?? []
+            if let i = list.firstIndex(where: { $0.str("aid") == aid }) {
+                var merged = list[i]
+                for (k, v) in entry where k != "added" { merged[k] = v }
+                guard !Self.same(list[i], merged) else { return }
+                list[i] = merged
+            } else {
+                guard list.count < Self.maxContacts else { throw ServiceError(409, "contacts_full") }
+                list.append(entry)
+            }
+            doc["contacts"] = list
+            touched.append("contacts")
+        } after: { row in
+            row.removed[aid] = nil   // a contact deleted earlier may come back
+        }
     }
 
     /// Deletes a contact on the Mac; the card drops it when it next synchronises.

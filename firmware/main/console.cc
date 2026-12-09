@@ -27,6 +27,7 @@
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/idf_additions.h>
 #include <freertos/task.h>
 
 #include "app.h"
@@ -239,7 +240,12 @@ void Task(void*) {
 esp_err_t Start() {
     esp_err_t result = uart_driver_install(kPort, 1024, 0, 0, nullptr, 0);
     if (result != ESP_OK && result != ESP_ERR_INVALID_STATE) return result;
-    return xTaskCreate(Task, "console", 6144, nullptr, 3, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
+    // The stack (about 4 KB used at most) lives in the LP RAM, as fx's does:
+    // the main RAM is what the fetch cycle and the Wi-Fi driver run short of.
+    if (xTaskCreateWithCaps(Task, "console", 5120, nullptr, 3, nullptr, MALLOC_CAP_RTCRAM | MALLOC_CAP_8BIT) == pdPASS) {
+        return ESP_OK;
+    }
+    return xTaskCreate(Task, "console", 5120, nullptr, 3, nullptr) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
 }  // namespace console

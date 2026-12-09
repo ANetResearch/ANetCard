@@ -38,6 +38,10 @@ struct Env {
     bool (*play_clip)(const char* path);
     // Starts in-person pairing (both cards on the same network).
     void (*start_pairing)();
+    // The card's own avatar as its text code ("a1-…").
+    const char* (*avatar_code)();
+    // A contact was just added in person: the celebration.
+    void (*celebrate)(const store::Contact& contact);
 };
 
 void Init(const Env& env);
@@ -46,17 +50,35 @@ ui::Page* MessagesPage();
 ui::Page* ContactsPage();
 ui::Page* TodayPage();
 ui::Page* NetworkPage();
+ui::Page* TapToAdd();   // Friends → Add → Tap
+// Adds the card of an identity line ("anet-card:1;aid=…") as a friend, with
+// its direct link from the last exchange; pops the top page and celebrates.
+bool AddFromLine(const char* line);
 bool IsSocialPage(const ui::Page* page);
 
 // When the top page is a conversation or a contact: the peer that holding A
 // records a voice message for. Returns false on other pages.
 bool VoiceTarget(const ui::Page* top, char* aid, size_t size);
 // A voice message has been recorded to `path` (store::VoicePath of `id`).
+// A recorded voice message waits for its transcript (a few seconds): its
+// chat shows it until VoiceRecorded.
+void VoicePending(const char* aid, uint32_t ms);
 void VoiceRecorded(const char* aid, const char* id, uint32_t ms, const char* transcript);
 
 // Incoming traffic from the network layer.
-void Received(const store::Message& message);
+// false when the store could not take the message (memory): nothing was
+// written, and the caller offers it again later.
+bool Received(const store::Message& message);
 void Receipt(const char* peer, const char* id, store::State state);
+// An Inbox's verdict on this card's answer `id` to a request: accepted, or
+// refused for `reason` (contract 1.0: closed, expired, needs_hold, ...), with
+// the option that settled it when known (-1 otherwise).
+void Verdict(const char* peer, const char* id, bool accepted, int choice, const char* reason);
+// This card's answer to the request `ask_id` could not be sent: the request
+// is open again.
+void AnswerFailed(const char* peer, const char* ask_id);
+// Shows the request `id` of `aid` for a decision ("<id> <aid>"; UI task).
+void Decide(const char* args);
 
 // Quick phrases (synced from the Mac; four defaults).
 int QuickCount();

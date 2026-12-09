@@ -49,7 +49,7 @@ Summary Summarize();
 // in progress); -1 when there is none.
 int Headline();
 const char* StatusName(Status status);
-const char* StatusLabel(Status status);   // Chinese UI label
+const char* StatusLabel(Status status);   // label in the interface language
 // Changes since the last call (UI redraw trigger).
 bool TakeChanged();
 void Print();

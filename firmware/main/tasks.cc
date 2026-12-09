@@ -10,6 +10,8 @@
 #include <freertos/semphr.h>
 #include <nvs.h>
 
+#include "i18n.h"
+
 namespace tasks {
 namespace {
 
@@ -190,11 +192,11 @@ const char* StatusName(Status status) {
 
 const char* StatusLabel(Status status) {
     switch (status) {
-        case Status::kTodo: return "待办";
-        case Status::kWorking: return "处理中";
-        case Status::kAsk: return "待回复";
-        case Status::kDone: return "已完成";
-        case Status::kError: return "未完成";
+        case Status::kTodo: return T("To-do", "待办");
+        case Status::kWorking: return T("Processing", "处理中");
+        case Status::kAsk: return T("Awaiting reply", "待回复");
+        case Status::kDone: return T("Done", "已完成");
+        case Status::kError: return T("Failed", "未完成");
     }
     return "";
 }

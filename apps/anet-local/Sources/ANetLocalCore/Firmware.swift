@@ -10,7 +10,9 @@ import Foundation
 /// and its size and SHA-256 match the manifest; the card verifies the image
 /// signature itself before installing it.
 public final class FirmwareStore {
-    public static let webManifest = URL(string: "https://anetresearch.github.io/ANetCard/firmware/ota.json")!
+    /// The mainland mirror first, GitHub Pages after it (the same release).
+    public static let webManifests = [URL(string: "https://agentnetwork.org.cn/card/firmware/ota.json")!,
+                                      URL(string: "https://anetresearch.github.io/ANetCard/firmware/ota.json")!]
     static let refreshInterval: TimeInterval = 6 * 3600
 
     public let dir: URL
@@ -99,12 +101,26 @@ public final class FirmwareStore {
     // MARK: - Refresh
 
     private func refresh() throws {
-        let remoteData = try Self.fetch(Self.webManifest, max: 64 << 10)
+        var lastError: Error = ServiceError(502, "no_source")
+        for manifest in Self.webManifests {
+            do {
+                try refresh(from: manifest)
+                return
+            } catch {
+                lastError = error
+                Log.info("firmware: \(manifest.host ?? "?") failed: \(error)")
+            }
+        }
+        throw lastError
+    }
+
+    private func refresh(from manifest: URL) throws {
+        let remoteData = try Self.fetch(manifest, max: 64 << 10)
         guard let remote = Self.parse(remoteData) else { throw ServiceError(502, "bad_manifest") }
         if let local = (try? Data(contentsOf: manifestURL)).flatMap(Self.parse), !Self.newer(remote.app.version, than: local.app.version) {
             return
         }
-        let base = Self.webManifest.deletingLastPathComponent()
+        let base = manifest.deletingLastPathComponent()
         for image in [remote.app] + (remote.health.map { [$0] } ?? []) {
             let target = dir.appendingPathComponent(image.file)
             if let existing = try? Data(contentsOf: target), Self.matches(existing, image) { continue }

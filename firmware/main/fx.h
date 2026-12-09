@@ -54,7 +54,18 @@ enum class Cue : uint8_t {
     kPairFound,      // another card answered: compare the codes
     kPaired,
     kPing,           // a paired card is calling
+    kAlarm,          // an alarm is ringing (repeated by the alarm page; always vibrates)
+    kCelebrate,      // a friend was added: a colour sweep and a happy rhythm
+    kAccent,         // arg 0xRRGGBB: a short sweep in a function's colour (home, choices)
 };
+
+// Light style (stored): active lights the chain for every state; quiet keeps
+// it dark and lets the status LED breathe softly and briefly. In quiet style a
+// recording shows no light at all (two even pulses say it started), and
+// alerts (reminders, alarms, calls) still light up, dimmer.
+enum class Style : uint8_t { kActive, kQuiet };
+Style GetStyle();
+void SetStyle(Style style);
 
 struct State {
     Ambient ambient;
@@ -73,6 +84,9 @@ void Play(Cue cue, int arg = 0);
 void UnlockProgress(float p);
 // While suspended (hardware check) fx leaves the LEDs alone.
 void Suspend(bool suspended);
+// A dark wake from standby (standby.h): no light, vibration or chime until
+// the card is woken; an alarm still rings.
+void Mute(bool muted);
 
 bool Lights();
 void SetLights(bool on);

@@ -11,6 +11,8 @@ public final class Engine {
     public let gateway: Gateway
     public let capabilities: CapabilityHost
     public let pairing: Pairing
+    /// Wakes cards on the local network when the Mac's Inbox gets a request.
+    public let waker: Waker
     public let llm = LocalLLM.shared
     public let started = Date()
 
@@ -33,6 +35,7 @@ public final class Engine {
         gateway = Gateway(store: store, node: node, services: services)
         capabilities = CapabilityHost(services: services)
         pairing = Pairing(gateway: gateway)
+        waker = Waker(gateway: gateway)
         gateway.pairing = pairing
         llm.store = store
         services.onChange = { [weak self] in self?.scheduleSync(); self?.changed() }
@@ -60,6 +63,8 @@ public final class Engine {
             Log.info("capability socket: \(error)")
         }
         pairing.startDiscovery()
+        waker.start()
+        watchInboxDeclarations()
         DispatchQueue.global(qos: .utility).async { [self] in
             node.ensureRunning()
             sync()
@@ -132,13 +137,18 @@ public final class Engine {
     public func sync() {
         var problem: String?
         let offers = services.offers()
+        let inbox = MacInbox.dropIns()
         do {
-            try node.declare(offers: offers, socket: Paths.capabilitySocket, tokenFile: Paths.capabilityToken)
+            try node.declare(offers: offers, socket: Paths.capabilitySocket, tokenFile: Paths.capabilityToken, extra: inbox.capabilities)
         } catch {
             problem = "declare: \(error)"
         }
         if problem == nil {
-            do { try node.publish(offers: offers) } catch { problem = "publish: \(error)" }
+            let previous = Set((store.setting("inbox.publicIDs") as? [String]) ?? [])
+            do {
+                try node.publish(offers: offers, extra: inbox.publicEntries, previousExtra: previous)
+                store.setSetting("inbox.publicIDs", inbox.publicEntries.compactMap { $0.str("id") }.sorted())
+            } catch { problem = "publish: \(error)" }
         }
         if problem == nil {
             do { try syncPeers() } catch { problem = "peers: \(error)" }
@@ -153,7 +163,10 @@ public final class Engine {
     /// /peers/allow); ANet Local removes only the ones it added itself.
     func syncPeers() throws {
         guard node.controlReachable() else { return }
-        let wanted = services.allowedPeers().union(gateway.cardAIDs())
+        // Inboxes this Mac belongs to (as a desktop device) call its
+        // message.send/1 with their requests.
+        let upstreams = Set((store.setting("inbox.upstreams") as? [String]) ?? [])
+        let wanted = services.allowedPeers().union(gateway.cardAIDs()).union(upstreams)
         var managed = Set((store.setting("network.managedPeers") as? [String]) ?? [])
         let listed = try node.control("/peers/list", [:])
         let allowed = Set((listed["allow"] as? [String] ?? []) + (listed["trust"] as? [String] ?? []))
@@ -169,6 +182,27 @@ public final class Engine {
         }
         store.setSetting("network.managedPeers", Array(managed).sorted())
     }
+
+    /// The Inbox's declarations are merged when its service.d changes
+    /// (`anet-inbox install` writes them there on a Mac with ANet Local).
+    private var inboxSignature = ""
+    private func watchInboxDeclarations() {
+        inboxSignature = MacInbox.dropInSignature()
+        let timer = DispatchSource.makeTimerSource(queue: syncQueue)
+        timer.schedule(deadline: .now() + 5, repeating: 5)
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let sig = MacInbox.dropInSignature()
+            if sig != self.inboxSignature {
+                self.inboxSignature = sig
+                Log.info("inbox: service declarations changed")
+                self.scheduleSync()
+            }
+        }
+        timer.resume()
+        inboxTimer = timer
+    }
+    private var inboxTimer: DispatchSourceTimer?
 
     /// The addresses cards can use to reach the gateway.
     public func lanAddresses() -> [String] {

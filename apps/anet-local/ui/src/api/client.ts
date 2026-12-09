@@ -56,6 +56,20 @@ const ERROR_TEXT: Record<string, string> = {
   text_required: '请填写文本',
   unsupported_audio: '音频格式不受支持，请使用 WAV',
   bridge_unavailable: '无法连接 ANet Local',
+  bad_pair_text: '配对文本无效，请完整粘贴以 anet-inbox:1 开头的一行',
+  pair_text_expired: '配对文本已过期，请在智能体所在的电脑上重新执行 anet-inbox pair',
+  no_card_with_identity: '尚无已取得 ANet 身份的卡片，请先配对卡片并等待其完成注册',
+  too_many_cards: '单次最多为 7 张卡片添加智能体',
+  inbox_unreachable: '无法连接该智能体所在的节点，请确认其 anet 节点与 anet-inbox serve 正在运行',
+  inbox_no_answer: '智能体所在的节点未返回结果',
+  inbox_not_installed: '本机尚未安装 ANet Inbox',
+  inbox_not_running: '本机的 ANet Inbox 未运行',
+  needs_hold: '高风险请求须长按“允许”按钮确认',
+  closed: '该请求已由其他设备处理',
+  expired: '该请求已过期，按拒绝处理',
+  bad_choice: '无效的选项',
+  pair_refused: '智能体拒绝了配对请求',
+  contacts_full: '卡片的联系人已满',
 }
 
 export class ApiError extends Error {
