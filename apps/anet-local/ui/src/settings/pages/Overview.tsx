@@ -62,9 +62,9 @@ function Overview({ s, go }: { s: Status; go: (to: string) => void }) {
           onClick={() => go('diagnostics.status')}
         />
         <Readout
-          label={<><StatusGlyph tone={online.length ? 'on' : 'off'} />ANet Card</>}
+          label={<><StatusGlyph tone={online.length ? 'on' : 'off'} />本人设备</>}
           value={<span className="tnum">{online.length} / {s.cards.length} 在线</span>}
-          sub={online.length ? `在线：${online.map((c) => c.name || c.id).join('、')}` : s.cards.length ? '当前没有在线的卡片' : '尚未配对卡片'}
+          sub={online.length ? `在线：${online.map((c) => c.name || c.id).join('、')}` : s.cards.length ? '当前没有在线的设备' : '尚未配对设备'}
           onClick={() => go('cards')}
         />
         <Readout

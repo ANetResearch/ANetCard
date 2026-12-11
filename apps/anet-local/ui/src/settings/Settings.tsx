@@ -111,7 +111,7 @@ export default function Settings() {
   )
 }
 
-/** Plain text in the title band: the node state and the cards online. */
+/** Plain text in the title band: the node state and the paired devices online. */
 function TopReadouts({ s }: { s: Status | undefined }) {
   if (!s) return null
   const node = nodeState(s.node)
@@ -125,7 +125,7 @@ function TopReadouts({ s }: { s: Status | undefined }) {
       </span>
       <span className="flex items-center gap-1.5">
         <StatusGlyph tone={online ? 'on' : 'off'} />
-        <span>卡片在线</span>
+        <span>设备在线</span>
         <span className="tnum text-foreground">
           {online} / {s.cards.length}
         </span>

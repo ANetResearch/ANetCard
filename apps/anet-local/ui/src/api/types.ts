@@ -15,8 +15,13 @@ export interface NodeStatus {
   message: string
 }
 
+/** 'card': an ANet Card; 'phone': a phone paired with a pairing offer (0.2.1). Both are the owner's own devices. */
+export type DeviceKind = 'card' | 'phone'
+
 export interface Card {
   id: string
+  /** absent before 0.2.1 (every device was a card) */
+  kind?: DeviceKind
   name: string
   enrolled: number
   lastSeen: number
@@ -42,6 +47,30 @@ export interface Engine {
   note: string
 }
 
+/** Limits of one caller class (Local Core API 1.0); 0 means no limit. */
+export interface LimitSet {
+  perCallerPerMinute: number
+  perCallerPerDay: number
+  totalPerMinute: number
+  concurrent: number
+}
+export type LimitField = keyof LimitSet
+export type LimitClass = 'card' | 'peer'
+export type GrantState = 'active' | 'disabled' | 'expired'
+
+/** An ANet user authorised to use a service. */
+export interface Grant {
+  aid: string
+  label: string
+  /** unix seconds; 0 for grants made from the peers list of 0.1.0 */
+  addedAt: number
+  expiresAt: number | null
+  enabled: boolean
+  /** this user's own limits (fields given replace the peer class's) */
+  limits: Partial<LimitSet> | null
+  state: GrantState
+}
+
 export interface Service {
   key: string
   title: string
@@ -51,11 +80,15 @@ export interface Service {
   enabled: boolean
   scope: Scope
   engine: string
+  /** the AIDs of all grants (kept for the earlier interface) */
   peers: string[]
   publicAllowed: boolean
   ready: boolean
   note: string
   calls24h: number
+  limits: Record<LimitClass, LimitSet>
+  limitDefaults: Record<LimitClass, LimitSet>
+  grants: Grant[]
 }
 
 export interface PairingSession {
@@ -202,11 +235,42 @@ export interface Engines {
 }
 
 export interface CardsInfo {
+  /** every paired device with its kind (cards and phones) */
   cards: Card[]
+  /** the same list (0.2.1) */
+  devices?: Card[]
   pairing: Pairing
+  /** pairing offers for phones (0.2.1), newest first, without their secrets */
+  offers?: PairOfferItem[]
   url: string
   addresses: string[]
   port: number
+}
+
+export type PairOfferState = 'open' | 'used' | 'expired' | 'withdrawn'
+
+export interface PairOfferItem {
+  id: string
+  kind: 'phone'
+  name: string
+  createdAt: number
+  expiresAt: number
+  state: PairOfferState
+  usedAt: number | null
+  /** the device paired with the offer */
+  device: string | null
+}
+
+/** POST /api/devices/pair-offer: the offer as created (its secret is returned only here). */
+export interface PairOffer extends Omit<PairOfferItem, 'usedAt' | 'device'> {
+  secret: string
+  seconds: number
+  gateway: { id: string; service: string; type: string; host: string; addresses: string[]; port: number }
+  node: { aid: string }
+  /** anet-local://pair?… (the QR code's content) */
+  uri: string
+  /** the QR code of the URI as an SVG document */
+  qr: string
 }
 
 export interface Enrollment {
@@ -271,6 +335,8 @@ export interface NodeInfo {
 }
 
 export interface Settings {
+  'app.apiSocket'?: boolean
+  apiSocketPath?: string
   'llm.autostart': boolean
   'llm.mirror': string
   'llm.pypi': string

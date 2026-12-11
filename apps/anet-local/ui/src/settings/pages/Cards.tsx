@@ -1,10 +1,12 @@
-// 卡片: pairing (a window with a countdown; each request confirmed or rejected by its six-digit code) and the paired
-// cards (card settings, rename, revoke with a destructive confirmation). Manual enrollment over the serial console is
-// a dialog (the secret is shown once with the two console commands).
+// 设备 (page id "cards"): pairing of cards (a window with a countdown; each request confirmed or rejected by its six-digit
+// code), pairing offers for phones (a one-time QR code with its expiry), and the paired devices of both kinds (card
+// settings for cards, rename, revoke with a destructive confirmation). Manual enrollment over the serial console is a
+// dialog (the secret is shown once with the two console commands).
 import * as React from 'react'
 import { post } from '@/api/client'
 import { mutate, useQuery } from '@/api/store'
-import type { Card as CardT, CardsInfo, Enrollment, PairingSession } from '@/api/types'
+import type { Card as CardT, CardsInfo, Enrollment, PairOffer, PairOfferItem, PairingSession } from '@/api/types'
+import { DEVICE_KIND } from '@/copy'
 import { T } from '@/text'
 import { ago, code6, countdown, int, stamp } from '@/lib/format'
 import {
@@ -43,6 +45,7 @@ export function CardsPage(_: PageProps) {
           <>
             {c.pairing.localNetwork && !c.pairing.localNetwork.ok ? <LocalNetworkNotice /> : null}
             <PairingSection info={c} />
+            <PhonePairingSection info={c} />
             <CardList cards={c.cards} />
             <EnrollDialog open={enrolling} url={c.url} onClose={() => setEnrolling(false)} />
           </>
@@ -86,7 +89,7 @@ function PairingSection({ info }: { info: CardsInfo }) {
   const sessions = [...info.pairing.sessions].reverse()
   const waiting = sessions.some((x) => !x.done && !x.rejected)
   return (
-    <Section title="配对" description={T['cards.pairing_desc']} action={isOpen ? <StatusWord tone="busy" word="配对已开放" /> : <StatusWord tone="off" word="配对已关闭" />} flush>
+    <Section title="卡片配对" description={T['cards.pairing_desc']} action={isOpen ? <StatusWord tone="busy" word="配对已开放" /> : <StatusWord tone="off" word="配对已关闭" />} flush>
       <div className="flex min-h-[64px] items-center gap-4 px-5 py-3">
         {isOpen ? (
           <>
@@ -177,7 +180,181 @@ function SessionRow({ s, now }: { s: PairingSession; now: number }) {
   )
 }
 
-// ---- paired cards ----
+// ---- phones: one-time pairing offers (QR code) ----
+const OFFER_STATE: Record<string, { tone: 'on' | 'busy' | 'off'; word: string }> = {
+  open: { tone: 'busy', word: '等待扫描' },
+  used: { tone: 'on', word: '已配对' },
+  expired: { tone: 'off', word: '已失效' },
+  withdrawn: { tone: 'off', word: '已撤销' },
+}
+
+/** The offer's state as the list reports it, with the expiry applied by the local clock. */
+function offerState(o: PairOfferItem | undefined, expiresAt: number, now: number): PairOfferItem['state'] {
+  const s = o?.state ?? 'open'
+  return s === 'open' && expiresAt <= now ? 'expired' : s
+}
+
+function PhonePairingSection({ info }: { info: CardsInfo }) {
+  const now = useNow(1000)
+  const [composing, setComposing] = React.useState(false)
+  const [created, setCreated] = React.useState<PairOffer | null>(null)
+  const [withdraw, withdrawing] = useAction((id: string) => mutate(`/api/devices/pair-offer/${id}/withdraw`, {}, '/api/cards'))
+  // Offers still open, and those that paired a phone in the last ten minutes.
+  const offers = (info.offers ?? []).filter((o) => offerState(o, o.expiresAt, now) === 'open' || (o.state === 'used' && now - (o.usedAt ?? 0) < 600))
+  const open = offers.filter((o) => offerState(o, o.expiresAt, now) === 'open').length
+  return (
+    <Section
+      title="手机配对"
+      description={T['phones.desc']}
+      action={open ? <StatusWord tone="busy" word={`${open} 个配对码有效`} /> : null}
+      flush
+    >
+      <div className="flex min-h-[64px] items-center gap-4 px-5 py-3">
+        <span className="min-w-0 flex-1 text-ed-value text-muted-foreground">{T['phones.idle']}</span>
+        <Button onClick={() => setComposing(true)}>
+          <Icon icon="qr" data-icon="inline-start" />
+          创建配对码
+        </Button>
+      </div>
+      {offers.length > 0 ? (
+        <Rows className="border-t border-border">
+          {offers.map((o) => {
+            const st = OFFER_STATE[offerState(o, o.expiresAt, now)]
+            return (
+              <div key={o.id} className="flex min-h-[56px] items-center gap-5 px-5 py-2.5" data-offer={o.id}>
+                <span className="flex w-40 flex-col gap-0.5">
+                  <span className="text-ed-value font-[520]">
+                    配对码 <span className="num">{o.id}</span>
+                  </span>
+                  <span className="text-hud-sub text-muted-foreground">{o.name ? `设备名称：${o.name}` : `${ago(o.createdAt, now)}创建`}</span>
+                </span>
+                <span className="flex-1">
+                  <StatusWord tone={st.tone} word={o.state === 'used' && o.device ? `已配对 ${o.device}` : st.word} />
+                </span>
+                {offerState(o, o.expiresAt, now) === 'open' ? (
+                  <>
+                    <span className="num text-ed-value text-muted-foreground" aria-label="剩余时间">
+                      {countdown(o.expiresAt - now)}
+                    </span>
+                    <Button variant="outline" size="sm" disabled={withdrawing} onClick={() => void withdraw(o.id)}>
+                      撤销配对码
+                    </Button>
+                  </>
+                ) : null}
+              </div>
+            )
+          })}
+        </Rows>
+      ) : null}
+      <ComposeOfferDialog open={composing} onClose={() => setComposing(false)} onCreated={(o) => { setComposing(false); setCreated(o) }} />
+      <OfferDialog offer={created} info={info} now={now} onClose={() => setCreated(null)} />
+    </Section>
+  )
+}
+
+function ComposeOfferDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (o: PairOffer) => void }) {
+  const [name, setName] = React.useState('')
+  React.useEffect(() => { if (open) setName('') }, [open])
+  const [create, pending] = useAction(async () => {
+    try {
+      const r = await mutate<{ offer: PairOffer }>('/api/devices/pair-offer', { kind: 'phone', ...(name.trim() ? { name: name.trim() } : {}) })
+      onCreated(r.offer)
+    } catch (e) {
+      notifyError(e, '未能创建配对码')
+    }
+  })
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>配对手机</DialogTitle>
+          <DialogDescription>{T['phones.desc']}</DialogDescription>
+        </DialogHeader>
+        <Field className="gap-1.5">
+          <FieldLabel className="cap">设备名称（可选）</FieldLabel>
+          <Input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="例如：工作手机" autoFocus onKeyDown={(e) => e.key === 'Enter' && void create()} />
+          <FieldDescription className="text-hud-sub">{T['phones.name_hint']}</FieldDescription>
+        </Field>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            取消
+          </Button>
+          <Button disabled={pending} onClick={() => void create()}>
+            创建配对码
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function OfferDialog({ offer, info, now, onClose }: { offer: PairOffer | null; info: CardsInfo; now: number; onClose: () => void }) {
+  const listed = offer ? (info.offers ?? []).find((o) => o.id === offer.id) : undefined
+  const state = offer ? offerState(listed, offer.expiresAt, now) : 'open'
+  const [withdraw, withdrawing] = useAction(async () => {
+    if (!offer) return
+    await mutate(`/api/devices/pair-offer/${offer.id}/withdraw`, {}, '/api/cards')
+  })
+  const qr = offer?.qr ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(offer.qr)}` : ''
+  const device = listed?.device ? info.cards.find((c) => c.id === listed.device) : undefined
+  return (
+    <Dialog open={!!offer} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>配对手机</DialogTitle>
+          <DialogDescription>{T['phones.dialog_desc']}</DialogDescription>
+        </DialogHeader>
+        {offer ? (
+          <div className="flex flex-col items-center gap-3">
+            <div className={`rounded-lg border border-border bg-white p-2 ${state === 'open' ? '' : 'opacity-25'}`} aria-hidden={state !== 'open'}>
+              {qr ? <img src={qr} width={224} height={224} alt="配对二维码" className="block size-56" draggable={false} /> : null}
+            </div>
+            {state === 'open' ? (
+              <span className="flex items-baseline gap-2 text-ed-value text-muted-foreground" aria-live="polite">
+                剩余时间 <span className="num text-[20px] leading-7 font-[560] text-foreground">{countdown(offer.expiresAt - now)}</span>
+              </span>
+            ) : (
+              <StatusWord tone={OFFER_STATE[state].tone} word={state === 'used' ? `已与 ${device?.name || listed?.device || '手机'} 配对` : OFFER_STATE[state].word} />
+            )}
+            <span className="text-center text-hud-sub text-muted-foreground">
+              {state === 'used' ? T['phones.used'] : state === 'expired' ? T['phones.expired'] : state === 'withdrawn' ? T['phones.withdrawn'] : (
+                <>
+                  这台 Mac：<span className="num">{offer.gateway.addresses.length ? offer.gateway.addresses.map((a) => `${a}:${offer.gateway.port}`).join('、') : offer.gateway.host || offer.gateway.service}</span>
+                </>
+              )}
+            </span>
+            {state === 'open' && offer.gateway.addresses.length === 0 ? (
+              <Alert>
+                <Icon icon="warning" />
+                <AlertDescription>{T['phones.no_address']}</AlertDescription>
+              </Alert>
+            ) : null}
+            {state === 'open' && !offer.node.aid ? (
+              <Alert>
+                <Icon icon="info" />
+                <AlertDescription>{T['phones.no_node']}</AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+        ) : null}
+        <DialogFooter>
+          {state === 'open' ? (
+            <>
+              <Button variant="outline" disabled={withdrawing} onClick={() => void withdraw().then(onClose)}>
+                撤销配对码
+              </Button>
+              <Button onClick={onClose}>关闭</Button>
+            </>
+          ) : (
+            <Button onClick={onClose}>完成</Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---- paired devices ----
 function CardList({ cards }: { cards: CardT[] }) {
   const now = useNow(5000)
   const [editing, setEditing] = React.useState<CardT | null>(null)
@@ -185,26 +362,30 @@ function CardList({ cards }: { cards: CardT[] }) {
   const [revoking, setRevoking] = React.useState<CardT | null>(null)
   const online = cards.filter((c) => c.online).length
   return (
-    <Section title="已配对的卡片" description={cards.length ? `${online} 张在线，共 ${cards.length} 张。${T['cards.list_desc']}` : undefined} flush>
+    <Section title="已配对的设备" description={cards.length ? `${online} 台在线，共 ${cards.length} 台。${T['cards.list_desc']}` : undefined} flush>
       {cards.length === 0 ? (
         <EmptyState icon="device.card" title={T['cards.empty_title']} description={T['cards.empty_desc']} />
       ) : (
         <Rows>
-          {cards.map((c) => (
-            <div key={c.id} className="grid min-h-[64px] grid-cols-[minmax(0,1.5fr)_88px_minmax(0,1fr)_72px_auto] items-center gap-4 px-5 py-3" data-card={c.id}>
+          {cards.map((c) => {
+            const phone = c.kind === 'phone'
+            const kind = DEVICE_KIND[c.kind ?? 'card'] ?? 'ANet Card'
+            return (
+            <div key={c.id} className="grid min-h-[64px] grid-cols-[minmax(0,1.5fr)_88px_minmax(0,1fr)_72px_112px] items-center gap-4 px-5 py-3" data-card={c.id} data-kind={c.kind ?? 'card'}>
               <span className="flex min-w-0 items-center gap-3.5">
-                <Icon icon="device.card" className="size-4 shrink-0 text-muted-foreground" />
+                <Icon icon={phone ? 'device.phone' : 'device.card'} className="size-4 shrink-0 text-muted-foreground" />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="flex min-w-0 items-baseline gap-2 text-ed-value">
-                    <span className="truncate font-[520]">{c.name || 'ANet Card'}</span>
+                    <span className="truncate font-[520]">{c.name || kind}</span>
                     <span className="num shrink-0 text-muted-foreground">{c.id}</span>
                   </span>
                   {c.aid ? (
-                    <span className="flex h-5 min-w-0 items-center text-muted-foreground">
-                      <Aid aid={c.aid} reason="卡片尚未提供 AID" className="text-hud-sub" />
+                    <span className="flex h-5 min-w-0 items-center gap-1.5 text-muted-foreground">
+                      <span className="shrink-0 text-hud-sub">{kind}</span>
+                      <Aid aid={c.aid} reason={phone ? '手机未提供 AID' : '卡片尚未提供 AID'} className="text-hud-sub" />
                     </span>
                   ) : (
-                    <span className="text-hud-sub text-muted-foreground">{c.name ? `ANet Card ${c.id}` : '尚未命名'}</span>
+                    <span className="text-hud-sub text-muted-foreground">{phone ? '手机 · 未提供 AID，仅限局域网' : c.name ? `ANet Card ${c.id}` : '尚未命名'}</span>
                   )}
                 </span>
               </span>
@@ -222,10 +403,12 @@ function CardList({ cards }: { cards: CardT[] }) {
                 <span className="tnum text-ed-value">{int(c.calls24h)}</span>
                 <span className="text-hud-sub text-muted-foreground">次 / 24 小时</span>
               </span>
-              <span className="flex items-center gap-1">
-                <Button variant="outline" size="sm" onClick={() => setEditing(c)}>
-                  卡片设置
-                </Button>
+              <span className="flex items-center justify-end gap-1">
+                {phone ? null : (
+                  <Button variant="outline" size="sm" onClick={() => setEditing(c)}>
+                    卡片设置
+                  </Button>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`${c.name || c.id} 的更多操作`} />}>
                     <Icon icon="more" />
@@ -244,7 +427,8 @@ function CardList({ cards }: { cards: CardT[] }) {
                 </DropdownMenu>
               </span>
             </div>
-          ))}
+            )
+          })}
         </Rows>
       )}
       <CardSettingsDialog card={editing} onClose={() => setEditing(null)} />
@@ -259,17 +443,17 @@ function RenameDialog({ card, onClose }: { card: CardT | null; onClose: () => vo
   React.useEffect(() => setName(card?.name ?? ''), [card])
   const [save, saving] = useAction(async () => {
     if (!card) return
-    await mutate(`/api/cards/${card.id}/rename`, { name: name.trim() }, '/api/cards')
+    await mutate(`/api/devices/${card.id}/rename`, { name: name.trim() }, '/api/cards')
     onClose()
   })
   return (
     <Dialog open={!!card} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>重命名卡片</DialogTitle>
+          <DialogTitle>{card?.kind === 'phone' ? '重命名手机' : '重命名卡片'}</DialogTitle>
           <DialogDescription>{T['cards.rename_desc']}</DialogDescription>
         </DialogHeader>
-        <Input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="例如：书房卡片" autoFocus onKeyDown={(e) => e.key === 'Enter' && void save()} />
+        <Input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={card?.kind === 'phone' ? '例如：工作手机' : '例如：书房卡片'} autoFocus onKeyDown={(e) => e.key === 'Enter' && void save()} />
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             取消
@@ -286,16 +470,16 @@ function RenameDialog({ card, onClose }: { card: CardT | null; onClose: () => vo
 function RevokeDialog({ card, onClose }: { card: CardT | null; onClose: () => void }) {
   const [revoke, pending] = useAction(async () => {
     if (!card) return
-    await mutate(`/api/cards/${card.id}/revoke`, {}, '/api/cards')
-    notify('已撤销授权', `ANet Card ${card.id} 需重新配对才可访问这台 Mac。`)
+    await mutate(`/api/devices/${card.id}/revoke`, {}, '/api/cards')
+    notify('已撤销授权', `${DEVICE_KIND[card.kind ?? 'card'] ?? 'ANet Card'} ${card.id} 需重新配对才可访问这台 Mac。`)
     onClose()
   })
   return (
     <AlertDialog open={!!card} onOpenChange={(o) => !o && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>撤销“{card?.name || `ANet Card ${card?.id ?? ''}`}”的授权</AlertDialogTitle>
-          <AlertDialogDescription>{T['cards.revoke_body']}</AlertDialogDescription>
+          <AlertDialogTitle>撤销“{card?.name || `${DEVICE_KIND[card?.kind ?? 'card'] ?? 'ANet Card'} ${card?.id ?? ''}`}”的授权</AlertDialogTitle>
+          <AlertDialogDescription>{card?.kind === 'phone' ? T['phones.revoke_body'] : T['cards.revoke_body']}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>取消</AlertDialogCancel>

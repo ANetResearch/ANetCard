@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements of ANet Local.app and anet-local-tool (hardened runtime, not sandboxed).
+
+  ANet Local needs no hardened-runtime exception: it loads no unsigned code or
+  libraries (the MLX runtime runs as a separate Python process), needs no JIT
+  (WebKit compiles in its own processes), uses no DYLD variables, and sends no
+  Apple events. Network servers and clients, the login keychain, speech
+  recognition (NSSpeechRecognitionUsageDescription), the local network
+  (NSLocalNetworkUsageDescription) and the login item (SMAppService) need no
+  entitlement outside the App Sandbox. com.apple.security.get-task-allow must
+  not be added: notarisation refuses it.
+-->
+<plist version="1.0">
+<dict/>
+</plist>

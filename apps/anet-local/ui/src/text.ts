@@ -12,20 +12,30 @@ export const T = {
   'overview.item_engine': '该服务所选的引擎当前不可用。',
 
   // 卡片
-  'cards.intro': '配对新的 ANet Card，管理已配对卡片的设置与访问授权。', // edited: 设备设置 -> 设置
+  'cards.intro': '配对 ANet Card 与手机，管理已配对设备的设置与访问授权。', // 0.2.1: cards and phones
   'cards.pairing_desc': '开放配对后，卡片与 Mac 各自显示六位配对码，核对一致后在 Mac 上确认以完成配对。', // edited: merged
   'cards.pairing_idle': '在卡片上进入配对模式后开放配对。配对窗口到期自动关闭。', // edited: the duration is chosen beside it
   'cards.pairing_waiting': '正在等待卡片发起配对请求',
   'cards.pairing_request': '核对卡片与 Mac 显示的六位配对码，确认一致后完成配对。',
-  'cards.list_desc': '撤销授权后，对应卡片需重新配对才可访问这台 Mac。',
-  'cards.empty_title': '尚无已配对卡片',
-  'cards.empty_desc': '在上方开放配对以连接新的 ANet Card。',
+  'cards.list_desc': '撤销授权后，对应设备需重新配对才可访问这台 Mac。',
+  'cards.empty_title': '尚无已配对设备',
+  'cards.empty_desc': '在上方开放配对以连接 ANet Card，或创建配对码以连接手机。',
   'cards.enroll_desc': '适用于通过串口控制台配置的卡片。登记后生成卡片密钥，密钥仅显示一次。', // edited: 配对密钥 -> 卡片密钥
   'cards.secret_desc': '在卡片的串口控制台中依次执行以下两条命令。',
   'cards.secret_once': '关闭窗口后无法再次查看，更换密钥需重新登记该卡片。',
   'cards.rename_desc': '该名称仅在这台 Mac 上使用，最长 40 个字符。', // edited: 此 Mac 上显示 -> 这台 Mac 上使用
   'panel.pair_hint': '与卡片屏幕上的配对码核对一致后确认', // edited: word order
   'cards.revoke_body': '这张卡片的密钥将从钥匙串中删除，卡片立即失去对这台 Mac 全部服务的访问权限。卡片上的数据不受影响。此操作不可撤销。',
+  'phones.revoke_body': '这台手机的密钥将被删除，手机立即失去对这台 Mac 全部服务的访问权限，其 AID 也将从节点的允许名单中移除。手机上的数据不受影响。此操作不可撤销。',
+  'phones.desc': '在手机上的 ANetHi 中扫描配对码即可完成配对，无需在 Mac 上再次确认。每个配对码只能配对一台手机，到期后自动失效。',
+  'phones.idle': '创建配对码后，在手机上扫描二维码。',
+  'phones.dialog_desc': '在手机上的 ANetHi 中扫描下方二维码。手机需与这台 Mac 处于同一局域网。',
+  'phones.name_hint': '留空时使用手机提供的名称，最长 40 个字符。',
+  'phones.no_address': '未检测到这台 Mac 的局域网地址，手机可通过 Bonjour 查找网关；若无法完成配对，请检查网络连接。',
+  'phones.no_node': '这台 Mac 尚未设置 ANet 节点。手机仍可在局域网内调用服务，离开局域网后无法调用。',
+  'phones.used': '配对已完成。该手机已列入下方的已配对设备。',
+  'phones.expired': '配对码已失效。如需继续配对，请重新创建。',
+  'phones.withdrawn': '配对码已撤销。',
   'cards.local_network_title': 'ANet Local 尚未获准访问本地网络',
   'cards.local_network_body': '新卡片配对时通过局域网广播寻找 Mac，macOS 当前阻止此应答。已设置网关地址的卡片不受影响。请在系统设置的“隐私与安全性”中允许 ANet Local 访问本地网络。',
 
@@ -58,15 +68,56 @@ export const T = {
   'svc.embed': '在本机计算文本句向量，供检索与聚类使用。',
   'svc.memory': '保存笔记与事件并支持按问题检索，数据仅存于本机。',
   'svc.recordings': '按内容寻址保存卡片的录音与附件，数据仅存于本机。',
-  'services.list_desc': '默认仅限已配对的本人 ANet Card 调用，各服务的共享范围可单独放宽。',
+  'services.list_desc': '默认仅限已配对的本人设备（ANet Card 与手机）调用，各服务的共享范围可单独放宽。',
   'services.intro': '各项服务的启用状态、所用引擎与共享范围，并可在本机试用。', // edited: no 配置 verb before a status list
-  'services.scope_mine': '仅允许已与这台 Mac 配对的 ANet Card 调用。',
-  'services.scope_people': '允许已配对卡片，以及按 AID 指定的 ANet 用户调用。',
+  'services.scope_mine': '仅允许已与这台 Mac 配对的本人设备（ANet Card 与手机）调用。',
+  'services.scope_people': '允许本人设备，以及按 AID 指定的 ANet 用户调用。',
   'services.scope_public': '允许 ANet 网络上的任何用户调用。个人记忆与录音存储不可选择此项。', // edited: added the restriction
   'services.peers_hint': '获准使用任一服务的用户将加入节点的允许名单，同时可向本节点发送消息。',
   'services.trial_disabled': '启用此服务后可在本机试用。',
   'services.trial_card_only': '此服务仅由 ANet Card 调用，不提供本机试用。',
   'services.trial_recordings': '录音由 ANet Card 上传，在“数据”中查看与删除。', // written for the new page structure
+
+  // 服务：授权对象与限频 (0.2.0, Local Core API 1.0; written for this release in the same register)
+  'grants.title': '授权对象',
+  'grants.hint_people': '仅列表中处于有效状态的用户可以调用此服务。停用或到期的授权立即失效，并在下次同步时从节点的允许名单中移除。',
+  'grants.hint_public': '此服务已向所有人开放，列表仅用于为指定用户设置单独限频；停用或到期的条目不再生效。',
+  'grants.add_aid': '对方的 AID，以 bafy 开头',
+  'grants.add_label': '备注（可选）',
+  'grants.add': '添加',
+  'grants.empty': '尚未授权任何用户。',
+  'grants.no_label': '未备注',
+  'grants.state_active': '有效',
+  'grants.state_disabled': '已停用',
+  'grants.state_expired': '已到期',
+  'grants.forever': '长期有效',
+  'grants.expires': '{time} 到期',
+  'grants.expired_at': '已于 {time} 到期',
+  'grants.own_limits': '单独限频',
+  'grants.enable': '启用此授权',
+  'grants.edit': '编辑授权',
+  'grants.revoke': '撤销授权',
+  'grants.invalid_aid': 'AID 以 bafy 开头，长度超过 40 个字符。',
+  'grants.duplicate': '此用户已在列表中。',
+  'grants.dialog_desc': '修改备注、到期日与该用户的单独限频。限频留空的项沿用服务设置，0 表示不限。',
+  'grants.label': '备注',
+  'grants.expiry': '到期日',
+  'grants.expiry_hint': '到期日当天 23:59 后授权失效；不填写则长期有效。',
+  'grants.limits': '单独限频',
+  'grants.revoke_title': '撤销“{name}”的授权',
+  'grants.revoke_body': '撤销后，该用户无法再调用此服务；若其他服务也未授权该用户，ANet Local 将在下次同步时把该用户从节点的允许名单中移除。',
+  'limits.title': '限频',
+  'limits.desc': '按调用方类别分别限制调用次数，0 表示不限。超出限额的调用将被拒绝，并告知调用方在指定秒数后重试。',
+  'limits.card': '本人设备',
+  'limits.peer': '其他 ANet 用户',
+  'limits.perCallerPerMinute': '每个调用方每分钟',
+  'limits.perCallerPerDay': '每个调用方每 24 小时',
+  'limits.totalPerMinute': '全部调用方每分钟',
+  'limits.concurrent': '同时进行',
+  'limits.save': '保存限频',
+  'limits.reset': '恢复默认',
+  'limits.invalid': '请填写 0 至 1000000 的整数。',
+  'limits.saved': '限频已保存',
 
   // 模型
   'models.intro': '本机大模型、模型服务商与本机引擎的配置。', // edited: noun phrase like the other introductions
@@ -98,7 +149,7 @@ export const T = {
   'diagnostics.usage_desc': '记录每次调用的时间、能力、调用方、引擎、耗时与结果，不记录调用内容。',
   'diagnostics.socket_ok': '节点经此接口调用本机服务，接口仅限本机访问。',
   'usage.by_capability': '耗时统计服务端处理时间；计量单位视能力而定，分为 token、字数或文件数。',
-  'usage.by_caller': 'ANet Card 经局域网网关调用，ANet 用户经 ANet 网络调用，本机调用源于设置窗口内的试用。', // edited: 网络 -> ANet 网络
+  'usage.by_caller': '本人设备（ANet Card 与手机）经局域网网关调用，离开局域网时经 ANet 网络调用；ANet 用户经 ANet 网络调用；本机调用源于设置窗口内的试用。', // 0.2.1: own devices
   'diagnostics.paths_desc': '节点与 ANet Local 的程序、应用数据与运行日志在磁盘上的位置。', // edited: 可执行文件 -> 程序
 
   // 通用

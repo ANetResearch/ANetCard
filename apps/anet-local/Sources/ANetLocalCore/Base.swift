@@ -22,7 +22,10 @@ public enum Paths {
     public static var capabilitySocket: URL { run.appendingPathComponent("anet-local.sock") }
     public static var capabilityToken: URL { run.appendingPathComponent("cap.token") }
     public static var models: URL { support.appendingPathComponent("models", isDirectory: true) }
-    public static var log: URL { home.appendingPathComponent("Library/Logs/ANetLocal.log") }
+    public static var log: URL {
+        if let override = ProcessInfo.processInfo.environment["ANETLOCAL_LOG"] { return URL(fileURLWithPath: override) }
+        return home.appendingPathComponent("Library/Logs/ANetLocal.log")
+    }
     public static var anetData: URL {
         if let dir = ProcessInfo.processInfo.environment["ANET_DATA_DIR"] { return URL(fileURLWithPath: dir) }
         return home.appendingPathComponent(".anet", isDirectory: true)
@@ -44,6 +47,9 @@ public enum Paths {
 public enum Log {
     private static let queue = DispatchQueue(label: "anetlocal.log")
     private static var handle: FileHandle? = {
+        // Unit tests write to standard error only (not to the app's log),
+        // unless ANETLOCAL_LOG names a file.
+        if NSClassFromString("XCTestCase") != nil && ProcessInfo.processInfo.environment["ANETLOCAL_LOG"] == nil { return nil }
         let url = Paths.log
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
@@ -131,12 +137,28 @@ public struct ServiceError: Error, CustomStringConvertible {
     public let status: Int
     public let code: String
     public let detail: String
-    public init(_ status: Int, _ code: String, _ detail: String = "") {
+    /// Seconds after which the same call may succeed (429 rate_limited).
+    public let retryAfter: Int?
+    /// Further fields of the error body (for example "limit" of a 429).
+    public let fields: JSONObject
+    public init(_ status: Int, _ code: String, _ detail: String = "", retryAfter: Int? = nil, fields: JSONObject = [:]) {
         self.status = status
         self.code = code
         self.detail = detail
+        self.retryAfter = retryAfter
+        self.fields = fields
     }
     public var description: String { detail.isEmpty ? code : "\(code): \(detail)" }
+    /// The error as a JSON body: {"error", "detail", "retry_after"?, …fields}.
+    public var body: JSONObject {
+        var b = fields
+        b["error"] = code
+        b["detail"] = detail
+        if let retryAfter { b["retry_after"] = retryAfter }
+        return b
+    }
+    /// HTTP headers that go with the error (Retry-After).
+    public var headers: [String: String] { retryAfter.map { ["Retry-After": String($0)] } ?? [:] }
 }
 
 public func randomHex(_ bytes: Int) -> String {

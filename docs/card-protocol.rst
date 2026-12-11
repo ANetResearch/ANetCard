@@ -1,8 +1,8 @@
 卡片网络协议
 ============
 
-:版本: 0.2 草案（2026-12-06）
-:范围: ANet Card 固件、ANet Local（macOS）、ANet 网络上的能力提供者
+:版本: 0.3 草案（2026-12-11；0.3 增加手机的配对码与网关的通用能力调用）
+:范围: ANet Card 固件、手机客户端（``ANetLocalClient``\ ）、ANet Local（macOS）、ANet 网络上的能力提供者
 :状态: 实施中。各节标注负责的一方；实现与本文不一致时，以修订本文为先。
 
 本文定义 ANet Card 在三种环境下的工作方式：只有卡片；卡片与用户自己的 Mac（ANet Local）在同一局域网；
@@ -39,6 +39,31 @@
 
 3. 本人卡片可使用共享范围为“仅本人”及以上的能力，无论经局域网还是经 hub 到达。经 hub 到达的调用若来自本人卡片的
    AID，ANet Local 按这张卡片（而非普通 ANet 用户）判断权限并记录用量。
+4. 手机以配对码配对（ANet Local 0.2.1 起）。配对码由用户在 ANet Local 中创建（接口见 :doc:`local-core-api` 的
+   “配对码（手机）”），以二维码交给手机，内容为网关的地址与编号、这台 Mac 的节点 AID、配对码编号 ``o`` 与一次性口令
+   ``s``\ （32 字节）。握手沿用上述 ``/v1/pair/*``\ ；双方各以口令证明自己的公钥，取代六位代码的核对，Mac 上不需要再次确认：
+
+   * ``POST /v1/pair/hello``\ ：``{"kind": "phone", "offer": o, "pub": 手机的 X25519 公钥, "card_aid"?: 手机的 AID,
+     "name"?: 设备名称, "card"?: 希望使用的设备编号, "offer_proof": P1}``\ 。带 ``offer`` 的请求不需要配对窗口；``kind`` 必须
+     与配对码相同（``phone``\ ）。
+   * 应答：``{"session", "pub", "name", "id", "port", "card": 设备编号, "kind": "phone", "offer_proof": P2}``\ 。手机核对 P2，
+     并核对 ``id`` 与二维码中的网关编号相同，然后才继续；不符说明应答者不是生成配对码的 Mac。
+   * ``POST /v1/pair/confirm`` 与卡片相同（``{"session", "proof"}``\ ）。配对码有效时立即应答 200
+     ``{"ok": true, "name", "id", "card", "kind": "phone"}``\ ，不返回 202。请求密钥的派生与卡片相同；此后手机以设备编号作为
+     ``X-ANet-Card`` 签名请求。
+   * 两个证明均为 HMAC-SHA256（密钥为口令 ``s``\ ，结果为小写十六进制），各字段以换行（``\n``\ ）连接，公钥为小写十六进制，
+     未提供 AID 时 ``card_aid`` 取空字符串：
+
+     | P1 = HMAC(s, ``ANET-PAIR-OFFER-V1`` ‖ o ‖ 手机公钥 ‖ card_aid)
+     | P2 = HMAC(s, ``ANET-PAIR-OFFER-MAC-V1`` ‖ o ‖ session ‖ Mac 公钥 ‖ 手机公钥)
+
+   * 设备编号：同一 AID 的手机再次配对时沿用原编号并替换密钥；否则采用手机给出的 ``card``\ （格式同卡片编号，且未被占用时），
+     或由 Mac 分配 ``PH`` 加六位十六进制数字。
+   * 一个配对码只能配对一台设备：第一次成功的确认即用掉配对码。错误：404 ``no_such_offer``\ （不存在或已撤销）、
+     410 ``offer_expired``\ 、410 ``offer_used``\ 、403 ``bad_offer_proof``\ （同一配对码累计五次后作废）、400 ``bad_kind``\ 、
+     ``bad_key``\ 、\ ``bad_card``\ 、\ ``bad_card_aid``\ 、409 ``card_aid_in_use``\ （该 AID 属于一张卡片）。
+   * 配对后，手机的 AID 与卡片的 AID 一样加入节点的允许名单，撤销时移除；手机经局域网与经 hub 的调用均按本人设备处理
+     （限频类别 ``card``\ ，用量记在设备编号名下）。未提供 AID 的手机只能经局域网调用。
 
 路径选择
 --------
@@ -106,7 +131,12 @@
 局域网绑定（ANet Local 网关，端口 47300）
 ----------------------------------------------------
 
-本节由 ANet Local 一方定义，``/v1`` 接口保持不变。
+本节由 ANet Local 一方定义，``/v1`` 接口保持不变（0.2.1 只增加字段与路由）。以下“设备”指已配对的卡片与手机；手机使用
+同一套签名与接口，只有卡片专用的路由（状态文档、消息归档、固件）对手机应答 403 ``card_only``\ 。
+
+``GET /healthz``
+   不需要签名。应答 ``{"ok": true, "service": "anet-local-gateway", "id": "<网关编号>"}``\ ；``id`` 为 0.2.1 新增，客户端以它
+   确认所连的是配对时的那台 Mac（Bonjour 服务 ``_anet-gw._tcp`` 的 TXT 记录 ``id`` 与之相同）。
 
 认证
    沿用现有 HMAC 请求头（``X-ANet-Card``\ 、\ ``X-ANet-Time``\ 、\ ``X-ANet-Nonce``\ 、\ ``X-ANet-Sign``\ ）。签名原文为六行，以换行
@@ -115,7 +145,10 @@
    ``X-ANet-Time``\ ）；对分块请求，网关先发出 401，再读出并丢弃其余正文（至多 4 MB 或 40 秒）。只有 ``/v2/`` 下的接口
    接受分块正文；``/v1`` 接口收到分块正文时应答 411，与此前相同。
 并发
-   每张卡片同时至多 4 个请求，超出时应答 429。
+   每台设备同时至多 4 个请求，超出时应答 429（0.2.1 起附 ``retry_after`` 1 与 ``Retry-After`` 头）。
+``GET /v1/whoami``
+   应答含设备编号 ``card``\ 、本机节点 ``node``\ （``aid``\ 、\ ``name``\ 、\ ``hub``\ 、\ ``hub_state``\ 、\ ``version``\ ），0.2.1 起另有
+   设备类别 ``kind`` 与网关编号 ``id``\ 。
 
 ``POST /v2/voice/turn?mode=…&readout=…&session=…&tz=…&now=…``
    查询参数见 ``voice.turn/1`` 的输入；``tz`` 中的 ``+`` 可以原样发送，也可以写作 ``%2B``\ 。请求正文为分块传输的原始 µ-law
@@ -137,7 +170,14 @@
    正文为 JSON ``{"text":"…","mode":"…","readout":0,"session":1,"tz":"+08:00","now":0}``\ （``text`` 至多 2000 个字符），
    可以用 ``Content-Length`` 或分块发送；应答同上，没有 ``asr`` 事件。缺少文字时应答 400 ``text_required``\ 。
 ``POST /v1/cap/<capability>``
-   现有的通用能力调用，用于整理录音（``text.summarize/1``\ ）、朗读指定文字（``speech.tts/1``\ ）等。
+   通用能力调用（0.2.1 起由网关提供；卡片固件经 A2A 接口 ``/a2a/v1/agents/<AID>/jsonrpc`` 调用同样的能力，二者执行同一检查）。
+   正文为 JSON，以 ``Content-Length`` 发送（至多 64 MB）：``{"args": {…}, "files": [{"name", "mime", "data_b64"}]}``\ ，
+   ``files`` 可以省略；正文没有 ``args`` 对象时，整个正文即为参数。应答 200 时正文为能力的结果（格式见 :doc:`anet-local`
+   的“能力”）。出错时正文为 ``{"error", "detail", "retry_after"?, "limit"?}``\ ：403 ``not_allowed``\ 、\ ``grant_expired``\ ，
+   429 ``rate_limited``\ （带 ``Retry-After``\ ），404 ``no_such_capability``\ ，400 参数错误（例如 ``text_required``\ 、
+   ``bad_file``\ ），503 引擎或服务商不可用，500 ``engine_failed``\ 。
+``POST /v2/device/forget``
+   设备放弃自己的配对（手机解除配对时使用），效果与在 Mac 上撤销相同；正文可为空或 ``{}``\ ，应答 ``{"ok": true}``\ 。
 ``GET /v2/card/state``\ 、\ ``PUT /v2/card/state``
    卡片状态文档的双向同步，JSON，带整数 ``rev``\ 。卡片上线时先 ``GET``\ ，本地有改动时 ``PUT``\ 。以
    ``GET /v2/card/state?rev=<卡片已有的 rev>`` 查询时，未变化则应答 ``{"rev":4,"unchanged":true}``\ 。``rev`` 冲突时以较新的

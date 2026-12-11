@@ -163,18 +163,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 return result
             },
         ]
-        engine.onChange = { [weak self] in self?.engineChanged() }
-        // Operators and scripts may drive the same API over a Unix socket that
-        // only this user can open (off unless asked for).
-        if ProcessInfo.processInfo.environment["ANETLOCAL_API_SOCKET"] != nil || engine.store.setting("app.apiSocket") as? Bool == true {
-            let api = self.api!
-            let server = HTTPServer(address: .unix(path: Paths.run.appendingPathComponent("api.sock").path)) { req, w in
-                let (status, value) = api.handle(method: req.method, path: req.path, query: req.query, body: req.body)
-                w.json(status, value)
-            }
-            try? server.start()
-            operatorSocket = server
+        // Turns the API socket on or off when the setting changes.
+        engine.appActions["api-socket"] = { [weak self] args in
+            guard let self else { throw ServiceError(500, "gone") }
+            self.setAPISocket(args.bool("enabled") ?? true)
+            return ["enabled": self.operatorSocket != nil]
         }
+        engine.onChange = { [weak self] in self?.engineChanged() }
+        // ANet One, scripts and operators drive the same API over a Unix
+        // socket that only this user can open (on unless the setting is off;
+        // ANETLOCAL_API_SOCKET turns it on in any case).
+        setAPISocket(ProcessInfo.processInfo.environment["ANETLOCAL_API_SOCKET"] != nil
+                     || engine.store.setting("app.apiSocket") as? Bool ?? true)
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
@@ -200,7 +200,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        operatorSocket?.stop()
         engine?.stop()
+    }
+
+    private let socketLock = NSLock()
+
+    /// Starts or stops the API socket (~/.anet-local/run/api.sock).
+    func setAPISocket(_ on: Bool) {
+        socketLock.lock()
+        defer { socketLock.unlock() }
+        if on, operatorSocket == nil {
+            do { operatorSocket = try APISocket.start(api) } catch { Log.info("api socket: \(error)") }
+        } else if !on, let server = operatorSocket {
+            server.stop()
+            operatorSocket = nil
+            Log.info("api socket: off")
+        }
     }
 
     @objc func togglePopover(_ sender: Any?) {

@@ -11,6 +11,10 @@ let package = Package(
         .executable(name: "ANetLocal", targets: ["ANetLocal"]),
         .executable(name: "anet-local-tool", targets: ["anet-local-tool"]),
     ],
+    dependencies: [
+        // The phone's client package; only the integration tests use it.
+        .package(path: "../anet-local-client"),
+    ],
     targets: [
         .target(
             name: "ANetLocalCore",
@@ -34,6 +38,13 @@ let package = Package(
             name: "ANetLocalCoreTests",
             dependencies: ["ANetLocalCore"],
             path: "Tests/ANetLocalCoreTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        // ANetLocalClient against an in-process gateway with a temporary store.
+        .testTarget(
+            name: "ClientIntegrationTests",
+            dependencies: ["ANetLocalCore", .product(name: "ANetLocalClient", package: "anet-local-client")],
+            path: "Tests/ClientIntegrationTests",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

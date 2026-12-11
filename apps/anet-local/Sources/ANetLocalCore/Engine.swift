@@ -3,7 +3,7 @@ import Foundation
 /// Everything ANet Local runs, without its windows: the menu bar app and
 /// the headless tool (anet-local-tool serve) both drive this.
 public final class Engine {
-    public static let version = "0.1.0"
+    public static let version = "0.2.1"
 
     public let store: Store
     public let node: Node
@@ -65,6 +65,7 @@ public final class Engine {
         pairing.startDiscovery()
         waker.start()
         watchInboxDeclarations()
+        watchGrants()
         DispatchQueue.global(qos: .utility).async { [self] in
             node.ensureRunning()
             sync()
@@ -134,7 +135,12 @@ public final class Engine {
         }
     }
 
-    public func sync() {
+    /// Declares the capabilities, offers them as the settings say and
+    /// updates the allow list; returns the problem, if any.
+    @discardableResult
+    public func sync() -> String? {
+        syncLock.lock()
+        defer { syncLock.unlock() }
         var problem: String?
         let offers = services.offers()
         let inbox = MacInbox.dropIns()
@@ -156,7 +162,22 @@ public final class Engine {
         lastSync = (Date(), problem)
         if let problem { Log.info("sync: \(problem)") }
         changed()
+        return problem
     }
+    private let syncLock = NSLock()
+
+    /// POST /api/node/setup (see NodeSetup). One setup at a time.
+    public func setupNode(hub: String?, name: String?) -> JSONObject {
+        setupLock.lock()
+        defer { setupLock.unlock() }
+        Log.info("node setup: start")
+        let result = NodeSetup.run(LiveNodeSetupHost(engine: self), hub: hub, name: name)
+        let outcomes = (result["steps"] as? [JSONObject] ?? []).map { "\($0.str("id") ?? "")=\($0.str("outcome") ?? "")" }
+        Log.info("node setup: \(outcomes.joined(separator: " "))")
+        changed()
+        return result
+    }
+    private let setupLock = NSLock()
 
     /// Peers that a "people" service names, and the AIDs of the paired
     /// cards, go on the node's allow list (control interface, POST
@@ -167,20 +188,54 @@ public final class Engine {
         // message.send/1 with their requests.
         let upstreams = Set((store.setting("inbox.upstreams") as? [String]) ?? [])
         let wanted = services.allowedPeers().union(gateway.cardAIDs()).union(upstreams)
-        var managed = Set((store.setting("network.managedPeers") as? [String]) ?? [])
+        let managed = Set((store.setting("network.managedPeers") as? [String]) ?? [])
         let listed = try node.control("/peers/list", [:])
         let allowed = Set((listed["allow"] as? [String] ?? []) + (listed["trust"] as? [String] ?? []))
-        for aid in wanted.subtracting(allowed) {
+        let plan = Self.peerPlan(wanted: wanted, allowed: allowed, managed: managed)
+        var nowManaged = managed
+        for aid in plan.allow.sorted() {
             try node.allowPeer(aid)
-            managed.insert(aid)
+            nowManaged.insert(aid)
             Log.info("peers: allowed \(aid.suffix(8))")
         }
-        for aid in managed.subtracting(wanted) {
-            if allowed.contains(aid) { try node.removePeer(aid) }
-            managed.remove(aid)
+        for aid in plan.forget.sorted() {
+            if plan.remove.contains(aid) { try node.removePeer(aid) }
+            nowManaged.remove(aid)
             Log.info("peers: removed \(aid.suffix(8))")
         }
-        store.setSetting("network.managedPeers", Array(managed).sorted())
+        store.setSetting("network.managedPeers", Array(nowManaged).sorted())
+    }
+
+    /// What syncPeers changes: AIDs to allow (wanted, not on the lists),
+    /// AIDs ANet Local no longer wants (forget) and, among them, the ones to
+    /// take off the node's list. Only AIDs that ANet Local put there itself
+    /// (managed) are ever removed.
+    static func peerPlan(wanted: Set<String>, allowed: Set<String>, managed: Set<String>)
+        -> (allow: Set<String>, forget: Set<String>, remove: Set<String>) {
+        let allow = wanted.subtracting(allowed)
+        let forget = managed.subtracting(wanted)
+        return (allow, forget, forget.intersection(allowed))
+    }
+
+    /// A grant that runs out leaves the allow list at the next sync: the
+    /// set of active grants is checked every 30 s.
+    private var grantSignature = ""
+    private var grantTimer: DispatchSourceTimer?
+    private func watchGrants() {
+        grantSignature = services.grantSignature()
+        let timer = DispatchSource.makeTimerSource(queue: syncQueue)
+        timer.schedule(deadline: .now() + 30, repeating: 30)
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let sig = self.services.grantSignature()
+            if sig != self.grantSignature {
+                self.grantSignature = sig
+                Log.info("grants: the active grants changed")
+                self.scheduleSync()
+            }
+        }
+        timer.resume()
+        grantTimer = timer
     }
 
     /// The Inbox's declarations are merged when its service.d changes

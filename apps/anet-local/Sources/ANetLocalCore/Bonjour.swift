@@ -27,6 +27,10 @@ public final class LocalNetworkWatch {
     private let port: UInt16
     private var pairingOpen = false
 
+    /// The instance name the gateway is advertised under (devices match
+    /// the TXT id, which stays the same when Bonjour renames a duplicate).
+    public var instanceName: String { name }
+
     public private(set) var verdict: Verdict = .unknown
     public private(set) var detail = ""
     public private(set) var since = Date()

@@ -31,20 +31,32 @@ public final class Gateway {
     /// Cards were paired, revoked, or reported a new AID (the node's allow list follows).
     public var onCardsChanged: (() -> Void)?
 
-    static let v2Paths: Set<String> = ["/v2/voice/turn", "/v2/text/turn", "/v2/card/state", "/v2/archive"]
+    static let v2Paths: Set<String> = ["/v2/voice/turn", "/v2/text/turn", "/v2/card/state", "/v2/archive", "/v2/device/forget"]
+    /// Routes that only cards use (their state document, message copies and firmware).
+    static let cardOnlyPaths: Set<String> = ["/v2/card/state", "/v2/archive"]
+
+    /// The kinds of paired device: ANet Cards, and the owner's phones
+    /// (paired with a pairing offer). Both are the owner's own devices:
+    /// their calls are in the "card" limit class.
+    public static let deviceKinds = ["card", "phone"]
+
+    /// The address the gateway listens on: every interface, or loopback in tests.
+    let bindHost: String
 
     public init(store: Store, node: Node, services: Services,
-                port: UInt16 = UInt16(ProcessInfo.processInfo.environment["ANETLOCAL_GATEWAY_PORT"] ?? "") ?? 47300) {
+                port: UInt16 = UInt16(ProcessInfo.processInfo.environment["ANETLOCAL_GATEWAY_PORT"] ?? "") ?? 47300,
+                bindHost: String = "0.0.0.0") {
         self.store = store
         self.node = node
         self.services = services
         self.port = port
+        self.bindHost = bindHost
         states = CardStates(store: store)
         archive = Archive(store: store, services: services, states: states)
     }
 
     public func start() throws {
-        let s = HTTPServer(address: .tcp(host: "0.0.0.0", port: port), acceptsChunked: true) { [weak self] req, w in self?.handle(req, w) }
+        let s = HTTPServer(address: .tcp(host: bindHost, port: port), acceptsChunked: true) { [weak self] req, w in self?.handle(req, w) }
         try s.start()
         server = s
     }
@@ -62,11 +74,11 @@ public final class Gateway {
                 guard let c = r["caller"] as? String else { return nil }
                 return (c, r["n"] as? Int ?? 0)
             })
-        return ((try? store.query("SELECT id, name, enrolled, last_seen, last_ip, aid FROM cards ORDER BY id")) ?? []).map { r in
+        return ((try? store.query("SELECT id, name, enrolled, last_seen, last_ip, aid, kind FROM cards ORDER BY kind, id")) ?? []).map { r in
             let id = r["id"] as? String ?? ""
             let seen = r["last_seen"] as? Double ?? 0
             let st = states.summary(id)
-            return ["id": id, "name": r["name"] ?? "", "enrolled": r["enrolled"] ?? 0, "lastSeen": seen,
+            return ["id": id, "kind": r["kind"] as? String ?? "card", "name": r["name"] ?? "", "enrolled": r["enrolled"] ?? 0, "lastSeen": seen,
                     "online": now - seen < 180, "address": r["last_ip"] ?? "", "calls24h": counts[id] ?? 0,
                     "hasSecret": Secrets.has("card.\(id)"), "aid": r["aid"] ?? "", "displayName": st.name,
                     "stateRev": st.rev, "contacts": st.contacts.count, "pending": st.pending]
@@ -79,7 +91,12 @@ public final class Gateway {
         return (try? store.query("SELECT id FROM cards WHERE aid = ?", [aid]))?.first?["id"] as? String
     }
 
-    /// The AIDs of all paired cards, for the node's allow list.
+    /// The kind of a paired device ("card" or "phone"); nil when not paired.
+    public func kind(of id: String) -> String? {
+        (try? store.query("SELECT kind FROM cards WHERE id = ?", [id.uppercased()]))?.first?["kind"] as? String
+    }
+
+    /// The AIDs of all paired devices (cards and phones), for the node's allow list.
     public func cardAIDs() -> Set<String> {
         Set(((try? store.query("SELECT aid FROM cards WHERE aid != ''")) ?? []).compactMap { $0["aid"] as? String })
     }
@@ -108,12 +125,17 @@ public final class Gateway {
         return secret
     }
 
-    public func adopt(_ id: String, secret: String, aid: String = "") throws {
+    /// Stores a paired device's request secret (hex). A card paired again
+    /// keeps its name; a phone paired again takes the kind and, when one is
+    /// given, the new name.
+    public func adopt(_ id: String, secret: String, aid: String = "", kind: String = "card", name: String = "") throws {
         let card = id.uppercased()
         guard Data(hex: secret)?.count == 32 else { throw ServiceError(400, "bad_secret") }
+        guard Self.deviceKinds.contains(kind) else { throw ServiceError(400, "bad_kind") }
         guard Secrets.set("card.\(card)", secret) else { throw ServiceError(500, "keychain_failed") }
-        try store.query("INSERT INTO cards(id, name, enrolled) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING",
-                        [card, "", Date().timeIntervalSince1970])
+        try store.query("INSERT INTO cards(id, name, enrolled, kind) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind",
+                        [card, name, Date().timeIntervalSince1970, kind])
+        if !name.isEmpty { try store.query("UPDATE cards SET name = ? WHERE id = ?", [name, card]) }
         if !aid.isEmpty { try setAID(card, aid) }
     }
 
@@ -151,7 +173,8 @@ public final class Gateway {
     private func handle(_ req: HTTPServer.Request, _ w: ResponseWriter) {
         let started = Date()
         if req.path == "/healthz" {
-            w.json(200, ["ok": true, "service": "anet-local-gateway"])
+            // "id" lets a device tell this gateway from another one at the same address.
+            w.json(200, ["ok": true, "service": "anet-local-gateway", "id": pairing?.gatewayID ?? ""])
             return
         }
         // Only the /v2 interface takes chunked bodies (streamed audio).
@@ -164,7 +187,7 @@ public final class Gateway {
         guard req.method == "GET" || req.method == "POST" || (v2 && req.method == "PUT") else {
             w.json(405, ["error": "method"]); req.stream?.drain(); return
         }
-        guard req.path == "/v1/whoami" || req.path.hasPrefix("/a2a/v1/agents") || v2 else {
+        guard req.path == "/v1/whoami" || req.path.hasPrefix("/a2a/v1/agents") || req.path.hasPrefix("/v1/cap/") || v2 else {
             w.json(404, ["error": "not found"]); req.stream?.drain(); return
         }
         guard let card = authenticate(req, w) else { req.stream?.drain(); return }
@@ -173,7 +196,7 @@ public final class Gateway {
         let busy = active[card, default: 0] >= 4
         if !busy { active[card, default: 0] += 1 }
         lock.unlock()
-        if busy { w.json(429, ["error": "too many concurrent requests"]); return }
+        if busy { w.json(429, ["error": "too many concurrent requests", "retry_after": 1], headers: ["Retry-After": "1"]); return }
         defer {
             lock.lock()
             active[card, default: 1] -= 1
@@ -181,14 +204,20 @@ public final class Gateway {
             let short = req.target.replacingOccurrences(of: "bafy[a-z0-9]{50,}", with: "bafy…", options: .regularExpression)
             Log.info("gateway card=\(card) \(req.method) \(short) status=\(w.status) ms=\(Int(Date().timeIntervalSince(started) * 1000))")
         }
+        let kind = self.kind(of: card) ?? "card"
         if v2 {
-            handleV2(req, w, card: card)
+            handleV2(req, w, card: card, kind: kind)
             return
         }
         if req.path == "/v1/whoami" {
             let st = node.status()
-            w.json(200, ["card": card, "node": ["aid": st.aid, "name": st.name, "hub": st.hub, "hub_state": st.hubState,
-                                                "version": st.version], "gateway": "anet-local"])
+            w.json(200, ["card": card, "kind": kind, "id": pairing?.gatewayID ?? "",
+                         "node": ["aid": st.aid, "name": st.name, "hub": st.hub, "hub_state": st.hubState,
+                                  "version": st.version], "gateway": "anet-local"])
+            return
+        }
+        if req.path.hasPrefix("/v1/cap/") {
+            capabilityCall(req, w, card: card)
             return
         }
         let own = localAID()
@@ -291,7 +320,12 @@ public final class Gateway {
 
     // MARK: /v2 (voice turns, card state, archive)
 
-    private func handleV2(_ req: HTTPServer.Request, _ w: ResponseWriter, card: String) {
+    private func handleV2(_ req: HTTPServer.Request, _ w: ResponseWriter, card: String, kind: String) {
+        if kind != "card" && (Self.cardOnlyPaths.contains(req.path) || req.path.hasPrefix("/v2/firmware/")) {
+            req.stream?.drain()
+            w.json(403, ["error": "card_only", "detail": "this route serves ANet Cards"])
+            return
+        }
         if req.path.hasPrefix("/v2/firmware/") {
             serveFirmware(req, w, name: String(req.path.dropFirst("/v2/firmware/".count)))
             return
@@ -311,13 +345,19 @@ public final class Gateway {
                 let data = try req.stream?.readAll(max: 6 << 20) ?? req.body
                 w.json(200, try archive.post(card: card, body: data))
                 archive.onChange?()
+            case ("POST", "/v2/device/forget"):
+                // The device gives up its pairing (a phone that unpairs): the
+                // same as revoking it on this Mac.
+                req.stream?.drain()
+                try revoke(card)
+                w.json(200, ["ok": true])
             default:
                 w.json(405, ["error": "method"])
                 req.stream?.drain()
             }
         } catch let e as ServiceError {
             req.stream?.drain()
-            w.json(e.status, ["error": e.code, "detail": e.detail])
+            w.json(e.status, e.body, headers: e.headers)
         } catch {
             req.stream?.drain()
             w.json(500, ["error": "internal"])
@@ -346,6 +386,47 @@ public final class Gateway {
         }
     }
 
+    /// POST /v1/cap/<capability>: one capability call with JSON in and out.
+    /// The body is {"args": {…}, "files": [{"name", "mime", "data_b64"}]?}, or
+    /// the arguments themselves when it has no "args" object. Errors are the
+    /// service's own: {"error", "detail", "retry_after"?, "limit"?} with its
+    /// status (403 not_allowed, 429 rate_limited with Retry-After, …).
+    private func capabilityCall(_ req: HTTPServer.Request, _ w: ResponseWriter, card: String) {
+        guard req.method == "POST" else { w.json(405, ["error": "method"]); return }
+        let capability = String(req.path.dropFirst("/v1/cap/".count))
+        guard services.spec(forCapability: capability) != nil else { w.json(404, ["error": "no_such_capability", "detail": capability]); return }
+        guard let body = req.body.isEmpty ? [:] : JSON.object(req.body) else { w.json(400, ["error": "bad_request", "detail": "the body is not a JSON object"]); return }
+        var args = body
+        var files: [InputFile] = []
+        if let a = body.obj("args") {
+            args = a
+            for f in (body["files"] as? [JSONObject]) ?? [] {
+                guard let d = f.str("data_b64").flatMap({ Data(base64Encoded: $0) }) else {
+                    w.json(400, ["error": "bad_file", "detail": "data_b64 is not base64"]); return
+                }
+                files.append(InputFile(name: f.str("name") ?? "file", mime: f.str("mime") ?? "application/octet-stream", data: d))
+            }
+        }
+        let semaphore = DispatchSemaphore(value: 0)
+        let box = CallBox()
+        let services = self.services
+        let task = Task.detached {
+            do { box.outcome = .success(try await services.call(capability, args: args, files: files, caller: Caller(id: card, kind: .card))) }
+            catch let e as ServiceError { box.outcome = .failure(e) }
+            catch { box.outcome = .failure(ServiceError(500, "engine_failed", "\(error)")) }
+            semaphore.signal()
+        }
+        semaphore.wait()
+        _ = task
+        switch box.outcome {
+        case let .success(result)?: w.json(200, result)
+        case let .failure(e)?: w.json(e.status, e.body, headers: e.headers)
+        case nil: w.json(500, ["error": "no_answer"])
+        }
+    }
+
+    final class CallBox: @unchecked Sendable { var outcome: Result<JSONObject, ServiceError>? }
+
     /// POST /v2/voice/turn (streamed audio) and /v2/text/turn: the answer is a
     /// chunked stream of frames (1 byte type, 3 bytes big-endian length, data).
     private func voiceTurn(_ req: HTTPServer.Request, _ w: ResponseWriter, card: String, text: Bool) throws {
@@ -369,11 +450,9 @@ public final class Gateway {
             feed = cont
             input = .audio(pieces, mulaw: true)
         }
-        guard services.admits("voice.turn/1", caller: caller) else {
-            services.record("voice.turn/1", caller: caller, engine: "pipeline", started: Date(), ok: false, bytesIn: 0, bytesOut: 0,
-                            units: 0, error: "not_allowed")
-            throw ServiceError(403, "not_allowed")
-        }
+        // The permission check and the limits, as for every other call (Services.call).
+        let ticket = try services.admit("voice.turn/1", caller: caller, engine: "pipeline")
+        defer { ticket?.done() }
         let started = Date()
         let sink = FrameSink(w)
         let finished = DispatchSemaphore(value: 0)
@@ -514,7 +593,9 @@ public final class Gateway {
         case let .failure(e):
             task["status"] = ["state": "TASK_STATE_FAILED", "timestamp": stamp,
                               "message": ["role": "ROLE_AGENT", "parts": [["text": e.description]]]]
-            task["metadata"] = ["anet.local": true, "anet.reason": e.code]
+            var meta: JSONObject = ["anet.local": true, "anet.reason": e.code]
+            if let retry = e.retryAfter { meta["anet.retry_after"] = retry }
+            task["metadata"] = meta
         }
         lock.lock()
         tasks[taskID] = task
@@ -636,9 +717,17 @@ public final class CapabilityHost {
             do {
                 answer = try await services.call(capability, args: args, files: files, caller: caller)
             } catch let e as ServiceError {
-                // Busy or unavailable engines tell the caller to come back.
-                if e.status == 503 { status = 503; retry = "30" } else { status = e.status == 403 ? 403 : 400 }
-                answer = ["error": String(e.code.prefix(30))]
+                // Busy or unavailable engines tell the caller to come back; so
+                // does a limit, with the time after which the call may succeed.
+                switch e.status {
+                case 503: status = 503; retry = "30"
+                case 429: status = 429; retry = String(e.retryAfter ?? 60)
+                case 403: status = 403
+                default: status = 400
+                }
+                var body: JSONObject = ["error": String(e.code.prefix(30))]
+                if e.status == 429 { body["retry_after"] = e.retryAfter ?? 60 }
+                answer = body
             } catch {
                 status = 400
                 answer = ["error": "engine_failed"]

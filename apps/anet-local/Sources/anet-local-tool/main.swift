@@ -44,17 +44,13 @@ switch command {
 case "serve":
     let engine = try Engine()
     let api = API(engine: engine)
-    let socket = Paths.run.appendingPathComponent("api.sock").path
-    let server = HTTPServer(address: .unix(path: socket)) { req, w in
-        let (status, value) = api.handle(method: req.method, path: req.path, query: req.query, body: req.body)
-        w.json(status, value)
-    }
-    try server.start()
+    let socket = APISocket.path.path
+    let server = try APISocket.start(api)
     engine.start()
     signal(SIGTERM) { _ in exit(0) }
     signal(SIGINT) { _ in exit(0) }
     Log.info("headless: API on \(socket)")
-    RunLoop.main.run()
+    withExtendedLifetime(server) { RunLoop.main.run() }
 
 case "call":
     guard args.count >= 2, let callArgs = JSON.object(Data(args[1].utf8)) else { fail("call CAPABILITY JSON [FILE…]") }

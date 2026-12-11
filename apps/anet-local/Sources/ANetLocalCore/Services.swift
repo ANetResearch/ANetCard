@@ -82,27 +82,65 @@ public final class Services {
     /// voice.turn/1: the turns and each caller's conversation.
     public private(set) var voice: VoiceTurns!
 
-    public init(store: Store, node: Node) {
+    /// Minute windows and calls in progress of the limits (design section 3).
+    public let limiter: RateLimiter
+
+    public init(store: Store, node: Node, limiter: RateLimiter = RateLimiter()) {
         self.store = store
         self.node = node
+        self.limiter = limiter
         voice = VoiceTurns(services: self)
     }
 
     // MARK: settings
 
+    /// The service's settings as stored (no defaults filled in).
+    func stored(_ key: String) -> JSONObject { (store.setting("service.\(key)") as? JSONObject) ?? [:] }
+
+    /// The effective settings: enabled, scope, engine, grants, peers (the
+    /// AIDs of all grants) and limits (both classes, defaults filled in).
     public func settings(_ key: String) -> JSONObject {
-        var s = (store.setting("service.\(key)") as? JSONObject) ?? [:]
+        var s = stored(key)
         let spec = serviceSpecs.first { $0.key == key }
         if s["enabled"] == nil { s["enabled"] = true }
         if s["scope"] == nil { s["scope"] = Scope.mine.rawValue }
         if s["engine"] == nil { s["engine"] = spec?.engines.first ?? "local" }
-        if s["peers"] == nil { s["peers"] = [String]() }
+        let list = grants(key)
+        s["grants"] = list.map { $0.json() }
+        s["peers"] = list.map(\.aid)
+        let (card, peer) = limits(key)
+        s["limits"] = ["card": card.json(), "peer": peer.json()]
         return s
     }
 
+    /// The ANet users authorised for a service. Settings written before
+    /// grants existed list AIDs in "peers": each becomes an enabled grant
+    /// without an expiry (addedAt 0: not known).
+    public func grants(_ key: String) -> [Grant] {
+        let s = stored(key)
+        if let list = s["grants"] as? [JSONObject] { return list.compactMap(Grant.init(stored:)) }
+        return (s["peers"] as? [String] ?? []).map { Grant(aid: $0, addedAt: 0) }
+    }
+
+    /// The limits of a service for cards and for other ANet users.
+    public func limits(_ key: String) -> (card: LimitSet, peer: LimitSet) {
+        let l = stored(key).obj("limits")
+        return (LimitSet.cardDefault.merged(l?.obj("card")), LimitSet.peerDefault.merged(l?.obj("peer")))
+    }
+
+    public static let maxGrants = 500
+
+    /// Changes a service's settings. Keys: enabled, scope, engine, limits
+    /// ({card?, peer?} with some of the four fields; null resets to the
+    /// defaults), grants (the whole list) and peers (AIDs; kept for the
+    /// earlier interface: new AIDs become grants, AIDs left out lose theirs).
+    @discardableResult
     public func update(_ key: String, _ patch: JSONObject) throws -> JSONObject {
         guard let spec = serviceSpecs.first(where: { $0.key == key }) else { throw ServiceError(404, "no_such_service") }
-        var s = settings(key)
+        var s = stored(key)
+        if s["enabled"] == nil { s["enabled"] = true }
+        if s["scope"] == nil { s["scope"] = Scope.mine.rawValue }
+        if s["engine"] == nil { s["engine"] = spec.engines.first ?? "local" }
         if let e = patch.bool("enabled") { s["enabled"] = e }
         if let scope = patch.str("scope") {
             guard let sc = Scope(rawValue: scope), sc != .off else { throw ServiceError(400, "bad_scope") }
@@ -113,17 +151,72 @@ public final class Services {
             guard spec.engines.contains(engine) else { throw ServiceError(400, "bad_engine") }
             s["engine"] = engine
         }
-        if let peers = patch["peers"] as? [String] {
-            let clean = peers.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.hasPrefix("bafy") && $0.count > 40 }
-            s["peers"] = Array(Set(clean)).sorted()
+        if let value = patch["limits"] {
+            if value is NSNull {
+                s.removeValue(forKey: "limits")
+            } else {
+                guard let obj = value as? JSONObject else { throw ServiceError(400, "bad_limits", "limits must be an object or null") }
+                var current = s.obj("limits") ?? [:]
+                for (kind, v) in obj {
+                    guard kind == "card" || kind == "peer" else { throw ServiceError(400, "bad_limits", "unknown caller class \(kind)") }
+                    if v is NSNull { current.removeValue(forKey: kind); continue }
+                    let partial = try LimitSet.validate(v, what: kind)
+                    current[kind] = (current.obj(kind) ?? [:]).merging(partial) { _, new in new }
+                }
+                if current.isEmpty { s.removeValue(forKey: "limits") } else { s["limits"] = current }
+            }
         }
+        var list = grants(key)
+        let now = Date().timeIntervalSince1970
+        if let value = patch["grants"] {
+            guard let items = value as? [JSONObject] else { throw ServiceError(400, "bad_grants", "grants must be a list of objects") }
+            var out: [Grant] = []
+            for item in items {
+                let aid = (item.str("aid") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !out.contains(where: { $0.aid == aid }) else { throw ServiceError(400, "duplicate_grant", aid) }
+                out.append(try Grant.parse(item, existing: list.first { $0.aid == aid }, now: now))
+            }
+            list = out
+        } else if let peers = patch["peers"] as? [String] {
+            let clean = Set(peers.map { $0.trimmingCharacters(in: .whitespaces) }.filter(Grant.isAID))
+            list = list.filter { clean.contains($0.aid) }
+            for aid in clean.sorted() where !list.contains(where: { $0.aid == aid }) {
+                list.append(Grant(aid: aid, addedAt: now.rounded(.down)))
+            }
+        }
+        guard list.count <= Self.maxGrants else { throw ServiceError(400, "too_many_grants", "at most \(Self.maxGrants)") }
+        s["grants"] = list.map { $0.json() }
+        // "peers" as an earlier version reads it after a downgrade: who may call now.
+        s["peers"] = list.filter { $0.active(at: now) }.map(\.aid).sorted()
         store.setSetting("service.\(key)", s)
         onChange?()
-        return s
+        return settings(key)
+    }
+
+    /// Adds a grant, or changes the one with the same AID (fields given in
+    /// `obj` replace the grant's; absent fields keep their value).
+    @discardableResult
+    public func putGrant(_ key: String, _ obj: JSONObject) throws -> Grant {
+        guard serviceSpecs.contains(where: { $0.key == key }) else { throw ServiceError(404, "no_such_service") }
+        let aid = (obj.str("aid") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var list = grants(key)
+        let index = list.firstIndex { $0.aid == aid }
+        let grant = try Grant.parse(obj, existing: index.map { list[$0] }, now: Date().timeIntervalSince1970)
+        if let index { list[index] = grant } else { list.append(grant) }
+        try update(key, ["grants": list.map { $0.json() }])
+        return grant
+    }
+
+    /// Removes the grant of an AID.
+    public func revokeGrant(_ key: String, aid: String) throws {
+        guard serviceSpecs.contains(where: { $0.key == key }) else { throw ServiceError(404, "no_such_service") }
+        let list = grants(key)
+        guard list.contains(where: { $0.aid == aid }) else { throw ServiceError(404, "no_such_grant") }
+        try update(key, ["grants": list.filter { $0.aid != aid }.map { $0.json() }])
     }
 
     public func scope(of key: String) -> Scope {
-        let s = settings(key)
+        let s = stored(key)
         guard s.bool("enabled") ?? true else { return .off }
         return Scope(rawValue: s.str("scope") ?? "mine") ?? .mine
     }
@@ -139,26 +232,99 @@ public final class Services {
         }
     }
 
-    /// All peers that any "people" service names, for the node's allow list.
-    public func allowedPeers() -> Set<String> {
-        Set(serviceSpecs.filter { scope(of: $0.key) == .people }.flatMap { settings($0.key)["peers"] as? [String] ?? [] })
+    /// The AIDs of the active grants of every "people" service, for the
+    /// node's allow list. Disabled and expired grants are left out, so the
+    /// next sync takes them off the list (only if ANet Local put them there).
+    public func allowedPeers(at now: Double = Date().timeIntervalSince1970) -> Set<String> {
+        Set(serviceSpecs.filter { scope(of: $0.key) == .people }.flatMap { spec in
+            grants(spec.key).filter { $0.active(at: now) }.map(\.aid)
+        })
+    }
+
+    /// Changes when a grant is added, removed, disabled or runs out.
+    public func grantSignature(at now: Double = Date().timeIntervalSince1970) -> String {
+        allowedPeers(at: now).sorted().joined(separator: ",")
     }
 
     public func provider(_ id: String) -> JSONObject { (store.setting("provider.\(id)") as? JSONObject) ?? [:] }
 
     // MARK: calls
 
-    /// May this caller use the capability?
+    /// Error codes of calls that were turned away before they ran.
+    public static let refusalCodes = ["not_allowed", "grant_expired", "rate_limited"]
+
+    /// Whether the caller may use the service, and with which limits (nil:
+    /// none). Refusals: not_allowed (off, not shared with this caller, no
+    /// grant or a disabled one) and grant_expired.
+    func decide(_ spec: ServiceSpec, caller: Caller, now: Double) -> (refusal: String?, limits: LimitSet?) {
+        let sc = scope(of: spec.key)
+        if sc == .off { return ("not_allowed", nil) }
+        switch caller.kind {
+        case .local: return (nil, nil)
+        case .card: return (nil, limits(spec.key).card)
+        case .peer:
+            let peer = limits(spec.key).peer
+            let grant = grants(spec.key).first { $0.aid == caller.id }
+            switch sc {
+            case .public:
+                // Anyone may call; an active grant carries its own limits.
+                if let grant, grant.active(at: now) { return (nil, peer.merged(grant.limits)) }
+                return (nil, peer)
+            case .people:
+                guard let grant else { return ("not_allowed", nil) }
+                switch grant.state(at: now) {
+                case "disabled": return ("not_allowed", nil)
+                case "expired": return ("grant_expired", nil)
+                default: return (nil, peer.merged(grant.limits))
+                }
+            default:
+                return ("not_allowed", nil)
+            }
+        }
+    }
+
+    /// May this caller use the capability (limits aside)?
     public func admits(_ capability: String, caller: Caller) -> Bool {
         guard let spec = spec(forCapability: capability) else { return false }
-        let sc = scope(of: spec.key)
-        switch caller.kind {
-        case .local, .card: return sc != .off
-        case .peer:
-            if sc == .public { return true }
-            if sc == .people { return (settings(spec.key)["peers"] as? [String] ?? []).contains(caller.id) }
-            return false
+        return decide(spec, caller: caller, now: Date().timeIntervalSince1970).refusal == nil
+    }
+
+    /// The permission check and the limits of one call, before its engine
+    /// runs; shared by the capability host, the card gateway and the app.
+    /// A refusal (403 not_allowed or grant_expired) and a limit (429
+    /// rate_limited, with retry_after) are recorded as usage and thrown. The
+    /// ticket holds the call's place: keep it until the call is recorded.
+    public func admit(_ capability: String, caller: Caller, engine: String) throws -> RateLimiter.Ticket? {
+        guard let spec = spec(forCapability: capability) else { throw ServiceError(404, "no_such_capability") }
+        let started = Date()
+        let (refusal, limits) = decide(spec, caller: caller, now: started.timeIntervalSince1970)
+        if let code = refusal {
+            // Kept in the usage record: the owner sees who was turned away.
+            record(capability, caller: caller, engine: engine, started: started, ok: false, bytesIn: 0, bytesOut: 0,
+                   units: 0, error: code)
+            throw ServiceError(403, code)
         }
+        guard let limits, !limits.unlimited else { return nil }
+        do {
+            return try limiter.acquire(service: spec.key, kind: caller.kind, caller: caller.id, limits: limits) {
+                dayCalls(spec, caller: caller, since: started.timeIntervalSince1970 - 86400)
+            }
+        } catch let r as RateLimiter.Refusal {
+            record(capability, caller: caller, engine: engine, started: started, ok: false, bytesIn: 0, bytesOut: 0,
+                   units: 0, error: "rate_limited")
+            throw ServiceError(429, "rate_limited", "\(spec.key): \(r.limit)", retryAfter: r.retryAfter, fields: ["limit": r.limit])
+        }
+    }
+
+    /// Start times of the caller's calls of a service that ran (not turned away).
+    func dayCalls(_ spec: ServiceSpec, caller: Caller, since: Double) -> [Double] {
+        let caps = spec.capabilities.map { _ in "?" }.joined(separator: ",")
+        let refused = Self.refusalCodes.map { _ in "?" }.joined(separator: ",")
+        let rows = (try? store.query("""
+            SELECT at FROM usage WHERE at > ? AND caller = ? AND caller_kind = ? AND capability IN (\(caps))
+            AND (error IS NULL OR error NOT IN (\(refused)))
+            """, [since, caller.id, caller.kind.rawValue] + spec.capabilities.map { $0 as Any? } + Self.refusalCodes.map { $0 as Any? })) ?? []
+        return rows.compactMap { $0["at"] as? Double }
     }
 
     /// Runs one call and records it. args/files as the A2A capability call carried them.
@@ -166,16 +332,13 @@ public final class Services {
         guard let spec = spec(forCapability: capability) else { throw ServiceError(404, "no_such_capability") }
         let engine = settings(spec.key).str("engine") ?? spec.engines[0]
         let started = Date()
-        guard admits(capability, caller: caller) else {
-            // Kept in the usage record: the owner sees who was turned away.
-            record(capability, caller: caller, engine: engine, started: started, ok: false, bytesIn: 0, bytesOut: 0,
-                   units: 0, error: "not_allowed")
-            throw ServiceError(403, "not_allowed")
-        }
+        let ticket = try admit(capability, caller: caller, engine: engine)
+        // Released on every way out (result, error, cancellation), after the record.
+        defer { ticket?.done() }
         let bytesIn = JSON.data(args).count + files.reduce(0) { $0 + $1.data.count }
         var units = 0
         do {
-            let (result, u) = try await run(capability, engine: engine, args: args, files: files, caller: caller)
+            let (result, u) = try await (runOverride ?? run)(capability, engine, args, files, caller)
             units = u
             let out = JSON.data(result).count
             record(capability, caller: caller, engine: engine, started: started, ok: true, bytesIn: bytesIn, bytesOut: out,
@@ -185,12 +348,21 @@ public final class Services {
             record(capability, caller: caller, engine: engine, started: started, ok: false, bytesIn: bytesIn, bytesOut: 0,
                    units: 0, error: e.code)
             throw e
+        } catch is CancellationError {
+            record(capability, caller: caller, engine: engine, started: started, ok: false, bytesIn: bytesIn, bytesOut: 0,
+                   units: 0, error: "cancelled")
+            throw ServiceError(499, "cancelled")
         } catch {
             record(capability, caller: caller, engine: engine, started: started, ok: false, bytesIn: bytesIn, bytesOut: 0,
                    units: 0, error: "engine_failed")
             throw ServiceError(500, "engine_failed", "\(error)")
         }
     }
+
+    /// Tests replace the engines with this.
+    var runOverride: ((String, String, JSONObject, [InputFile], Caller) async throws -> (JSONObject, Int))?
+    /// Tests replace the streamed chat of voice turns with this (system, messages, onText).
+    var chatStreamOverride: ((String, [ChatMessage], @escaping (String) -> Void) async throws -> ChatReply)?
 
     func record(_ capability: String, caller: Caller, engine: String, started: Date, ok: Bool, bytesIn: Int,
                         bytesOut: Int, units: Int, error: String?) {
@@ -235,6 +407,7 @@ public final class Services {
     /// The answer of the chat engine, streamed (a network provider answers whole).
     func chatStream(engine: String, system: String, messages: [ChatMessage], maxTokens: Int,
                     onText: @escaping (String) -> Void) async throws -> ChatReply {
+        if let chatStreamOverride { return try await chatStreamOverride(system, messages, onText) }
         switch engine {
         case "minimax":
             guard let mm = MiniMax(settings: provider("minimax")) else { throw ServiceError(503, "provider_not_configured", "MiniMax") }
@@ -288,7 +461,7 @@ public final class Services {
         return try await AppleSpeech.speak(text, voice: provider("apple").str("voice"), rate: 1.0)
     }
 
-    private func run(_ capability: String, engine: String, args: JSONObject, files: [InputFile], caller: Caller) async throws -> (JSONObject, Int) {
+    private func run(_ capability: String, _ engine: String, _ args: JSONObject, _ files: [InputFile], _ caller: Caller) async throws -> (JSONObject, Int) {
         if engine == "network" { return (try await forward(capability, args: args), 1) }
         switch capability {
         case "llm.chat/1":
@@ -507,6 +680,63 @@ public final class Services {
     }
 
     // MARK: usage
+
+    /// One service's usage by caller over the last `hours`: calls that ran
+    /// (calls; failures among them), calls turned away (refused: not_allowed
+    /// or grant_expired; limited: rate_limited), the average time and the
+    /// units of the calls that ran, and the time of the caller's last attempt.
+    public func usageByCaller(_ key: String, hours: Int) -> JSONObject {
+        guard let spec = serviceSpecs.first(where: { $0.key == key }) else { return [:] }
+        let since = Date().timeIntervalSince1970 - Double(hours * 3600)
+        let caps = spec.capabilities.map { _ in "?" }.joined(separator: ",")
+        let ran = "(error IS NULL OR error NOT IN ('not_allowed', 'grant_expired', 'rate_limited'))"
+        let rows = (try? store.query("""
+            SELECT caller, caller_kind,
+                   SUM(CASE WHEN \(ran) THEN 1 ELSE 0 END) AS calls,
+                   SUM(CASE WHEN \(ran) AND ok = 0 THEN 1 ELSE 0 END) AS failures,
+                   SUM(CASE WHEN error IN ('not_allowed', 'grant_expired') THEN 1 ELSE 0 END) AS refused,
+                   SUM(CASE WHEN error = 'rate_limited' THEN 1 ELSE 0 END) AS limited,
+                   AVG(CASE WHEN \(ran) THEN ms END) AS avg_ms,
+                   SUM(CASE WHEN \(ran) THEN units ELSE 0 END) AS units,
+                   MAX(at) AS last_call
+            FROM usage WHERE at >= ? AND capability IN (\(caps))
+            GROUP BY caller, caller_kind ORDER BY calls DESC, last_call DESC LIMIT 200
+            """, [since] + spec.capabilities.map { $0 as Any? })) ?? []
+        let cardNames = Dictionary(((try? store.query("SELECT id, name FROM cards")) ?? []).compactMap { r -> (String, String)? in
+            guard let id = r["id"] as? String else { return nil }
+            return (id, r["name"] as? String ?? "")
+        }, uniquingKeysWith: { a, _ in a })
+        let now = Date().timeIntervalSince1970
+        let grantList = grants(key)
+        var totals: [String: Double] = [:]
+        var weightedMs = 0.0
+        let callers: [JSONObject] = rows.map { r in
+            let caller = r["caller"] as? String ?? ""
+            let kind = r["caller_kind"] as? String ?? ""
+            let calls = r["calls"] as? Int ?? 0
+            let avg = (r["avg_ms"] as? Double) ?? Double(r["avg_ms"] as? Int ?? 0)
+            for f in ["calls", "failures", "refused", "limited", "units"] { totals[f, default: 0] += Double(r[f] as? Int ?? 0) }
+            weightedMs += avg * Double(calls)
+            var v: JSONObject = ["caller": caller, "kind": kind, "calls": calls, "failures": r["failures"] as? Int ?? 0,
+                                 "refused": r["refused"] as? Int ?? 0, "limited": r["limited"] as? Int ?? 0,
+                                 "avgMs": Int(avg.rounded()), "units": r["units"] as? Int ?? 0,
+                                 "lastCall": (r["last_call"] as? Double) ?? Double(r["last_call"] as? Int ?? 0)]
+            switch kind {
+            case "card": v["name"] = cardNames[caller] ?? ""
+            case "peer":
+                let g = grantList.first { $0.aid == caller }
+                v["name"] = g?.label ?? ""
+                v["grant"] = g.map { $0.state(at: now) as Any } ?? NSNull()
+            default: v["name"] = ""
+            }
+            return v
+        }
+        let calls = totals["calls"] ?? 0
+        return ["key": key, "hours": hours, "since": since, "callers": callers,
+                "totals": ["calls": Int(calls), "failures": Int(totals["failures"] ?? 0), "refused": Int(totals["refused"] ?? 0),
+                           "limited": Int(totals["limited"] ?? 0), "units": Int(totals["units"] ?? 0),
+                           "avgMs": calls > 0 ? Int((weightedMs / calls).rounded()) : 0]]
+    }
 
     public func usage(hours: Int) -> JSONObject {
         let since = Date().timeIntervalSince1970 - Double(hours * 3600)

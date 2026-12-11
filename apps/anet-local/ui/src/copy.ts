@@ -9,7 +9,7 @@ import { T } from '@/text'
 export type Tone = 'on' | 'busy' | 'off' | 'error' | 'idle'
 
 export const SCOPE: Record<Scope, { label: string; short: string; explain: string; icon: IconKey }> = {
-  mine: { label: '仅本人卡片', short: '本人', explain: T['services.scope_mine'], icon: 'scope.mine' },
+  mine: { label: '仅本人设备', short: '本人', explain: T['services.scope_mine'], icon: 'scope.mine' },
   people: { label: '指定用户', short: '指定用户', explain: T['services.scope_people'], icon: 'scope.people' },
   public: { label: '所有人', short: '所有人', explain: T['services.scope_public'], icon: 'scope.public' },
 }
@@ -40,7 +40,9 @@ export const INTENT_LABEL: Record<string, string> = {
   note: '记录', remind: '提醒', recall: '回忆', chat: '对话', task: '任务', reply: '回复', app: '指令',
 }
 
-export const CALLER_KIND: Record<string, string> = { card: 'ANet Card', peer: 'ANet 用户', local: '本机' }
+export const CALLER_KIND: Record<string, string> = { card: '本人设备', peer: 'ANet 用户', local: '本机' }
+/** The kinds of paired device (the "card" limit class covers both). */
+export const DEVICE_KIND: Record<string, string> = { card: 'ANet Card', phone: '手机' }
 
 export const ENGINE_TITLE: Record<string, string> = {
   minimax: 'MiniMax', mlx: '本机大模型（MLX）', openai: 'OpenAI 兼容接口', apple: '本机（Apple）', local: '本机模型', network: 'ANet 网络',
@@ -94,7 +96,7 @@ export const LLM_PHASE_LONGEST = '正在安装 MLX 运行时'
 /** The settings window: eight pages in three groups (operation, capabilities, system). */
 export const PAGES = [
   { id: 'overview', title: '概览', icon: 'nav.overview', group: 0, intro: T['overview.intro'] },
-  { id: 'cards', title: '卡片', icon: 'device.card', group: 0, intro: T['cards.intro'] },
+  { id: 'cards', title: '设备', icon: 'device.card', group: 0, intro: T['cards.intro'] },
   { id: 'comms', title: '通讯', icon: 'nav.messages', group: 0, intro: T['comms.intro'] },
   { id: 'services', title: '服务', icon: 'service', group: 1, intro: T['services.intro'] },
   { id: 'models', title: '模型', icon: 'svc.llm', group: 1, intro: T['models.intro'] },

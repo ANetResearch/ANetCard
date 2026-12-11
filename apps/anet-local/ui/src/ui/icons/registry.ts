@@ -7,7 +7,7 @@ import {
   FileAudio, FlaskConical, FolderOpen, Globe, HardDrive, ImageUp, Info, KeyRound, LayoutGrid, Link, ListChecks, ListTodo,
   LoaderCircle, Lock, MessageSquareText, MessagesSquare, Mic, Microchip, Minus, Network, Pencil, Play, Plus, Power,
   RefreshCw, RotateCcw, RotateCw, ScanEye, Search, SendHorizontal, Server, ServerOff, Settings, Square, Stethoscope, Target, Terminal,
-  TriangleAlert, Trash, Unlink, Users, Volume2, Waypoints, Wifi, X, Bot, Inbox, ShieldAlert,
+  TriangleAlert, Trash, Unlink, Users, Volume2, Waypoints, Wifi, X, Bot, Inbox, ShieldAlert, Smartphone, QrCode,
 } from 'lucide'
 import type { IconNode } from './types'
 
@@ -15,6 +15,8 @@ export const ICONS = {
   // brief §6
   'net.online': Cloud,            // alt: CloudOff
   'device.card': Microchip,       // ANet Card hardware (open decision 5: Microchip)
+  'device.phone': Smartphone,     // a phone paired with a pairing offer (0.2.1)
+  'qr': QrCode,
   'service': Server,              // alt: ServerOff
   'svc.llm': BrainCircuit,
   'svc.storage': HardDrive,

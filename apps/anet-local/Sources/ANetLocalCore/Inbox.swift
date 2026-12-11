@@ -64,7 +64,7 @@ public final class InboxLink {
         guard pt.expires > Date().timeIntervalSince1970 else { throw ServiceError(410, "pair_text_expired") }
         let own = node.status().aid
         guard isAID(own) else { throw ServiceError(503, "node_not_running") }
-        let rows = (try? gateway.store.query("SELECT id, name, aid FROM cards WHERE aid != '' ORDER BY id")) ?? []
+        let rows = (try? gateway.store.query("SELECT id, name, aid FROM cards WHERE aid != '' AND kind = 'card' ORDER BY id")) ?? []
         let wanted = cards.map { Set($0.map { $0.uppercased() }) }
         var members: [(id: String, name: String, aid: String)] = []
         for r in rows {

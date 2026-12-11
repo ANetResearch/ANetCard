@@ -7,6 +7,8 @@ import type {
   AppleVoice, Card, InboxItem, InboxPanel, CardSettings, CardState, CardsInfo, CapabilityUsage, CallerUsage, Contact, ContactsInfo, Conversation,
   Engines, HomeItem, LLM, LLMModel, LLMState, MemoryItem, Message, MessageAudio, NodeInfo, Pairing, PairingSession,
   Providers, RecentCall, Recording, Scope, SeriesPoint, Service, Settings, Status, StorageInfo, TaskItem, Thread, Usage,
+  Grant, LimitClass, LimitSet,
+  PairOffer, PairOfferItem,
 } from './types'
 
 type Reply = { status: number; body: string }
@@ -40,18 +42,33 @@ const ENGINE_TITLES: Record<string, string> = {
   minimax: 'MiniMax', mlx: '本机大模型（MLX）', openai: 'OpenAI 兼容接口', apple: '本机（Apple）', local: '本机模型', network: 'ANet 网络',
   pipeline: '本机编排',
 }
-const serviceSettings: Record<string, { enabled: boolean; scope: Scope; engine: string; peers: string[] }> = {
-  chat: { enabled: true, scope: 'people', engine: 'minimax', peers: [PEER_A] },
-  summarize: { enabled: true, scope: 'mine', engine: 'minimax', peers: [] },
-  vision: { enabled: false, scope: 'mine', engine: 'minimax', peers: [] },
-  asr: { enabled: true, scope: 'mine', engine: 'apple', peers: [] },
-  tts: { enabled: true, scope: 'people', engine: 'apple', peers: [PEER_A, PEER_B] },
-  intent: { enabled: true, scope: 'public', engine: 'local', peers: [] },
-  embed: { enabled: true, scope: 'mine', engine: 'apple', peers: [] },
-  memory: { enabled: true, scope: 'mine', engine: 'local', peers: [] },
-  recordings: { enabled: true, scope: 'mine', engine: 'local', peers: [] },
-  voice: { enabled: true, scope: 'mine', engine: 'pipeline', peers: [] },
+type StoredGrant = Omit<Grant, 'state'>
+interface MockService { enabled: boolean; scope: Scope; engine: string; grants: StoredGrant[]; limits: Partial<Record<LimitClass, Partial<LimitSet>>> }
+const LIMIT_DEFAULTS: Record<LimitClass, LimitSet> = {
+  card: { perCallerPerMinute: 0, perCallerPerDay: 0, totalPerMinute: 0, concurrent: 0 },
+  peer: { perCallerPerMinute: 6, perCallerPerDay: 200, totalPerMinute: 30, concurrent: 2 },
 }
+const grant = (aid: string, label: string, addedAt: number, extra: Partial<StoredGrant> = {}): StoredGrant =>
+  ({ aid, label, addedAt, expiresAt: null, enabled: true, limits: null, ...extra })
+const serviceSettings: Record<string, MockService> = {
+  chat: { enabled: true, scope: 'people', engine: 'minimax', limits: {}, grants: [grant(PEER_A, '王经理', T0 - 9 * 86400, { limits: { perCallerPerDay: 50 } })] },
+  summarize: { enabled: true, scope: 'mine', engine: 'minimax', limits: {}, grants: [] },
+  vision: { enabled: false, scope: 'mine', engine: 'minimax', limits: {}, grants: [] },
+  asr: { enabled: true, scope: 'mine', engine: 'apple', limits: {}, grants: [] },
+  tts: { enabled: true, scope: 'people', engine: 'apple', limits: { peer: { perCallerPerMinute: 10 } },
+    grants: [grant(PEER_A, '王经理', T0 - 9 * 86400), grant(PEER_B, '', T0 - 2 * 86400, { expiresAt: T0 - 3600 })] },
+  intent: { enabled: true, scope: 'public', engine: 'local', limits: {}, grants: [] },
+  embed: { enabled: true, scope: 'mine', engine: 'apple', limits: {}, grants: [] },
+  memory: { enabled: true, scope: 'mine', engine: 'local', limits: {}, grants: [] },
+  recordings: { enabled: true, scope: 'mine', engine: 'local', limits: {}, grants: [] },
+  voice: { enabled: true, scope: 'mine', engine: 'pipeline', limits: {}, grants: [] },
+}
+const grantState = (g: StoredGrant): Grant['state'] => (!g.enabled ? 'disabled' : g.expiresAt !== null && g.expiresAt <= now() ? 'expired' : 'active')
+const limitsOf = (s: MockService): Record<LimitClass, LimitSet> => ({
+  card: { ...LIMIT_DEFAULTS.card, ...s.limits.card },
+  peer: { ...LIMIT_DEFAULTS.peer, ...s.limits.peer },
+})
+const activePeers = (s: MockService): string[] => s.grants.filter((g) => grantState(g) === 'active').map((g) => g.aid)
 
 // ---- usage: an hourly rhythm over 30 days, split over capabilities and callers ----
 const CAP_SHARE: Array<[string, number, number]> = [
@@ -147,10 +164,37 @@ const fakeAid = (i: number): string => {
 }
 const AID_AA74 = fakeAid(101)
 const cards: CardBase[] = [
-  { id: '8FB4', name: '随身卡片', enrolled: T0 - 86400 * 19, lastSeen: T0 - 23, online: true, address: '10.7.7.93', calls24h: 0, hasSecret: true, aid: '' },
-  { id: 'AA74', name: '书房卡片', enrolled: T0 - 86400 * 26, lastSeen: T0 - 8, online: true, address: '10.7.7.81', calls24h: 0, hasSecret: true, aid: AID_AA74 },
-  { id: 'C3E1', name: '', enrolled: T0 - 86400 * 4, lastSeen: T0 - 86400 * 2 - 4100, online: false, address: '10.7.7.104', calls24h: 0, hasSecret: true, aid: '' },
+  { id: '8FB4', kind: 'card', name: '随身卡片', enrolled: T0 - 86400 * 19, lastSeen: T0 - 23, online: true, address: '10.7.7.93', calls24h: 0, hasSecret: true, aid: '' },
+  { id: 'AA74', kind: 'card', name: '书房卡片', enrolled: T0 - 86400 * 26, lastSeen: T0 - 8, online: true, address: '10.7.7.81', calls24h: 0, hasSecret: true, aid: AID_AA74 },
+  { id: 'C3E1', kind: 'card', name: '', enrolled: T0 - 86400 * 4, lastSeen: T0 - 86400 * 2 - 4100, online: false, address: '10.7.7.104', calls24h: 0, hasSecret: true, aid: '' },
+  { id: 'PH3F9A1C', kind: 'phone', name: '林的 iPhone', enrolled: T0 - 86400 * 2, lastSeen: T0 - 300, online: false, address: '10.7.7.140', calls24h: 0, hasSecret: true, aid: fakeAid(207) },
 ]
+
+// ---- pairing offers for phones (Pairing.swift) ----
+const offers: (PairOfferItem & { secret: string })[] = []
+/** A placeholder QR code (the app draws the real one with Core Image): finder patterns and a fixed pattern. */
+function fakeQR(seed: number): string {
+  const n = 33
+  const dark = (x: number, y: number): boolean => {
+    const finder = (fx: number, fy: number) => {
+      const dx = x - fx, dy = y - fy
+      if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return null
+      return dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4)
+    }
+    for (const [fx, fy] of [[0, 0], [n - 7, 0], [0, n - 7]] as const) {
+      const f = finder(fx, fy)
+      if (f !== null) return f
+    }
+    if ((x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9)) return false
+    return rnd(seed * 977 + x, y + 1) < 0.48
+  }
+  let d = ''
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (dark(x, y)) d += `M${x + 4} ${y + 4}h1v1h-1z`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><rect width="${n + 8}" height="${n + 8}" fill="#fff"/><path fill="#000" d="${d}"/></svg>`
+}
+function offerItems(): PairOfferItem[] {
+  return offers.map(({ secret: _secret, ...o }) => ({ ...o, state: o.state === 'open' && o.expiresAt <= now() ? 'expired' : o.state }))
+}
 const pairMode = params.get('pair') ?? 'pending'
 const pairing: { open: boolean; until: number; sessions: PairingSession[] } = {
   open: pairMode !== '0',
@@ -271,7 +315,7 @@ function patchState(st: CardState, a: Obj): Reply | null {
 }
 
 function contactsInfo(): ContactsInfo {
-  return { cards: cards.map((c) => ({ id: c.id, name: c.name, displayName: stateOf(c.id).name, aid: c.aid, contacts: stateOf(c.id).contacts.map((x) => ({ ...x })) })) }
+  return { cards: cards.filter((c) => c.kind !== 'phone').map((c) => ({ id: c.id, name: c.name, displayName: stateOf(c.id).name, aid: c.aid, contacts: stateOf(c.id).contacts.map((x) => ({ ...x })) })) }
 }
 
 // ---- message archive (copies the cards send to this Mac) ----
@@ -461,7 +505,7 @@ const engines = {
 }
 const settings: Settings = {
   'llm.autostart': true, 'llm.mirror': 'https://hf-mirror.com', 'llm.pypi': 'https://mirrors.aliyun.com/pypi/simple/',
-  'ui.reduceMotion': false, 'inbox.wakeCards': true, launchAtLogin: true, dataDir: SUPPORT, log: `${HOME}/Library/Logs/ANetLocal.log`, version: '0.1.0',
+  'ui.reduceMotion': false, 'inbox.wakeCards': true, launchAtLogin: true, dataDir: SUPPORT, log: `${HOME}/Library/Logs/ANetLocal.log`, version: '0.2.1',
 }
 const node = {
   running: true, aid: AID_SELF, name: 'ANet Local · MacBook Pro', hub: 'https://hub.agentnetwork.org.cn', hubState: 'registered', version: '0.3.9', message: '',
@@ -526,8 +570,9 @@ function services(): Service[] {
         const [ok, why] = engineReady(e, spec.key)
         return { id: e, title: ENGINE_TITLES[e] ?? e, ready: ok, note: why }
       }),
-      enabled: s.enabled, scope: s.scope, engine: s.engine, peers: [...s.peers], ready, note,
+      enabled: s.enabled, scope: s.scope, engine: s.engine, peers: s.grants.map((g) => g.aid), ready, note,
       calls24h: spec.capabilities.reduce((a, c) => a + (by.find((b) => b.capability === c)?.calls ?? 0), 0),
+      limits: limitsOf(s), limitDefaults: LIMIT_DEFAULTS, grants: s.grants.map((g) => ({ ...g, state: grantState(g) })),
     }
   })
 }
@@ -545,11 +590,15 @@ function status(): Status {
 }
 
 function cardsInfo(): CardsInfo {
-  return { cards: cardList(), pairing: pairingState(), url: 'http://10.7.7.62:47300', addresses: ['10.7.7.62', '192.168.31.24'], port: 47300 }
+  const list = cardList()
+  return {
+    cards: list, devices: list, pairing: pairingState(), offers: offerItems(), url: 'http://10.7.7.62:47300',
+    addresses: ['10.7.7.62', '192.168.31.24'], port: 47300,
+  }
 }
 
 function nodeInfo(): NodeInfo {
-  const peers = [...new Set(SPECS.filter((s) => serviceSettings[s.key].enabled && serviceSettings[s.key].scope === 'people').flatMap((s) => serviceSettings[s.key].peers))]
+  const peers = [...new Set(SPECS.filter((s) => serviceSettings[s.key].enabled && serviceSettings[s.key].scope === 'people').flatMap((s) => activePeers(serviceSettings[s.key])))]
   return {
     status: { ...node }, binary: '/Applications/ANet Local.app/Contents/Resources/bin/anet', dataDir: `${HOME}/.anet`,
     policy: 'allowlist', allow: peers, trust: [],
@@ -676,10 +725,17 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
   if (!post) {
     switch (head) {
       case 'status': return ok(status())
-      case 'services': return ok({ services: services() })
+      case 'core': return ok({ api: '1.0', app: { name: 'ANet Local', version: settings.version, build: '' }, platform: 'macos', os: 'mock', features: [] })
+      case 'services': {
+        if (!second) return ok({ services: services() })
+        const svc = services().find((x) => x.key === second)
+        if (!svc) return fail(404, 'no_such_service')
+        return ok({ service: svc })
+      }
       case 'usage': return ok(usage(Math.min(Math.max(Number(q.get('hours') ?? 24), 1), 2160)))
       case 'providers': return ok(providers)
       case 'engines': return ok(enginesInfo())
+      case 'devices':
       case 'cards': {
         if (second && third === 'state') {
           if (!cards.some((c) => c.id === second.toUpperCase())) return fail(404, 'not_found')
@@ -710,6 +766,24 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
       const spec = SPECS.find((s) => s.key === second)
       if (!spec) return fail(404, 'no_such_service')
       const s = serviceSettings[spec.key]
+      if (third === 'grants' && p.length === 3) {
+        const aid = typeof a.aid === 'string' ? a.aid.trim() : ''
+        if (!(aid.startsWith('bafy') && aid.length > 40)) return fail(400, 'bad_aid')
+        const i = s.grants.findIndex((g) => g.aid === aid)
+        const g: StoredGrant = i >= 0 ? { ...s.grants[i] } : grant(aid, '', Math.floor(now()))
+        if (typeof a.label === 'string') g.label = a.label.trim().slice(0, 60)
+        if (a.expiresAt === null || typeof a.expiresAt === 'number') g.expiresAt = a.expiresAt as number | null
+        if (typeof a.enabled === 'boolean') g.enabled = a.enabled
+        if (a.limits === null || typeof a.limits === 'object') g.limits = a.limits as Partial<LimitSet> | null
+        if (i >= 0) s.grants[i] = g
+        else s.grants.push(g)
+        return ok({ grant: { ...g, state: grantState(g) }, service: services().find((x) => x.key === spec.key) })
+      }
+      if (p[2] === 'grants' && p[4] === 'revoke') {
+        if (!s.grants.some((g) => g.aid === p[3])) return fail(404, 'no_such_grant')
+        s.grants = s.grants.filter((g) => g.aid !== p[3])
+        return ok({ service: services().find((x) => x.key === spec.key) })
+      }
       if (typeof a.enabled === 'boolean') s.enabled = a.enabled
       if (typeof a.scope === 'string') {
         if (a.scope === 'public' && !spec.publicAllowed) return fail(400, 'personal_data_not_public', `${spec.title}涉及个人数据，不能公开`)
@@ -719,8 +793,19 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
         if (!spec.engines.includes(a.engine)) return fail(400, 'bad_engine')
         s.engine = a.engine
       }
-      if (Array.isArray(a.peers)) s.peers = [...new Set((a.peers as string[]).map((x) => x.trim()).filter((x) => x.startsWith('bafy') && x.length > 40))].sort()
-      return ok({ services: services() })
+      if (Array.isArray(a.peers)) {
+        const wanted = [...new Set((a.peers as string[]).map((x) => x.trim()).filter((x) => x.startsWith('bafy') && x.length > 40))].sort()
+        s.grants = [...s.grants.filter((g) => wanted.includes(g.aid)), ...wanted.filter((x) => !s.grants.some((g) => g.aid === x)).map((x) => grant(x, '', Math.floor(now())))]
+      }
+      if (a.limits === null) s.limits = {}
+      else if (a.limits && typeof a.limits === 'object') {
+        for (const [k, v] of Object.entries(a.limits as Record<string, Partial<LimitSet> | null>)) {
+          if (k !== 'card' && k !== 'peer') return fail(400, 'bad_limits', `unknown caller class ${k}`)
+          if (v === null) delete s.limits[k]
+          else s.limits[k] = { ...s.limits[k], ...v }
+        }
+      }
+      return ok({ services: services(), service: services().find((x) => x.key === spec.key) })
     }
     case 'providers': {
       const id = second as keyof Providers
@@ -772,6 +857,49 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
       } else return fail(404, 'no_such_action')
       return ok(enginesInfo())
     }
+    case 'devices': {
+      if (second === 'pair-offer' && !third) {
+        if (a.kind !== 'phone') return fail(400, 'bad_kind', 'pairing offers are for phones')
+        const name = String(a.name ?? '').trim()
+        if (name.length > 40) return fail(400, 'bad_name', 'at most 40 characters')
+        const seconds = Math.min(Math.max(Number(a.seconds ?? 300), 60), 600)
+        const id = Math.floor(rnd(offers.length + 3, 9) * 0xffffffff).toString(16).padStart(8, '0')
+        const secret = 'q3Jv8Y0mXcR2b7tN5kLwZ1sA9dF4gH6jP0eU3iO8yTc'
+        const o = { id, kind: 'phone' as const, name, createdAt: now(), expiresAt: now() + seconds, state: 'open' as const, usedAt: null, device: null, secret }
+        offers.unshift(o)
+        // ?phone=pair: a phone scans the code after a few seconds
+        if (params.get('phone') === 'pair') {
+          sessionTimers.push(window.setTimeout(() => {
+            if (o.state !== 'open' || o.expiresAt <= now()) return
+            const device = 'PH7C2D9E'
+            Object.assign(o, { state: 'used', usedAt: now(), device })
+            if (!cards.some((c) => c.id === device)) cards.push({ id: device, kind: 'phone', name: name || 'iPhone', enrolled: now(), lastSeen: now(), online: true, address: '10.7.7.141', calls24h: 0, hasSecret: true, aid: fakeAid(311) })
+            window.__anetChanged?.()
+          }, 5000))
+        }
+        const addresses = ['10.7.7.62', '192.168.31.24']
+        const query = [['v', '1'], ['k', 'phone'], ['o', id], ['s', secret], ['g', 'a1b2c3d4'], ['n', '林的 MacBook Pro'], ['h', 'Lins-MacBook-Pro.local'], ['a', addresses.join(',')], ['p', '47300'], ['aid', AID_AA74], ['e', String(Math.floor(o.expiresAt))]]
+        const offer: PairOffer = {
+          id, kind: 'phone', name, createdAt: o.createdAt, expiresAt: o.expiresAt, state: 'open', secret, seconds,
+          gateway: { id: 'a1b2c3d4', service: '林的 MacBook Pro', type: '_anet-gw._tcp', host: 'Lins-MacBook-Pro.local', addresses, port: 47300 },
+          node: { aid: AID_AA74 },
+          uri: 'anet-local://pair?' + query.map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%2C/g, ',')}`).join('&'),
+          qr: fakeQR(offers.length),
+        }
+        return ok({ offer })
+      }
+      if (second === 'pair-offer' && third) {
+        const o = offers.find((x) => x.id === third)
+        if (!o) return fail(404, 'no_such_offer')
+        if (o.state === 'open') o.state = 'withdrawn'
+        return ok(cardsInfo())
+      }
+      const device = cards.find((c) => c.id === second?.toUpperCase())
+      if (!device) return fail(404, 'no_such_card')
+      if (third === 'revoke') cards.splice(cards.indexOf(device), 1)
+      else if (third === 'rename') device.name = String(a.name ?? '').slice(0, 40)
+      return ok(cardsInfo())
+    }
     case 'cards': {
       if (second === 'pair' && !third) {
         const seconds = Math.min(Math.max(Number(a.seconds ?? 180), 30), 600)
@@ -798,7 +926,7 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
           s.confirmed = true
           sessionTimers.push(window.setTimeout(() => {
             s.done = true
-            if (!cards.some((c) => c.id === s.card)) cards.push({ id: s.card, name: '', enrolled: now(), lastSeen: now(), online: true, address: '10.7.7.117', calls24h: 0, hasSecret: true, aid: '' })
+            if (!cards.some((c) => c.id === s.card)) cards.push({ id: s.card, kind: 'card', name: '', enrolled: now(), lastSeen: now(), online: true, address: '10.7.7.117', calls24h: 0, hasSecret: true, aid: '' })
             window.__anetChanged?.()
           }, 2600))
         } else s.rejected = true
@@ -807,7 +935,7 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
       if (second === 'enroll') {
         const id = String(a.id ?? '').toUpperCase()
         if (!/^[A-Z0-9_-]{1,32}$/.test(id)) return fail(400, 'bad_card_id')
-        if (!cards.some((c) => c.id === id)) cards.push({ id, name: String(a.name ?? ''), enrolled: now(), lastSeen: 0, online: false, address: '', calls24h: 0, hasSecret: true, aid: '' })
+        if (!cards.some((c) => c.id === id)) cards.push({ id, kind: 'card', name: String(a.name ?? ''), enrolled: now(), lastSeen: 0, online: false, address: '', calls24h: 0, hasSecret: true, aid: '' })
         return ok({ id, secret: '9f2c4e81b7a3d6f05c8e2b9a4d7f1c3e6b0a5d8f2e4c7b9a1d3f6e8c0b2a4d7f', url: 'http://10.7.7.62:47300' })
       }
       const card = cards.find((c) => c.id === second?.toUpperCase())
@@ -841,7 +969,7 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
       const fields = Object.fromEntries(text.replace(/^anet-inbox:1;/, '').split(';').map((f) => f.split('=', 2)))
       if (!text.startsWith('anet-inbox:1;') || !fields.aid || !fields.code || !fields.exp) return fail(400, 'bad_pair_text')
       if (Number(fields.exp) * 1000 < Date.now()) return fail(410, 'pair_text_expired')
-      const members = cards.filter((c) => c.aid)
+      const members = cards.filter((c) => c.aid && c.kind !== 'phone')
       if (members.length === 0) return fail(409, 'no_card_with_identity')
       const name = fields.name || 'Agent'
       for (const c of members) {

@@ -21,7 +21,7 @@ import { Icon } from '@/ui/icons'
 import { SubtleNumber } from '@/ui/motion/motion'
 import { EmptyState, Loaded, Readout, Readouts, Segmented } from '../shared'
 
-const KIND_SHORT: Record<string, string> = { card: '卡片', peer: '用户', local: '本机' }
+const KIND_SHORT: Record<string, string> = { card: '设备', peer: '用户', local: '本机' }
 
 const RANGES = [
   { id: '24', hours: 24, label: '24 小时', span: '最近 24 小时' },
@@ -88,13 +88,13 @@ function UsageData({ u, range, cards }: { u: Usage; range: (typeof RANGES)[numbe
         <Readout
           label="调用方"
           value={<span className="tnum"><SubtleNumber value={u.byCaller.length} /></span>}
-          sub={`${kinds[0].value ? `${u.byCaller.filter((c) => c.caller_kind === 'card').length} 张卡片` : '无卡片调用'} · ${u.byCaller.filter((c) => c.caller_kind === 'peer').length} 位用户`}
+          sub={`${kinds[0].value ? `${u.byCaller.filter((c) => c.caller_kind === 'card').length} 台设备` : '无设备调用'} · ${u.byCaller.filter((c) => c.caller_kind === 'peer').length} 位用户`}
         />
       </Readouts>
 
       <Section title={title} description={subtitle}>
         {u.totals.calls === 0 ? (
-          <EmptyState icon="usage" title="尚无调用记录" description="卡片、指定用户或本机调用服务后，用量将显示在这里。" />
+          <EmptyState icon="usage" title="尚无调用记录" description="本人设备、指定用户或本机调用服务后，用量将显示在这里。" />
         ) : (
           <ChartFrame source={`数据来源：本机调用记录 · ${daily ? '按本地日期' : '按本地时间'}汇总`} className="gap-1">
             {u.hours >= 720 ? (
@@ -119,7 +119,7 @@ function UsageData({ u, range, cards }: { u: Usage; range: (typeof RANGES)[numbe
           </Section>
           <Section
             title={callerTotal ? `${CALLER_KIND[lead.key]} 发起了${pct(lead.value, callerTotal, 0) === '100%' ? '全部' : ` ${pct(lead.value, callerTotal, 0)} 的`}调用` : '按调用方'}
-            description="1 刻度 = 1% · 卡片 = ANet Card · 用户 = ANet 用户"
+            description="1 刻度 = 1% · 设备 = ANet Card 与手机 · 用户 = ANet 用户"
           >
             <TickDonut key={u.hours} parts={kinds} center={int(callerTotal)} centerSub="次调用" height={210} ariaLabel="按调用方类型的调用占比" />
           </Section>
@@ -211,7 +211,7 @@ function callerName(c: { caller: string; caller_kind: string }, cards: Card[]): 
     const card = cards.find((x) => x.id === c.caller)
     return (
       <>
-        {card?.name ? `${card.name} ` : 'ANet Card '}
+        {card?.name ? `${card.name} ` : card?.kind === 'phone' ? '手机 ' : 'ANet Card '}
         <span className="num text-muted-foreground">{c.caller}</span>
       </>
     )

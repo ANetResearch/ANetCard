@@ -39,17 +39,29 @@ public final class HTTPServer {
     private let handler: Handler
     private let maxBody: Int
     private let acceptsChunked: Bool
+    private let sameUserOnly: Bool
     private var fd: Int32 = -1
     private let queue = DispatchQueue(label: "anetlocal.http", attributes: .concurrent)
     private var running = false
 
     /// acceptsChunked: requests with a chunked body reach the handler with
     /// a BodyStream instead of a body (otherwise they are refused with 411).
-    public init(address: Address, maxBody: Int = 64 << 20, acceptsChunked: Bool = false, handler: @escaping Handler) {
+    /// sameUserOnly (Unix sockets): connections from processes of another
+    /// user id are closed at once (peer credential, getpeereid).
+    public init(address: Address, maxBody: Int = 64 << 20, acceptsChunked: Bool = false, sameUserOnly: Bool = false,
+                handler: @escaping Handler) {
         self.address = address
         self.handler = handler
         self.maxBody = maxBody
         self.acceptsChunked = acceptsChunked
+        self.sameUserOnly = sameUserOnly
+    }
+
+    /// Whether the process at the other end of a Unix socket runs as this user.
+    static func peerIsSameUser(_ client: Int32) -> Bool {
+        var uid: uid_t = 0
+        var gid: gid_t = 0
+        return getpeereid(client, &uid, &gid) == 0 && uid == getuid()
     }
 
     public func start() throws {
@@ -106,6 +118,11 @@ public final class HTTPServer {
                 if client < 0 {
                     if errno == EINTR { continue }
                     if !self.running { break }
+                    continue
+                }
+                if self.sameUserOnly, case .unix = self.address, !Self.peerIsSameUser(client) {
+                    Log.info("http: refused a connection from another user on \(self.address)")
+                    close(client)
                     continue
                 }
                 var noSigPipe: Int32 = 1
@@ -226,6 +243,7 @@ public final class ResponseWriter {
         case 403: return "Forbidden"
         case 404: return "Not Found"
         case 413: return "Payload Too Large"
+        case 409: return "Conflict"
         case 429: return "Too Many Requests"
         case 500: return "Internal Server Error"
         case 502: return "Bad Gateway"

@@ -16,3 +16,7 @@
 *.swp
 __pycache__/
 /.venv/
+
+# Swift Package Manager (root manifest for ANetLocalClient)
+/.build/
+/.swiftpm/

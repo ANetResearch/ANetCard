@@ -32,7 +32,12 @@ public final class Node {
             bundled,
         ]
         let candidates = listed.compactMap { $0 }
-        binary = candidates.first { FileManager.default.isExecutableFile(atPath: $0) } ?? "anet"
+        // ANETLOCAL_ANET: another anet command (tests use one that does not exist).
+        if let override = ProcessInfo.processInfo.environment["ANETLOCAL_ANET"] {
+            binary = override
+        } else {
+            binary = candidates.first { FileManager.default.isExecutableFile(atPath: $0) } ?? "anet"
+        }
     }
 
     /// Runs the anet command line; returns its standard output.
@@ -106,6 +111,38 @@ public final class Node {
         let (c2, out) = run(["up"], timeout: 60)
         Log.info("node restart stop=\(c1) up=\(c2) \(out.split(separator: "\n").first ?? "")")
         _ = status(refresh: true)
+    }
+
+    /// `anet version`: whether the command runs, and its first line.
+    public func version() -> (ok: Bool, text: String) {
+        guard binary.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: binary) else { return (false, "") }
+        let (code, out) = run(["version"], timeout: 15)
+        return (code == 0, out.split(separator: "\n").first.map(String.init) ?? "")
+    }
+
+    /// `anet doctor --json`: what the data directory holds (identity, hub,
+    /// control plane), read without the daemon.
+    public func doctor() -> JSONObject? {
+        let (code, out) = run(["doctor", "--json"], timeout: 30)
+        guard code == 0, let start = out.firstIndex(of: "{") else { return nil }
+        return JSON.object(Data(out[start...].utf8))
+    }
+
+    /// `anet hub-register <url> --name <name> --passphrase-later`, as the
+    /// installed anet's own setup guide (`anet guide setup`) describes it.
+    /// The recovery passphrase is set by the user later, in a terminal.
+    public func registerHub(_ url: String, name: String) -> (Int32, String) {
+        let r = run(["hub-register", url, "--name", name, "--passphrase-later"], timeout: 120)
+        Log.info("node hub-register code=\(r.0) \(r.1.split(separator: "\n").first ?? "")")
+        _ = status(refresh: true)
+        return r
+    }
+
+    /// Whether config.json declares every offer: at ANet Local's socket, or
+    /// (as declare leaves it) by another backend that had the id first.
+    public func declares(_ offers: [Offer]) -> Bool {
+        let caps = (config().obj("modules")?.obj("service")?["capabilities"] as? [JSONObject]) ?? []
+        return Set(offers.map(\.id)).isSubset(of: Set(caps.compactMap { $0.str("id") }))
     }
 
     // MARK: control plane (loopback, bearer token)

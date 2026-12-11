@@ -207,7 +207,7 @@ public final class Waker {
     /// ten minutes.
     @discardableResult
     public func nudgeAll() -> Int {
-        let rows = (try? gateway.store.query("SELECT id, last_ip, last_seen FROM cards WHERE last_ip != ''")) ?? []
+        let rows = (try? gateway.store.query("SELECT id, last_ip, last_seen FROM cards WHERE last_ip != '' AND kind = 'card'")) ?? []
         let now = Date().timeIntervalSince1970
         var n = 0
         for r in rows {

@@ -70,6 +70,18 @@ const ERROR_TEXT: Record<string, string> = {
   bad_choice: '无效的选项',
   pair_refused: '智能体拒绝了配对请求',
   contacts_full: '卡片的联系人已满',
+  aid_required: '请填写对方的 AID',
+  bad_aid: 'AID 以 bafy 开头，长度超过 40 个字符',
+  bad_label: '备注最长 60 个字符',
+  bad_expires_at: '到期时间无效',
+  bad_enabled: '启用状态无效',
+  bad_limits: '限频取值须为 0 至 1000000 的整数',
+  duplicate_grant: '同一用户只能有一条授权',
+  too_many_grants: '授权对象过多',
+  no_such_grant: '该授权已不存在',
+  no_such_service: '服务不存在',
+  grant_expired: '该用户的授权已到期',
+  rate_limited: '调用次数超出限额，请稍后重试',
 }
 
 export class ApiError extends Error {

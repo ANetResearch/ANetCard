@@ -10,33 +10,79 @@ public final class API {
     var services: Services { engine.services }
     var store: Store { engine.store }
 
+    /// The version of this interface (Local Core API). Within 1.x fields may
+    /// be added; existing fields keep their meaning.
+    public static let version = "1.0"
+    /// What this build offers, for clients to check before they use it.
+    public static let features = [
+        "status", "services", "services.limits", "services.grants", "services.usage", "usage", "providers", "engines",
+        "llm", "cards", "pairing", "contacts", "messages", "tasks", "storage", "node", "node.setup", "try", "settings",
+        "inbox", "devices", "devices.pair-offer",
+    ]
+
     /// Answers one request: status and a JSON value.
     public func handle(method: String, path: String, query: [String: String], body: Data) -> (Int, Any) {
+        let (status, value, _) = respond(method: method, path: path, query: query, body: body)
+        return (status, value)
+    }
+
+    /// Answers one request: status, a JSON value and headers (Retry-After).
+    public func respond(method: String, path: String, query: [String: String], body: Data) -> (Int, Any, [String: String]) {
         let parts = path.split(separator: "/").map(String.init)   // ["api", ...]
-        guard parts.first == "api", parts.count >= 2 else { return (404, ["error": "not_found"]) }
+        guard parts.first == "api", parts.count >= 2 else { return (404, ["error": "not_found", "detail": ""], [:]) }
         let args = JSON.object(body) ?? [:]
         do {
-            return (200, try route(method, Array(parts.dropFirst()), query, args))
+            return (200, try route(method, Array(parts.dropFirst()), query, args), [:])
         } catch let e as ServiceError {
-            return (e.status, ["error": e.code, "detail": e.detail])
+            return (e.status, e.body, e.headers)
         } catch {
-            return (500, ["error": "internal", "detail": "\(error)"])
+            return (500, ["error": "internal", "detail": "\(error)"], [:])
         }
     }
 
     private func route(_ method: String, _ p: [String], _ query: [String: String], _ args: JSONObject) throws -> Any {
         let post = method == "POST"
         switch (p[0], p.count, post) {
+        case ("core", 1, false): return core()
         case ("status", 1, false): return status()
         case ("services", 1, false): return ["services": serviceList()]
-        case ("services", 2, true): _ = try services.update(p[1], args); return ["services": serviceList()]
-        case ("usage", 1, false): return services.usage(hours: min(max(Int(query["hours"] ?? "24") ?? 24, 1), 24 * 90))
+        case ("services", 2, false): return ["service": try serviceView(p[1])]
+        case ("services", 2, true):
+            try services.update(p[1], args)
+            return ["services": serviceList(), "service": try serviceView(p[1])]
+        case ("services", 3, false) where p[2] == "usage":
+            _ = try serviceView(p[1])
+            return services.usageByCaller(p[1], hours: Self.hours(query))
+        case ("services", 3, true) where p[2] == "grants":
+            // {aid, label?, expiresAt?, enabled?, limits?}: adds a grant or changes the AID's grant.
+            let grant = try services.putGrant(p[1], args)
+            return ["grant": Self.grantView(grant), "service": try serviceView(p[1])]
+        case ("services", 5, true) where p[2] == "grants" && p[4] == "revoke":
+            try services.revokeGrant(p[1], aid: p[3])
+            return ["service": try serviceView(p[1])]
+        case ("usage", 1, false): return services.usage(hours: Self.hours(query))
         case ("providers", 1, false): return providers()
         case ("providers", 2, true): try updateProvider(p[1], args); return providers()
         case ("providers", 3, true) where p[2] == "test": return try testProvider(p[1])
         case ("engines", 1, false): return engines()
         case ("engines", 3, true): try engineAction(p[1], p[2], args); return engines()
-        case ("cards", 1, false): return cards()
+        case ("cards", 1, false), ("devices", 1, false): return cards()
+        case ("devices", 2, true) where p[1] == "pair-offer":
+            // {kind: "phone", name?, seconds?}: a one-time pairing offer (its secret is returned only here).
+            let offer = try engine.pairing.makeOffer(kind: args.str("kind") ?? "", name: args.str("name") ?? "",
+                                                     seconds: args.double("seconds") ?? Pairing.offerDefaultSeconds)
+            return ["offer": engine.pairing.offerView(offer, context: offerContext())]
+        case ("devices", 4, true) where p[1] == "pair-offer" && p[3] == "withdraw":
+            try engine.pairing.withdrawOffer(p[2])
+            return cards()
+        case ("devices", 3, true) where p[2] == "revoke":
+            _ = try pairedCard(p[1])
+            try engine.gateway.revoke(p[1])
+            return cards()
+        case ("devices", 3, true) where p[2] == "rename":
+            let id = try pairedCard(p[1])
+            try store.query("UPDATE cards SET name = ? WHERE id = ?", [String((args.str("name") ?? "").prefix(40)), id])
+            return cards()
         case ("cards", 2, true) where p[1] == "pair":
             engine.pairing.open(seconds: TimeInterval(min(max(args.int("seconds") ?? 180, 30), 600)))
             return cards()
@@ -114,6 +160,11 @@ public final class API {
             try? FileManager.default.removeItem(at: Paths.blobs.appendingPathComponent(cid))
             return try storage()
         case ("node", 1, false): return nodeInfo()
+        case ("node", 2, true) where p[1] == "setup":
+            // {hub?, name?}: the steps that make this Mac a node on ANet (idempotent).
+            var result = engine.setupNode(hub: args.str("hub"), name: args.str("name"))
+            result["node"] = nodeInfo(refresh: true)
+            return result
         case ("node", 2, true):
             switch p[1] {
             case "start": engine.node.ensureRunning()
@@ -135,8 +186,12 @@ public final class API {
             return ["result": result, "ms": Int(Date().timeIntervalSince(started) * 1000)]
         case ("settings", 1, false): return settings()
         case ("settings", 1, true):
+            let socketBefore = apiSocketEnabled
             for key in ["llm.autostart", "llm.mirror", "llm.pypi", "llm.source", "ui.reduceMotion", "app.apiSocket", "inbox.wakeCards"] where args[key] != nil {
                 store.setSetting(key, args[key]!)
+            }
+            if apiSocketEnabled != socketBefore, let action = engine.appActions["api-socket"] {
+                _ = try action(["enabled": apiSocketEnabled])
             }
             if let login = args.bool("launchAtLogin"), let action = engine.appActions["login-item"] {
                 _ = try action(["enabled": login])
@@ -163,6 +218,25 @@ public final class API {
     }
 
     // MARK: views
+
+    /// The API socket is on unless the setting turns it off (default since 0.2.0).
+    var apiSocketEnabled: Bool { store.setting("app.apiSocket") as? Bool ?? true }
+
+    static func hours(_ query: [String: String]) -> Int { min(max(Int(query["hours"] ?? "24") ?? 24, 1), 24 * 90) }
+
+    func core() -> JSONObject {
+        ["api": Self.version,
+         "app": ["name": "ANet Local", "version": Engine.version,
+                 "build": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""],
+         "platform": "macos", "os": ProcessInfo.processInfo.operatingSystemVersionString,
+         "features": Self.features]
+    }
+
+    static func grantView(_ g: Grant, now: Double = Date().timeIntervalSince1970) -> JSONObject {
+        var v = g.json()
+        v["state"] = g.state(at: now)
+        return v
+    }
 
     func gatewayURL() -> String { "http://\(engine.lanAddresses().first ?? "127.0.0.1"):\(engine.gateway.port)" }
 
@@ -206,26 +280,42 @@ public final class API {
         }
     }
 
-    func serviceList() -> [JSONObject] {
+    /// Calls of the last 24 hours per capability.
+    func callCounts() -> [String: Int] {
         let since = Date().timeIntervalSince1970 - 86400
-        let counts = Dictionary(uniqueKeysWithValues: ((try? store.query(
+        return Dictionary(uniqueKeysWithValues: ((try? store.query(
             "SELECT capability, COUNT(*) AS n FROM usage WHERE at >= ? GROUP BY capability", [since])) ?? []).compactMap { r -> (String, Int)? in
                 guard let c = r["capability"] as? String else { return nil }
                 return (c, r["n"] as? Int ?? 0)
             })
-        return serviceSpecs.map { spec in
-            let s = services.settings(spec.key)
-            let current = s.str("engine") ?? spec.engines[0]
-            let (ready, note) = engineReady(current, service: spec.key)
-            return ["key": spec.key, "title": spec.title, "summary": spec.summary, "capabilities": spec.capabilities,
-                    "engines": spec.engines.map { e -> JSONObject in
-                        let (ok, why) = engineReady(e, service: spec.key)
-                        return ["id": e, "title": engineTitles[e] ?? e, "ready": ok, "note": why]
-                    },
-                    "enabled": s.bool("enabled") ?? true, "scope": s.str("scope") ?? "mine", "engine": current,
-                    "peers": s["peers"] ?? [], "publicAllowed": spec.publicAllowed, "ready": ready, "note": note,
-                    "calls24h": spec.capabilities.reduce(0) { $0 + (counts[$1] ?? 0) }]
-        }
+    }
+
+    func serviceList() -> [JSONObject] {
+        let counts = callCounts()
+        return serviceSpecs.map { serviceView($0, counts: counts) }
+    }
+
+    func serviceView(_ key: String) throws -> JSONObject {
+        guard let spec = serviceSpecs.first(where: { $0.key == key }) else { throw ServiceError(404, "no_such_service") }
+        return serviceView(spec, counts: callCounts())
+    }
+
+    func serviceView(_ spec: ServiceSpec, counts: [String: Int]) -> JSONObject {
+        let s = services.settings(spec.key)
+        let current = s.str("engine") ?? spec.engines[0]
+        let (ready, note) = engineReady(current, service: spec.key)
+        let now = Date().timeIntervalSince1970
+        return ["key": spec.key, "title": spec.title, "summary": spec.summary, "capabilities": spec.capabilities,
+                "engines": spec.engines.map { e -> JSONObject in
+                    let (ok, why) = engineReady(e, service: spec.key)
+                    return ["id": e, "title": engineTitles[e] ?? e, "ready": ok, "note": why]
+                },
+                "enabled": s.bool("enabled") ?? true, "scope": s.str("scope") ?? "mine", "engine": current,
+                "peers": s["peers"] ?? [], "publicAllowed": spec.publicAllowed, "ready": ready, "note": note,
+                "calls24h": spec.capabilities.reduce(0) { $0 + (counts[$1] ?? 0) },
+                "limits": s["limits"] ?? [:],
+                "limitDefaults": ["card": LimitSet.cardDefault.json(), "peer": LimitSet.peerDefault.json()],
+                "grants": services.grants(spec.key).map { Self.grantView($0, now: now) }]
     }
 
     func providers() -> JSONObject {
@@ -332,9 +422,18 @@ public final class API {
         engine.onChange?()
     }
 
+    /// The paired devices. "cards" lists every device with its kind (cards
+    /// and phones, as before 0.2.1 only cards); "devices" is the same list.
     func cards() -> JSONObject {
-        ["cards": engine.gateway.cards(), "pairing": engine.pairing.state(), "url": gatewayURL(),
-         "addresses": engine.lanAddresses(), "port": engine.gateway.port]
+        let list = engine.gateway.cards()
+        return ["cards": list, "devices": list, "pairing": engine.pairing.state(), "offers": engine.pairing.offerList(),
+                "url": gatewayURL(), "addresses": engine.lanAddresses(), "port": engine.gateway.port]
+    }
+
+    /// Where a phone with a pairing offer finds this Mac.
+    func offerContext() -> Pairing.OfferContext {
+        Pairing.OfferContext(service: engine.pairing.serviceName, host: Pairing.localHostName, addresses: engine.lanAddresses(),
+                             port: engine.gateway.port, nodeAID: engine.node.status().aid)
     }
 
     /// A card id that is paired with this Mac (upper case).
@@ -345,7 +444,7 @@ public final class API {
     }
 
     func contacts() -> JSONObject {
-        let rows = (try? store.query("SELECT id, name, aid FROM cards ORDER BY id")) ?? []
+        let rows = (try? store.query("SELECT id, name, aid FROM cards WHERE kind = 'card' ORDER BY id")) ?? []
         return ["cards": rows.map { r -> JSONObject in
             let id = r["id"] as? String ?? ""
             let st = engine.gateway.states.summary(id)
@@ -380,12 +479,28 @@ public final class API {
     func settings() -> JSONObject {
         var out: JSONObject = ["llm.autostart": store.setting("llm.autostart") as? Bool ?? false,
                                "llm.mirror": engine.llm.mirror, "llm.pypi": engine.llm.pypi, "llm.source": engine.llm.source,
-                               "app.apiSocket": store.setting("app.apiSocket") as? Bool ?? false,
+                               "app.apiSocket": apiSocketEnabled, "apiSocketPath": APISocket.path.path,
                                "inbox.wakeCards": store.setting("inbox.wakeCards") as? Bool ?? true,
                                "ui.reduceMotion": store.setting("ui.reduceMotion") as? Bool ?? false,
                                "dataDir": Paths.support.path, "log": Paths.log.path, "version": Engine.version,
                                "secretsBackend": Secrets.backend]
         if let action = engine.appActions["login-item-state"], let r = try? action([:]) { out["launchAtLogin"] = r["enabled"] ?? false }
         return out
+    }
+}
+
+/// The API on a Unix socket (~/.anet-local/run/api.sock, mode 600) for
+/// ANet One, scripts and operators. Connections from another user id are
+/// refused (the peer credential is checked on accept).
+public enum APISocket {
+    public static var path: URL { Paths.run.appendingPathComponent("api.sock") }
+
+    public static func start(_ api: API) throws -> HTTPServer {
+        let server = HTTPServer(address: .unix(path: path.path), sameUserOnly: true) { req, w in
+            let (status, value, headers) = api.respond(method: req.method, path: req.path, query: req.query, body: req.body)
+            w.json(status, value, headers: headers)
+        }
+        try server.start()
+        return server
     }
 }
