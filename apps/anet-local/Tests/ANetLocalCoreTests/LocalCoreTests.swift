@@ -334,9 +334,12 @@ final class StubNode: NodeSetupHost {
     var ups = 0
     var registrations = 0
     var syncs = 0
+    /// Doctor gives no report (as on a Mac where it fails); the status still answers.
+    var doctorBroken = false
 
     func anetVersion() -> (ok: Bool, text: String, path: String) { (installed, installed ? "anet 0.3.9" : "", "/stub/anet") }
     func facts() -> NodeFacts? {
+        if doctorBroken { return nil }
         var f = NodeFacts()
         f.identity = identity
         f.aid = identity ? aidA : ""
@@ -358,6 +361,15 @@ final class StubNode: NodeSetupHost {
         if admitsByAID { return (0, "joining\nanet-hub admit \(aidA)\n") }
         registered = true
         return (0, "registered")
+    }
+    func factsProblem() -> String { doctorBroken ? "anet doctor --json exited with status 1: data directory busy" : "" }
+    func statusFacts() -> NodeFacts? {
+        guard identity else { return nil }
+        var s = Node.Status()
+        s.aid = aidA
+        s.hub = hubURL
+        s.hubState = registered ? "registered" : (hubURL.isEmpty ? "none" : "pending")
+        return NodeFacts(status: s)
     }
     func nodeRunning() -> Bool { running }
     func capabilitiesDeclared() -> Bool { declared }
@@ -396,6 +408,38 @@ final class SetupTests: XCTestCase {
         node.running = false
         XCTAssertEqual(outcomes(NodeSetup.run(node, hub: nil, name: nil))["running"], "done")
         XCTAssertEqual(node.registrations, 1)
+    }
+
+    func testDoctorWithoutReportFallsBackToStatus() {
+        // The node runs and is registered; doctor gives no report.
+        let node = StubNode()
+        node.identity = true
+        node.running = true
+        node.hubURL = "https://hub.example.org"
+        node.registered = true
+        node.declared = true
+        node.doctorBroken = true
+        let r = NodeSetup.run(node, hub: nil, name: nil)
+        XCTAssertEqual(outcomes(r), ["installed": "ok", "identity": "ok", "hub": "ok", "running": "ok", "capabilities": "ok"])
+        XCTAssertEqual(r["ok"] as? Bool, true)
+        let identity = (r["steps"] as? [JSONObject])?.first { $0.str("id") == "identity" }
+        XCTAssertEqual(identity?.str("detail"), aidA)
+        XCTAssertEqual(identity?.str("source"), "status")
+        let advice = identity?["advice"] as? JSONObject
+        XCTAssertTrue(advice?.str("detail")?.hasPrefix("anet doctor --json exited with status 1: data directory busy") ?? false)
+        XCTAssertEqual(advice?.str("command"), "anet doctor --json")
+        XCTAssertEqual(node.ups, 0)
+        XCTAssertEqual(node.registrations, 0)
+
+        // Without an identity in the status either, the step fails with doctor's reason.
+        let empty = StubNode()
+        empty.doctorBroken = true
+        let failed = NodeSetup.run(empty, hub: nil, name: nil)
+        XCTAssertEqual(outcomes(failed)["identity"], "failed")
+        XCTAssertEqual(outcomes(failed)["hub"], "skipped")
+        let step = (failed["steps"] as? [JSONObject])?.first { $0.str("id") == "identity" }
+        XCTAssertEqual(step?.str("detail"), "anet doctor --json exited with status 1: data directory busy")
+        XCTAssertEqual(step?.str("reason"), "doctor_failed")
     }
 
     func testStepsThatNeedTheUser() {
@@ -470,7 +514,7 @@ final class APIShapeTests: XCTestCase {
         XCTAssertEqual(core.str("api"), "1.0")
         XCTAssertEqual(core.str("platform"), "macos")
         XCTAssertEqual(core.obj("app")?.str("version"), Engine.version)
-        XCTAssertEqual(Engine.version, "0.3.0")
+        XCTAssertEqual(Engine.version, "0.3.1")
         for f in ["services.limits", "services.grants", "services.usage", "node.setup"] {
             XCTAssertTrue((core["features"] as? [String] ?? []).contains(f), f)
         }

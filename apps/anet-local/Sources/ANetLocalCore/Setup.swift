@@ -17,6 +17,15 @@ public protocol NodeSetupHost: AnyObject {
     func capabilitiesDeclared() -> Bool
     /// Declares the capabilities and offers them as the service settings say; the problem, if any.
     func syncCapabilities() -> String?
+    /// Why the last facts() gave nothing (one line), or "".
+    func factsProblem() -> String
+    /// The same facts as read from `anet status --json`, when doctor gives none; nil if the status has no identity.
+    func statusFacts() -> NodeFacts?
+}
+
+public extension NodeSetupHost {
+    func factsProblem() -> String { "" }
+    func statusFacts() -> NodeFacts? { nil }
 }
 
 /// The facts of `anet doctor --json` that the setup decides on.
@@ -34,6 +43,18 @@ public struct NodeFacts {
     public var recoveryHint = ""
 
     public init() {}
+
+    /// The facts that `anet status --json` gives: identity and hub state, without doctor's advice.
+    public init(status s: Node.Status) {
+        identity = !s.aid.isEmpty
+        aid = s.aid
+        hubURL = s.hub
+        hubRegistered = s.hubState == "registered"
+        if !hubRegistered && !s.hub.isEmpty {
+            hubReason = s.hubState == "none" ? "" : s.hubState
+            hubDetail = s.message
+        }
+    }
 
     public init(doctor d: JSONObject) {
         identity = d.obj("identity")?.bool("present") ?? false
@@ -120,19 +141,31 @@ public enum NodeSetup {
         }
         add("installed", "ok", version.text, extra: ["path": version.path])
 
-        // 2. identity present (the first `anet up` creates it)
-        guard var facts = host.facts() else {
-            add("identity", "failed", "anet doctor --json gave no answer", reason: "doctor_failed")
-            skipRest(after: "identity", reason: "doctor_failed")
-            return finish()
-        }
+        // 2. identity present (the first `anet up` creates it). Doctor's report
+        // comes first; when doctor gives none, the node's own status stands in
+        // for identity and hub, and doctor's problem is passed on as advice.
         var advice: JSONObject = [:]
+        var facts: NodeFacts
+        if let read = host.facts() {
+            facts = read
+        } else {
+            let problem = host.factsProblem()
+            let shown = problem.isEmpty ? "anet doctor --json gave no report" : problem
+            guard let fromStatus = host.statusFacts() else {
+                add("identity", "failed", shown, reason: "doctor_failed", command: "anet doctor --json")
+                skipRest(after: "identity", reason: "doctor_failed")
+                return finish()
+            }
+            facts = fromStatus
+            advice = ["advice": ["detail": "\(shown); the node's status was used instead", "command": "anet doctor --json"],
+                      "source": "status"]
+        }
         if facts.identity {
             if !facts.recoveryHint.isEmpty { advice = ["advice": ["detail": facts.recoveryDetail, "command": facts.recoveryHint]] }
             add("identity", "ok", facts.aid, extra: advice)
         } else {
             let (code, out) = host.startNode()
-            guard let after = host.facts(), after.identity else {
+            guard let after = host.facts() ?? host.statusFacts(), after.identity else {
                 add("identity", "failed", tail(out), reason: code == 0 ? "identity_missing" : "anet_up_failed")
                 skipRest(after: "identity", reason: "identity_missing")
                 return finish()
@@ -165,7 +198,7 @@ public enum NodeSetup {
             // anet's setup guide starts the node before it joins a hub.
             if !host.nodeRunning() { _ = host.startNode() }
             let (code, out) = host.registerHub(wantedHub, name: wantedName)
-            let after = host.facts() ?? facts
+            let after = host.facts() ?? host.statusFacts() ?? facts
             let admit = out.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
                 .first { $0.hasPrefix("anet-hub admit ") }
             if after.hubRegistered {
@@ -216,7 +249,20 @@ final class LiveNodeSetupHost: NodeSetupHost {
         return (v.ok, v.text, engine.node.binary)
     }
 
-    func facts() -> NodeFacts? { engine.node.doctor().map(NodeFacts.init(doctor:)) }
+    private var lastProblem = ""
+
+    func facts() -> NodeFacts? {
+        let report = engine.node.doctorReport()
+        lastProblem = report.problem
+        return report.json.map(NodeFacts.init(doctor:))
+    }
+
+    func factsProblem() -> String { lastProblem }
+
+    func statusFacts() -> NodeFacts? {
+        let status = engine.node.status(refresh: true)
+        return status.aid.isEmpty ? nil : NodeFacts(status: status)
+    }
 
     func startNode() -> (Int32, String) {
         let r = engine.node.run(["up"], timeout: 60)

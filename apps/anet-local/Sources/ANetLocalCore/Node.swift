@@ -40,29 +40,72 @@ public final class Node {
         }
     }
 
-    /// Runs the anet command line; returns its standard output.
-    @discardableResult
-    public func run(_ args: [String], timeout: TimeInterval = 30) -> (Int32, String) {
+    /// The outcome of one anet command: exit status, the two output streams
+    /// apart, whether it ran past its time limit, and why it could not start.
+    public struct CommandResult {
+        public var status: Int32 = -1
+        public var stdout = ""
+        public var stderr = ""
+        public var timedOut = false
+        public var launchError = ""
+        /// Both streams, standard output first (for messages shown to the owner).
+        public var combined: String {
+            stderr.isEmpty ? stdout : (stdout.isEmpty ? stderr : stdout + "\n" + stderr)
+        }
+    }
+
+    /// Runs the anet command line with a time limit that holds even when the
+    /// command prints nothing. The streams are read apart, so that a warning
+    /// on standard error never breaks JSON on standard output. A command that
+    /// outlives its limit is asked to end (this process's own child, by its
+    /// handle); its result says so.
+    public func execute(_ args: [String], timeout: TimeInterval = 30) -> CommandResult {
+        var result = CommandResult()
         let p = Process()
         p.executableURL = URL(fileURLWithPath: binary)
         p.arguments = args
         // The environment is passed on as it is: setting ANET_DATA_DIR here
         // would make anet treat the call as an explicit identity selection.
         p.environment = ProcessInfo.processInfo.environment
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = out
-        do { try p.run() } catch { return (-1, "\(error)") }
-        let deadline = Date().addingTimeInterval(timeout)
-        var collected = Data()
-        let handle = out.fileHandleForReading
-        while p.isRunning && Date() < deadline {
-            let chunk = handle.availableData
-            if chunk.isEmpty { Thread.sleep(forTimeInterval: 0.05) } else { collected.append(chunk) }
+        p.standardInput = FileHandle.nullDevice
+        let outPipe = Pipe(), errPipe = Pipe()
+        p.standardOutput = outPipe
+        p.standardError = errPipe
+        let outBuffer = OutputBuffer(), errBuffer = OutputBuffer()
+        outPipe.fileHandleForReading.readabilityHandler = { h in outBuffer.read(from: h) }
+        errPipe.fileHandleForReading.readabilityHandler = { h in errBuffer.read(from: h) }
+        let exited = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in exited.signal() }
+        do { try p.run() } catch {
+            outPipe.fileHandleForReading.readabilityHandler = nil
+            errPipe.fileHandleForReading.readabilityHandler = nil
+            result.launchError = "\(error)"
+            return result
         }
-        if p.isRunning { p.terminate() }
-        collected.append(handle.readDataToEndOfFile())
-        return (p.terminationStatus, String(decoding: collected, as: UTF8.self))
+        var finished = exited.wait(timeout: .now() + timeout) == .success
+        if !finished {
+            result.timedOut = true
+            p.terminate()
+            finished = exited.wait(timeout: .now() + 5) == .success
+        }
+        // Output written just before the exit may still be in the pipes; a
+        // daemon started by the command may keep them open, so the wait is short.
+        Thread.sleep(forTimeInterval: 0.05)
+        outPipe.fileHandleForReading.readabilityHandler = nil
+        errPipe.fileHandleForReading.readabilityHandler = nil
+        result.stdout = outBuffer.text
+        result.stderr = errBuffer.text
+        result.status = finished ? p.terminationStatus : -1
+        return result
+    }
+
+    /// Runs the anet command line; returns its exit status and its output
+    /// (standard output, then standard error).
+    @discardableResult
+    public func run(_ args: [String], timeout: TimeInterval = 30) -> (Int32, String) {
+        let r = execute(args, timeout: timeout)
+        if !r.launchError.isEmpty { return (-1, r.launchError) }
+        return (r.timedOut ? -1 : r.status, r.combined)
     }
 
     public func status(refresh: Bool = false) -> Status {
@@ -73,8 +116,9 @@ public final class Node {
         }
         lock.unlock()
         var s = Status()
-        let (code, out) = run(["status", "--json"], timeout: 15)
-        if code == 0, let start = out.firstIndex(of: "{"), let d = JSON.object(Data(out[start...].utf8)) {
+        let r = execute(["status", "--json"], timeout: 15)
+        let out = r.stdout
+        if !r.timedOut, r.status == 0, let start = out.firstIndex(of: "{"), let d = JSON.object(Data(out[start...].utf8)) {
             s.running = controlReachable()
             s.aid = d.str("aid") ?? ""
             s.name = d.str("name") ?? ""
@@ -84,7 +128,7 @@ public final class Node {
             s.hubState = hub.str("state") ?? "none"
             s.message = hub.str("message") ?? ""
         } else {
-            s.message = out.trimmingCharacters(in: .whitespacesAndNewlines)
+            s.message = Node.describe(r, command: "anet status --json")
         }
         lock.lock()
         cached = (Date(), s)
@@ -122,10 +166,34 @@ public final class Node {
 
     /// `anet doctor --json`: what the data directory holds (identity, hub,
     /// control plane), read without the daemon.
-    public func doctor() -> JSONObject? {
-        let (code, out) = run(["doctor", "--json"], timeout: 30)
-        guard code == 0, let start = out.firstIndex(of: "{") else { return nil }
-        return JSON.object(Data(out[start...].utf8))
+    public func doctor() -> JSONObject? { doctorReport().json }
+
+    /// `anet doctor --json` with the reason when it gives no report. Doctor
+    /// reports failing checks inside its JSON, so the report is used whatever
+    /// the exit status; only a run without a JSON object counts as no answer.
+    public func doctorReport() -> (json: JSONObject?, problem: String) {
+        let r = execute(["doctor", "--json"], timeout: 60)
+        if !r.timedOut, let start = r.stdout.firstIndex(of: "{"),
+           let d = JSON.object(Data(r.stdout[start...].utf8)), d["checks"] != nil || d["identity"] != nil {
+            return (d, "")
+        }
+        let problem = Node.describe(r, command: "anet doctor --json")
+        Log.info("node doctor: \(problem)")
+        return (nil, problem)
+    }
+
+    /// One line that says why a command gave no usable answer.
+    static func describe(_ r: CommandResult, command: String) -> String {
+        if !r.launchError.isEmpty { return "\(command) could not be started: \(r.launchError)" }
+        let firstLine: (String) -> String = { text in
+            let line = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+                .first { !$0.isEmpty } ?? ""
+            return line.count > 200 ? String(line.prefix(200)) + "…" : line
+        }
+        let said = firstLine(r.stderr).isEmpty ? firstLine(r.stdout) : firstLine(r.stderr)
+        if r.timedOut { return "\(command) did not finish within its time limit" + (said.isEmpty ? "" : ": \(said)") }
+        if r.status != 0 { return "\(command) exited with status \(r.status)" + (said.isEmpty ? "" : ": \(said)") }
+        return "\(command) printed no JSON report" + (said.isEmpty ? "" : ": \(said)")
     }
 
     /// `anet hub-register <url> --name <name> --passphrase-later`, as the
@@ -345,4 +413,25 @@ public enum Scope: String, CaseIterable {
     case mine      // only the user's own cards (through the gateway)
     case people    // also chosen ANet users (allow list)
     case `public`  // anyone on the network
+}
+
+/// Collects what a command writes to one stream; filled from the pipe's
+/// reading handler on another thread.
+final class OutputBuffer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+
+    func read(from handle: FileHandle) {
+        let chunk = handle.availableData
+        if chunk.isEmpty {
+            handle.readabilityHandler = nil
+            return
+        }
+        lock.lock(); data.append(chunk); lock.unlock()
+    }
+
+    var text: String {
+        lock.lock(); defer { lock.unlock() }
+        return String(decoding: data, as: UTF8.self)
+    }
 }

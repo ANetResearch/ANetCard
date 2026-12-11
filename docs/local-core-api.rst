@@ -613,9 +613,13 @@ AID，用户此前手工允许的对象不受影响。
      - 运行 ``anet version``\ 。找不到命令时为 ``needs_action``\ （``anet_not_installed``\ ，由 ANet One 安装），
        其余步骤跳过
    * - ``identity``
-     - 读取 ``anet doctor --json``\ （只读数据目录，不需要守护进程）。没有身份时运行 ``anet up``\ ：数据目录中
-       没有节点时，第一次 ``anet up`` 以安全缺省值创建身份并启动节点。身份尚未设置恢复口令时附 ``advice``\ ：
-       口令只能由用户在终端中以 ``anet identity protect`` 设置，接口不接收口令
+     - 读取 ``anet doctor --json``\ （只读数据目录，不需要守护进程，至多 60 秒）。只要标准输出中有 JSON 报告即采用，
+       与退出状态无关；标准错误单独读取，不影响解析。doctor 没有给出报告（超时、无法启动、没有 JSON）时，改用
+       ``anet status --json`` 中的身份与 hub 状态继续后续步骤，该步骤带 ``source: "status"``\ ，并在 ``advice`` 中给出
+       doctor 失败的原因（例如 ``anet doctor --json exited with status 2: …``\ ）与命令 ``anet doctor --json``\ 。
+       状态中也没有身份时，该步骤为 ``failed``\ （``doctor_failed``\ ），``detail`` 为上述原因，其余步骤跳过。
+       没有身份时运行 ``anet up``\ ：数据目录中没有节点时，第一次 ``anet up`` 以安全缺省值创建身份并启动节点。
+       身份尚未设置恢复口令时附 ``advice``\ ：口令只能由用户在终端中以 ``anet identity protect`` 设置，接口不接收口令
    * - ``hub``
      - 已注册为 ``ok``\ 。已加入但尚未获准（例如按 AID 审核的 hub）时为 ``needs_action``\ ，不再重复加入。
        未加入且请求给出 ``hub`` 与 ``name`` 时，先确保节点运行，再运行
