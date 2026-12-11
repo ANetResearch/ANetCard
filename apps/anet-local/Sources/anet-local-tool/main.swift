@@ -7,6 +7,8 @@ let usage = """
 usage: anet-local-tool <command> [arguments]
 
   serve                         run the engine headless; the UI API listens on ~/.anet-local/run/api.sock
+                                (exits with status 0, changing nothing, when an instance is running)
+  version                       print the version
   call CAPABILITY JSON [FILE…]  run one capability call on this Mac (FILE as path or path:mime)
   classify TEXT…                classify with the local intent model
   distill IN.txt OUT.jsonl      label utterances (one per line) with the network's intent.classify
@@ -41,16 +43,40 @@ guard let command = args.first else { print(usage); exit(2) }
 args.removeFirst()
 
 switch command {
+case "version", "--version":
+    print(LaunchOptions.versionText(build: nil))
+
 case "serve":
-    let engine = try Engine()
-    let api = API(engine: engine)
-    let socket = APISocket.path.path
-    let server = try APISocket.start(api)
+    // The same instance rule as the application: a running instance (of
+    // either) is never disturbed.
+    let lock: InstanceLock
+    switch InstanceLock.claim(mode: .background) {
+    case .running(let other):
+        Log.info("anet-local-tool serve (pid \(getpid())): another instance is running (\(other.summary)); exiting without changes")
+        Log.flush()
+        exit(0)
+    case .acquired(let held):
+        lock = held
+    }
+    let engine: Engine
+    do { engine = try Engine() } catch {
+        lock.release()
+        fail("\(error)")
+    }
+    let core = CoreProcess(lock: lock, engine: engine, mode: .background)
+    let stop: () -> Never = {
+        core.shutdown(reason: "headless stop")
+        exit(0)
+    }
+    engine.appActions["quit"] = core.quitAction { stop() }
+    core.onTerminationSignals { sig in
+        Log.info("signal \(sig)")
+        stop()
+    }
+    core.setAPISocket(true)
     engine.start()
-    signal(SIGTERM) { _ in exit(0) }
-    signal(SIGINT) { _ in exit(0) }
-    Log.info("headless: API on \(socket)")
-    withExtendedLifetime(server) { RunLoop.main.run() }
+    Log.info("headless: API on \(APISocket.path.path)")
+    withExtendedLifetime(core) { RunLoop.main.run() }
 
 case "call":
     guard args.count >= 2, let callArgs = JSON.object(Data(args[1].utf8)) else { fail("call CAPABILITY JSON [FILE…]") }

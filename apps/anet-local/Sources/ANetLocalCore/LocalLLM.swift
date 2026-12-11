@@ -309,6 +309,14 @@ public final class LocalLLM {
         if let p, p.isRunning { p.terminate() }
     }
 
+    /// Stops the server only when this process started one (at shutdown).
+    public func stopIfRunning() {
+        lock.lock()
+        let running = process != nil
+        lock.unlock()
+        if running { stop() }
+    }
+
     public func stop() {
         lock.lock()
         let p = process

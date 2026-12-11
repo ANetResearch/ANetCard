@@ -1,6 +1,9 @@
 #!/bin/sh
 # Builds "ANet Local.app" on a Mac: release binaries, the web UI, icons,
-# Info.plist and a code signature (scripts/sign_app.sh).
+# Info.plist and a code signature (scripts/sign_app.sh). The same bundle is
+# the menu-bar application (for development) and, started with --background,
+# the core inside ANet One; the system shows it as "ANet One Core"
+# (CFBundleDisplayName), with the bundle identifier of ANet Local.
 #
 #   scripts/build_app.sh [--install] [--zip] [--keychain PATH] [--identity ID] [--ad-hoc]
 #
@@ -39,7 +42,7 @@ while [ "$#" -gt 0 ]; do
             [ "$#" -ge 2 ] || { echo "build_app: --identity needs a value" >&2; exit 2; }
             ANETLOCAL_IDENTITY=$2; export ANETLOCAL_IDENTITY; shift ;;
         --ad-hoc | --adhoc) ANETLOCAL_IDENTITY=-; export ANETLOCAL_IDENTITY ;;
-        -h | --help) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "build_app: unknown argument $1 (see --help)" >&2; exit 2 ;;
     esac
     shift
@@ -82,7 +85,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>cn.org.agentnetwork.anetlocal</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>ANet Local</string>
-    <key>CFBundleDisplayName</key><string>ANet Local</string>
+    <key>CFBundleDisplayName</key><string>ANet One Core</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
     <key>CFBundleVersion</key><string>$build</string>
@@ -91,9 +94,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>Copyright 2026 Agent Network</string>
-    <key>NSLocalNetworkUsageDescription</key><string>ANet Local 通过本地网络为已配对的 ANet Card 提供服务，并响应卡片的配对请求。</string>
+    <key>NSLocalNetworkUsageDescription</key><string>ANet One 通过本地网络为已配对的 ANet Card 与手机提供服务，并响应设备的配对请求。</string>
     <key>NSBonjourServices</key><array><string>_anet-gw._tcp</string></array>
-    <key>NSSpeechRecognitionUsageDescription</key><string>ANet Local 在本机识别卡片发送的语音，音频不离开这台 Mac。</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>ANet One 在本机识别设备发送的语音，音频不离开这台 Mac。</string>
 </dict>
 </plist>
 PLIST

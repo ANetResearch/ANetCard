@@ -284,7 +284,22 @@ public final class Pairing {
 
     // MARK: UDP discovery
 
-    public func startDiscovery(port: UInt16 = 47211) {
+    /// The discovery port: ANETLOCAL_DISCOVERY_PORT, else 47211 (the cards' broadcast port).
+    public static var discoveryPort: UInt16 {
+        UInt16(ProcessInfo.processInfo.environment["ANETLOCAL_DISCOVERY_PORT"] ?? "") ?? 47211
+    }
+
+    /// Ends discovery: the Bonjour advertisement and browser, and the UDP port.
+    public func stopDiscovery() {
+        lanWatch.stop()
+        if udp >= 0 {
+            shutdown(udp, SHUT_RDWR)
+            Darwin.close(udp)
+            udp = -1
+        }
+    }
+
+    public func startDiscovery(port: UInt16 = Pairing.discoveryPort) {
         udp = socket(AF_INET, SOCK_DGRAM, 0)
         guard udp >= 0 else { return }
         var yes: Int32 = 1

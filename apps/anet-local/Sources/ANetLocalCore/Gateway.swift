@@ -43,8 +43,15 @@ public final class Gateway {
     /// The address the gateway listens on: every interface, or loopback in tests.
     let bindHost: String
 
+    /// The gateway's standard port.
+    public static let standardPort: UInt16 = 47300
+    /// The port this process uses: ANETLOCAL_GATEWAY_PORT, else 47300.
+    public static var configuredPort: UInt16 {
+        UInt16(ProcessInfo.processInfo.environment["ANETLOCAL_GATEWAY_PORT"] ?? "") ?? standardPort
+    }
+
     public init(store: Store, node: Node, services: Services,
-                port: UInt16 = UInt16(ProcessInfo.processInfo.environment["ANETLOCAL_GATEWAY_PORT"] ?? "") ?? 47300,
+                port: UInt16 = Gateway.configuredPort,
                 bindHost: String = "0.0.0.0") {
         self.store = store
         self.node = node
@@ -61,7 +68,11 @@ public final class Gateway {
         server = s
     }
 
-    public func stop() { server?.stop() }
+    /// Closes the listening socket: the port is free when this returns.
+    public func stop() {
+        server?.stop()
+        server = nil
+    }
 
     // MARK: cards
 
@@ -687,7 +698,11 @@ public final class CapabilityHost {
         server = s
     }
 
-    public func stop() { server?.stop() }
+    /// Closes the capability socket and removes its file.
+    public func stop() {
+        server?.stop()
+        server = nil
+    }
 
     private func handle(_ req: HTTPServer.Request, _ w: ResponseWriter) {
         guard req.method == "POST", req.path.hasPrefix("/v1/cap/") else { w.json(404, ["error": "not_found"]); return }

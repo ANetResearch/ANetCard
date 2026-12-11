@@ -505,7 +505,7 @@ const engines = {
 }
 const settings: Settings = {
   'llm.autostart': true, 'llm.mirror': 'https://hf-mirror.com', 'llm.pypi': 'https://mirrors.aliyun.com/pypi/simple/',
-  'ui.reduceMotion': false, 'inbox.wakeCards': true, launchAtLogin: true, dataDir: SUPPORT, log: `${HOME}/Library/Logs/ANetLocal.log`, version: '0.2.1',
+  'ui.reduceMotion': false, 'inbox.wakeCards': true, launchAtLogin: true, dataDir: SUPPORT, log: `${HOME}/Library/Logs/ANetLocal.log`, version: '0.3.0',
 }
 const node = {
   running: true, aid: AID_SELF, name: 'ANet Local · MacBook Pro', hub: 'https://hub.agentnetwork.org.cn', hubState: 'registered', version: '0.3.9', message: '',
@@ -725,7 +725,7 @@ function route(p: string[], post: boolean, q: URLSearchParams, a: Obj): Reply | 
   if (!post) {
     switch (head) {
       case 'status': return ok(status())
-      case 'core': return ok({ api: '1.0', app: { name: 'ANet Local', version: settings.version, build: '' }, platform: 'macos', os: 'mock', features: [] })
+      case 'core': return ok({ api: '1.0', app: { name: 'ANet Local', version: settings.version, build: '', displayName: 'ANet One Core' }, mode: 'menubar', platform: 'macos', os: 'mock', features: ['ui'] })
       case 'services': {
         if (!second) return ok({ services: services() })
         const svc = services().find((x) => x.key === second)

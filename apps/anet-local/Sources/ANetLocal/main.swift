@@ -4,46 +4,157 @@ import ServiceManagement
 import UniformTypeIdentifiers
 import WebKit
 
-/// ANet Local: a menu bar app. The status item opens a small panel; the
-/// settings window holds the rest. Both are the same web UI, served from the
-/// app bundle (anetlocal://app/) and talking to the engine through a script
-/// message handler (window.webkit.messageHandlers.anet).
+/// ANet Local: the menu-bar application, or (with --background) the
+/// background core of ANet One. In the menu bar the status item opens a
+/// small panel and the settings window holds the rest; both are the same web
+/// UI, served from the app bundle (anetlocal://app/) and talking to the
+/// engine through a script message handler (window.webkit.messageHandlers.anet).
+/// In the background there is no status item, no window, no Dock icon and no
+/// alert: ANet One shows everything through the API socket.
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
-    var engine: Engine!
-    var api: API!
-    var statusItem: NSStatusItem!
-    var popover: NSPopover!
-    var popoverView: WebPanel!
+    let mode: RunMode
+    let lock: InstanceLock
+    var core: CoreProcess!
+    var engine: Engine { core.engine }
+    var api: API { core.api }
+    var statusItem: NSStatusItem?
+    var popover: NSPopover?
+    var popoverView: WebPanel?
     var settingsWindow: NSWindow?
     var settingsView: WebPanel?
-    var operatorSocket: HTTPServer?
     private var lastPairingSessions = Set<String>()
     private var changeScheduled = false
 
+    init(mode: RunMode, lock: InstanceLock) {
+        self.mode = mode
+        self.lock = lock
+    }
+
+    var background: Bool { mode == .background }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(background ? .prohibited : .accessory)
+        let engine: Engine
         do {
             engine = try Engine()
         } catch {
-            let alert = NSAlert()
-            alert.messageText = "ANet Local 无法启动"
-            alert.informativeText = "\(error)"
-            alert.runModal()
-            NSApp.terminate(nil)
-            return
+            Log.info("cannot start: \(error)")
+            lock.release()
+            Log.flush()
+            if !background {
+                let alert = NSAlert()
+                alert.messageText = "ANet Local 无法启动"
+                alert.informativeText = "\(error)"
+                alert.runModal()
+            }
+            exit(1)
         }
-        api = API(engine: engine)
-        engine.appActions = [
+        core = CoreProcess(lock: lock, engine: engine, mode: mode)
+        engine.appActions = background ? backgroundActions() : menuBarActions()
+        core.onTerminationSignals { sig in
+            Log.info("signal \(sig)")
+            NSApp.terminate(nil)
+        }
+        // ANet One, scripts and operators drive the API over a Unix socket
+        // that only this user can open. The background core always opens it;
+        // the menu-bar application unless the setting is off
+        // (ANETLOCAL_API_SOCKET turns it on in any case).
+        core.setAPISocket(background || ProcessInfo.processInfo.environment["ANETLOCAL_API_SOCKET"] != nil
+                          || engine.store.setting("app.apiSocket") as? Bool ?? true)
+
+        if !background {
+            engine.onChange = { [weak self] in self?.engineChanged() }
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            if let button = item.button {
+                button.image = StatusIcon.image()
+                button.image?.accessibilityDescription = "ANet Local"
+                button.action = #selector(togglePopover(_:))
+                button.target = self
+                button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            }
+            statusItem = item
+            let view = WebPanel(api: api, route: "/panel", size: NSSize(width: 380, height: 580))
+            let pop = NSPopover()
+            pop.contentViewController = view
+            pop.behavior = .transient
+            pop.animates = false   // the page runs its own open transition
+            pop.delegate = self
+            pop.contentSize = NSSize(width: 380, height: 580)
+            popoverView = view
+            popover = pop
+        }
+
+        Log.info("mode: \(mode.rawValue); pid \(getpid()); \(Bundle.main.bundlePath)")
+        engine.start()
+        if !background, engine.store.setting("app.firstRun") == nil {
+            engine.store.setSetting("app.firstRun", Date().timeIntervalSince1970)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.openSettings(page: "overview") }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        core?.shutdown(reason: "terminate")
+        if core == nil { lock.release() }
+    }
+
+    // MARK: actions
+
+    /// The login item as SMAppService reports it for this bundle.
+    func loginItemState() -> JSONObject {
+        let status = SMAppService.mainApp.status
+        let word: String
+        switch status {
+        case .enabled: word = "enabled"
+        case .requiresApproval: word = "requiresApproval"
+        case .notRegistered: word = "notRegistered"
+        case .notFound: word = "notFound"
+        @unknown default: word = "unknown"
+        }
+        return ["enabled": status == .enabled, "status": word, "canEnable": !background, "mode": mode.rawValue]
+    }
+
+    /// Registers or removes the login item. The background core only removes
+    /// one (left by a standalone installation): ANet One starts it at login.
+    func setLoginItem(_ args: JSONObject) throws -> JSONObject {
+        guard let enabled = args.bool("enabled") else { throw ServiceError(400, "enabled_required") }
+        if enabled && background {
+            throw ServiceError(409, "login_item_managed_by_host", "the background core is started at login by ANet One")
+        }
+        do {
+            if enabled { try SMAppService.mainApp.register() } else if SMAppService.mainApp.status != .notRegistered {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            throw ServiceError(500, "login_item_failed", "\(error)")
+        }
+        return loginItemState()
+    }
+
+    /// Actions of the background core: quit and the login item; nothing that
+    /// opens a window, shows a panel or uses the pasteboard.
+    func backgroundActions() -> [String: (JSONObject) throws -> JSONObject] {
+        [
+            "quit": core.quitAction { NSApp.terminate(nil) },
+            "login-item": { [weak self] args in
+                guard let self else { throw ServiceError(500, "gone") }
+                return try self.setLoginItem(args)
+            },
+            "login-item-state": { [weak self] _ in
+                guard let self else { throw ServiceError(500, "gone") }
+                return self.loginItemState()
+            },
+        ]
+    }
+
+    func menuBarActions() -> [String: (JSONObject) throws -> JSONObject] {
+        var actions = backgroundActions()
+        actions.merge([
             "open-settings": { [weak self] args in
                 DispatchQueue.main.async { self?.openSettings(page: args.str("page")) }
                 return ["ok": true]
             },
             "close-panel": { [weak self] _ in
-                DispatchQueue.main.async { self?.popover.performClose(nil) }
-                return ["ok": true]
-            },
-            "quit": { _ in
-                DispatchQueue.main.async { NSApp.terminate(nil) }
+                DispatchQueue.main.async { self?.popover?.performClose(nil) }
                 return ["ok": true]
             },
             "reveal": { args in
@@ -76,12 +187,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 }
                 return ["ok": true]
             },
-            "login-item": { args in
-                let enabled = args.bool("enabled") ?? false
-                if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-                return ["enabled": SMAppService.mainApp.status == .enabled]
+            // Turns the API socket on or off when the setting changes.
+            "api-socket": { [weak self] args in
+                guard let self else { throw ServiceError(500, "gone") }
+                self.core.setAPISocket(args.bool("enabled") ?? true)
+                return ["enabled": self.core.apiSocketOn]
             },
-            "login-item-state": { _ in ["enabled": SMAppService.mainApp.status == .enabled] },
             // Reports the settings window's title band: the window buttons and
             // what a click at sample points would reach (for checks; read only).
             "window-geometry": { [weak self] _ in
@@ -135,10 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                         self.openSettings(page: args.str("page"))
                         panel = self.settingsView
                     } else {
-                        if !self.popover.isShown, let button = self.statusItem.button {
-                            self.popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-                            self.popoverView.visible(true)
-                        }
+                        self.showPopover()
                         panel = self.popoverView
                     }
                     // Entrance animations do not run in a window nobody looks at
@@ -162,64 +270,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 _ = done.wait(timeout: .now() + 15)
                 return result
             },
-        ]
-        // Turns the API socket on or off when the setting changes.
-        engine.appActions["api-socket"] = { [weak self] args in
-            guard let self else { throw ServiceError(500, "gone") }
-            self.setAPISocket(args.bool("enabled") ?? true)
-            return ["enabled": self.operatorSocket != nil]
-        }
-        engine.onChange = { [weak self] in self?.engineChanged() }
-        // ANet One, scripts and operators drive the same API over a Unix
-        // socket that only this user can open (on unless the setting is off;
-        // ANETLOCAL_API_SOCKET turns it on in any case).
-        setAPISocket(ProcessInfo.processInfo.environment["ANETLOCAL_API_SOCKET"] != nil
-                     || engine.store.setting("app.apiSocket") as? Bool ?? true)
-
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let button = statusItem.button {
-            button.image = StatusIcon.image()
-            button.image?.accessibilityDescription = "ANet Local"
-            button.action = #selector(togglePopover(_:))
-            button.target = self
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        }
-        popoverView = WebPanel(api: api, route: "/panel", size: NSSize(width: 380, height: 580))
-        popover = NSPopover()
-        popover.contentViewController = popoverView
-        popover.behavior = .transient
-        popover.animates = false   // the page runs its own open transition
-        popover.delegate = self
-        popover.contentSize = NSSize(width: 380, height: 580)
-
-        engine.start()
-        if engine.store.setting("app.firstRun") == nil {
-            engine.store.setSetting("app.firstRun", Date().timeIntervalSince1970)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.openSettings(page: "overview") }
-        }
+        ]) { _, new in new }
+        return actions
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        operatorSocket?.stop()
-        engine?.stop()
-    }
-
-    private let socketLock = NSLock()
-
-    /// Starts or stops the API socket (~/.anet-local/run/api.sock).
-    func setAPISocket(_ on: Bool) {
-        socketLock.lock()
-        defer { socketLock.unlock() }
-        if on, operatorSocket == nil {
-            do { operatorSocket = try APISocket.start(api) } catch { Log.info("api socket: \(error)") }
-        } else if !on, let server = operatorSocket {
-            server.stop()
-            operatorSocket = nil
-            Log.info("api socket: off")
-        }
+    func showPopover() {
+        guard let popover, !popover.isShown, let button = statusItem?.button else { return }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popoverView?.visible(true)
     }
 
     @objc func togglePopover(_ sender: Any?) {
+        guard let statusItem, let popover else { return }
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
             menu.addItem(withTitle: "设置…", action: #selector(openSettingsMenu), keyEquivalent: ",").target = self
@@ -232,19 +294,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
         if popover.isShown {
             popover.performClose(sender)
-        } else if let button = statusItem.button {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        } else {
+            showPopover()
             popover.contentViewController?.view.window?.makeKey()
-            popoverView.visible(true)
         }
     }
 
     @objc func openSettingsMenu() { openSettings(page: nil) }
 
-    func popoverDidClose(_ notification: Notification) { popoverView.visible(false) }
+    func popoverDidClose(_ notification: Notification) { popoverView?.visible(false) }
 
     func openSettings(page: String?) {
-        popover.performClose(nil)
+        guard !background else { return }
+        popover?.performClose(nil)
         if settingsWindow == nil {
             let size = NSSize(width: 960, height: 660)
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
@@ -296,15 +358,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 .compactMap { $0.str("id") }
             let fresh = Set(sessions).subtracting(lastPairingSessions)
             lastPairingSessions = Set(sessions)
-            if !fresh.isEmpty && !(settingsWindow?.isVisible ?? false) && !popover.isShown, let button = statusItem.button {
-                popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-                popoverView.visible(true)
-            }
+            if !fresh.isEmpty && !(settingsWindow?.isVisible ?? false) { showPopover() }
             guard !changeScheduled else { return }
             changeScheduled = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in
                 changeScheduled = false
-                popoverView.notifyChanged()
+                popoverView?.notifyChanged()
                 settingsView?.notifyChanged()
             }
         }
@@ -587,7 +646,34 @@ enum StatusIcon {
     }
 }
 
+// The command line is handled before anything else: --version and --help
+// print and exit, and a start that finds a running instance exits with
+// status 0 before it touches a socket, the gateway port or the store.
+let options = LaunchOptions.parse(Array(CommandLine.arguments.dropFirst()))
+switch options.command {
+case .version:
+    print(LaunchOptions.versionText())
+    exit(0)
+case .help:
+    print(LaunchOptions.versionText())
+    print(LaunchOptions.helpText, terminator: "")
+    exit(0)
+case .run:
+    break
+}
+
+let lock: InstanceLock
+switch InstanceLock.claim(mode: options.mode) {
+case .running(let other):
+    let line = "ANet Local \(Engine.version) (\(options.mode.rawValue), pid \(getpid())): another instance is running (\(other.summary)); exiting without changes"
+    Log.info(line)
+    Log.flush()
+    exit(0)
+case .acquired(let held):
+    lock = held
+}
+
 let app = NSApplication.shared
-let delegate = AppDelegate()
+let delegate = AppDelegate(mode: options.mode, lock: lock)
 app.delegate = delegate
 app.run()

@@ -3,7 +3,8 @@
 
 本机核心接口是 ANet Local（:doc:`anet-local`）在这台 Mac 上提供的管理接口：ANet One、ANet Local 自己的设置窗口、
 脚本与运维工具都经它读取状态、修改服务设置与授权、查看用量并初始化节点。ANet Local 是这些设置的唯一写入方，
-各客户端每次读取当前值。本章列出 1.0 版的全部路由。
+各客户端每次读取当前值。0.3.0 起 ANet Local 作为 ANet One 的后台核心运行，没有自己的界面：配对请求、权限状态与
+待处理事项都经本接口交给 ANet One 显示（见“权限”“待处理事项”与“变化通知”）。本章列出 1.0 版的全部路由。
 
 .. contents:: 本章内容
    :local:
@@ -15,8 +16,10 @@
 * **套接字**：``~/.anet-local/run/api.sock``\ （Unix 套接字，HTTP/1.1，JSON）。每个连接承载一个请求，应答后关闭。
   ANet Local 的设置窗口与菜单栏面板经应用内的脚本消息通道调用同一接口，不经过套接字。
 * **缺省开启**：设置 ``app.apiSocket`` 缺省为真（0.2.0 起；此前从未设置过该值的安装同样按开启处理）。设为假后
-  套接字立即关闭；环境变量 ``ANETLOCAL_API_SOCKET`` 在任何情况下都开启套接字。无界面的
-  ``anet-local-tool serve`` 总是开启。
+  套接字立即关闭；环境变量 ``ANETLOCAL_API_SOCKET`` 在任何情况下都开启套接字。后台模式（``--background``\ ，
+  0.3.0 起）与无界面的 ``anet-local-tool serve`` 总是开启，``app.apiSocket`` 在其中只被保存，不起作用。
+* **单一实例**：同一运行目录（``~/.anet-local/run``\ ）中只有一个实例。后启动的进程发现正在运行的实例时以状态 0
+  退出，不创建、不替换任何套接字（见 :doc:`anet-local` 的“单一实例”）。套接字文件因此总是属于正在运行的实例。
 * **仅本用户**：套接字权限为 600，所在目录 ``~/.anet-local/run`` 权限为 700；每个连接在接受时检查对端进程的
   用户 ID（``getpeereid``），与 ANet Local 不同的连接立即关闭。接口没有令牌，访问控制完全由上述三项保证。
 * **示例**：
@@ -169,9 +172,24 @@
    * - GET、POST
      - ``/api/settings``
      - 应用设置
+   * - GET
+     - ``/api/permissions``
+     - 本地网络、语音识别与钥匙串的状态及处理办法（1.0，0.3.0 新增）
+   * - GET
+     - ``/api/attention``
+     - 待处理事项：配对请求、权限、节点与服务的问题（1.0，0.3.0 新增）
+   * - GET
+     - ``/api/changes?since=N&wait=S``
+     - 变化通知（长轮询，1.0，0.3.0 新增）
+   * - POST
+     - ``/api/app/quit``
+     - 结束进程：先应答，再释放网关端口、套接字与实例锁后退出（0.3.0 起无界面运行时同样可用）
+   * - GET、POST
+     - ``/api/app/login-item``
+     - 读取或移除登录项（GET 为 0.3.0 新增）
    * - POST
      - ``/api/app/{action}``
-     - 只有菜单栏应用能执行的操作（窗口、登录项等）
+     - 只有菜单栏应用能执行的操作（窗口、面板、剪贴板等）；后台模式下为 404
 
 核心信息
 --------
@@ -181,14 +199,45 @@
 .. code-block:: json
 
    {"api": "1.0",
-    "app": {"name": "ANet Local", "version": "0.2.1", "build": "202612111020"},
+    "app": {"name": "ANet Local", "displayName": "ANet One Core", "version": "0.3.0", "build": "202612111420",
+            "bundleIdentifier": "cn.org.agentnetwork.anetlocal",
+            "path": "/Applications/ANet One.app/Contents/Library/ANet Local.app",
+            "executable": "/Applications/ANet One.app/Contents/Library/ANet Local.app/Contents/MacOS/ANetLocal",
+            "pid": 4242, "started": 1765432100.5, "signature": "team"},
+    "mode": "background",
     "platform": "macos", "os": "Version 27.2 (Build …)",
     "features": ["status", "services", "services.limits", "services.grants", "services.usage", "usage",
                  "providers", "engines", "llm", "cards", "pairing", "contacts", "messages", "tasks",
-                 "storage", "node", "node.setup", "try", "settings", "inbox", "devices", "devices.pair-offer"]}
+                 "storage", "node", "node.setup", "try", "settings", "inbox", "devices", "devices.pair-offer",
+                 "attention", "changes", "permissions", "app.quit", "app.login-item"]}
 
-``build`` 为应用包的 ``CFBundleVersion``\ （无界面运行时为空字符串）。客户端应先读取本路由，再按 ``features``
-决定显示哪些功能。``devices`` 与 ``devices.pair-offer`` 自 0.2.1 起出现（设备类别与手机配对码）。
+.. list-table::
+   :header-rows: 1
+   :widths: 24 76
+
+   * - 字段
+     - 含义
+   * - ``mode``
+     - ``background``\ （ANet One 的后台核心，没有界面）或 ``menubar``\ （开发用的菜单栏应用）。
+       ``anet-local-tool serve`` 报告 ``background``\ 。0.3.0 新增
+   * - ``app.build``
+     - 应用包的 ``CFBundleVersion``\ （无界面运行时为空字符串）
+   * - ``app.displayName``
+     - 系统显示的名称（``CFBundleDisplayName``\ ），0.3.0 起为 “ANet One Core”；权限提示与系统设置中使用这一名称
+   * - ``app.bundleIdentifier``\ 、\ ``app.path``\ 、\ ``app.executable``
+     - 包标识、应用包路径（不在应用包中运行时为空字符串）与可执行文件路径。ANet One 据此区分内嵌的核心与
+       “应用程序”中的独立安装
+   * - ``app.pid``\ 、\ ``app.started``
+     - 进程号与启动时间。结束进程后，以进程号判断它是否已经退出
+   * - ``app.signature``
+     - ``team``\ （Developer ID 或 Apple Development 签名，密钥存于钥匙串）、\ ``adhoc``\ （临时签名，密钥存于
+       ``secrets.json``\ ）或 ``unsigned``
+
+``mode`` 与 ``app`` 中的 ``displayName`` 至 ``signature`` 自 0.3.0 起出现；0.2.x 的应答没有这些字段，客户端据此识别
+尚未迁移的独立安装。客户端应先读取本路由，再按 ``features`` 决定显示哪些功能。``devices`` 与 ``devices.pair-offer``
+自 0.2.1 起出现（设备类别与手机配对码）；``attention``\ 、\ ``changes`` 与 ``permissions`` 自 0.3.0 起出现；``ui`` 只在
+菜单栏模式中列出；``app.quit`` 在可以经接口结束进程时列出（应用的两种模式与 ``anet-local-tool serve``\ ），
+``app.login-item`` 只在应用中列出（两种模式）。
 
 状态
 ----
@@ -751,18 +800,143 @@ ANet Inbox
 ----
 
 ``GET /api/settings``：``app.apiSocket``\ （缺省真）、\ ``apiSocketPath``\ 、\ ``llm.autostart``\ 、\ ``llm.mirror``\ 、
-``llm.pypi``\ 、\ ``llm.source``\ 、\ ``inbox.wakeCards``\ 、\ ``ui.reduceMotion``\ 、\ ``launchAtLogin``\ （仅菜单栏应用）、
-``dataDir``\ 、\ ``log``\ 、\ ``version`` 与 ``secretsBackend``\ （``keychain`` 或 ``file``）。
+``llm.pypi``\ 、\ ``llm.source``\ 、\ ``inbox.wakeCards``\ 、\ ``ui.reduceMotion``\ 、\ ``launchAtLogin``\ （仅应用）、
+``dataDir``\ 、\ ``log``\ 、\ ``version``\ 、\ ``secretsBackend``\ （``keychain`` 或 ``file``）与 ``mode``\ （0.3.0 新增）。
 
 ``POST /api/settings`` 修改 ``app.apiSocket``\ 、\ ``llm.autostart``\ 、\ ``llm.mirror``\ 、\ ``llm.pypi``\ 、\ ``llm.source``\ 、
 ``inbox.wakeCards``\ 、\ ``ui.reduceMotion`` 与 ``launchAtLogin`` 中给出的值，应答同 ``GET``\ 。关闭 ``app.apiSocket``
-后套接字立即关闭，本次应答仍会送达。
+后套接字立即关闭，本次应答仍会送达；后台模式中套接字保持开启。后台模式中 ``"launchAtLogin": true`` 以 409
+``login_item_managed_by_host`` 拒绝（见“应用操作”），其余字段照常保存。
+
+权限
+----
+
+``GET /api/permissions``\ （0.3.0 新增）报告 macOS 当前允许这个进程做什么，以及不允许时用户应当怎样处理。
+读取状态不会引起系统提示。后台核心不打开系统设置；ANet One 以 ``settingsURL`` 打开对应的设置页。
+
+.. code-block:: json
+
+   {"app": {"displayName": "ANet One Core", "bundleIdentifier": "cn.org.agentnetwork.anetlocal",
+            "path": "…/ANet Local.app", "signature": "team", "mode": "background"},
+    "localNetwork": {"state": "allowed", "detail": "", "checked": 1765432100.5, "needed": true,
+                     "settingsURL": "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork",
+                     "instruction": ""},
+    "speechRecognition": {"state": "notDetermined", "needed": false,
+                          "settingsURL": "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition",
+                          "onDevice": {"supported": true, "installed": true}, "instruction": ""},
+    "keychain": {"backend": "keychain", "state": "ok", "service": "cn.org.agentnetwork.anetlocal", "fileItems": 0,
+                 "instruction": ""}}
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - 项目
+     - 取值与含义
+   * - ``localNetwork.state``
+     - ``allowed``\ 、\ ``denied`` 或 ``unknown``\ 。判断方法见 :doc:`anet-local` 的“卡片配对”：浏览自己的 Bonjour 广告，
+       能看到即为允许；收到 ``PolicyDenied`` 或 10 秒内看不到即为未允许；10 分钟内答复过卡片的广播查询即为允许。
+       ``instruction`` 在未允许时说明位置：“系统设置 > 隐私与安全性 > 本地网络”中的 ``app.displayName``\ 。
+   * - ``speechRecognition.state``
+     - ``authorized``\ 、\ ``denied``\ 、\ ``restricted`` 或 ``notDetermined``\ （TCC 中的语音识别授权）。ANet Local 不请求
+       这项授权：本机语音识别使用 macOS 26 的 SpeechAnalyzer，在未授权时同样可用（见 :doc:`anet-local` 的“权限”），
+       因此 ``needed`` 为假。``onDevice.installed`` 为假时应先安装识别模型（``POST /api/engines/asr/install``\ ）。
+   * - ``keychain.state``
+     - ``ok``\ 、\ ``locked``\ （macOS 因缺少用户会话拒绝了钥匙串操作，例如进程经 SSH 启动）、\ ``error <状态码>`` 或
+       ``not used``\ （临时签名，密钥存于文件）。状态来自进程至今实际进行的钥匙串操作，读取本路由不访问钥匙串，
+       不会引起提示。``fileItems`` 为仍在 ``secrets.json`` 中的密钥数；使用钥匙串时大于 0 表示迁移尚未完成
+       （见 :doc:`anet-local` 的“密钥与数据”）。
+
+待处理事项
+----------
+
+``GET /api/attention``\ （0.3.0 新增）返回 ``{"items": [...], "seq": N}``\ ：概览页与菜单栏面板曾经显示的待处理事项，
+按紧急程度排列。每项含 ``code``\ 、\ ``severity``\ （``decision`` 需要用户决定，``problem`` 需要处理）、\ ``title``\ 、
+``detail`` 与 ``actions``\ （可直接执行的接口调用：``title``\ 、\ ``method``\ 、\ ``path``\ 、\ ``body``\ ）；部分事项另有字段。
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - ``code``
+     - 含义与附加字段
+   * - ``pairing_request``
+     - 一张卡片请求配对，等待在 Mac 上核对六位配对码。``session`` 为配对会话（``id``\ 、\ ``card``\ 、\ ``code``\ 、
+       ``created`` 等，同 ``GET /api/cards`` 中的 ``pairing.sessions``\ ）；``actions`` 为确认与拒绝
+       （``POST /api/cards/pair/{session}``\ ）。菜单栏应用在出现新的配对请求时弹出面板，后台核心改为列出此项
+   * - ``local_network_denied``
+     - 本地网络未获允许；``settingsURL`` 为系统设置的对应页面
+   * - ``node_not_running``
+     - ANet 节点未运行；动作为 ``POST /api/node/start``
+   * - ``sync_failed``
+     - 服务设置未能写入节点；动作为 ``POST /api/node/sync``
+   * - ``gateway_not_listening``
+     - 卡片网关未能监听端口；``detail`` 为原因
+   * - ``capability_socket_failed``
+     - 能力接口（节点调用本机能力的套接字）未能启动
+   * - ``service_not_ready``
+     - 一项已启用服务的引擎不可用；``service`` 为服务键，``detail`` 为原因
+
+手机配对码（``POST /api/devices/pair-offer``\ ）由 ANet One 主动创建并显示，不列为待处理事项。ANet Inbox 的请求由
+ANet One 直接从 Inbox 读取。
+
+变化通知
+--------
+
+``GET /api/changes?since=N&wait=S``\ （0.3.0 新增）是长轮询：ANet Local 维护一个变化计数，界面显示的任何内容变化
+（配对会话、设备、服务、引擎、用量、消息归档等）都使它增加。
+
+* 不带 ``since`` 时立即应答当前计数。
+* 带 ``since`` 时，计数大于 ``since`` 即应答，否则至多等待 ``wait`` 秒（缺省 25，最大 30）。
+* 应答为 ``{"seq": N, "changed": 布尔, "attention": [...]}``\ ；``attention`` 与 ``GET /api/attention`` 的 ``items`` 相同，
+  因此新的配对请求无需另一次请求即可显示。
+
+客户端以上一次应答的 ``seq`` 作为下一次的 ``since``\ ；计数只在进程内有效，进程重新启动后从 0 开始，客户端发现
+``seq`` 小于自己保存的值时应重新读取全部状态。
 
 应用操作
 --------
 
-``POST /api/app/{action}`` 只在菜单栏应用中可用（无界面运行时为 404 ``no_such_action``\ ）：``open-settings``
-\ （``{"page"?}``）、\ ``close-panel``\ 、\ ``quit``\ 、\ ``reveal``\ （``{"path"?}``）、\ ``open-url``\ （``{"url"}``，
-http 或 https）、\ ``open-system-settings``\ （``{"pane": "localNetwork"|"loginItems"}``）、\ ``copy``\ （``{"text"}``）、
-``login-item``\ （``{"enabled"}``）、\ ``login-item-state``\ 、\ ``api-socket``\ （``{"enabled"}``）、\ ``window-geometry``
-与 ``snapshot``\ （``{"surface"?, "page"?, "path"?, "delay"?}``）。``quit`` 是从外部结束应用的正常途径。
+``POST /api/app/{action}`` 执行宿主进程的操作。可用的操作取决于运行方式，不可用时为 404 ``no_such_action``\ ：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 14 14 14 28
+
+   * - 操作
+     - 菜单栏
+     - 后台
+     - 无界面工具
+     - 说明
+   * - ``quit``
+     - 是
+     - 是
+     - 是（0.3.0）
+     - 见下文
+   * - ``login-item``\ 、\ ``login-item-state``\ ；``GET /api/app/login-item``
+     - 是
+     - 是（只能移除）
+     - 否
+     - 见下文
+   * - ``open-settings``\ （``{"page"?}``\ ）、\ ``close-panel``\ 、\ ``reveal``\ （``{"path"?}``\ ）、
+       ``open-url``\ （``{"url"}``\ ，http 或 https）、\ ``open-system-settings``\ （``{"pane": "localNetwork"|"loginItems"}``\ ）、
+       ``copy``\ （``{"text"}``\ ）、\ ``api-socket``\ （``{"enabled"}``\ ）、\ ``window-geometry``\ 、
+       ``snapshot``\ （``{"surface"?, "page"?, "path"?, "delay"?}``\ ）
+     - 是
+     - 否
+     - 否
+     - 打开窗口、显示面板、使用剪贴板或切换套接字的操作只在菜单栏应用中存在
+
+**结束进程**\ ：``POST /api/app/quit``\ ，正文 ``{}`` 或 ``{"relaunch": false}``\ ，应答 ``{"ok": true, "pid": N, "relaunch": false}``\ 。
+应答送出约 0.2 秒后，进程依次停止 Bonjour 广告与广播发现端口、本机大模型服务（仅限它自己启动的）、卡片网关端口、
+能力套接字、接口套接字，删除实例锁文件，然后以状态 0 退出。ANet Local 在任何情况下都不会自行重新启动，
+``{"relaunch": true}`` 以 400 ``relaunch_unsupported`` 拒绝：是否再次启动由宿主（ANet One 的启动代理）决定。
+调用方以 ``app.pid`` 等待进程退出（通常在 1 秒内），之后即可启动另一个实例。``SIGTERM``\ 、\ ``SIGINT`` 与
+``SIGHUP`` 引起同样的结束过程。
+
+**登录项**\ ：``GET /api/app/login-item``\ （或 ``POST /api/app/login-item-state``\ ）应答
+``{"enabled": 布尔, "status": "enabled"|"notRegistered"|"requiresApproval"|"notFound", "canEnable": 布尔, "mode"}``\ ，
+即 ``SMAppService.mainApp`` 对本应用包报告的状态。``POST /api/app/login-item``\ （``{"enabled": 布尔}``\ ）注册或移除登录项，
+应答同 ``GET``\ 。后台核心从不注册登录项（登录时由 ANet One 的启动代理启动它），``"enabled": true`` 以 409
+``login_item_managed_by_host`` 拒绝；``"enabled": false`` 用于在迁移时清除独立安装留下的登录项。其他错误：
+``enabled_required``\ （400）、\ ``login_item_failed``\ （500，``detail`` 为系统的说明）。

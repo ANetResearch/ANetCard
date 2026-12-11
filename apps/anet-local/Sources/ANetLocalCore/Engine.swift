@@ -3,7 +3,7 @@ import Foundation
 /// Everything ANet Local runs, without its windows: the menu bar app and
 /// the headless tool (anet-local-tool serve) both drive this.
 public final class Engine {
-    public static let version = "0.2.1"
+    public static let version = "0.3.0"
 
     public let store: Store
     public let node: Node
@@ -16,10 +16,19 @@ public final class Engine {
     public let llm = LocalLLM.shared
     public let started = Date()
 
-    /// Actions only the app can do (windows, login item); set by the app.
+    /// Actions only the host can do (quit; in the menu-bar application also
+    /// windows and the login item); set by the host.
     public var appActions: [String: (JSONObject) throws -> JSONObject] = [:]
     /// Called (on any thread) when something the UI shows has changed.
     public var onChange: (() -> Void)?
+    /// How the host presents itself (GET /api/core "mode"); set by the host.
+    public var mode: RunMode = .background
+
+    /// Counts changes of what the interface shows, for GET /api/changes.
+    private let changeCondition = NSCondition()
+    private var changeCount = 0
+    private let stopLock = NSLock()
+    private var stopped = false
 
     private let syncQueue = DispatchQueue(label: "anetlocal.sync")
     private var syncPending = false
@@ -27,12 +36,14 @@ public final class Engine {
     public private(set) var capabilityError: String?
     public private(set) var lastSync: (at: Date, error: String?)?
 
-    public init() throws {
+    /// gatewayHost: the address the gateway listens on (every interface;
+    /// tests use the loopback address).
+    public init(gatewayHost: String = "0.0.0.0") throws {
         try Paths.prepare()
         store = try Store(path: Paths.database)
         node = Node()
         services = Services(store: store, node: node)
-        gateway = Gateway(store: store, node: node, services: services)
+        gateway = Gateway(store: store, node: node, services: services, bindHost: gatewayHost)
         capabilities = CapabilityHost(services: services)
         pairing = Pairing(gateway: gateway)
         waker = Waker(gateway: gateway)
@@ -51,7 +62,30 @@ public final class Engine {
         services.voice.source = { [weak nd] in (Host.current().localizedName ?? "Mac", nd?.cachedAID() ?? "") }
     }
 
-    func changed() { onChange?() }
+    /// Something the interface shows has changed.
+    public func changed() {
+        changeCondition.lock()
+        changeCount += 1
+        changeCondition.broadcast()
+        changeCondition.unlock()
+        onChange?()
+    }
+
+    /// The change counter now.
+    public var changeSequence: Int {
+        changeCondition.lock(); defer { changeCondition.unlock() }
+        return changeCount
+    }
+
+    /// Waits until the change counter passes `seq` or the time is up; returns the counter.
+    public func waitForChange(after seq: Int, timeout: TimeInterval) -> Int {
+        changeCondition.lock(); defer { changeCondition.unlock() }
+        let deadline = Date().addingTimeInterval(timeout)
+        while changeCount <= seq {
+            if !changeCondition.wait(until: deadline) { break }
+        }
+        return changeCount
+    }
 
     public func start() {
         Log.info("ANet Local \(Self.version) starting; data \(Paths.support.path); secrets in the \(Secrets.backend)")
@@ -77,10 +111,17 @@ public final class Engine {
         }
     }
 
+    /// Releases what the engine holds: the Bonjour advertisement and the
+    /// discovery port, the local model server it started, the gateway port
+    /// and the capability socket. Safe to call more than once.
     public func stop() {
-        pairing.lanWatch.stop()
+        stopLock.lock()
+        if stopped { stopLock.unlock(); return }
+        stopped = true
+        stopLock.unlock()
+        pairing.stopDiscovery()
         llm.cancelInstall()
-        llm.stop()
+        llm.stopIfRunning()
         gateway.stop()
         capabilities.stop()
     }
@@ -96,6 +137,11 @@ public final class Engine {
             return
         } catch {
             gatewayError = "\(error)"
+        }
+        // The earlier bridge only ever held the standard port.
+        guard gateway.port == Gateway.standardPort else {
+            Log.info("gateway: cannot listen on \(gateway.port): \(gatewayError ?? "")")
+            return
         }
         let label = "cn.org.agentnetwork.anetcard.bridge"
         let plist = Paths.home.appendingPathComponent("Library/LaunchAgents/\(label).plist")

@@ -1,7 +1,9 @@
 ANet Local
 ==========
 
-ANet Local 是运行在 MacBook 上的个人能力节点，以菜单栏应用的形式发布。它把个人配置的大模型、本机存储、
+ANet Local 是运行在 MacBook 上的个人能力节点。0.3.0 起，它作为 ANet One 的后台核心随 ANet One 发布（系统中显示为
+“ANet One Core”）：没有菜单栏图标、窗口与 Dock 图标，不出现在“应用程序”文件夹中，界面的全部功能由 ANet One 经
+本机核心接口（:doc:`local-core-api`）提供。独立的菜单栏应用仍可构建，用于开发，不再分发给用户。它把个人配置的大模型、本机存储、
 本机向量记忆、录音存储、意图识别小模型，以及对 MiniMax 等模型服务商的调用，打包为 ANet 上的标准能力，
 用这台 Mac 的算力提供服务。默认只为用户自己配对的设备（ANet Card 与手机）服务；用户可以在应用中逐项选择，
 把某项服务开放给指定的 ANet 用户，或开放给所有人。
@@ -19,7 +21,7 @@ ANet Local 同时承担卡片的接入网关（取代 :doc:`anet` 中的 ``anet_
 
 .. code-block:: text
 
-   ANet Card ──签名 HTTP──▶ ┌──────────── ANet Local（菜单栏应用，一个进程）────────────┐
+   ANet Card ──签名 HTTP──▶ ┌──────────── ANet Local（后台核心，一个进程）──────────────┐
    （局域网，47300）         │ 终端网关 ─▶ 本机能力（直接应答，不经过网络）             │
                             │    │                                                    │
                             │    └─▶ 其他能力：原样转发 ─▶ anet 守护进程 ─▶ ANet 网络 │
@@ -36,10 +38,187 @@ ANet Local 同时承担卡片的接入网关（取代 :doc:`anet` 中的 ``anet_
   每次调用携带只有守护进程持有的令牌（``cap.token``，权限 600），以及经过验证的调用方 ``X-ANet-Caller``。
 * **节点管理**：ANet Local 使用用户已安装的 ``anet``\ （``~/.local/bin/anet``），在需要时启动守护进程，
   并维护其配置中属于 ANet Local 的部分（见“共享”）。
-* **界面**：菜单栏弹出面板（380 × 580）与设置窗口共用一套网页界面，由应用内置的 ``anetlocal://`` 协议提供，
+* **界面**：后台核心没有界面，ANet One 经本机核心接口显示状态并执行操作（见“作为 ANet One 的核心”）。开发用的
+  菜单栏应用中，菜单栏弹出面板（380 × 580）与设置窗口共用一套网页界面，由应用内置的 ``anetlocal://`` 协议提供，
   经脚本消息通道调用本机接口；没有监听端口，也不需要令牌。
-* **本机核心接口**：同一接口也在 Unix 套接字 ``~/.anet-local/run/api.sock`` 上提供（缺省开启，仅本用户可连接），
-  供 ANet One、脚本与运维工具使用。接口版本为 1.0，全部路由见 :doc:`local-core-api`\ 。
+* **本机核心接口**：同一接口也在 Unix 套接字 ``~/.anet-local/run/api.sock`` 上提供（后台模式中总是开启，仅本用户
+  可连接），供 ANet One、脚本与运维工具使用。接口版本为 1.0，全部路由见 :doc:`local-core-api`\ 。
+
+作为 ANet One 的核心
+--------------------
+
+0.3.0 起同一个应用包有两种运行方式：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 42 38
+
+   * - 项目
+     - 后台模式（分发）
+     - 菜单栏模式（开发）
+   * - 启动方式
+     - ``ANetLocal --background`` 或环境变量 ``ANETLOCAL_BACKGROUND=1``\ ；登录时由 ANet One 的启动代理启动
+     - 直接打开应用
+   * - 界面
+     - 无菜单栏图标、弹出面板、设置窗口与 Dock 图标（激活策略为 ``prohibited``\ ），不显示提示框或通知
+     - 菜单栏图标、弹出面板与设置窗口
+   * - 引擎、卡片网关、能力主机、Bonjour 与广播发现
+     - 运行
+     - 运行
+   * - 本机核心接口
+     - 总是开启
+     - 按设置 ``app.apiSocket``
+   * - 登录项
+     - 从不注册，只能移除
+     - 可在“通用”页设置
+   * - ``GET /api/core``
+     - ``mode`` 为 ``background``\ ，不列出功能 ``ui``
+     - ``mode`` 为 ``menubar``
+
+``--version`` 与 ``--help`` 输出后立即退出，不创建任何文件、套接字或端口；其他参数（例如 macOS 附加的 ``-psn_…``\ ）
+交给 AppKit。
+
+界面功能的接口对应
+~~~~~~~~~~~~~~~~~~
+
+菜单栏应用主动呈现界面的每一处，在后台模式中的处理：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 36 64
+
+   * - 菜单栏应用的行为
+     - 后台模式
+   * - 新卡片请求配对时弹出面板，显示六位配对码与确认、拒绝按钮
+     - ``GET /api/changes`` 在配对会话出现时应答；``GET /api/attention`` 列出 ``pairing_request``\ ，含配对码以及确认与
+       拒绝两个动作（``POST /api/cards/pair/{session}``\ ）
+   * - 概览页的“待处理事项”（配对请求、本地网络、节点、配置同步、网关、未就绪的服务）
+     - ``GET /api/attention``\ ，代码与动作见 :doc:`local-core-api`
+   * - “设备”页的本地网络提示与打开系统设置的按钮
+     - ``GET /api/permissions`` 的 ``localNetwork``\ （状态、说明与 ``settingsURL``\ ）；由 ANet One 打开系统设置
+   * - 首次启动时打开设置窗口的概览页
+     - 不需要：首次使用的引导由 ANet One 负责
+   * - 引擎无法启动时的提示框（例如数据库无法打开）
+     - 写入日志与标准错误后以状态 1 退出；启动代理的 ``StandardErrorPath`` 保存这一说明，ANet One 按退出状态判断
+   * - 右键菜单中的“设置…”与“退出”
+     - ``POST /api/app/quit``\ ；设置由 ANet One 经接口修改
+   * - 网页界面使用的应用操作：打开网页、在访达中显示、打开系统设置、复制到剪贴板、开关接口套接字
+     - 不提供（404 ``no_such_action``\ ）：由 ANet One 自己执行，接口套接字总是开启
+   * - “通用”页的登录时启动
+     - 不提供：登录时由 ANet One 的启动代理启动；``GET``/``POST /api/app/login-item`` 只用于读取与移除旧登录项
+   * - 系统的权限提示（本地网络）
+     - 由 macOS 显示，名称为“ANet One Core”，后台模式无法也无须抑制；实测见下文“权限”
+
+单一实例
+~~~~~~~~
+
+同一运行目录（``~/.anet-local/run``\ ）中只运行一个 ANet Local，无论以哪种方式、从哪个路径启动（应用的两种模式与
+``anet-local-tool serve`` 遵守同一规则）。启动的进程在打开数据库、监听端口与创建套接字之前确认没有正在运行的实例：
+
+1. 以 ``flock`` 独占锁定 ``anet-local.lock``\ （权限 600，描述符在执行子进程时关闭）。锁由内核持有，进程结束（包括
+   崩溃）时自动释放，不会留下失效的锁。文件内容为持有者的 ``pid``\ 、\ ``version``\ 、\ ``mode``\ 、\ ``started`` 与
+   ``executable``\ （JSON）。锁定失败时读取其中的进程号并确认该进程存在，再经 ``api.sock`` 读取 ``GET /api/core``\ 。
+2. 0.3.0 之前的版本不使用锁，因此取得锁之后继续检查 ``api.sock``\ （``GET /api/core``\ ）、能力套接字 ``anet-local.sock``
+   与网关端口（``127.0.0.1`` 上的 ``GET /healthz``\ ，应答须为 ``anet-local-gateway``\ ）。任何一处有进程应答即视为已有
+   实例。检查一律发送完整的请求，读完应答后才关闭连接（原因见下文）。
+3. 发现已有实例时，进程在日志与标准错误中写一行说明，例如
+   ``another instance is running (found by lock, pid 8408, version 0.3.0, mode background); exiting without changes``\ ，
+   删除自己刚创建的锁文件，以状态 0 退出；不替换套接字文件，不触碰端口与数据。
+
+创建套接字时同样不会替换正在使用的套接字：路径上的套接字有进程应答时，启动失败（``socket_in_use``\ ），只有无人
+监听的残留文件才被替换；停止时只删除仍属于本进程的套接字文件（按 inode 判断）。
+
+背景：2026-12-11 经 SSH 启动的第二个副本替换了正在运行的应用的套接字文件，节点因此约四十分钟无法调用本机能力。
+单元测试 ``testSecondStartLeavesARunningInstanceAlone`` 以 0.2.x 式的实例（不持锁，只有两个套接字与网关端口）重现这一
+情形，依次启动构建出的 ``ANetLocal --background``\ 、以环境变量进入后台模式的 ``ANetLocal`` 与 ``anet-local-tool serve``\ ，
+确认三者均以状态 0 退出，两个套接字的 inode 不变且仍由原实例应答，没有留下锁文件。
+
+连接后立即断开的客户端：0.2.x 的 HTTP 服务在已断开的连接上写入“无应答”回复时收到 ``SIGPIPE``\ ，整个进程随之结束
+（macOS 在对端已关闭的套接字上拒绝设置 ``SO_NOSIGPIPE``\ ，返回 ``EINVAL``\ ；在开发 Mac 上以独立的测试程序复现）。
+0.3.0 在无法设置该选项时直接关闭连接，单元测试以 20 次连接后立即断开验证服务进程不受影响。**检查 0.2.x 实例是否在
+运行时，不要只连接不发送**\ （例如 ``nc -z`` 或只做 ``connect``\ ），应发送完整请求并读完应答。
+
+退出与交接
+~~~~~~~~~~
+
+``POST /api/app/quit`` 先应答（含 ``pid``\ ），约 0.2 秒后依次停止 Bonjour 广告与广播发现端口、本进程启动的本机大模型
+服务、卡片网关端口、能力套接字与接口套接字，删除锁文件，以状态 0 退出。``SIGTERM``\ （``launchctl bootout`` 发送）、
+``SIGINT`` 与 ``SIGHUP`` 引起同样的过程。ANet Local 从不自行重新启动（``{"relaunch": true}`` 被拒绝），是否再次启动由
+宿主决定。另一个实例在原进程退出后即可启动。
+
+ANet One 的启动代理宜设置 ``RunAtLoad`` 为真、\ ``KeepAlive`` 为 ``{"SuccessfulExit": false}``\ ：进程因错误退出时由
+launchd 重新启动；经 ``quit`` 或 ``SIGTERM`` 退出、或因已有实例而退出（状态 0）时不重新启动。
+
+登录时启动
+~~~~~~~~~~
+
+后台模式从不注册登录项，``POST /api/app/login-item {"enabled": true}`` 以 409 ``login_item_managed_by_host`` 拒绝。
+独立安装（0.1.0 至 0.2.1）可能在“通用”页注册过 ``SMAppService.mainApp`` 登录项。登录项属于注册它的应用包：从新路径
+运行的核心对 ``SMAppService.mainApp`` 报告 ``notFound``\ （实测），看不到独立安装的登录项。因此迁移时应在结束独立安装
+之前，经它自己的接口读取并清除（0.2.x 已有 ``POST /api/app/login-item-state`` 与 ``POST /api/app/login-item {"enabled": false}``\ ）；
+0.3.0 的 ``GET``/``POST /api/app/login-item`` 用于此后的复查与清除。
+
+身份与数据
+~~~~~~~~~~
+
+内嵌的核心与独立安装使用同一包标识 ``cn.org.agentnetwork.anetlocal``\ 、同一数据目录、同一运行目录与套接字、同一
+钥匙串服务名，迁移后卡片、手机、设置、用量、模型与密钥全部保留。``CFBundleDisplayName`` 为“ANet One Core”，
+系统的权限提示与“系统设置”中显示这一名称；应用包在 ANet One 中的文件名暂为 ``ANet Local.app``\ 。
+
+权限
+~~~~
+
+在开发 Mac（macOS 27.2.1）上，以 Developer ID 签名的 0.3.0 从新路径、以后台模式运行，与 ANet One 的做法相同，由图形
+会话中的启动代理启动；数据目录、运行目录、端口（47391、47392）与钥匙串服务名均为临时的，正在运行的独立安装与
+卡片不受影响。结果与 ANet One 应告知用户的内容：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 46 40
+
+   * - 权限
+     - 实测结果
+     - ANet One 应告知用户的内容
+   * - 本地网络
+     - 启动后不到 0.1 s 即为“已允许”，没有系统提示：浏览结果中立即出现局域网中另一台主机的网关服务，2 s 内出现自己的
+       广告。用户此前已允许同一包标识的独立安装（临时签名），授权随包标识沿用到新路径与新签名
+     - 一般无需说明。``/api/permissions`` 报告 ``denied`` 时（例如在从未允许过的 Mac 上，或用户拒绝了系统提示），说明新卡片
+       无法经局域网广播发现这台 Mac，请在“系统设置 > 隐私与安全性 > 本地网络”中打开“ANet One Core”，并以 ``settingsURL``
+       打开该页
+   * - 语音识别
+     - TCC 授权为 ``notDetermined``\ ；ANet Local 从不请求这项授权，本机识别（SpeechAnalyzer）在此状态下照常工作：
+       3.8 s 的合成语音 137 ms 识别完成，没有提示
+     - 无需说明，也不要请求这项授权。``onDevice.installed`` 为假时，引导用户经 ``POST /api/engines/asr/install`` 安装识别模型
+   * - 钥匙串
+     - 首次启动把 ``secrets.json`` 中的密钥迁入登录钥匙串并删除该文件，没有提示；此后读取与删除也没有提示（条目由同一
+       签名身份创建）。经 SSH 启动时钥匙串不可写（``SecItemAdd`` 返回 -25308，``errSecInteractionNotAllowed``\ ）：迁移推迟，
+       密钥留在文件中照常可用，``/api/permissions`` 报告 ``keychain.state`` 为 ``locked``\ 、\ ``fileItems`` 为 1
+     - 一般无需说明。只经图形会话中的启动代理启动核心；``keychain.state`` 不为 ``ok`` 或 ``fileItems`` 大于 0 时，说明密钥
+       尚未迁入钥匙串及原因
+
+从独立安装迁移
+~~~~~~~~~~~~~~
+
+ANet One 把独立安装（``/Applications/ANet Local.app``\ ，0.2.x）换成内嵌核心的步骤：
+
+1. 读取独立安装的 ``GET /api/core``\ （0.2.x 的应答没有 ``mode``\ ）与 ``GET /api/settings``\ （``launchAtLogin``\ ），以完整
+   请求访问其套接字，不要只连接不发送。
+2. 备份 ``~/Library/Application Support/ANetLocal/secrets.json``\ （若存在；权限 600），作为回退之用。数据目录不需要移动。
+3. ``launchAtLogin`` 为真时，经独立安装的接口 ``POST /api/app/login-item {"enabled": false}``\ 。
+4. ``POST /api/app/quit``\ ；按包标识与路径（``NSRunningApplication``\ ）找到其进程，等待退出（至多 10 s），确认
+   ``api.sock`` 与 ``anet-local.sock`` 已删除、47300 端口已释放。0.2.x 退出时同样删除套接字并关闭端口。
+5. 把 ``/Applications/ANet Local.app`` 移出“应用程序”（例如移入备份目录），以免用户再次打开不带单实例检查的旧版本；
+   不再把 ANet Local 复制到“应用程序”。
+6. 写入并加载启动代理（``launchctl bootstrap gui/<uid>``\ ）：``ProgramArguments`` 为内嵌应用包中的
+   ``Contents/MacOS/ANetLocal`` 与 ``--background``\ ，``RunAtLoad`` 为真，``KeepAlive`` 为 ``{"SuccessfulExit": false}``\ ，
+   并设置 ``StandardErrorPath``\ 。按路径启动，不按包标识。
+7. 等待 ``api.sock`` 出现，确认 ``GET /api/core`` 的 ``mode`` 为 ``background``\ 、\ ``app.path`` 为内嵌路径、
+   ``app.signature`` 为 ``team``\ 。
+8. 读取 ``GET /api/permissions``\ ：``keychain.state`` 为 ``ok`` 且 ``fileItems`` 为 0 表示密钥已迁入钥匙串；
+   ``localNetwork.state`` 在 15 s 后仍为 ``denied`` 时提示用户。
+9. 以 ``GET /api/cards``\ 、\ ``GET /api/services`` 与 ``GET /api/node`` 与第 1 步之前的状态对照，此后以
+   ``GET /api/changes`` 的长轮询驱动界面。确认无误后删除第 2 步的备份。
+10. 回退：``launchctl bootout`` 启动代理，放回 ``secrets.json`` 的备份与 ``/Applications/ANet Local.app``\ ，再打开独立安装。
 
 能力
 ----
@@ -363,7 +542,8 @@ Mac 的地址变化后，卡片在调用失败时再次广播查询；Mac 对已
 设置窗口
 --------
 
-设置窗口（默认 960 × 660，最小 820 × 560，位置与大小在下次打开时恢复）左侧为导航，右侧为当前页面；页面顶部显示标题、节点状态与在线设备数。
+设置窗口属于开发用的菜单栏模式（后台模式没有窗口，其功能由 ANet One 经接口提供）。窗口默认 960 × 660，最小
+820 × 560，位置与大小在下次打开时恢复；左侧为导航，右侧为当前页面；页面顶部显示标题、节点状态与在线设备数。
 页面共八个，分为三组：
 
 .. list-table::
@@ -390,7 +570,7 @@ Mac 的地址变化后，卡片在调用失败时再次广播查询；Mac 对已
    * - 诊断
      - 运行状态（节点的启停与身份、卡片网关、配置同步与能力接口）、用量、访问策略（只读）与文件位置四个标签。
    * - 通用
-     - 登录时启动、自动启动本机大模型、减少动态效果；版本、运行时间、数据目录与许可。
+     - 登录时启动（仅菜单栏模式）、自动启动本机大模型、减少动态效果；版本、运行时间、数据目录与许可。
 
 页面地址为 ``#/settings/<页面>[.<标签>]``\ ，例如 ``diagnostics.usage``\ 。早期版本的页面地址（``contacts``\ 、
 ``messages``\ 、\ ``tasks``\ 、\ ``sharing``\ 、\ ``storage``\ 、\ ``usage``\ 、\ ``node``\ 、\ ``policy``\ 、\ ``about``\ ）
@@ -429,13 +609,24 @@ Mac 的地址变化后，卡片在调用失败时再次广播查询；Mac 对已
 密钥与数据
 ----------
 
-* 卡片密钥与服务商密钥：正式签名的构建保存在登录钥匙串（服务名 ``cn.org.agentnetwork.anetlocal``）；
-  临时（ad hoc）签名的开发构建每次构建身份都会变化，无法稳定访问钥匙串，因此保存在仅限本用户读取的文件
-  ``secrets.json``\ （权限 600）。正式签名的构建首次启动时把文件中的密钥迁入钥匙串并删除该文件。
-* 首次启动时，ANet Local 从早期网关导入已登记的卡片（``~/.config/anetcard/bridge.json``）与 MiniMax 密钥，
-  并停用早期网关的启动项（不删除）。
+* 卡片密钥与服务商密钥：正式签名的构建保存在登录钥匙串（服务名 ``cn.org.agentnetwork.anetlocal``\ ，账户为
+  ``card.<编号>``\ 、\ ``provider.<服务商>.key`` 等）；临时（ad hoc）签名的开发构建每次构建身份都会变化，无法稳定访问
+  钥匙串，因此保存在仅限本用户读取的文件 ``secrets.json``\ （权限 600）。
+* 迁移：正式签名（Developer ID，即 ANet One 内嵌的核心）的构建每次启动时把文件中的密钥逐项写入钥匙串，写入成功的项
+  从文件中删除，全部迁入后删除该文件；写入失败的项（例如经 SSH 启动、钥匙串不可写）留在文件中，下次启动再试。读取时
+  先查钥匙串，再查文件。迁移状态见 ``GET /api/permissions`` 的 ``keychain``\ 。
+* 回退的代价：临时签名的构建（包括 0.2.1 及以前的独立安装）只读文件，看不到已迁入钥匙串的密钥。回退后，已配对的
+  卡片与手机的请求被拒绝（401），须重新配对；MiniMax 等服务商的密钥须重新填写。为保留回退能力，ANet One 在首次启动
+  内嵌核心之前复制 ``secrets.json``\ （权限 600），回退时放回，确认迁移成功后删除这份副本。
+* 首次启动时，ANet Local 从早期网关导入已登记的卡片（``~/.config/anetcard/bridge.json``\ ）与 MiniMax 密钥，
+  并停用早期网关的启动项（不删除；只在使用标准端口 47300 时）。以自己的数据目录（``ANETLOCAL_HOME``\ ）运行时不从
+  用户目录导入，除非 ``ANETLOCAL_LEGACY_BRIDGE`` 指定文件。
 * 数据目录：``~/Library/Application Support/ANetLocal``\ （SQLite 数据库、录音文件、模型、MLX 运行环境）。
-  套接字与令牌位于 ``~/.anet-local/run``\ （节点按 URL 读取套接字路径，路径中不能有空格）。
+  套接字、令牌与实例锁位于 ``~/.anet-local/run``\ （节点按 URL 读取套接字路径，路径中不能有空格）。
+* 隔离运行（测试与核对用）：``ANETLOCAL_HOME``\ （数据目录）、\ ``ANETLOCAL_RUN``\ （运行目录）、\ ``ANETLOCAL_LOG``\ 、
+  ``ANETLOCAL_GATEWAY_PORT``\ 、\ ``ANETLOCAL_DISCOVERY_PORT``\ （广播发现端口，缺省 47211）、\ ``ANETLOCAL_KEYCHAIN_SERVICE``\ 、
+  ``ANETLOCAL_SECRETS_FILE``\ （强制使用文件）、\ ``ANETLOCAL_LEGACY_BRIDGE``\ 、\ ``ANETLOCAL_ANET``\ （anet 命令）、
+  ``ANET_DATA_DIR`` 与 ``ANET_INBOX_DIR``\ 。全部指向临时位置时，第二个实例与正在运行的实例互不影响。
 * 用量记录每次调用的时间、能力、调用方（卡片、ANet 用户或本机）、引擎、耗时、字节数与结果，不记录内容；
   被拒绝（``not_allowed``\ 、\ ``grant_expired``\ ）与超限（``rate_limited``\ ）的调用同样记录。
 
@@ -460,7 +651,8 @@ Mac 的地址变化后，卡片在调用失败时再次广播查询；Mac 对已
 ----------------
 
 ANet Local 是一个 Swift 包（``apps/anet-local``），界面位于 ``apps/anet-local/ui``\ （React、Tailwind、shadcn）。
-当前版本为 0.2.1。手机端的 Swift 包 ``ANetLocalClient`` 位于同级目录 ``apps/anet-local-client``\ ；ANet Local 的集成测试
+当前版本为 0.3.0；应用包的 ``CFBundleDisplayName`` 为“ANet One Core”，包标识不变。手机端的 Swift 包 ``ANetLocalClient``
+位于同级目录 ``apps/anet-local-client``\ ；ANet Local 的集成测试
 （``ClientIntegrationTests``\ ）以路径依赖引用它，构建应用时两个目录须并列存在。
 
 .. code-block:: sh
@@ -468,8 +660,8 @@ ANet Local 是一个 Swift 包（``apps/anet-local``），界面位于 ``apps/an
    # 界面（任意装有 Node 22 的机器）
    cd apps/anet-local/ui && npm ci && npm run build
 
-   # 在 Mac 上：发布构建、组装 .app、签名并安装到“应用程序”
-   cd apps/anet-local && scripts/build_app.sh --install
+   # 在 Mac 上：发布构建、组装 .app 并签名（--install 另外安装到“应用程序”，仅用于开发）
+   cd apps/anet-local && scripts/build_app.sh
 
    # 分发构建（Developer ID），从 SSH 会话使用专用的构建钥匙串
    ANETLOCAL_KEYCHAIN_PASSWORD_FILE=~/.config/anet-one/signing/keychain-password \
@@ -516,7 +708,9 @@ Apple Development 身份与临时签名用于本机开发，不带时间戳。
    * - 命令
      - 用途
    * - ``serve``
-     - 无界面运行全部引擎，界面接口在 ``~/.anet-local/run/api.sock``
+     - 无界面运行全部引擎，界面接口在 ``~/.anet-local/run/api.sock``\ ；已有实例在运行时以状态 0 退出，不做任何改动
+   * - ``version``
+     - 输出版本
    * - ``call 能力 JSON [文件…]``
      - 在本机执行一次能力调用
    * - ``classify 文本…``
@@ -532,12 +726,30 @@ Apple Development 身份与临时签名用于本机开发，不带时间戳。
 µ-law 测试录音，``run`` 以卡片的签名方式按实时速率分块上传录音并统计各阶段时间，``text``\ 、\ ``call`` 与
 ``archive`` 分别测试文字对话、任意 ``/v2`` 接口与消息归档。
 
-菜单栏应用在 ``~/.anet-local/run/api.sock`` 上提供本机核心接口（:doc:`local-core-api`\ ），供 ANet One、脚本与
-运维使用。0.2.0 起缺省开启：设置 ``app.apiSocket`` 为假时关闭（立即生效），环境变量 ``ANETLOCAL_API_SOCKET``
-在任何情况下开启。套接字权限为 600，并在接受连接时检查对端进程的用户 ID，其他用户的连接立即关闭。
+应用在 ``~/.anet-local/run/api.sock`` 上提供本机核心接口（:doc:`local-core-api`\ ），供 ANet One、脚本与运维使用。
+后台模式与 ``serve`` 中总是开启；菜单栏模式中 0.2.0 起缺省开启，设置 ``app.apiSocket`` 为假时关闭（立即生效），
+环境变量 ``ANETLOCAL_API_SOCKET`` 在任何情况下开启。套接字权限为 600，并在接受连接时检查对端进程的用户 ID，
+其他用户的连接立即关闭。
 
 验证
 ----
+
+0.3.0（2026-12-11，开发 Mac；未安装到“应用程序”，正在运行的独立安装 0.2.1 未停止、未改动）：
+
+* 单元测试：ANet Local 57 项，新增 10 项（``InstanceTests``\ ：锁的互斥与释放；按三处监听者识别不持锁的旧实例；正在使用的
+  套接字不被替换、残留文件被替换、停止时只删除自己的文件；连接后立即断开的客户端不再使服务进程结束；``shutdown`` 释放
+  网关端口、两个套接字与锁文件；``quit`` 拒绝 ``relaunch``\ ；启动参数；两种模式下的 ``/api/core``\ 、窗口操作、登录项、
+  权限、待处理事项与长轮询；以构建出的 ``ANetLocal`` 与 ``anet-local-tool`` 重现第二次启动的事故，及其对 0.3.0 持锁实例的
+  退让；``--version`` 与 ``--help`` 不创建运行目录）。集成测试 4 项不变，全部通过。
+* 隔离的实机运行：Developer ID 签名的构建复制到新路径，以图形会话中的启动代理（``--background``\ ，临时数据目录与运行
+  目录，端口 47391 与 47392，单独的钥匙串服务名，没有 anet 命令）启动。``GET /api/core`` 报告 ``background``\ 、新路径与
+  ``team``\ ；功能中没有 ``ui``\ ；``open-settings`` 为 404，启用登录项为 409；权限的结果见“权限”；本机语音合成与识别可用。
+* 第二次启动：经 SSH 以相同环境启动 ``ANetLocal --background`` 与 ``anet-local-tool serve``\ ，两者都报告
+  ``found by lock, pid …`` 并以状态 0 退出，三个文件（两个套接字与锁）的 inode 不变，原实例继续应答。
+* 交接：``quit`` 后 0.38 s 进程退出，套接字与锁文件均已删除，端口释放，launchd 记录退出状态 0 且未重新启动；
+  ``launchctl bootout``\ （``SIGTERM``\ ）同样释放全部资源。测试结束后删除了启动代理、测试用的钥匙串条目与应用副本。
+* 分发签名：Developer ID 签名的构建与 zip，``codesign --verify --strict`` 通过，评估结果为 “Unnotarized Developer ID”；
+  未提交公证。
 
 0.2.1（2026-12-11，开发 Mac，安装在 0.2.0 之上）：
 

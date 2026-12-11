@@ -809,3 +809,19 @@ public final class IntentModel {
     static let meanings = ["note": "记一下", "remind": "提醒", "recall": "回忆", "chat": "聊天",
                            "task": "任务", "reply": "回复", "app": "App 指令"]
 }
+
+/// The speech recognition permission (TCC) of this process, read without
+/// asking: ANet Local never requests it, since the on-device transcriber
+/// (SpeechAnalyzer, macOS 26) works without it; reported so that a host can
+/// tell the owner where it stands.
+public enum SpeechPermission {
+    public static var state: String {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: return "authorized"
+        case .denied: return "denied"
+        case .restricted: return "restricted"
+        case .notDetermined: return "notDetermined"
+        @unknown default: return "unknown"
+        }
+    }
+}

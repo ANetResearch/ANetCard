@@ -144,7 +144,9 @@ public final class Store {
 /// Application Support, and the first properly signed build moves them into
 /// the keychain (migrateFileToKeychain).
 public enum Secrets {
-    static let service = "cn.org.agentnetwork.anetlocal"
+    /// The keychain service of the items: cn.org.agentnetwork.anetlocal
+    /// (ANETLOCAL_KEYCHAIN_SERVICE: another one, for isolated test runs).
+    static let service = ProcessInfo.processInfo.environment["ANETLOCAL_KEYCHAIN_SERVICE"] ?? "cn.org.agentnetwork.anetlocal"
     private static let fileLock = NSLock()
 
     /// The file store: ANETLOCAL_SECRETS_FILE, else secrets.json in Application Support.
@@ -156,17 +158,40 @@ public enum Secrets {
     /// Whether this process keeps secrets in the keychain.
     public static let useKeychain: Bool = {
         if ProcessInfo.processInfo.environment["ANETLOCAL_SECRETS_FILE"] != nil { return false }
-        var code: SecCode?
-        var staticCode: SecStaticCode?
-        var info: CFDictionary?
-        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
-              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
-              SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-              let dict = info as? [String: Any] else { return false }
-        let flags = (dict[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value ?? 0
-        let adhoc = flags & 0x0002 != 0   // kSecCodeSignatureAdhoc
-        return !adhoc && dict[kSecCodeInfoTeamIdentifier as String] != nil
+        return CodeSignature.current == .team
     }()
+
+    /// The last keychain operation that failed (status, operation), until one succeeds.
+    private static var lastFailure: (OSStatus, String)?
+    private static let stateLock = NSLock()
+
+    private static func note(_ status: OSStatus, _ operation: String) {
+        stateLock.lock(); defer { stateLock.unlock() }
+        if status == errSecSuccess {
+            lastFailure = nil
+        } else if lastFailure?.0 != status {
+            lastFailure = (status, operation)
+            Log.info("keychain: \(operation) failed (\(status))")
+        }
+    }
+
+    /// Whether the keychain works for this process: "ok"; "locked" when
+    /// macOS refused an operation for lack of a user session (a process
+    /// started over SSH instead of in the GUI session); "error <status>";
+    /// "not used" with the file store. It reports what the operations so far
+    /// met, so reading it never asks the user and changes nothing.
+    public static var keychainState: String {
+        guard useKeychain else { return "not used" }
+        stateLock.lock(); defer { stateLock.unlock() }
+        guard let (status, _) = lastFailure else { return "ok" }
+        return status == errSecInteractionNotAllowed ? "locked" : "error \(status)"
+    }
+
+    /// Secrets still in the owner-only file (with the keychain: waiting to be moved into it).
+    public static var fileItemCount: Int {
+        fileLock.lock(); defer { fileLock.unlock() }
+        return readFile().count
+    }
 
     public static var backend: String { useKeychain ? "keychain" : "file" }
 
@@ -230,7 +255,9 @@ public enum Secrets {
                                     kSecAttrAccount as String: account, kSecReturnData as String: true,
                                     kSecMatchLimit as String: kSecMatchLimitOne]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status != errSecItemNotFound { note(status, "read") }
+        guard status == errSecSuccess, let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
@@ -243,6 +270,27 @@ public enum Secrets {
         add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         add[kSecAttrLabel as String] = "ANet Local: \(account)"
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        let status = SecItemAdd(add as CFDictionary, nil)
+        note(status, "write")
+        return status == errSecSuccess
     }
+}
+
+/// How this process is signed: "team" (a Developer ID or Apple Development
+/// identity), "adhoc", or "unsigned".
+public enum CodeSignature: String {
+    case team, adhoc, unsigned
+
+    public static let current: CodeSignature = {
+        var code: SecCode?
+        var staticCode: SecStaticCode?
+        var info: CFDictionary?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+              SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+              SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dict = info as? [String: Any] else { return .unsigned }
+        let flags = (dict[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value ?? 0
+        if flags & 0x0002 != 0 { return .adhoc }   // kSecCodeSignatureAdhoc
+        return dict[kSecCodeInfoTeamIdentifier as String] != nil ? .team : (dict[kSecCodeInfoIdentifier as String] != nil ? .adhoc : .unsigned)
+    }()
 }

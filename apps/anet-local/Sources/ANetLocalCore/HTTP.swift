@@ -43,6 +43,8 @@ public final class HTTPServer {
     private var fd: Int32 = -1
     private let queue = DispatchQueue(label: "anetlocal.http", attributes: .concurrent)
     private var running = false
+    /// The socket file this server bound (device, inode).
+    private var boundFile: (dev_t, ino_t)?
 
     /// acceptsChunked: requests with a chunked body reach the handler with
     /// a BodyStream instead of a body (otherwise they are refused with 411).
@@ -84,7 +86,14 @@ public final class HTTPServer {
                 throw ServiceError(500, "bind", "\(address): \(message)")
             }
         case let .unix(path):
-            unlink(path)
+            // Never take over the socket of a live process (another instance,
+            // or an earlier version that takes no instance lock): only a
+            // socket file nobody listens on is replaced.
+            var existing = stat()
+            if lstat(path, &existing) == 0 {
+                if InstanceLock.unixListening(path) { throw ServiceError(409, "socket_in_use", path) }
+                unlink(path)
+            }
             fd = socket(AF_UNIX, SOCK_STREAM, 0)
             guard fd >= 0 else { throw ServiceError(500, "socket", String(cString: strerror(errno))) }
             var addr = sockaddr_un()
@@ -104,6 +113,8 @@ public final class HTTPServer {
                 throw ServiceError(500, "bind", "\(address): \(message)")
             }
             chmod(path, 0o600)
+            var bound = stat()
+            if lstat(path, &bound) == 0 { boundFile = (bound.st_dev, bound.st_ino) }
         }
         guard listen(fd, 64) == 0 else { throw ServiceError(500, "listen", String(cString: strerror(errno))) }
         running = true
@@ -120,13 +131,21 @@ public final class HTTPServer {
                     if !self.running { break }
                     continue
                 }
+                // A write to a client that has gone raises SIGPIPE unless the
+                // socket says otherwise. macOS refuses the option (EINVAL) on a
+                // socket whose peer has already closed it (a client that
+                // connects and leaves at once): such a connection is closed
+                // unanswered, since writing to it would end this process.
+                var noSigPipe: Int32 = 1
+                if setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size)) != 0 {
+                    close(client)
+                    continue
+                }
                 if self.sameUserOnly, case .unix = self.address, !Self.peerIsSameUser(client) {
                     Log.info("http: refused a connection from another user on \(self.address)")
                     close(client)
                     continue
                 }
-                var noSigPipe: Int32 = 1
-                setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
                 if storage.ss_family == sa_family_t(AF_INET) {
                     // Streamed answers are many small writes: send each at once.
                     var noDelay: Int32 = 1
@@ -142,7 +161,13 @@ public final class HTTPServer {
     public func stop() {
         running = false
         if fd >= 0 { shutdown(fd, SHUT_RDWR); close(fd); fd = -1 }
-        if case let .unix(path) = address { unlink(path) }
+        // The socket file is removed only while it is still the one this
+        // server bound (another process may have bound the path since).
+        if case let .unix(path) = address, let mine = boundFile {
+            var there = stat()
+            if lstat(path, &there) == 0, there.st_dev == mine.0, there.st_ino == mine.1 { unlink(path) }
+            boundFile = nil
+        }
     }
 
     private static func describe(_ storage: inout sockaddr_storage) -> String {

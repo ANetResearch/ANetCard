@@ -30,8 +30,16 @@ public enum Paths {
         if let dir = ProcessInfo.processInfo.environment["ANET_DATA_DIR"] { return URL(fileURLWithPath: dir) }
         return home.appendingPathComponent(".anet", isDirectory: true)
     }
-    /// The bridge configuration of the earlier Python gateway, imported once.
-    public static var legacyBridge: URL { home.appendingPathComponent(".config/anetcard/bridge.json") }
+    /// The bridge configuration of the earlier Python gateway, imported once:
+    /// ANETLOCAL_LEGACY_BRIDGE, else ~/.config/anetcard/bridge.json. An
+    /// instance with its own data directory (ANETLOCAL_HOME) imports nothing
+    /// from the user's home unless ANETLOCAL_LEGACY_BRIDGE names a file.
+    public static var legacyBridge: URL {
+        let env = ProcessInfo.processInfo.environment
+        if let override = env["ANETLOCAL_LEGACY_BRIDGE"] { return URL(fileURLWithPath: override) }
+        if env["ANETLOCAL_HOME"] != nil { return support.appendingPathComponent("legacy-bridge/bridge.json") }
+        return home.appendingPathComponent(".config/anetcard/bridge.json")
+    }
 
     public static func prepare() throws {
         for dir in [support, blobs, run.deletingLastPathComponent(), run, models] {
@@ -62,6 +70,12 @@ public enum Log {
         f.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return f
     }()
+
+    /// Waits until the lines logged so far are written (before the process exits).
+    public static func flush() {
+        queue.sync {}
+        try? handle?.synchronize()
+    }
 
     public static func info(_ message: String) {
         let line = "\(formatter.string(from: Date())) \(message)\n"

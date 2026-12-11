@@ -470,7 +470,7 @@ final class APIShapeTests: XCTestCase {
         XCTAssertEqual(core.str("api"), "1.0")
         XCTAssertEqual(core.str("platform"), "macos")
         XCTAssertEqual(core.obj("app")?.str("version"), Engine.version)
-        XCTAssertEqual(Engine.version, "0.2.1")
+        XCTAssertEqual(Engine.version, "0.3.0")
         for f in ["services.limits", "services.grants", "services.usage", "node.setup"] {
             XCTAssertTrue((core["features"] as? [String] ?? []).contains(f), f)
         }

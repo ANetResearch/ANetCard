@@ -13,12 +13,22 @@ public final class API {
     /// The version of this interface (Local Core API). Within 1.x fields may
     /// be added; existing fields keep their meaning.
     public static let version = "1.0"
-    /// What this build offers, for clients to check before they use it.
+    /// What every build offers, for clients to check before they use it.
     public static let features = [
         "status", "services", "services.limits", "services.grants", "services.usage", "usage", "providers", "engines",
         "llm", "cards", "pairing", "contacts", "messages", "tasks", "storage", "node", "node.setup", "try", "settings",
-        "inbox", "devices", "devices.pair-offer",
+        "inbox", "devices", "devices.pair-offer", "attention", "changes", "permissions",
     ]
+
+    /// The features of this process: the common ones, "ui" in the menu-bar
+    /// application, and the host's actions ("app.quit", "app.login-item").
+    public var features: [String] {
+        var out = Self.features
+        if engine.mode == .menubar { out.append("ui") }
+        if engine.appActions["quit"] != nil { out.append("app.quit") }
+        if engine.appActions["login-item-state"] != nil { out.append("app.login-item") }
+        return out
+    }
 
     /// Answers one request: status and a JSON value.
     public func handle(method: String, path: String, query: [String: String], body: Data) -> (Int, Any) {
@@ -104,14 +114,14 @@ public final class API {
         case ("cards", 3, true) where p[2] == "state":
             let card = try pairedCard(p[1])
             let view = try engine.gateway.states.edit(card, args)
-            engine.onChange?()
+            engine.changed()
             return view
         case ("contacts", 1, false): return contacts()
         case ("inbox", 2, true) where p[1] == "pair":
             // {"text": "anet-inbox:1;…", "cards": [ids]?}: joins an ANet Inbox for the paired cards.
             guard let text = args.str("text") else { throw ServiceError(400, "missing_text") }
             let result = try InboxLink(node: engine.node, gateway: engine.gateway).pair(text, cards: args["cards"] as? [String])
-            engine.onChange?()
+            engine.changed()
             return result
         // The menu bar's requests: the Mac's Inbox and the Inboxes it belongs to.
         case ("inbox", 2, false) where p[1] == "panel":
@@ -135,7 +145,7 @@ public final class API {
             let card = try pairedCard(p[1])
             guard let aid = args.str("aid") else { throw ServiceError(400, "aid_required") }
             try engine.gateway.states.removeContact(card, aid: aid)
-            engine.onChange?()
+            engine.changed()
             return contacts()
         case ("messages", 1, false): return ["conversations": engine.gateway.archive.conversations()]
         case ("messages", 2, false) where p[1] == "thread":
@@ -197,9 +207,20 @@ public final class API {
                 _ = try action(["enabled": login])
             }
             return settings()
+        case ("app", 2, false) where p[1] == "login-item":
+            guard let action = engine.appActions["login-item-state"] else { throw ServiceError(404, "no_such_action") }
+            return try action([:])
         case ("app", 2, true):
             guard let action = engine.appActions[p[1]] else { throw ServiceError(404, "no_such_action") }
             return try action(args)
+        case ("permissions", 1, false): return permissions()
+        case ("attention", 1, false): return ["items": attention(), "seq": engine.changeSequence]
+        case ("changes", 1, false):
+            // Long poll: answers when the change counter passes `since`, or after `wait` seconds (at most 30).
+            let since = Int(query["since"] ?? "") ?? -1
+            let wait = min(max(Double(query["wait"] ?? "") ?? 25, 0), 30)
+            let seq = since < 0 ? engine.changeSequence : engine.waitForChange(after: since, timeout: wait)
+            return ["seq": seq, "changed": since >= 0 && seq > since, "attention": attention()]
         default:
             throw ServiceError(404, "not_found")
         }
@@ -225,11 +246,115 @@ public final class API {
     static func hours(_ query: [String: String]) -> Int { min(max(Int(query["hours"] ?? "24") ?? 24, 1), 24 * 90) }
 
     func core() -> JSONObject {
-        ["api": Self.version,
-         "app": ["name": "ANet Local", "version": Engine.version,
-                 "build": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""],
-         "platform": "macos", "os": ProcessInfo.processInfo.operatingSystemVersionString,
-         "features": Self.features]
+        let info = Bundle.main.infoDictionary ?? [:]
+        return ["api": Self.version,
+                "app": ["name": "ANet Local", "version": Engine.version,
+                        "build": info["CFBundleVersion"] as? String ?? "",
+                        "displayName": Self.displayName,
+                        "bundleIdentifier": Bundle.main.bundleIdentifier ?? "",
+                        "path": Bundle.main.bundleIdentifier != nil ? Bundle.main.bundlePath : "",
+                        "executable": Bundle.main.executablePath ?? CommandLine.arguments.first ?? "",
+                        "pid": Int(getpid()), "started": engine.started.timeIntervalSince1970,
+                        "signature": CodeSignature.current.rawValue],
+                "mode": engine.mode.rawValue,
+                "platform": "macos", "os": ProcessInfo.processInfo.operatingSystemVersionString,
+                "features": features]
+    }
+
+    /// The name the system shows for this application (permission prompts,
+    /// System Settings): CFBundleDisplayName, "ANet One Core" since 0.3.0.
+    static var displayName: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String) ?? "ANet Local"
+    }
+
+    // MARK: permissions and attention
+
+    static let localNetworkPane = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
+    static let speechPane = "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition"
+
+    /// What macOS lets this process do, and what the owner has to do where it does not.
+    func permissions() -> JSONObject {
+        let name = Self.displayName
+        let lan = engine.pairing.state().obj("localNetwork") ?? [:]
+        let lanState = lan.str("state") ?? "unknown"
+        let speech = SpeechPermission.state
+        let asr = probes().1
+        let keychain = Secrets.keychainState
+        let waiting = Secrets.useKeychain ? Secrets.fileItemCount : 0
+        return [
+            "app": ["displayName": name, "bundleIdentifier": Bundle.main.bundleIdentifier ?? "",
+                    "path": Bundle.main.bundlePath, "signature": CodeSignature.current.rawValue, "mode": engine.mode.rawValue],
+            "localNetwork": [
+                "state": lanState, "detail": lan.str("error") ?? "", "checked": lan["checked"] ?? 0, "needed": true,
+                "settingsURL": Self.localNetworkPane,
+                "instruction": lanState == "allowed" ? "" :
+                    "在“系统设置 > 隐私与安全性 > 本地网络”中打开“\(name)”。未获准时，新卡片无法经局域网广播发现这台 Mac，手机无法经 Bonjour 找到它。",
+            ],
+            "speechRecognition": [
+                "state": speech, "needed": false, "settingsURL": Self.speechPane,
+                "onDevice": ["supported": ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)),
+                             "installed": asr],
+                "instruction": asr ? "" : "本机语音识别模型尚未安装：经 POST /api/engines/asr/install 安装。",
+            ],
+            "keychain": [
+                "backend": Secrets.backend, "state": keychain, "service": Secrets.service, "fileItems": waiting,
+                "instruction": keychain == "ok" && waiting == 0 ? "" :
+                    "钥匙串当前无法使用（进程不是在登录后的图形会话中启动，例如经 SSH 启动）。密钥暂存于仅本用户可读的文件，"
+                    + "钥匙串可用后的下一次启动时迁入；请由 ANet One 的启动代理启动 \(name)。",
+            ],
+        ]
+    }
+
+    /// What needs a decision or a fix, most urgent first: the items the
+    /// overview and the menu-bar panel showed, for hosts without that UI.
+    func attention() -> [JSONObject] {
+        var items: [JSONObject] = []
+        let pairing = engine.pairing.state()
+        let sessions = (pairing["sessions"] as? [JSONObject] ?? []).filter {
+            !($0.bool("done") ?? false) && !($0.bool("rejected") ?? false) && !($0.bool("confirmed") ?? false)
+        }
+        for s in sessions {
+            let id = s.str("id") ?? ""
+            items.append(["code": "pairing_request", "severity": "decision",
+                          "title": "卡片 \(s.str("card") ?? "") 请求配对",
+                          "detail": "核对卡片与此处显示的六位配对码，确认一致后完成配对。",
+                          "session": s,
+                          "actions": [["title": "确认", "method": "POST", "path": "/api/cards/pair/\(id)", "body": ["accept": true]],
+                                      ["title": "拒绝", "method": "POST", "path": "/api/cards/pair/\(id)", "body": ["accept": false]]]])
+        }
+        let lan = pairing.obj("localNetwork") ?? [:]
+        if lan.bool("ok") == false {
+            items.append(["code": "local_network_denied", "severity": "problem",
+                          "title": "\(Self.displayName) 尚未获准访问本地网络",
+                          "detail": "未配对的卡片无法经局域网广播发现这台 Mac。请在系统设置的“隐私与安全性 > 本地网络”中允许 \(Self.displayName)。",
+                          "settingsURL": Self.localNetworkPane, "actions": []])
+        }
+        let node = engine.node.status()
+        if !node.running {
+            items.append(["code": "node_not_running", "severity": "problem", "title": "ANet 节点未运行",
+                          "detail": node.message.isEmpty ? "指定用户与所有人暂时无法调用本机服务。" : node.message,
+                          "actions": [["title": "启动节点", "method": "POST", "path": "/api/node/start", "body": [:]]]])
+        }
+        if let error = engine.lastSync?.error, !error.isEmpty {
+            items.append(["code": "sync_failed", "severity": "problem", "title": "服务设置未能写入节点", "detail": error,
+                          "actions": [["title": "重新同步", "method": "POST", "path": "/api/node/sync", "body": [:]]]])
+        }
+        if let error = engine.gatewayError {
+            items.append(["code": "gateway_not_listening", "severity": "problem", "title": "卡片网关未在监听",
+                          "detail": error.isEmpty ? "端口不可用" : error, "actions": []])
+        }
+        if let error = engine.capabilityError {
+            items.append(["code": "capability_socket_failed", "severity": "problem", "title": "能力接口未能启动",
+                          "detail": error, "actions": []])
+        }
+        for svc in serviceList() where (svc.bool("enabled") ?? false) && !(svc.bool("ready") ?? true) {
+            let note = svc.str("note") ?? ""
+            items.append(["code": "service_not_ready", "severity": "problem", "service": svc.str("key") ?? "",
+                          "title": "\(svc.str("title") ?? "")尚未就绪",
+                          "detail": note.isEmpty ? "该服务所选的引擎当前不可用。" : note, "actions": []])
+        }
+        return items
     }
 
     static func grantView(_ g: Grant, now: Double = Date().timeIntervalSince1970) -> JSONObject {
@@ -345,7 +470,7 @@ public final class API {
             guard let u = URL(string: base), ["http", "https"].contains(u.scheme ?? "") else { throw ServiceError(400, "bad_url") }
         }
         store.setSetting("provider.\(id)", s)
-        engine.onChange?()
+        engine.changed()
     }
 
     func testProvider(_ id: String) throws -> JSONObject {
@@ -419,7 +544,7 @@ public final class API {
             _ = probes(refresh: true)
         default: throw ServiceError(404, "no_such_action")
         }
-        engine.onChange?()
+        engine.changed()
     }
 
     /// The paired devices. "cards" lists every device with its kind (cards
@@ -483,7 +608,7 @@ public final class API {
                                "inbox.wakeCards": store.setting("inbox.wakeCards") as? Bool ?? true,
                                "ui.reduceMotion": store.setting("ui.reduceMotion") as? Bool ?? false,
                                "dataDir": Paths.support.path, "log": Paths.log.path, "version": Engine.version,
-                               "secretsBackend": Secrets.backend]
+                               "secretsBackend": Secrets.backend, "mode": engine.mode.rawValue]
         if let action = engine.appActions["login-item-state"], let r = try? action([:]) { out["launchAtLogin"] = r["enabled"] ?? false }
         return out
     }
