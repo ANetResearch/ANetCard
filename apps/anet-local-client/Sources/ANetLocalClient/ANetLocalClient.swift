@@ -160,7 +160,7 @@ public actor ANetLocalClient {
             deviceID: device, kind: done["kind"]?.stringValue ?? offer.kind, gatewayID: offer.gatewayID,
             computerName: done["name"]?.stringValue ?? answer["name"]?.stringValue ?? offer.serviceName, nodeAID: offer.nodeAID,
             serviceName: offer.serviceName, host: offer.host, addresses: offer.addresses, port: offer.port,
-            lastAddress: address.hostName, pairedAt: Date())
+            lastAddress: address.hostName, pairedAt: Date(), inbox: PairedInbox.confirmed(done))
         try save(DeviceCredentials(computer: computer, secret: secret))
         localAddress = address
         localCheckedAt = Date()

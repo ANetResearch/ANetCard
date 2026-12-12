@@ -105,6 +105,74 @@ final class OfferTests: XCTestCase {
     }
 }
 
+/// ANet Local 0.3.2: the offer may name the computer's ANet Inbox (`ia`, `in`, `ic`), and the confirmation says whether this device
+/// joined its device group (`inbox.member`).
+final class InboxOfferTests: XCTestCase {
+    static let inboxAID = "bafyreib" + String(repeating: "b", count: 52)
+    static func uri(_ extra: String) -> String { OfferTests.uri + extra }
+
+    func testWithoutTheParametersThereIsNoInbox() throws {
+        let o = try PairingOffer(uri: OfferTests.uri)
+        XCTAssertNil(o.inbox)
+        XCTAssertEqual(o.id, "3f9a1c2b")
+    }
+
+    func testAllThreeNameTheInbox() throws {
+        let o = try PairingOffer(uri: Self.uri("&ia=\(Self.inboxAID)&in=ink-mac&ic=1.1"))
+        XCTAssertEqual(o.inbox, OfferedInbox(aid: Self.inboxAID, name: "ink-mac", contract: "1.1"))
+        XCTAssertEqual(o.serviceName, "林的 MacBook")           // the other parameters keep their meaning
+        XCTAssertTrue(o.description.contains(Self.inboxAID) && !o.description.contains("IiIi"))
+    }
+
+    func testPercentEncodedChineseNameAndAnyOrder() throws {
+        // "林的 MacBook Pro" as ANet Local encodes it; the parameters may come in any order.
+        let o = try PairingOffer(uri: Self.uri("&ic=1.1&in=%E6%9E%97%E7%9A%84%20MacBook%20Pro&ia=\(Vectors.aid)"))
+        XCTAssertEqual(o.inbox?.name, "林的 MacBook Pro")
+        XCTAssertEqual(o.inbox?.aid, Vectors.aid)              // equal to the node AID on a computer with ANet One
+    }
+
+    func testIncompleteOrUnusableMeansNoInbox() throws {
+        let aid = Self.inboxAID
+        for extra in ["&ia=\(aid)", "&ia=\(aid)&in=ink-mac", "&in=ink-mac&ic=1.1",                // not all three
+                      "&ia=xafyrei\(String(repeating: "c", count: 50))&in=ink-mac&ic=1.1",      // not an AID
+                      "&ia=\(aid)&in=ink-mac&ic=1.0", "&ia=\(aid)&in=ink-mac&ic=2.0",            // contract without pull devices
+                      "&ia=\(aid)&in=ink-mac&ic=1", "&ia=\(aid)&in=%20&ic=1.1"] {
+            let o = try PairingOffer(uri: Self.uri(extra))                                   // the offer itself stays valid
+            XCTAssertNil(o.inbox, extra)
+        }
+        XCTAssertNotNil(try PairingOffer(uri: Self.uri("&ia=\(aid)&in=ink-mac&ic=1.2")).inbox)
+    }
+
+    func testALongNameIsClippedAtACharacterBoundary() throws {
+        let long = String(repeating: "林", count: 12)                                      // 36 bytes
+        let enc = long.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
+        XCTAssertEqual(try PairingOffer(uri: Self.uri("&ia=\(Self.inboxAID)&in=\(enc)&ic=1.1")).inbox?.name, String(repeating: "林", count: 10))
+    }
+
+    func testConfirmationAnswers() {
+        let aid = Self.inboxAID
+        let member: JSONValue = ["ok": true, "name": "林的 MacBook Pro", "id": "a1b2c3d4", "card": "PH3A9F1C", "kind": "phone",
+                                 "inbox": ["aid": .string(aid), "name": "林的 MacBook Pro", "contract": "1.1", "member": true]]
+        XCTAssertEqual(PairedInbox.confirmed(member), PairedInbox(aid: aid, name: "林的 MacBook Pro", contract: "1.1", member: true))
+        let notMember: JSONValue = ["ok": true, "inbox": ["aid": .string(aid), "name": "ink-mac", "contract": "1.1", "member": false]]
+        XCTAssertEqual(PairedInbox.confirmed(notMember)?.member, false)
+        let missing: JSONValue = ["ok": true, "inbox": ["aid": .string(aid), "name": "ink-mac", "contract": "1.1"]]
+        XCTAssertEqual(PairedInbox.confirmed(missing)?.member, false)
+        // An older ANet Local, or no Inbox that takes devices: no `inbox` (or null).
+        XCTAssertNil(PairedInbox.confirmed(["ok": true, "name": "ink-mac", "id": "a1b2c3d4", "card": "PH3A9F1C", "kind": "phone"]))
+        XCTAssertNil(PairedInbox.confirmed(["ok": true, "inbox": nil]))
+        XCTAssertNil(PairedInbox.confirmed(["ok": true, "inbox": ["aid": "not-an-aid", "member": true]]))
+    }
+
+    func testAPairingStoredBeforeTheInboxStillReads() throws {
+        // Credentials kept by 0.2.1 have no `inbox` key.
+        let old = #"{"deviceID":"PH3A9F1C","kind":"phone","gatewayID":"a1b2c3d4","computerName":"ink-mac","nodeAID":"","serviceName":"ink-mac","host":"","addresses":["192.168.1.20"],"port":47300,"pairedAt":0}"#
+        let c = try JSONDecoder().decode(PairedComputer.self, from: Data(old.utf8))
+        XCTAssertNil(c.inbox)
+        XCTAssertEqual(c.computerName, "ink-mac")
+    }
+}
+
 final class ErrorTests: XCTestCase {
     func map(_ status: Int, _ json: String, _ headers: [String: String] = [:]) -> ANetLocalError {
         ANetLocalError.gateway(status: status, body: Data(json.utf8), headers: headers)

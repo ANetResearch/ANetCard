@@ -21,6 +21,32 @@ public struct PairedComputer: Sendable, Equatable, Codable {
     /// The last address at which the gateway answered.
     public var lastAddress: String?
     public let pairedAt: Date
+    /// What the computer said about its ANet Inbox when the pairing was confirmed (ANet Local 0.3.2); nil for an older ANet Local or
+    /// a computer without an Inbox that takes devices.
+    public var inbox: PairedInbox? = nil
+}
+
+/// The `inbox` of a `/v1/pair/confirm` answer (ANet Local 0.3.2): the computer's ANet Inbox and whether this device is now in its
+/// device group. A device adopts the Inbox only when `member` is true and it gave its own AID when pairing.
+public struct PairedInbox: Sendable, Equatable, Codable {
+    public let aid: String
+    public let name: String
+    public let contract: String
+    /// True: this device is in the Inbox's device group now. False: the device gave no AID, the Inbox refused, or it could not be
+    /// written yet (ANet Local tries again at its next sync).
+    public let member: Bool
+
+    public init(aid: String, name: String, contract: String, member: Bool) {
+        self.aid = aid; self.name = name; self.contract = contract; self.member = member
+    }
+
+    /// Reads the `inbox` object of a confirmation answer. nil when it is absent, not an object, or its `aid` is not an AID; a missing or
+    /// non-boolean `member` reads as false, a missing name as empty.
+    public static func confirmed(_ answer: JSONValue) -> PairedInbox? {
+        guard let o = answer["inbox"]?.objectValue, let aid = o["aid"]?.stringValue, PairingOffer.isValidAID(aid) else { return nil }
+        let name = OfferedInbox.clipped((o["name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines), bytes: 32)
+        return PairedInbox(aid: aid, name: name, contract: o["contract"]?.stringValue ?? "", member: o["member"]?.boolValue ?? false)
+    }
 }
 
 /// What the device keeps after pairing: the computer and the request secret.

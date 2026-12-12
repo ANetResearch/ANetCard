@@ -49,6 +49,11 @@ The root manifest points at the sources in `apps/anet-local-client`; the tests a
    prompt for the permission before showing the scanner.
 3. **The device's AID**: pass the AID of the app's own ANet node as `deviceAID` when pairing. The computer puts it
    on its node's allow list; the remote path depends on it.
+   ANet Local 0.3.2 also adds the device to the computer's ANet Inbox with the same code when the offer names one
+   (`PairingOffer.inbox`, from the parameters `ia`, `in` and `ic`). `PairedComputer.inbox` holds what the
+   confirmation said: the Inbox's AID, name and contract, and `member`, true when the device is now in the Inbox's
+   device group. Only a device that passed its AID and reads `member == true` uses the Inbox without pairing with it
+   separately. An offer without these parameters pairs as before.
 4. **Remote transport**: implement `RemoteTransport` with the app's ANet node (an `anet.delegate/1` task to the
    computer's node AID, returning the deliverable's `evidence.observed_state`). Without one, calls work on the
    local network only.
@@ -161,7 +166,8 @@ struct HubTransport: RemoteTransport {
 
 | Area | API |
 | --- | --- |
-| Pairing | `PairingOffer(uri:)`, `pair(uri:deviceName:deviceAID:)`, `pair(offer:deviceName:deviceAID:preferredDeviceID:)`, `pairedComputer()`, `isPaired()`, `unpair(notifyComputer:)` |
+| Pairing | `PairingOffer(uri:)`, `pair(uri:deviceName:deviceAID:)`, `pair(offer:deviceName:deviceAID:preferredDeviceID:)`, `pairedComputer()`, `isPaired()`, `unpair(notifyComputer:)`, `PairingOffer.isValidAID(_:)` |
+| ANet Inbox (0.3.2) | `PairingOffer.inbox`, `OfferedInbox`, `PairedComputer.inbox`, `PairedInbox` |
 | Paths | `Configuration` (`path`, `useBonjour`, time-outs), `reachability(refresh:)`, `setRemoteTransport(_:)`, `RemoteTransport`, `GatewayPath` |
 | Calls | `call(capability:args:files:timeout:)`, `chat`, `summarize`, `understandImages`, `transcribe(wav:)`, `synthesize`, `classifyIntent`, `embed`, `remember`, `recall`, `putBlob`, `getBlob` |
 | Turns | `voiceTurn(audio:options:)`, `textTurn(_:options:)`, `TurnEvent`, `TurnOptions`, `VoiceInput`, `FrameDecoder`, `AudioCodec` |
@@ -179,6 +185,6 @@ swift test
 ```
 
 The unit tests cover signing (vectors computed independently and shared with the gateway's tests), offer
-parsing, error mapping, frame and event decoding and the HTTP reader. The integration tests in
+parsing (with and without the ANet Inbox parameters), the Inbox in a confirmation answer, error mapping, frame and event decoding and the HTTP reader. The integration tests in
 `apps/anet-local` (`ClientIntegrationTests`) run this package against an in-process gateway built from
 `ANetLocalCore`: pairing, calls, limits, refusals, revocation, unpairing and the remote fallback.
