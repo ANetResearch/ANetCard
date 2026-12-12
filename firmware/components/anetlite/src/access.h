@@ -70,9 +70,10 @@ struct PeerCredView {
 // The rules that do (key 7 only in a contact peer capability; exp at most
 // cap_exp and at most 14 days after the message time) are grant_check's.
 bool peercred_decode(Span raw, PeerCredView* v);
-// PeerCred key 3: https://, a DNS host name or (only with key 6, pinned) an
-// IPv4 or bracketed IPv6 literal, an optional port, the path "/", nothing
-// else. Exposed for tests.
+// PeerCred key 3 (ANetCore ValidRelayURL): https://, a lowercase DNS host
+// name or (only with key 6, pinned) a canonical IPv4 or bracketed RFC 5952
+// IPv6 literal that is not IPv4-mapped, an optional port, the path "/",
+// nothing else. Exposed for tests.
 bool peercred_relay_ok(Span url, bool pinned);
 
 struct GrantView {

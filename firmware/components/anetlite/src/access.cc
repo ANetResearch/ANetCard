@@ -141,9 +141,10 @@ static bool p2p_addr_ok(Span a) {
 
 static bool is_digit(uint8_t c) { return c >= '0' && c <= '9'; }
 
-static bool is_hex(uint8_t c) { return is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
+static bool is_lower_hex(uint8_t c) { return is_digit(c) || (c >= 'a' && c <= 'f'); }
 
-// A dotted-quad IPv4 literal: four decimal octets 0-255 without leading zeros.
+// A dotted-quad IPv4 literal: four decimal octets 0-255 without leading zeros
+// (the canonical form).
 static bool ipv4_text_ok(Span s) {
     size_t i = 0;
     for (int part = 0; part < 4; ++part) {
@@ -160,11 +161,16 @@ static bool ipv4_text_ok(Span s) {
     return i == s.n;
 }
 
-// An IPv6 literal as RFC 4291 section 2.2 writes it, without a zone: groups
-// of 1-4 hex digits, at most one "::", an optional dotted-quad tail.
-static bool ipv6_text_ok(Span s) {
-    if (s.n < 2 || s.n > 45) return false;
-    size_t i = 0, groups = 0;
+// An IPv6 literal in its canonical text form (RFC 5952, as Go's
+// netip.Addr.String writes it), not IPv4-mapped (::ffff:0:0/96), no zone.
+// The text is parsed into its eight groups (lowercase hex, 1-4 digits, at
+// most one "::"), written back in canonical form and compared byte for byte:
+// lowercase, no leading zeros, the longest run of two or more zero groups
+// (the first of equal runs) written "::", a single zero group written "0".
+static bool ipv6_canonical_ok(Span s) {
+    if (s.n < 2 || s.n > 39) return false;
+    uint16_t head[8], tail[8];
+    size_t nh = 0, nt = 0, i = 0;
     bool gap = false;
     if (s.p[0] == ':') {
         if (s.p[1] != ':') return false;
@@ -172,31 +178,64 @@ static bool ipv6_text_ok(Span s) {
         i = 2;
     }
     while (i < s.n) {
+        uint32_t v = 0;
         size_t j = i;
-        while (j < s.n && is_hex(s.p[j]) && j - i <= 4) ++j;
-        if (j < s.n && s.p[j] == '.') {
-            if (!ipv4_text_ok(Span(s.p + i, s.n - i))) return false;
-            groups += 2;
-            i = s.n;
-            break;
+        while (j < s.n && j - i < 4 && is_lower_hex(s.p[j])) {
+            uint8_t c = s.p[j++];
+            v = v * 16 + (is_digit(c) ? c - '0' : c - 'a' + 10);
         }
-        if (j == i || j - i > 4) return false;
-        ++groups;
+        if (j == i || nh + nt == 8) return false;
+        if (gap) tail[nt++] = static_cast<uint16_t>(v);
+        else head[nh++] = static_cast<uint16_t>(v);
         i = j;
         if (i == s.n) break;
-        if (s.p[i] != ':') return false;
-        if (++i == s.n) return false;  // a single trailing colon
+        if (s.p[i] != ':') return false;   // a fifth digit, a dotted tail or another byte
+        if (++i == s.n) return false;      // a single trailing colon
         if (s.p[i] == ':') {
             if (gap) return false;
             gap = true;
             ++i;
         }
     }
-    return gap ? groups <= 7 : groups == 8;
+    if (gap ? nh + nt > 7 : nh != 8) return false;
+    uint16_t g[8] = {0};
+    for (size_t k = 0; k < nh; ++k) g[k] = head[k];
+    for (size_t k = 0; k < nt; ++k) g[8 - nt + k] = tail[k];
+    if (g[0] == 0 && g[1] == 0 && g[2] == 0 && g[3] == 0 && g[4] == 0 && g[5] == 0xffff) return false;
+    // The canonical form.
+    int zs = -1, zl = 0;
+    for (int k = 0; k < 8; ++k) {
+        int e = k;
+        while (e < 8 && g[e] == 0) ++e;
+        if (e - k >= 2 && e - k > zl) {
+            zs = k;
+            zl = e - k;
+        }
+    }
+    char out[40];
+    size_t n = 0;
+    for (int k = 0; k < 8; ++k) {
+        if (k == zs) {
+            out[n++] = ':';
+            out[n++] = ':';
+            k += zl;
+            if (k >= 8) break;
+        } else if (k > 0) {
+            out[n++] = ':';
+        }
+        bool lead = true;
+        for (int shift = 12; shift >= 0; shift -= 4) {
+            unsigned d = (g[k] >> shift) & 0xf;
+            if (lead && d == 0 && shift > 0) continue;
+            lead = false;
+            out[n++] = "0123456789abcdef"[d];
+        }
+    }
+    return n == s.n && memcmp(out, s.p, n) == 0;
 }
 
-// A DNS host name: 1-253 bytes of labels of 1-63 letters, digits and
-// hyphens, no label beginning or ending with a hyphen. A name whose last
+// A DNS host name: 1-253 bytes of labels of 1-63 lowercase letters, digits
+// and hyphens, no label beginning or ending with a hyphen. A name whose last
 // label is all digits is not a host name: it is an IPv4 literal (or an
 // ambiguous numeric form, which is refused).
 static bool dns_name_ok(Span s) {
@@ -206,7 +245,7 @@ static bool dns_name_ok(Span s) {
     for (size_t i = 0; i <= s.n; ++i) {
         if (i < s.n && s.p[i] != '.') {
             uint8_t c = s.p[i];
-            if (!(is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-')) return false;
+            if (!(is_digit(c) || (c >= 'a' && c <= 'z') || c == '-')) return false;
             continue;
         }
         size_t len = i - start;
@@ -223,16 +262,19 @@ bool peercred_relay_ok(Span u, bool pinned) {
     static const char kScheme[] = "https://";
     const size_t sl = sizeof kScheme - 1;
     if (u.n > kPeerCredRelayMaxBytes || u.n < sl + 2 || memcmp(u.p, kScheme, sl) != 0) return false;
-    // The authority runs to the path, which is exactly the final "/": no
-    // other path, no query, no fragment.
+    // The authority runs to the path, which is exactly the final "/". It holds
+    // only lowercase letters, digits, "-", ".", ":", "[" and "]": no other
+    // path, no query, fragment or user info, no upper case.
     if (u.p[u.n - 1] != '/') return false;
     Span auth(u.p + sl, u.n - sl - 1);
-    if (memchr(auth.p, '/', auth.n) || memchr(auth.p, '?', auth.n) || memchr(auth.p, '#', auth.n) ||
-        memchr(auth.p, '@', auth.n))  // user info
-        return false;
+    for (size_t i = 0; i < auth.n; ++i) {
+        uint8_t c = auth.p[i];
+        if (!(is_digit(c) || (c >= 'a' && c <= 'z') || c == '-' || c == '.' || c == ':' || c == '[' || c == ']'))
+            return false;
+    }
     Span host = auth, port;
     bool has_port = false;
-    if (auth.n && auth.p[0] == '[') {
+    if (auth.p[0] == '[') {
         const uint8_t* close = static_cast<const uint8_t*>(memchr(auth.p, ']', auth.n));
         if (!close) return false;
         host = Span(auth.p + 1, static_cast<size_t>(close - auth.p) - 1);
@@ -242,7 +284,7 @@ bool peercred_relay_ok(Span u, bool pinned) {
             has_port = true;
             port = Span(close + 2, rest - 1);
         }
-        if (!ipv6_text_ok(host)) return false;
+        if (!ipv6_canonical_ok(host)) return false;
         if (!pinned) return false;  // an IP literal only with key 6
     } else {
         const uint8_t* colon = static_cast<const uint8_t*>(memchr(auth.p, ':', auth.n));

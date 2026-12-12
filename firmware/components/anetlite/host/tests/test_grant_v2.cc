@@ -133,7 +133,8 @@ static void test_relay_urls() {
     static const Case cases[] = {
         {"https://hub.agentnetwork.org.cn:8443/", false, true},
         {"https://hub2.agentnetwork.org.cn/", false, true},
-        {"https://Hub.Example.COM:443/", false, true},  // host names are not case sensitive
+        {"https://Hub.Example.COM:443/", false, false},  // lowercase DNS names only (registry 0.4.0)
+        {"https://HUB.agentnetwork.org.cn/", false, false},
         {"https://localhost:1/", false, true},
         {"https://a-b.c/", false, true},
         {"https://x/", false, true},
@@ -143,9 +144,23 @@ static void test_relay_urls() {
         {"https://[::1]/", true, true},
         {"https://[::]/", true, true},
         {"https://[1:2:3:4:5:6:7:8]/", true, true},
-        {"https://[1:2:3:4:5:6:7::]/", true, true},
-        {"https://[::ffff:192.0.2.1]:7842/", true, true},
-        {"https://[FE80::A:b]/", true, true},
+        {"https://[1:2:3:4:5:6:7:0]/", true, true},
+        {"https://[fe80::a:b]/", true, true},
+        {"https://[1:0:0:2::3]/", true, true},
+        {"https://[1::2:3:0:0:4]/", true, true},      // equal zero runs: the first is "::"
+        {"https://[2001:db8::7]/", true, true},
+        // IPv6 literals in another than their canonical form (RFC 5952), and
+        // IPv4-mapped ones, are refused.
+        {"https://[1:2:3:4:5:6:7::]/", true, false},  // one zero group is written 0
+        {"https://[FE80::A:b]/", true, false},
+        {"https://[2001:0db8::7]/", true, false},
+        {"https://[2001:db8:0:0:0:0:0:7]/", true, false},
+        {"https://[1:0:0:2:0:0:0:3]/", true, false},  // the longest zero run is "::"
+        {"https://[1:0:0:2:3::4]/", true, false},     // the first of equal runs is "::"
+        {"https://[::ffff:192.0.2.1]:7842/", true, false},
+        {"https://[::ffff:c000:201]/", true, false},
+        {"https://[::ffff:0:0]/", true, false},
+        {"https://[::1.2.3.4]/", true, false},
         {"https://203.0.113.7:8443/", false, false},  // an IP literal only with key 6
         {"https://[2001:db8::7]:8443/", false, false},
         {"http://hub.agentnetwork.org.cn/", false, false},
@@ -466,9 +481,90 @@ static void test_grantv2_1() {
     }
 }
 
+// The ANetCore goldens of connectivity v2 (branch wp/v4-core, 03f4f79;
+// tests/testdata/anetcore-v017): the card decodes and judges every case as
+// ANetCore does.
+static void test_anetcore_goldens() {
+    const std::string dir = t::testdata_dir() + "/anetcore-v017/";
+    {
+        auto v = t::load_json(dir + "vec-peercred-1.json");
+        CHECK((*v)["endpoint"].s() == cb::kEndpoint);
+        const auto& valid = (*v)["valid"];
+        CHECK(valid.size() == 2);
+        for (size_t i = 0; i < valid.size(); ++i) {
+            const auto& c = valid.at(i);
+            auto raw = c["hex"].bytes();
+            PeerCredView pc;
+            bool ok = peercred_decode(sp(raw), &pc);
+            if (!ok) fprintf(stderr, "PEERCRED-1 valid %s: refused\n", c["name"].s().c_str());
+            CHECK(ok && pc.relay.eq(c["relay"].s().c_str()) && pc.n_direct == c["direct"].size() && pc.exp == c["exp"].u());
+        }
+        CHECK(valid.at(0)["hex"].s() == cb::kPeerCred1);
+        const auto& invalid = (*v)["invalid"];
+        CHECK(invalid.size() == 29);
+        bool upper = false;
+        for (size_t i = 0; i < invalid.size(); ++i) {
+            const auto& c = invalid.at(i);
+            auto raw = c["hex"].bytes();
+            PeerCredView pc;
+            bool ok = peercred_decode(sp(raw), &pc);
+            if (ok) fprintf(stderr, "PEERCRED-1 invalid %s: decoded\n", c["name"].s().c_str());
+            CHECK(!ok);
+            if (c["name"].s() == "relay in upper case") upper = true;
+        }
+        CHECK(upper);
+    }
+    {
+        auto v = t::load_json(dir + "vec-peercred-2.json");
+        auto raw = (*v)["hex"].bytes();
+        PeerCredView pc;
+        CHECK((*v)["hex"].s() == cb::kPeerCred2);
+        CHECK(peercred_decode(sp(raw), &pc) && pc.relay.eq((*v)["relay"].s().c_str()) && pc.exp == (*v)["exp"].u());
+    }
+    {
+        auto v1 = t::load_json(dir + "vec-grant-key8-1.json");
+        auto v2 = t::load_json(dir + "vec-grant-key8-2.json");
+        CHECK((*v1)["hex"].s() == cb::kGrantKey8One && (*v1)["aids"].size() == 1 && (*v1)["aids"].at(0).s() == cb::kHub2Aid);
+        CHECK((*v2)["hex"].s() == cb::kGrantKey8Empty && (*v2)["aids"].size() == 0);
+    }
+    {
+        auto v = t::load_json(dir + "vec-grant-2.json");
+        KeySetInfo ks;
+        memset(&ks, 0, sizeof ks);
+        std::string issuer = (*v)["issuer"].s(), ix = (*v)["ix"].s();
+        snprintf(ks.aid, sizeof ks.aid, "%s", issuer.c_str());
+        ks.mbox_epoch = (*v)["mbox"]["epoch"].u();
+        auto mpub = (*v)["mbox"]["pub"].bytes();
+        memcpy(ks.mbox_pub, mpub.data(), 32);
+        uint8_t seed[32], pub[32];
+        std::string label = (*v)["mbox"]["seed_label"].s();
+        sha256(label.data(), label.size(), seed);
+        ed25519_public(seed, pub);
+        CHECK(memcmp(pub, mpub.data(), 32) == 0);
+        const auto& grants = (*v)["grants"];
+        for (size_t i = 0; i < grants.size(); ++i) {
+            auto g = grants.at(i)["grant"].bytes();
+            GrantView gv;
+            const char* step = grant_check(sp(g), issuer.c_str(), sp(ix), (*v)["ts"].u(), &ks, (*v)["now"].u(), &gv);
+            if (step) fprintf(stderr, "GRANT-2 grant %s: step %s\n", grants.at(i)["name"].s().c_str(), step);
+            CHECK(step == nullptr);
+        }
+        const auto& cases = (*v)["cases"];
+        CHECK(cases.size() == 31);
+        for (size_t i = 0; i < cases.size(); ++i) {
+            const auto& c = cases.at(i);
+            auto g = c["grant"].bytes();
+            GrantView gv;
+            const char* step = grant_check(sp(g), issuer.c_str(), sp(ix), c["ts"].u(), &ks, c["now"].u(), &gv);
+            expect(("GRANT-2 " + c["name"].s()).c_str(), step ? step : "", c["step"].s().c_str());
+        }
+    }
+}
+
 void run_grant_v2_tests() {
     test_appendix_vectors();
     test_relay_urls();
     test_grant_keys();
     test_grantv2_1();
+    test_anetcore_goldens();
 }

@@ -104,7 +104,10 @@ The tests read the ANetCore golden vectors: KEL-2A/2B, KSN-1, RECOVERY-1,
 SEALED-2A/2B/2C, SESSION-1, ACCESS-1, GRANT-1, DACK-1, ENCKEYS-2, DIR-1,
 REGPOW-1 and RFC 9180 A.2.1; the connectivity v2 vectors PEERCRED-1,
 PEERCRED-2, GRANT-KEY8-1 and GRANT-KEY8-2 (specification Appendix A, in
-`host/tests/cborb.h`); and GRANTV2-1 (`host/tests/testdata/grant-v2-1.json`),
+`host/tests/cborb.h`); the ANetCore goldens of the same vectors and GRANT-2
+(`host/tests/testdata/anetcore-v017`, copied from ANetCore branch
+`wp/v4-core` at 03f4f79 until a v0.17.0 export replaces them); and GRANTV2-1
+(`host/tests/testdata/grant-v2-1.json`),
 grant-only messages sealed and opened by ANetCore, which `host/oracle`
 generates (`make build/anetcore/.done && cd oracle && go run . >
 ../tests/testdata/grant-v2-1.json`; Go, no network). The node test runs two nodes through
@@ -140,8 +143,9 @@ sends through its home hub only. It never writes either key.
 - Key 7 is a PeerCred, decoded strictly by `peercred_decode`: a CoreDet map
   of at most 262 bytes with keys 1 to 6 only, `v` = 1, a 32-byte `id` that
   is not of small order, `exp`, and at least one of `relay` and `direct`.
-  `relay` is at most 96 bytes: `https://`, a DNS host name (an IPv4 or
-  bracketed IPv6 literal only with `pin`), an optional port 1-65535 without
+  `relay` is at most 96 bytes: `https://`, a lowercase DNS host name (an
+  IP literal only with `pin`, in canonical form: dotted IPv4, or bracketed
+  RFC 5952 IPv6 that is not IPv4-mapped), an optional port 1-65535 without
   a leading zero, the path `/`, and nothing else (`peercred_relay_ok`).
   `direct` has 1-4 distinct entries of 6 or 18 bytes, port not 0, no
   IPv4-mapped IPv6. `pin` is 32 bytes and needs `relay`. Key 7 appears only
