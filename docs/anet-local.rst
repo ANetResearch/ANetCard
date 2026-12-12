@@ -500,6 +500,26 @@ Mac 的地址变化后，卡片在调用失败时再次广播查询；Mac 对已
 
 配对码只保存在内存中，应用重启后作废；错误的证明累计五次后配对码自动撤销。接口见 :doc:`local-core-api` 的“配对码（手机）”。
 
+0.3.2 起，这台 Mac 上运行 ANet Inbox（契约 1.1 或更高版本）时，同一个二维码另带 Inbox 的 AID、名称与契约版本。ANet Local
+在确认配对之前把手机加入 Inbox 的设备组（拉取设备，契约 1.1），确认应答说明是否成功；认识这些字段的手机（ANetHi）随即
+收养该 Inbox，只发送 ``hello`` 并取回消息，不再与 Inbox 单独配对。不认识这些字段的手机照旧完成配对。格式与手机端的
+步骤见 :doc:`local-core-api` 的“同一配对码加入 ANet Inbox”。
+
+ANet Inbox 设备组
+-----------------
+
+0.3.2 起，ANet Local 让这台 Mac 上 ANet Inbox 的设备组与这里配对的卡片和手机保持一致，ANet One 与其他智能体的进度、消息
+和待确认请求因此能到达这些设备（设置 ``inbox.pairedDevices``\ ，缺省开启）：
+
+* 配对、撤销、改名、设备报告新的 AID 与切换开关之后约 1 秒，以及每次启动后，ANet Local 经 Inbox 的本机接口
+  （``GET /v1/status``\ 、\ ``POST /v1/devices``\ 、\ ``POST /v1/devices/remove``\ ）同步一次。Inbox 与 ANet Local 共用同一个
+  anet 节点，因此不经 ``inbox.pair/1``\ 。
+* 卡片以契约 1.0 与当前固件的特性 ``ask`` 加入，第一次加入时 Inbox 作为带智能体标志的联系人写入卡片的状态文档，卡片
+  因此显示它的待确认请求；手机以拉取设备（契约 1.1）加入，此后由手机自己以 ``hello`` 声明特性。
+* 只修改与移除 ANet Local 自己加入的设备；用户以其他方式加入 Inbox 的设备保持原样。可批准的最高风险从不提高。
+* Inbox 未安装、未运行或仍为 0.1.0（契约 1.0）时设备组不变，日志中只记录一次，下一次变化或 Inbox 启动后重试；配对从不
+  因此失败。状态见 ``GET /api/inbox/devices``\ ，规则见 :doc:`local-core-api` 的“设备组同步”。
+
 手机可以调用的服务（0.2.1）：
 
 .. list-table::
@@ -651,7 +671,7 @@ Mac 的地址变化后，卡片在调用失败时再次广播查询；Mac 对已
 ----------------
 
 ANet Local 是一个 Swift 包（``apps/anet-local``），界面位于 ``apps/anet-local/ui``\ （React、Tailwind、shadcn）。
-当前版本为 0.3.0；应用包的 ``CFBundleDisplayName`` 为“ANet One Core”，包标识不变。手机端的 Swift 包 ``ANetLocalClient``
+当前版本为 0.3.2；应用包的 ``CFBundleDisplayName`` 为“ANet One Core”，包标识不变。手机端的 Swift 包 ``ANetLocalClient``
 位于同级目录 ``apps/anet-local-client``\ ；ANet Local 的集成测试
 （``ClientIntegrationTests``\ ）以路径依赖引用它，构建应用时两个目录须并列存在。
 
@@ -733,6 +753,21 @@ Apple Development 身份与临时签名用于本机开发，不带时间戳。
 
 验证
 ----
+
+0.3.2（2026-12-12，构建 Mac；未安装，正在运行的核心未停止、未改动）：
+
+* 单元测试：ANet Local 74 项，新增 11 项（``InboxDevicesTests``\ ，以 Unix 套接字上模拟的 ANet Inbox 0.2.0 与 0.1.0 进行）：
+  配对后卡片与手机以各自的类别、契约版本与特性加入，卡片得到带智能体标志的 Inbox 联系人，没有 AID 的卡片在报告 AID 后加入；
+  撤销只移除 ANet Local 加入的设备，用户以其他方式加入的设备保持原样；手机以 ``hello`` 声明的特性与降低的风险在改名后
+  保留，卡片的特性被改动后重新声明且风险不提高；启动时补做 Inbox 不可用期间的加入与移除，未安装、未运行各只记录一次日志；
+  0.1.0 的设备组不变，升级后加入；开关关闭时只移出自己加入的设备；一台设备被拒绝不影响其他设备；配对码与二维码在有、无
+  Inbox 时的内容，经接口创建的配对码；按手机的方式在网关上握手，确认应答带 ``inbox.member``\ ，没有 AID 时为假，没有 Inbox 时
+  应答与 0.3.1 相同且不等待。集成测试 5 项，新增 1 项：不认识新字段的 ``ANetLocalClient`` 以带 Inbox 的配对码照常配对，
+  手机随即作为契约 1.1 的拉取设备加入（内存中的 Inbox），撤销后移出。测试环境把 ``ANET_INBOX_DIR`` 指向临时目录，
+  测试不接触这台 Mac 上真实的 Inbox。
+* 分发签名：Developer ID 签名的构建与 zip，``codesign --verify --deep --strict`` 通过，评估结果为 “Unnotarized Developer ID”；
+  未提交公证。构建已放入 ANet One 下一版本的组件目录，未安装。
+* 尚未验证：真实的 ANet Inbox 0.2.0、真实卡片与 ANetHi 的收养流程，待 ANet One 打包这一构建后在实机上进行。
 
 0.3.0（2026-12-11，开发 Mac；未安装到“应用程序”，正在运行的独立安装 0.2.1 未停止、未改动）：
 

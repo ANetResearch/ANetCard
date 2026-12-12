@@ -1,6 +1,6 @@
 {
   "name": "@anet-local/ui",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "description": "ANet Local web UI: menu-bar panel and settings window. Vite + React 19 + TypeScript + Tailwind 4 + shadcn (base-mira).",

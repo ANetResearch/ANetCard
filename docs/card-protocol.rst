@@ -41,7 +41,8 @@
    AID，ANet Local 按这张卡片（而非普通 ANet 用户）判断权限并记录用量。
 4. 手机以配对码配对（ANet Local 0.2.1 起）。配对码由用户在 ANet Local 中创建（接口见 :doc:`local-core-api` 的
    “配对码（手机）”），以二维码交给手机，内容为网关的地址与编号、这台 Mac 的节点 AID、配对码编号 ``o`` 与一次性口令
-   ``s``\ （32 字节）。握手沿用上述 ``/v1/pair/*``\ ；双方各以口令证明自己的公钥，取代六位代码的核对，Mac 上不需要再次确认：
+   ``s``\ （32 字节）；0.3.2 起可另带本机 ANet Inbox 的 AID、名称与契约版本，手机据此同时加入该 Inbox（见
+   :doc:`local-core-api` 的“同一配对码加入 ANet Inbox”）。握手沿用上述 ``/v1/pair/*``\ ；双方各以口令证明自己的公钥，取代六位代码的核对，Mac 上不需要再次确认：
 
    * ``POST /v1/pair/hello``\ ：``{"kind": "phone", "offer": o, "pub": 手机的 X25519 公钥, "card_aid"?: 手机的 AID,
      "name"?: 设备名称, "card"?: 希望使用的设备编号, "offer_proof": P1}``\ 。带 ``offer`` 的请求不需要配对窗口；``kind`` 必须
@@ -49,7 +50,8 @@
    * 应答：``{"session", "pub", "name", "id", "port", "card": 设备编号, "kind": "phone", "offer_proof": P2}``\ 。手机核对 P2，
      并核对 ``id`` 与二维码中的网关编号相同，然后才继续；不符说明应答者不是生成配对码的 Mac。
    * ``POST /v1/pair/confirm`` 与卡片相同（``{"session", "proof"}``\ ）。配对码有效时立即应答 200
-     ``{"ok": true, "name", "id", "card", "kind": "phone"}``\ ，不返回 202。请求密钥的派生与卡片相同；此后手机以设备编号作为
+     ``{"ok": true, "name", "id", "card", "kind": "phone"}``\ ，不返回 202；0.3.2 起，本机 ANet Inbox 可以接收手机时另有
+     ``inbox``\ （``aid``\ 、\ ``name``\ 、\ ``contract``\ 、\ ``member``\ ），不认识该字段的手机忽略它。请求密钥的派生与卡片相同；此后手机以设备编号作为
      ``X-ANet-Card`` 签名请求。
    * 两个证明均为 HMAC-SHA256（密钥为口令 ``s``\ ，结果为小写十六进制），各字段以换行（``\n``\ ）连接，公钥为小写十六进制，
      未提供 AID 时 ``card_aid`` 取空字符串：

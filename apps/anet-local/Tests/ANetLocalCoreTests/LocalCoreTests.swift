@@ -4,7 +4,8 @@ import XCTest
 @testable import ANetLocalCore
 
 /// Keeps the tests away from the user's data: a temporary data directory,
-/// run directory and anet data directory, no anet command, secrets in a file.
+/// run directory, anet data directory and Inbox directory (no Inbox), no
+/// anet command, secrets in a file.
 enum TestEnv {
     static let root: URL = {
         let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("alt-\(UUID().uuidString.prefix(8))")
@@ -12,6 +13,7 @@ enum TestEnv {
         setenv("ANETLOCAL_HOME", dir.appendingPathComponent("support").path, 1)
         setenv("ANETLOCAL_RUN", dir.appendingPathComponent("run").path, 1)
         setenv("ANET_DATA_DIR", dir.appendingPathComponent("anet").path, 1)
+        setenv("ANET_INBOX_DIR", dir.appendingPathComponent("inbox").path, 1)
         setenv("ANETLOCAL_ANET", dir.appendingPathComponent("no-anet").path, 1)
         setenv("ANETLOCAL_SECRETS_FILE", dir.appendingPathComponent("secrets.json").path, 1)
         return dir
@@ -514,7 +516,7 @@ final class APIShapeTests: XCTestCase {
         XCTAssertEqual(core.str("api"), "1.0")
         XCTAssertEqual(core.str("platform"), "macos")
         XCTAssertEqual(core.obj("app")?.str("version"), Engine.version)
-        XCTAssertEqual(Engine.version, "0.3.1")
+        XCTAssertEqual(Engine.version, "0.3.2")
         for f in ["services.limits", "services.grants", "services.usage", "node.setup"] {
             XCTAssertTrue((core["features"] as? [String] ?? []).contains(f), f)
         }

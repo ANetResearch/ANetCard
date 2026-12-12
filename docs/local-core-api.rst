@@ -164,6 +164,9 @@
      - ``/api/inbox/…``
      - 本机 ANet Inbox 的面板、回答、发送、唤醒与配对
    * - GET、POST
+     - ``/api/inbox/devices``\ 、\ ``/api/inbox/devices/sync``
+     - 已配对设备在本机 ANet Inbox 设备组中的状态；立即同步（1.0，0.3.2 新增）
+   * - GET、POST
      - ``/api/storage`` 及其子路径
      - 个人记忆与录音存储
    * - POST
@@ -209,7 +212,7 @@
     "features": ["status", "services", "services.limits", "services.grants", "services.usage", "usage",
                  "providers", "engines", "llm", "cards", "pairing", "contacts", "messages", "tasks",
                  "storage", "node", "node.setup", "try", "settings", "inbox", "devices", "devices.pair-offer",
-                 "attention", "changes", "permissions", "app.quit", "app.login-item"]}
+                 "attention", "changes", "permissions", "inbox.devices", "app.quit", "app.login-item"]}
 
 .. list-table::
    :header-rows: 1
@@ -235,7 +238,8 @@
 
 ``mode`` 与 ``app`` 中的 ``displayName`` 至 ``signature`` 自 0.3.0 起出现；0.2.x 的应答没有这些字段，客户端据此识别
 尚未迁移的独立安装。客户端应先读取本路由，再按 ``features`` 决定显示哪些功能。``devices`` 与 ``devices.pair-offer``
-自 0.2.1 起出现（设备类别与手机配对码）；``attention``\ 、\ ``changes`` 与 ``permissions`` 自 0.3.0 起出现；``ui`` 只在
+自 0.2.1 起出现（设备类别与手机配对码）；``attention``\ 、\ ``changes`` 与 ``permissions`` 自 0.3.0 起出现；
+``inbox.devices`` 自 0.3.2 起出现（设备组同步与同一配对码加入 ANet Inbox）；``ui`` 只在
 菜单栏模式中列出；``app.quit`` 在可以经接口结束进程时列出（应用的两种模式与 ``anet-local-tool serve``\ ），
 ``app.login-item`` 只在应用中列出（两种模式）。
 
@@ -697,7 +701,8 @@ AID，用户此前手工允许的对象不受影响。
      "gateway": {"id": "a1b2c3d4", "service": "林的 MacBook Pro", "type": "_anet-gw._tcp",
                  "host": "Lins-MacBook-Pro.local", "addresses": ["192.168.1.20"], "port": 47300},
      "node": {"aid": "bafyrei…"},
-     "uri": "anet-local://pair?v=1&k=phone&o=3f9a1c2b&s=q3Jv…&g=a1b2c3d4&n=%E6%9E%97…&h=Lins-MacBook-Pro.local&a=192.168.1.20&p=47300&aid=bafyrei…&e=1796543100",
+     "inbox": {"aid": "bafyrei…", "name": "林的 MacBook Pro", "contract": "1.1"},
+     "uri": "anet-local://pair?v=1&k=phone&o=3f9a1c2b&s=q3Jv…&g=a1b2c3d4&n=%E6%9E%97…&h=Lins-MacBook-Pro.local&a=192.168.1.20&p=47300&aid=bafyrei…&e=1796543100&ia=bafyrei…&in=%E6%9E%97…&ic=1.1",
      "qr": "<svg xmlns=\"http://www.w3.org/2000/svg\" …>…</svg>"}}
 
 .. list-table::
@@ -714,6 +719,9 @@ AID，用户此前手工允许的对象不受影响。
        Bonjour 主机名 ``host``\ （没有时为空字符串）、这台 Mac 的局域网 IPv4 地址 ``addresses`` 与端口 ``port``\ 。
    * - ``node.aid``
      - 这台 Mac 的节点 AID，手机离开局域网时经 hub 联系它；节点尚无身份时为空字符串，此时手机只能在局域网内调用。
+   * - ``inbox``
+     - 0.3.2 新增。手机可以随同这一配对码加入的本机 ANet Inbox：``aid``\ 、\ ``name``\ 、\ ``contract``\ ；没有这样的
+       Inbox 时为 ``null``\ 。见下文“同一配对码加入 ANet Inbox”。
    * - ``uri``
      - 同一内容的紧凑形式，作为二维码的内容，见下表。
    * - ``qr``
@@ -748,6 +756,12 @@ AID，用户此前手工允许的对象不受影响。
      - 这台 Mac 的节点 AID（可为空）
    * - ``e``
      - 失效时间（Unix 秒，以这台 Mac 的时钟为准）
+   * - ``ia``
+     - 0.3.2 新增，可省略。本机 ANet Inbox 的 AID
+   * - ``in``
+     - 0.3.2 新增，可省略。该 Inbox 的名称（UTF-8，至多 32 字节）
+   * - ``ic``
+     - 0.3.2 新增，可省略。该 Inbox 实现的契约版本（``1.1``\ ）
 
 规则：
 
@@ -759,6 +773,68 @@ AID，用户此前手工允许的对象不受影响。
 * 创建时的错误：``bad_kind``\ （400，配对码只用于手机）、\ ``bad_name``\ （400）。
 * 手机的握手（``/v1/pair/hello`` 与 ``/v1/pair/confirm``\ ）见 :doc:`card-protocol` 的“身份与配对”第 4 条；手机端的实现为
   Swift 包 ``ANetLocalClient``\ （见 :doc:`anet-local` 的“手机”）。
+
+同一配对码加入 ANet Inbox
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+0.3.2 起，一个配对码同时把手机加入这台 Mac 上的 ANet Inbox 的设备组，手机不需要再扫描 Inbox 自己的配对文本
+（``anet-inbox:1;…``\ ）。条件：本机 Inbox 已安装并运行，实现契约 1.1 或更高版本，其节点已有身份，且设置
+``inbox.pairedDevices`` 为真（见下文“设备组同步”）。条件不满足时，配对码与 0.3.1 逐字相同，``inbox`` 为 ``null``\ 。
+
+**二维码内容**\ 。在原有参数之后依次追加 ``ia``\ 、\ ``in`` 与 ``ic``\ ：
+
+.. code-block:: text
+
+   anet-local://pair?v=1&k=phone&o=<o>&s=<s>&g=<g>&n=<n>&h=<h>&a=<a>&p=<p>&aid=<aid>&e=<e>&ia=<Inbox AID>&in=<Inbox 名称>&ic=<契约版本>
+
+* 三个参数同时出现或同时省略；出现时位于 ``e`` 之后，解析不依赖参数顺序。``v`` 仍为 ``1``\ ，其余参数的含义与取值不变。
+* 值按 UTF-8 百分号编码，不编码的字符为 ASCII 字母、数字与 ``-._~,``\ （与其他参数相同）。
+* ``ia``\ ：Inbox 的 AID，格式同 ``aid``\ （``baf`` 开头的小写 base32，40 至 128 个字符）。装有 ANet One 的 Mac 上，
+  Inbox 与 ANet Local 使用同一个 anet 节点，``ia`` 通常等于 ``aid``\ ；手机不应依赖两者相等或不等。
+* ``in``\ ：Inbox 的名称，至多 32 字节（超出时在字符边界截断并以“…”结尾）；Inbox 没有名称时为这台 Mac 的名称，
+  因此不会为空。
+* ``ic``\ ：Inbox 实现的契约版本，形如 ``主版本.次版本``\ ，目前为 ``1.1``\ 。
+
+示例（AID 为虚构值）：
+
+.. code-block:: text
+
+   anet-local://pair?v=1&k=phone&o=3f9a1c2b&s=q3Jv8Y0mXcR2b7tN5kLwZ1sA9dF4gH6jP0eU3iO8yTc&g=a1b2c3d4&n=%E6%9E%97%E7%9A%84%20MacBook%20Pro&h=Lins-MacBook-Pro.local&a=192.168.1.20&p=47300&aid=bafyreidm3c7aqp2tq5x4lwn6hy2gk7m4zr5ub3vj6sefa2wqk6ul7xcnde&e=1796543100&ia=bafyreidm3c7aqp2tq5x4lwn6hy2gk7m4zr5ub3vj6sefa2wqk6ul7xcnde&in=%E6%9E%97%E7%9A%84%20MacBook%20Pro&ic=1.1
+
+**兼容**\ 。不认识这三个参数的手机按“客户端忽略不认识的参数”的规则跳过它们，与 0.3.1 完全相同地完成配对；确认应答中
+新增的 ``inbox`` 字段同样被忽略（``ANetLocalClient`` 自 0.2.1 起即如此，集成测试覆盖这一情形）。二维码只是变长，示例中
+多约 90 个字符。早于 0.3.2 的 ANet Local 不产生这些参数。
+
+**确认应答**\ 。``POST /v1/pair/confirm`` 的 200 应答在本机 Inbox 满足上述条件时增加 ``inbox``\ ：
+
+.. code-block:: json
+
+   {"ok": true, "name": "林的 MacBook Pro", "id": "a1b2c3d4", "card": "PH3A9F1C", "kind": "phone",
+    "inbox": {"aid": "bafyrei…", "name": "林的 MacBook Pro", "contract": "1.1", "member": true}}
+
+ANet Local 在保存配对之后、应答之前把手机加入 Inbox 的设备组：只尝试一次，每次本机调用至多 3 秒（另一次同步正在进行时
+先等它结束，其每次调用至多 5 秒）；失败不影响配对。
+``member`` 为真表示手机此刻已在设备组中；手机握手时没有提供 AID（``card_aid``\ ）、Inbox 拒绝或暂时无法写入时为假，
+后者在下一次同步时重试（见下文“设备组同步”）。确认时 Inbox 不满足条件（未安装、未运行、契约低于 1.1、节点没有身份、
+开关关闭）则没有 ``inbox`` 字段。同一会话重复确认时返回相同形式的应答。
+
+**ANet Local 为手机登记的内容**\ ：``kind`` 为 ``phone``\ ，契约 ``1.1``\ ，特性 ``ask``\ 、\ ``result``\ 、\ ``status``\ 、
+``task``\ 、\ ``question``\ 、\ ``multi`` 与 ``pull``\ （Inbox 不调用手机，手机以 ``sync`` 取回消息），名称为手机在这台 Mac 上的
+名称。手机以 ``hello`` 声明的版本、特性、限制与名称取代这些初始值，ANet Local 此后只在用户于这台 Mac 上为手机改名时
+更新名称；撤销手机（包括手机经 ``/v2/device/forget`` 自行解除配对）时把它移出设备组。
+
+**手机端的步骤**\ ：
+
+1. 解析二维码。``ia``\ 、\ ``in``\ 、\ ``ic`` 齐全、``ia`` 为合法 AID、``ic`` 的主版本为 1 且次版本不小于 1 时，记下这个 Inbox；
+   否则视为没有 Inbox。
+2. 照常与 ANet Local 握手，并在 ``POST /v1/pair/hello`` 中提供手机自己的 AID（``card_aid``\ ）：没有 AID 的手机不能加入
+   Inbox。Inbox 以 daemon 验证的调用方（``X-ANet-Caller``\ ）识别设备，手机之后必须以同一 AID 调用 Inbox。
+3. 确认成功、应答中 ``inbox.member`` 为真时，以 ``inbox.aid`` 与 ``inbox.name``\ （与 ``ia``\ 、\ ``in`` 相同；不同时以应答为准）
+   收养该 Inbox：不调用 ``inbox.pair/1``\ ，直接经 ``inbox.query/1`` 发送
+   ``{"op": "hello", "contract": "1.1", "features": [...], "name": ...}``\ ，然后以 ``{"op": "sync"}`` 取回消息。
+4. 应答没有 ``inbox`` 或 ``member`` 为假时不收养。手机之后可以另行扫描 Inbox 的配对文本，或以新的配对码重新配对
+   （同一 AID 沿用原设备编号，ANet Local 再次把它加入设备组）。
+5. ``hello`` 被 Inbox 以 ``not_owner`` 拒绝（例如 Inbox 的数据被重置）时，手机放弃收养并提示用户重新配对。
 
 联系人、消息与任务
 ------------------
@@ -783,6 +859,82 @@ ANet Inbox
 * ``POST /api/inbox/pair``\ （``{"text": "anet-inbox:1;…", "cards"?: [卡片编号]}``）：为已配对卡片加入一个 ANet Inbox。
   错误：``missing_text``\ 、\ ``bad_pair_text``\ 、\ ``pair_text_expired``\ （410）、\ ``no_card_with_identity``\ （409）、
   ``too_many_cards``\ 、\ ``inbox_unreachable``\ 、\ ``pair_refused``\ 、\ ``node_not_running``\ 。
+* ``GET /api/inbox/devices``\ （0.3.2 新增）：已配对设备在本机 Inbox 设备组中的状态，即最近一次同步的结果；读取时不访问
+  Inbox。``POST /api/inbox/devices/sync``\ （0.3.2 新增）立即同步一次，应答同 ``GET``\ ；每次本机调用至多 10 秒。
+
+设备组同步
+~~~~~~~~~~
+
+0.3.2 起，ANet Local 让本机 Inbox 的设备组与这里配对的卡片和手机保持一致，本机的智能体（ANet One、Claude Code 等）
+因此能把进度、消息与待确认请求送到这些设备。开关为设置 ``inbox.pairedDevices``\ （缺省真）。
+
+本机 Inbox 与 ANet Local 使用同一个 anet 节点，Inbox 不接受自己的节点作为设备，ANet Local 因此不能以登记者
+（``registrar``\ ）身份对它调用 ``inbox.pair/1`` 或 ``hello``\ ，而是使用 Inbox 的本机接口
+（``~/.anet-inbox/run/inbox.sock``\ ）：
+
+* ``GET /v1/status``\ ：读取 Inbox 的 ``aid``\ 、\ ``name``\ 、\ ``version``\ 、\ ``contract`` 与设备组 ``devices``\ 。
+* ``POST /v1/devices``\ ：加入设备，或替换已有设备的记录（类别、名称、契约版本、特性、限制）。卡片为
+  ``{"aid", "kind": "card", "name", "contract": "1.0", "features": ["ask"]}``\ （当前固件），手机为
+  ``{"aid", "kind": "phone", "name", "contract": "1.1", "features": ["ask", "result", "status", "task", "question", "multi", "pull"]}``\ 。
+  对卡片而言，这是登记者以 ``hello`` 声明特性的本机等价做法。
+* ``POST /v1/devices/remove``\ （``{"aid"}``\ ）：移出设备组。Inbox 回答 ``unknown_device`` 时视为已经移出。
+
+同步的时机：配对或撤销设备（包括手机自行解除配对）、设备报告新的 AID、改名或切换开关之后约 1 秒；ANet Local 启动后
+一次；Inbox 从不可用变为可用时（安装或启动之后，ANet Local 在约 15 秒内察觉）；以及 ``POST /api/inbox/devices/sync``\ 。
+手机配对的确认另外在应答之前同步一次（见“同一配对码加入 ANet Inbox”）。
+
+规则：
+
+* 只处理有 AID 的设备；没有 AID 的卡片在报告 AID 之后加入。
+* ANet Local 按 AID 记下自己加入的设备（设置 ``inbox.managedDevices``\ ），只修改与移除这些设备。设备组中已有、并非由
+  ANet Local 加入的设备（例如以 ``anet-inbox devices add`` 加入的卡片）保持原样，在 ``GET /api/inbox/devices`` 中显示为
+  ``member`` 真、\ ``managed`` 假。
+* 卡片第一次加入时，ANet Local 把 Inbox 作为带智能体标志的联系人（``"role": "agent"``\ ，名称为 Inbox 的名称）写入卡片
+  状态文档：卡片只显示带此标志的联系人发来的待确认请求。用户之后删除这位联系人，ANet Local 不再写回。
+* 更新：ANet Local 加入的设备在这里改名后，Inbox 中的名称随之改变；卡片的契约版本与特性不同于上述值时重新声明。手机以
+  ``hello`` 声明的版本、特性与名称保持不变，除非用户在这里为它改名（只改名称）。更新时沿用 Inbox 记录的限制，可批准的
+  最高风险只会保持或降低，从不提高。
+* 移除：撤销设备、设备的 AID 改变或开关关闭时，ANet Local 加入的设备移出设备组；已不在设备组中的设备直接忘记。
+* ANet Local 加入、后来在 Inbox 中被移除的设备，在下一次同步时重新加入：设备组以这里的配对为准。不希望某台设备
+  接收消息时，在 Inbox 的路由策略中关闭该设备，或关闭 ``inbox.pairedDevices``\ 。
+* 本机 Inbox 未安装、未运行、实现的契约低于 1.1（ANet Inbox 0.1.0：没有拉取设备、\ ``hello`` 与路由策略，卡片会收到不受
+  预算限制的消息）或节点尚无身份时，设备组保持不变，日志中只记录一次，下一次变化时重试。配对从不因 Inbox 而失败，
+  也不等待超过一次短尝试。
+
+``GET /api/inbox/devices`` 的应答：
+
+.. code-block:: json
+
+   {"enabled": true, "state": "ok", "detail": "", "at": 1796542800,
+    "inbox": {"aid": "bafyrei…", "name": "林的 MacBook Pro", "version": "0.2.0", "contract": "1.1"},
+    "devices": [{"id": "AA74", "kind": "card", "aid": "bafyrei…", "name": "ANet Card AA74", "member": true, "managed": true},
+                {"id": "PH3A9F1C", "kind": "phone", "aid": "bafyrei…", "name": "工作手机", "member": true, "managed": true}],
+    "changes": {"added": 0, "updated": 0, "removed": 0}}
+
+``devices`` 列出有 AID 的已配对设备（读到 Inbox 时才有内容），``member`` 为此刻是否在设备组中，``managed`` 为是否由
+ANet Local 加入；``changes`` 为这一次同步的增、改、删数目；``inbox`` 在读到 Inbox 时出现，否则为 ``null``\ 。``state``\ ：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - ``state``
+     - 含义
+   * - ``pending``
+     - 本次启动后尚未同步
+   * - ``ok``
+     - 设备组与这里的配对一致
+   * - ``off``
+     - 开关关闭；ANet Local 加入的设备已移出
+   * - ``not_installed``\ 、\ ``not_running``
+     - 本机没有 Inbox，或 Inbox 没有运行；设备组未改变
+   * - ``inbox_too_old``
+     - Inbox 实现的契约低于 1.1，``detail`` 为其版本；设备组未改变
+   * - ``no_identity``
+     - Inbox 的节点尚无身份
+   * - ``error``
+     - 读到了 Inbox，但至少一项操作失败，``detail`` 为第一个错误代码（例如 ``bad_device``\ 、\ ``node_unavailable``\ ）；
+       其余设备照常处理，失败的一项在下一次同步时重试
 
 存储
 ----
@@ -804,11 +956,13 @@ ANet Inbox
 ----
 
 ``GET /api/settings``：``app.apiSocket``\ （缺省真）、\ ``apiSocketPath``\ 、\ ``llm.autostart``\ 、\ ``llm.mirror``\ 、
-``llm.pypi``\ 、\ ``llm.source``\ 、\ ``inbox.wakeCards``\ 、\ ``ui.reduceMotion``\ 、\ ``launchAtLogin``\ （仅应用）、
+``llm.pypi``\ 、\ ``llm.source``\ 、\ ``inbox.wakeCards``\ 、\ ``inbox.pairedDevices``\ （缺省真，0.3.2 新增，见“设备组同步”）、
+``ui.reduceMotion``\ 、\ ``launchAtLogin``\ （仅应用）、
 ``dataDir``\ 、\ ``log``\ 、\ ``version``\ 、\ ``secretsBackend``\ （``keychain`` 或 ``file``）与 ``mode``\ （0.3.0 新增）。
 
 ``POST /api/settings`` 修改 ``app.apiSocket``\ 、\ ``llm.autostart``\ 、\ ``llm.mirror``\ 、\ ``llm.pypi``\ 、\ ``llm.source``\ 、
-``inbox.wakeCards``\ 、\ ``ui.reduceMotion`` 与 ``launchAtLogin`` 中给出的值，应答同 ``GET``\ 。关闭 ``app.apiSocket``
+``inbox.wakeCards``\ 、\ ``inbox.pairedDevices``\ 、\ ``ui.reduceMotion`` 与 ``launchAtLogin`` 中给出的值，应答同 ``GET``\ 。
+``inbox.pairedDevices`` 须为布尔值，否则以 400 ``bad_setting`` 拒绝；值改变后立即同步设备组。关闭 ``app.apiSocket``
 后套接字立即关闭，本次应答仍会送达；后台模式中套接字保持开启。后台模式中 ``"launchAtLogin": true`` 以 409
 ``login_item_managed_by_host`` 拒绝（见“应用操作”），其余字段照常保存。
 

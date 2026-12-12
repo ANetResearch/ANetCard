@@ -17,7 +17,7 @@ public final class API {
     public static let features = [
         "status", "services", "services.limits", "services.grants", "services.usage", "usage", "providers", "engines",
         "llm", "cards", "pairing", "contacts", "messages", "tasks", "storage", "node", "node.setup", "try", "settings",
-        "inbox", "devices", "devices.pair-offer", "attention", "changes", "permissions",
+        "inbox", "devices", "devices.pair-offer", "attention", "changes", "permissions", "inbox.devices",
     ]
 
     /// The features of this process: the common ones, "ui" in the menu-bar
@@ -92,6 +92,7 @@ public final class API {
         case ("devices", 3, true) where p[2] == "rename":
             let id = try pairedCard(p[1])
             try store.query("UPDATE cards SET name = ? WHERE id = ?", [String((args.str("name") ?? "").prefix(40)), id])
+            engine.inboxDevices.schedule()
             return cards()
         case ("cards", 2, true) where p[1] == "pair":
             engine.pairing.open(seconds: TimeInterval(min(max(args.int("seconds") ?? 180, 30), 600)))
@@ -107,6 +108,7 @@ public final class API {
         case ("cards", 3, true) where p[2] == "revoke": try engine.gateway.revoke(p[1]); return cards()
         case ("cards", 3, true) where p[2] == "rename":
             try store.query("UPDATE cards SET name = ? WHERE id = ?", [String((args.str("name") ?? "").prefix(40)), p[1].uppercased()])
+            engine.inboxDevices.schedule()
             return cards()
         case ("cards", 3, false) where p[2] == "state":
             let card = try pairedCard(p[1])
@@ -141,6 +143,11 @@ public final class API {
             return try MacInbox.call("POST", "/v1/panel/send", args)
         case ("inbox", 2, true) where p[1] == "nudge":
             return ["cards": engine.waker.nudgeAll()]
+        // The paired devices in the Mac's Inbox's device group (0.3.2).
+        case ("inbox", 2, false) where p[1] == "devices":
+            return engine.inboxDevices.view
+        case ("inbox", 3, true) where p[1] == "devices" && p[2] == "sync":
+            return engine.inboxDevices.reconcile()
         case ("contacts", 3, true) where p[2] == "delete":
             let card = try pairedCard(p[1])
             guard let aid = args.str("aid") else { throw ServiceError(400, "aid_required") }
@@ -197,9 +204,13 @@ public final class API {
         case ("settings", 1, false): return settings()
         case ("settings", 1, true):
             let socketBefore = apiSocketEnabled
-            for key in ["llm.autostart", "llm.mirror", "llm.pypi", "llm.source", "ui.reduceMotion", "app.apiSocket", "inbox.wakeCards"] where args[key] != nil {
+            let devicesBefore = engine.inboxDevices.enabled
+            if let v = args["inbox.pairedDevices"], !(v is Bool) { throw ServiceError(400, "bad_setting", "inbox.pairedDevices") }
+            for key in ["llm.autostart", "llm.mirror", "llm.pypi", "llm.source", "ui.reduceMotion", "app.apiSocket", "inbox.wakeCards",
+                        "inbox.pairedDevices"] where args[key] != nil {
                 store.setSetting(key, args[key]!)
             }
+            if engine.inboxDevices.enabled != devicesBefore { engine.inboxDevices.schedule(after: 0.1) }
             if apiSocketEnabled != socketBefore, let action = engine.appActions["api-socket"] {
                 _ = try action(["enabled": apiSocketEnabled])
             }
@@ -558,7 +569,8 @@ public final class API {
     /// Where a phone with a pairing offer finds this Mac.
     func offerContext() -> Pairing.OfferContext {
         Pairing.OfferContext(service: engine.pairing.serviceName, host: Pairing.localHostName, addresses: engine.lanAddresses(),
-                             port: engine.gateway.port, nodeAID: engine.node.status().aid)
+                             port: engine.gateway.port, nodeAID: engine.node.status().aid,
+                             inbox: engine.inboxDevices.offerInbox())
     }
 
     /// A card id that is paired with this Mac (upper case).
@@ -606,6 +618,7 @@ public final class API {
                                "llm.mirror": engine.llm.mirror, "llm.pypi": engine.llm.pypi, "llm.source": engine.llm.source,
                                "app.apiSocket": apiSocketEnabled, "apiSocketPath": APISocket.path.path,
                                "inbox.wakeCards": store.setting("inbox.wakeCards") as? Bool ?? true,
+                               "inbox.pairedDevices": engine.inboxDevices.enabled,
                                "ui.reduceMotion": store.setting("ui.reduceMotion") as? Bool ?? false,
                                "dataDir": Paths.support.path, "log": Paths.log.path, "version": Engine.version,
                                "secretsBackend": Secrets.backend, "mode": engine.mode.rawValue]

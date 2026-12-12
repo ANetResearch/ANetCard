@@ -2,6 +2,8 @@ import XCTest
 @testable import ANetLocalCore
 
 final class InboxTests: XCTestCase {
+    override class func setUp() { _ = TestEnv.root }
+
     /// The wake datagram the firmware checks (firmware/main/wake.h). The MAC
     /// was computed independently (Python hmac) for the key 00 01 … 1f.
     func testNudgeDatagram() {
@@ -14,8 +16,13 @@ final class InboxTests: XCTestCase {
     /// directory are taken, and public entries only for declared ids.
     func testDropInValidation() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("inbox-\(UUID().uuidString)")
+        let saved = ProcessInfo.processInfo.environment["ANET_INBOX_DIR"]
         setenv("ANET_INBOX_DIR", root.path, 1)
-        defer { unsetenv("ANET_INBOX_DIR"); try? FileManager.default.removeItem(at: root) }
+        defer {
+            // Back to the test environment's Inbox directory, never the user's.
+            if let saved { setenv("ANET_INBOX_DIR", saved, 1) } else { unsetenv("ANET_INBOX_DIR") }
+            try? FileManager.default.removeItem(at: root)
+        }
         let dir = root.appendingPathComponent("service.d")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let run = root.appendingPathComponent("run").path

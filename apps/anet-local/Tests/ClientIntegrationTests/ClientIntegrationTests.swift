@@ -21,6 +21,7 @@ final class ClientIntegrationTests: XCTestCase {
         setenv("ANETLOCAL_HOME", dir.appendingPathComponent("support").path, 1)
         setenv("ANETLOCAL_RUN", dir.appendingPathComponent("run").path, 1)
         setenv("ANET_DATA_DIR", dir.appendingPathComponent("anet").path, 1)
+        setenv("ANET_INBOX_DIR", dir.appendingPathComponent("inbox").path, 1)
         setenv("ANETLOCAL_ANET", dir.appendingPathComponent("no-anet").path, 1)
         setenv("ANETLOCAL_SECRETS_FILE", dir.appendingPathComponent("secrets.json").path, 1)
         try? Paths.prepare()
@@ -74,6 +75,62 @@ final class ClientIntegrationTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? ANetLocalError, expected, file: file, line: line)
         }
+    }
+
+    /// A phone that knows nothing of the Inbox fields of the offer (this
+    /// package as of ANet Local 0.2.1) reads the offer as before and pairs
+    /// exactly as before; the confirmation's "inbox" is ignored. Meanwhile
+    /// the core adds the phone to the Inbox (here an Inbox in memory) as a
+    /// pull phone of contract 1.1.
+    func testPhoneIgnoresTheInboxFields() async throws {
+        let s = Self.self
+        let inboxAID = "bafyreiinbox" + String(repeating: "i", count: 48)
+        let offer = try s.pairing.makeOffer(kind: "phone", name: "旧版手机", seconds: 120)
+        let plain = s.uri(offer)
+        let uri = Pairing.offerURI(offer, gatewayID: s.pairing.gatewayID,
+                                   context: .init(service: "Test Mac", host: "", addresses: ["127.0.0.1"], port: s.port,
+                                                  nodeAID: s.nodeAID, inbox: .init(aid: inboxAID, name: "Test Inbox", contract: "1.1")))
+        XCTAssertEqual(uri, plain + "&ia=\(inboxAID)&in=Test%20Inbox&ic=1.1")
+        XCTAssertEqual(try PairingOffer(uri: uri), try PairingOffer(uri: plain))
+
+        let lock = NSLock()
+        var group: [JSONObject] = []
+        let devices = InboxDevices(gateway: s.gateway)
+        devices.transport = { method, target, body, _ in
+            lock.lock(); defer { lock.unlock() }
+            switch (method, target) {
+            case ("GET", "/v1/status"):
+                return ["aid": inboxAID, "name": "Test Inbox", "version": "0.2.0", "contract": "1.1", "devices": group] as JSONObject
+            case ("POST", "/v1/devices"):
+                group.removeAll { $0.str("aid") == body?.str("aid") }
+                group.append(body ?? [:])
+                return body ?? [:]
+            case ("POST", "/v1/devices/remove"):
+                group.removeAll { $0.str("aid") == body?.str("aid") }
+                return ["ok": true] as JSONObject
+            default:
+                throw ServiceError(404, "not_found")
+            }
+        }
+        s.pairing.inboxMembership = { devices.membership(of: $0) }
+        defer { s.pairing.inboxMembership = nil }
+
+        let phoneAID = "bafyreiphoneold" + String(repeating: "o", count: 45)
+        let computer = try await client().pair(uri: uri, deviceName: "iPhone", deviceAID: phoneAID)
+        XCTAssertEqual(computer.kind, "phone")
+        XCTAssertEqual(computer.nodeAID, s.nodeAID)
+        XCTAssertEqual(computer.gatewayID, s.pairing.gatewayID)
+        XCTAssertEqual(s.gateway.card(forAID: phoneAID), computer.deviceID)
+        let joined = lock.withLock { group.first { $0.str("aid") == phoneAID } }
+        XCTAssertEqual(joined?.str("kind"), "phone")
+        XCTAssertEqual(joined?.str("contract"), "1.1")
+        XCTAssertTrue((joined?["features"] as? [String] ?? []).contains("pull"))
+        XCTAssertEqual(joined?.str("name"), "旧版手机")
+
+        // Revoked: it leaves the group at the next pass.
+        try s.gateway.revoke(computer.deviceID)
+        devices.reconcile()
+        XCTAssertNil(lock.withLock { group.first { $0.str("aid") == phoneAID } })
     }
 
     /// Pair with an offer, call, reach a limit, be refused, be revoked.

@@ -168,6 +168,8 @@ public final class Waker {
     private let lock = NSLock()
     public private(set) var sent = 0
     public private(set) var lastNudge: Date?
+    /// Called when the Inbox answers after it did not (and at the first answer).
+    public var onInboxUp: (() -> Void)?
 
     init(gateway: Gateway) { self.gateway = gateway }
 
@@ -191,6 +193,7 @@ public final class Waker {
                 first = true
                 continue
             }
+            if first { onInboxUp?() }
             since = (panel["seq"] as? NSNumber)?.int64Value ?? since
             let waiting = (panel["asks"] as? [JSONObject] ?? []).filter { $0.str("state") == "waiting" }
             let ids = Set(waiting.compactMap { a -> String? in a.str("id").map { "\(a.str("inbox") ?? ""):\($0)" } })

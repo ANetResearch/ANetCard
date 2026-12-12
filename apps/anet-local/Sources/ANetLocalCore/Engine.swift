@@ -3,7 +3,7 @@ import Foundation
 /// Everything ANet Local runs, without its windows: the menu bar app and
 /// the headless tool (anet-local-tool serve) both drive this.
 public final class Engine {
-    public static let version = "0.3.1"
+    public static let version = "0.3.2"
 
     public let store: Store
     public let node: Node
@@ -13,6 +13,8 @@ public final class Engine {
     public let pairing: Pairing
     /// Wakes cards on the local network when the Mac's Inbox gets a request.
     public let waker: Waker
+    /// Keeps the Mac's Inbox's device group in step with the paired devices.
+    public let inboxDevices: InboxDevices
     public let llm = LocalLLM.shared
     public let started = Date()
 
@@ -47,14 +49,20 @@ public final class Engine {
         capabilities = CapabilityHost(services: services)
         pairing = Pairing(gateway: gateway)
         waker = Waker(gateway: gateway)
+        inboxDevices = InboxDevices(gateway: gateway)
         gateway.pairing = pairing
         llm.store = store
         services.onChange = { [weak self] in self?.scheduleSync(); self?.changed() }
         pairing.onChange = { [weak self] in self?.changed() }
         llm.onChange = { [weak self] in self?.changed() }
         // A paired card's AID goes on the node's allow list; its calls through
-        // the hub are served as the owner's.
-        gateway.onCardsChanged = { [weak self] in self?.scheduleSync(); self?.changed() }
+        // the hub are served as the owner's. The Mac's Inbox follows (after
+        // the allow list, which its own change would otherwise anticipate).
+        gateway.onCardsChanged = { [weak self] in self?.scheduleSync(); self?.inboxDevices.schedule(); self?.changed() }
+        inboxDevices.onChange = { [weak self] in self?.changed() }
+        pairing.inboxMembership = { [weak self] aid in self?.inboxDevices.membership(of: aid) }
+        // The Inbox installed or started after ANet Local: its group catches up.
+        waker.onInboxUp = { [weak self] in self?.inboxDevices.schedule() }
         gateway.archive.onChange = { [weak self] in self?.changed() }
         let gw = gateway
         capabilities.ownCard = { [weak gw] aid in gw?.card(forAID: aid) }
@@ -103,6 +111,9 @@ public final class Engine {
         DispatchQueue.global(qos: .utility).async { [self] in
             node.ensureRunning()
             sync()
+            // Once at start: devices paired, renamed or revoked while the
+            // Inbox or ANet Local was not running.
+            inboxDevices.schedule(after: 0.1)
             if services.scope(of: "intent") != .off, (try? IntentModel.shared.load()) != nil {
                 Log.info("intent model loaded: \(IntentModel.shared.labels.count) labels")
             }

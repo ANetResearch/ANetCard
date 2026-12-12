@@ -24,6 +24,12 @@ import Darwin
 /// the Mac's answer each carry an HMAC of their keys under the offer's
 /// secret, which replaces the comparison of codes; an offer pairs one
 /// device and lapses after a few minutes.
+///
+/// When the ANet Inbox on this Mac can take the phone, the offer also names
+/// the Inbox (its AID, name and contract version), ANet Local adds the phone
+/// to the Inbox's device group when it confirms the pairing, and the answer
+/// says whether it did: the phone then adopts that Inbox without pairing
+/// with it again (one QR code for both).
 public final class Pairing {
     public struct Session {
         public var id: String
@@ -64,6 +70,18 @@ public final class Pairing {
         }
     }
 
+    /// The ANet Inbox on this Mac, as an offer names it.
+    public struct OfferInbox: Equatable {
+        public var aid: String
+        public var name: String
+        public var contract: String
+        public init(aid: String, name: String, contract: String) {
+            self.aid = aid
+            self.name = name
+            self.contract = contract
+        }
+    }
+
     /// Where the phone finds this Mac: put into the offer by the caller.
     public struct OfferContext {
         public var service: String
@@ -71,12 +89,15 @@ public final class Pairing {
         public var addresses: [String]
         public var port: UInt16
         public var nodeAID: String
-        public init(service: String, host: String, addresses: [String], port: UInt16, nodeAID: String) {
+        /// The Inbox the phone joins with the same offer; nil without one.
+        public var inbox: OfferInbox?
+        public init(service: String, host: String, addresses: [String], port: UInt16, nodeAID: String, inbox: OfferInbox? = nil) {
             self.service = service
             self.host = host
             self.addresses = addresses
             self.port = port
             self.nodeAID = nodeAID
+            self.inbox = inbox
         }
     }
 
@@ -92,6 +113,10 @@ public final class Pairing {
     public private(set) var window: TimeInterval = 180
     private var udp: Int32 = -1
     public var onChange: (() -> Void)?
+    /// Adds a phone that has just paired (its AID) to the Inbox on this Mac
+    /// and returns {aid, name, contract, member} for the answer, or nil when
+    /// there is no Inbox it could join. Set by the engine.
+    public var inboxMembership: ((String) -> JSONObject?)?
     /// The last discovery reply that could not be sent (macOS refuses local
     /// network traffic until the user allows it for this app).
     public private(set) var sendError: (Date, String)?
@@ -241,16 +266,22 @@ public final class Pairing {
                 "gateway": ["id": gatewayID, "service": c.service, "type": LocalNetworkWatch.serviceType, "host": c.host,
                             "addresses": c.addresses, "port": Int(c.port)],
                 "node": ["aid": c.nodeAID],
+                "inbox": c.inbox.map { ["aid": $0.aid, "name": $0.name, "contract": $0.contract] as JSONObject } ?? NSNull(),
                 "uri": uri, "qr": QRCode.svg(uri) ?? ""]
     }
 
     /// anet-local://pair?v=1&k=phone&o=<offer>&s=<secret>&g=<gateway id>&n=<service>&h=<host>&a=<IPv4,…>&p=<port>&aid=<node AID>&e=<expiry>
+    /// and, when the offer names the Inbox on this Mac, &ia=<Inbox AID>&in=<Inbox name>&ic=<contract>
+    /// (after e; a phone that does not know them ignores them and pairs as before).
     public static func offerURI(_ o: Offer, gatewayID: String, context c: OfferContext) -> String {
-        let items: [(String, String)] = [
+        var items: [(String, String)] = [
             ("v", "1"), ("k", o.kind), ("o", o.id), ("s", base64url(o.secret)), ("g", gatewayID), ("n", c.service),
             ("h", c.host), ("a", c.addresses.joined(separator: ",")), ("p", String(c.port)), ("aid", c.nodeAID),
             ("e", String(Int(o.expires.timeIntervalSince1970))),
         ]
+        if let inbox = c.inbox {
+            items += [("ia", inbox.aid), ("in", inbox.name), ("ic", inbox.contract)]
+        }
         var allowed = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: Unicode.Scalar(0)...Unicode.Scalar(127)))
         allowed.insert(charactersIn: "-._~,")
         let query = items.map { "\($0.0)=\($0.1.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }.joined(separator: "&")
@@ -528,7 +559,7 @@ public final class Pairing {
         lock.lock()
         if s.done {
             lock.unlock()
-            w.json(200, ["ok": true, "name": Self.displayName, "id": gatewayID, "card": s.card, "kind": s.kind])
+            w.json(200, confirmAnswer(s))
             return
         }
         if let (status, code) = offerRefusal(offers[s.offer]) {
@@ -561,6 +592,16 @@ public final class Pairing {
         Log.info("pairing done \(s.kind)=\(s.card) offer=\(s.offer)")
         onChange?()
         gateway.onCardsChanged?()
-        w.json(200, ["ok": true, "name": Self.displayName, "id": gatewayID, "card": s.card, "kind": s.kind])
+        w.json(200, confirmAnswer(s))
+    }
+
+    /// The answer to a confirmed offer: with "inbox" {aid, name, contract,
+    /// member} when the Inbox on this Mac can take the phone. The phone is
+    /// added before the answer (one short attempt); a failure leaves
+    /// "member" false and never fails the pairing.
+    private func confirmAnswer(_ s: Session) -> JSONObject {
+        var answer: JSONObject = ["ok": true, "name": Self.displayName, "id": gatewayID, "card": s.card, "kind": s.kind]
+        if s.kind == "phone", let inbox = inboxMembership?(s.cardAID) { answer["inbox"] = inbox }
+        return answer
     }
 }
