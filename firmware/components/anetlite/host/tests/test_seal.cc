@@ -2,6 +2,7 @@
 // v0.16.2): byte-exact sealing, streaming opening in uneven pieces, the
 // signature preimage, the ack key and every negative case; every head of the
 // outer envelope, the Wrap and the inner message written longer than needed.
+#include <chrono>
 #include <string>
 
 #include "../../src/access.h"
@@ -11,6 +12,7 @@
 #include "../../src/identity.h"
 #include "../../src/cborpush.h"
 #include "../../src/seal.h"
+#include "alloc_track.h"
 #include "cborb.h"
 #include "testutil.h"
 
@@ -700,6 +702,85 @@ static void test_reader_heads() {
     CHECK(spellings.size() > 150 && taken == 0);
 }
 
+static void test_generic_work() {
+    // The work of the check on values under inner key 14 and keys of 64 and
+    // above is linear in their size (delta review D1 of 8d2cd70: 30 nested
+    // maps of 16 keys around an array of 11,000 zeros made the earlier
+    // repeated-key check read 5.5 million heads, 88 ms on the host). Each
+    // key's offset is recorded once, and a map's keys are compared when it
+    // completes; the same with 17 keys a map (sorted). Neither allocates.
+    for (size_t per_map : {size_t(16), size_t(17)}) {
+        cb::Bytes v = cb::cat(cb::head(kMajArray, 11000), cb::Bytes(11000, 0));
+        for (int depth = 0; depth < 30; ++depth) {
+            cb::Bytes m = cb::cat(cb::cat(cb::head(kMajMap, per_map), cb::u(0)), v);
+            for (uint64_t k = 1; k < per_map; ++k) m = cb::cat(cb::cat(m, cb::u(k)), cb::u(0));
+            v = m;
+        }
+        CHECK(v.size() == 11003 + 30 * (2 + 2 * (per_map - 1)));
+        size_t steps = 0;
+        alloc_track::on = true;
+        const size_t before = alloc_track::total;
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool ok = cbor_generic_ok(Span(v.data(), v.size()), 31, &steps);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const bool allocated = alloc_track::total != before;
+        alloc_track::on = false;
+        // One read per head (11,961 or 11,991), and the key comparisons: at
+        // most 240 a map of 16 keys, and a sort of 17.
+        CHECK(ok && !allocated && steps < 2 * v.size());
+        // The same value as the grant and as key 64 of an envelope opens.
+        uint8_t rsk[32], rpk[32], skE[32], pk[32], s1[32] = {51}, s3[32] = {53}, seed[32] = {59};
+        hpke_derive_keypair(Span(s1, 32), rsk, rpk);
+        hpke_derive_keypair(Span(s3, 32), skE, pk);
+        uint8_t sk64[64], spk[32];
+        ed25519_keypair(seed, sk64, spk);
+        const char* to = "bafyreicykynnr3ymuas3q4zjvarapygy4rfan3zats5kp7m6ipi6bpluai";
+        InnerSpec sp;
+        sp.from = "bafyreihjkjlaqcgiz43x6oekddpxhshgg2el6klrlfpar65jjfonxx7wa4";
+        sp.to = to;
+        sp.type = kTypeMessage;
+        memset(sp.mid, 3, 16);
+        sp.ts = 1760000000000ull;
+        sp.exp = sp.ts + 86400000;
+        const cb::Bytes body = {1};
+        MemSource src(body.data(), body.size());
+        SegList bl;
+        bl.src(&src, 0, body.size());
+        SeedSigner signer(seed);
+        Sealer s;
+        uint8_t acc[] = {0xa1, 0x01, 0x00};
+        CHECK(s.init(sp, &bl, rpk, nullptr, skE, skE, 0, signer) && s.set_access(Span(acc, 3)));
+        const Relayer rl(drain(s.reader()), to, rsk, nullptr);
+        Keys keys;
+        keys.sk.assign(rsk, rsk + 32);
+        keys.kid.resize(16);
+        enc_kid(rpk, keys.kid.data());
+        double open_ms = 0;
+        for (uint64_t key : {uint64_t(14), uint64_t(64)}) {
+            const cb::Bytes env = rl.with_inner(cb::map_insert(rl.inner, key, v));
+            const auto o0 = std::chrono::steady_clock::now();
+            CHECK(outcome(open_env(env, to, keys, spk, 7)) == "opened");
+            open_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - o0).count();
+        }
+        printf("generic value of 30 nested maps of %zu keys (%zu bytes): %zu heads read, %.2f ms; envelopes opened in %.2f ms\n",
+               per_map, v.size(), steps, ms, open_ms / 2);
+    }
+    // More than 256 keys open at once: the key offsets move to one heap
+    // buffer, at most the value's size (a failed allocation would count in
+    // alloc_failures through Buf, so the node defers the message).
+    cb::Entries e;
+    for (uint64_t k = 0; k < 600; ++k) e.emplace_back(k, cb::u(0));
+    const cb::Bytes big = cb::map_of(e);
+    alloc_track::on = true;
+    alloc_track::reset_peak();
+    const size_t base = alloc_track::current, total0 = alloc_track::total;
+    CHECK(cbor_generic_ok(Span(big.data(), big.size()), 31));
+    const size_t spill = alloc_track::peak - base, allocated = alloc_track::total - total0;
+    alloc_track::on = false;
+    printf("600 keys open (%zu bytes): %zu bytes of heap at the peak\n", big.size(), spill);
+    CHECK(spill > 0 && spill <= big.size() && allocated == spill);
+}
+
 void run_seal_tests() {
     test_sealed_2a();
     test_sealed_2b();
@@ -709,4 +790,5 @@ void run_seal_tests() {
     test_reader_heads();
     test_noncanonical_heads();
     test_k4_vectors();
+    test_generic_work();
 }

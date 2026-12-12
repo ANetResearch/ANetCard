@@ -129,11 +129,15 @@ inline bool utf8_valid(Span s) { return utf8_valid(s.p, s.n); }
 // negative integers below -2^63, and no two keys equal as decoded values
 // (an unsigned integer, a negative integer, a text, a byte string, a float
 // compared as a double where NaN equals nothing and -0 equals 0, a boolean,
-// null and undefined as one value, a simple value). The keys of a map are
-// compared when the map is complete: up to 16 with each other, more after
-// sorting their offsets in a buffer of 2 bytes a key, the only allocation
-// (a failure counts in alloc_failures and refuses the value).
-bool cbor_generic_ok(Span v, int max_depth);
+// null and undefined as one value, a simple value). The work is linear in
+// the size of v, apart from sorting the keys of a map of more than 16 keys:
+// each key's offset is recorded as it is read, and a map's keys are compared
+// when the map is complete. The offsets of the keys of the maps still open
+// live in 512 bytes of stack (256 keys), beyond that in one heap buffer of
+// 2 bytes for every two bytes of v still unread, at most v.n bytes (a
+// failure counts in alloc_failures and refuses the value). steps, when
+// given, receives the heads read.
+bool cbor_generic_ok(Span v, int max_depth, size_t* steps = nullptr);
 
 // The internal tag marking a hole in a skeleton buffer (a string streamed
 // elsewhere); never valid on the wire, since CoreDet forbids tags.

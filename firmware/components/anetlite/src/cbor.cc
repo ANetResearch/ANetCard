@@ -273,6 +273,7 @@ namespace {
 
 constexpr uint64_t kGenericMaxEntries = 131072;
 constexpr int kGenericMaxDepth = 32;
+constexpr size_t kGenericLocalBytes = 512;  // key offsets kept on the stack
 
 struct GHead {
     uint8_t major, ai;
@@ -280,9 +281,16 @@ struct GHead {
     size_t len;  // head bytes
 };
 
+struct GCtx {
+    Span v;
+    size_t steps = 0;  // heads read: the work done
+};
+
 // One head at pos of a definite-length item; no tag, no reserved or
 // misplaced initial byte, no two-byte simple value below 32.
-bool ghead(Span s, size_t pos, GHead* h) {
+bool ghead(GCtx& c, size_t pos, GHead* h) {
+    ++c.steps;
+    const Span& s = c.v;
     if (pos >= s.n) return false;
     const uint8_t ib = s.p[pos];
     h->major = ib >> 5;
@@ -297,24 +305,6 @@ bool ghead(Span s, size_t pos, GHead* h) {
     }
     if (h->major == kMajSimple && h->ai == 24 && h->v < 32) return false;
     return true;
-}
-
-// The offset after the head and content of the key at pos.
-size_t gafter(size_t pos, const GHead& h) {
-    return pos + h.len + (h.major == kMajBytes || h.major == kMajText ? static_cast<size_t>(h.v) : 0);
-}
-
-// Skips one item at *pos (already checked by cbor_generic_ok).
-void gskip(Span s, size_t* pos) {
-    uint64_t pending = 1;
-    while (pending) {
-        GHead h;
-        if (!ghead(s, *pos, &h)) return;
-        *pos = gafter(*pos, h);
-        --pending;
-        if (h.major == kMajArray) pending += h.v;
-        else if (h.major == kMajMap) pending += 2 * h.v;
-    }
 }
 
 uint32_t half_bits_to_float(uint16_t h) {
@@ -341,7 +331,10 @@ struct GKey {
     Span s;
 };
 
-GKey gkey(Span s, size_t pos, const GHead& h) {
+// The key at pos (already checked).
+GKey gkey_at(GCtx& c, size_t pos) {
+    GHead h;
+    ghead(c, pos, &h);
     GKey k{GKey::Uint, h.v, 0, Span()};
     switch (h.major) {
         case kMajUint: break;
@@ -349,17 +342,11 @@ GKey gkey(Span s, size_t pos, const GHead& h) {
         case kMajBytes:
         case kMajText:
             k.kind = h.major == kMajBytes ? GKey::Bytes : GKey::Text;
-            k.s = Span(s.p + pos + h.len, static_cast<size_t>(h.v));
+            k.s = Span(c.v.p + pos + h.len, static_cast<size_t>(h.v));
             break;
         case kMajSimple:
-            if (h.ai == 25) {
-                uint32_t b = half_bits_to_float(static_cast<uint16_t>(h.v));
-                float x;
-                memcpy(&x, &b, 4);
-                k.kind = GKey::Float;
-                k.f = x;
-            } else if (h.ai == 26) {
-                uint32_t b = static_cast<uint32_t>(h.v);
+            if (h.ai == 25 || h.ai == 26) {
+                uint32_t b = h.ai == 25 ? half_bits_to_float(static_cast<uint16_t>(h.v)) : static_cast<uint32_t>(h.v);
                 float x;
                 memcpy(&x, &b, 4);
                 k.kind = GKey::Float;
@@ -369,7 +356,6 @@ GKey gkey(Span s, size_t pos, const GHead& h) {
                 k.kind = GKey::Float;
             } else if (h.v == 20 || h.v == 21) {
                 k.kind = GKey::Bool;
-                k.u = h.v;
             } else if (h.v == 22 || h.v == 23) {
                 k.kind = GKey::Nil;
             } else {
@@ -418,20 +404,25 @@ bool gkey_eq(const GKey& a, const GKey& b) {
     }
 }
 
-GKey gkey_at(Span v, size_t pos) {
-    GHead h;
-    ghead(v, pos, &h);
-    return gkey(v, pos, h);
-}
-
-// Sorts the key offsets o[0..n) by key (heapsort: no recursion, no worst case
-// an input can force) and reports whether two adjacent keys are equal.
+// Whether the n keys at the offsets o[0..n) (one map, already checked) are
+// distinct. Up to 16 keys each is compared with the others; above that the
+// offsets are sorted in place by key (heapsort: no recursion, no worst case
+// an input can force) and neighbours compared. o is reordered.
 template <typename Off>
-bool gkeys_distinct_sorted(Span v, Off* o, uint32_t n) {
-    auto less = [&](uint32_t a, uint32_t b) { return gkey_cmp(gkey_at(v, o[a]), gkey_at(v, o[b])) < 0; };
-    auto sift = [&](uint32_t root, uint32_t end) {
+bool gdistinct(GCtx& c, Off* o, size_t n) {
+    if (n < 2) return true;
+    if (n <= 16) {
+        for (size_t i = 1; i < n; ++i) {
+            const GKey ki = gkey_at(c, o[i]);
+            for (size_t j = 0; j < i; ++j)
+                if (gkey_eq(gkey_at(c, o[j]), ki)) return false;
+        }
+        return true;
+    }
+    auto less = [&](size_t a, size_t b) { return gkey_cmp(gkey_at(c, o[a]), gkey_at(c, o[b])) < 0; };
+    auto sift = [&](size_t root, size_t end) {
         for (;;) {
-            uint32_t child = 2 * root + 1;
+            size_t child = 2 * root + 1;
             if (child >= end) return;
             if (child + 1 < end && less(child, child + 1)) ++child;
             if (!less(root, child)) return;
@@ -441,91 +432,85 @@ bool gkeys_distinct_sorted(Span v, Off* o, uint32_t n) {
             root = child;
         }
     };
-    for (uint32_t i = n / 2; i-- > 0;) sift(i, n);
-    for (uint32_t end = n; end-- > 1;) {
+    for (size_t i = n / 2; i-- > 0;) sift(i, n);
+    for (size_t end = n; end-- > 1;) {
         const Off t = o[0];
         o[0] = o[end];
         o[end] = t;
         sift(0, end);
     }
-    for (uint32_t i = 1; i < n; ++i)
-        if (gkey_eq(gkey_at(v, o[i - 1]), gkey_at(v, o[i]))) return false;
+    for (size_t i = 1; i < n; ++i)
+        if (gkey_eq(gkey_at(c, o[i - 1]), gkey_at(c, o[i]))) return false;
     return true;
 }
 
-// Whether the n keys of the (checked) map whose first key is at first are
-// distinct. Up to 16 keys each is compared with the others; above that their
-// offsets are sorted in a buffer of 2 bytes a key (4 for an item of 64 KiB or
-// more), whose failure counts as an allocation failure.
-bool gmap_distinct(Span v, size_t first, uint32_t n) {
-    if (n < 2) return true;
-    if (n <= 16) {
-        size_t qi = first;
-        for (uint32_t i = 0; i < n; ++i) {
-            const GKey ki = gkey_at(v, qi);
-            size_t qj = first;
-            for (uint32_t j = 0; j < i; ++j) {
-                GHead hj;
-                ghead(v, qj, &hj);
-                if (gkey_eq(gkey(v, qj, hj), ki)) return false;
-                qj = gafter(qj, hj);
-                gskip(v, &qj);
-            }
-            GHead hi;
-            ghead(v, qi, &hi);
-            qi = gafter(qi, hi);
-            gskip(v, &qi);
-        }
+// The offsets of the keys of the maps still open, innermost last: on the
+// stack up to kGenericLocalBytes, then in one heap buffer sized, when the
+// stack is full, for every key the rest of the value can still hold (a key
+// and its value take at least two bytes): at most the value's size, with no
+// further growth. A failed allocation counts in alloc_failures.
+template <typename Off>
+class GKeyStack {
+public:
+    GKeyStack(void* local, size_t local_bytes, size_t value_len)
+        : p_(static_cast<Off*>(local)), cap_(local_bytes / sizeof(Off)), len_(value_len) {}
+    // The key at offset pos of the value.
+    bool push(size_t pos) {
+        if (n_ == cap_ && !spill(pos)) return false;
+        p_[n_++] = static_cast<Off>(pos);
         return true;
     }
-    const bool wide = v.n > 0xffff;
-    Buf buf;
-    if (!buf.resize(size_t(n) * (wide ? 4 : 2))) return false;
-    size_t q = first;
-    for (uint32_t i = 0; i < n; ++i) {
-        if (wide) {
-            const uint32_t off = static_cast<uint32_t>(q);
-            memcpy(buf.data() + 4 * size_t(i), &off, 4);
-        } else {
-            const uint16_t off = static_cast<uint16_t>(q);
-            memcpy(buf.data() + 2 * size_t(i), &off, 2);
-        }
-        GHead h;
-        ghead(v, q, &h);
-        q = gafter(q, h);
-        gskip(v, &q);
+    size_t size() const { return n_; }
+    Off* from(size_t i) { return p_ + i; }
+    void pop_to(size_t n) { n_ = n; }
+
+private:
+    bool spill(size_t pos) {
+        if (heap_.data()) return false;  // sized for every key: not reached
+        const size_t want = n_ + (len_ - pos) / 2 + 1;
+        if (!heap_.reserve_exact(want * sizeof(Off))) return false;
+        memcpy(heap_.data(), p_, n_ * sizeof(Off));
+        p_ = reinterpret_cast<Off*>(heap_.data());
+        cap_ = want;
+        return true;
     }
-    if (wide) return gkeys_distinct_sorted(v, reinterpret_cast<uint32_t*>(buf.data()), n);
-    return gkeys_distinct_sorted(v, reinterpret_cast<uint16_t*>(buf.data()), n);
-}
+    Off* p_;
+    size_t cap_, n_ = 0, len_;
+    Buf heap_;
+};
 
-}  // namespace
-
-bool cbor_generic_ok(Span v, int max_depth) {
+template <typename Off>
+bool generic_ok(GCtx& c, int max_depth, void* local, size_t local_bytes) {
     struct Frame {
         uint32_t left;   // items left (keys and values of a map)
         uint32_t index;  // items read
-        uint32_t first;  // offset of the first key of a map
+        uint32_t kbase;  // key stack size when the map began
         bool map;
     };
-    if (max_depth > kGenericMaxDepth) max_depth = kGenericMaxDepth;
+    const Span v = c.v;
     Frame st[kGenericMaxDepth];
+    GKeyStack<Off> keys(local, local_bytes, v.n);
     int d = 0;
     size_t pos = 0;
     bool top = false;
     for (;;) {
         while (d > 0 && st[d - 1].left == 0) {
-            --d;
-            if (st[d].map && !gmap_distinct(v, st[d].first, st[d].index / 2)) return false;  // a repeated key
+            const Frame& f = st[--d];
+            if (f.map) {
+                // The map is complete: its keys are the top of the key stack.
+                if (!gdistinct(c, keys.from(f.kbase), keys.size() - f.kbase)) return false;  // a repeated key
+                keys.pop_to(f.kbase);
+            }
         }
         if (d == 0 && top) break;
         Frame* parent = d > 0 ? &st[d - 1] : nullptr;
         const bool is_key = parent && parent->map && (parent->index & 1) == 0;
         GHead h;
-        if (!ghead(v, pos, &h)) return false;
+        if (!ghead(c, pos, &h)) return false;
         if (is_key) {
             if (h.major == kMajArray || h.major == kMajMap) return false;  // not a usable key
             if (h.major == kMajNint && h.v > uint64_t(INT64_MAX)) return false;  // a big.Int: not a usable key
+            if (!keys.push(pos)) return false;
         }
         switch (h.major) {
             case kMajBytes:
@@ -552,12 +537,25 @@ bool cbor_generic_ok(Span v, int max_depth) {
         } else if ((h.major == kMajArray || h.major == kMajMap) && h.v) {
             st[d].left = static_cast<uint32_t>(h.major == kMajMap ? 2 * h.v : h.v);
             st[d].index = 0;
-            st[d].first = static_cast<uint32_t>(pos);
+            st[d].kbase = static_cast<uint32_t>(keys.size());
             st[d].map = h.major == kMajMap;
             ++d;
         }
     }
     return pos == v.n;
+}
+
+}  // namespace
+
+bool cbor_generic_ok(Span v, int max_depth, size_t* steps) {
+    if (max_depth > kGenericMaxDepth) max_depth = kGenericMaxDepth;
+    GCtx c;
+    c.v = v;
+    alignas(4) uint8_t local[kGenericLocalBytes];
+    const bool ok = v.n <= 0xffff ? generic_ok<uint16_t>(c, max_depth, local, sizeof local)
+                                  : generic_ok<uint32_t>(c, max_depth, local, sizeof local);
+    if (steps) *steps = c.steps;
+    return ok;
 }
 
 }  // namespace anetlite
