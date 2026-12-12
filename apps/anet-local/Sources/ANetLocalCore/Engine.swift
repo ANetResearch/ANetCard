@@ -3,7 +3,7 @@ import Foundation
 /// Everything ANet Local runs, without its windows: the menu bar app and
 /// the headless tool (anet-local-tool serve) both drive this.
 public final class Engine {
-    public static let version = "0.3.2"
+    public static let version = "0.3.3"
 
     public let store: Store
     public let node: Node

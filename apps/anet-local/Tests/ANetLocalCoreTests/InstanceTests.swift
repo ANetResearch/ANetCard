@@ -304,7 +304,7 @@ final class InstanceTests: XCTestCase {
         for f in ["app.quit", "app.login-item", "attention", "changes", "permissions"] { XCTAssertTrue(features.contains(f), f) }
         let app = core.obj("app") ?? [:]
         XCTAssertEqual(app.int("pid"), Int(getpid()))
-        XCTAssertEqual(app.str("version"), "0.3.2")
+        XCTAssertEqual(app.str("version"), "0.3.3")
         XCTAssertNotNil(app.str("signature"))
         XCTAssertEqual(post("/api/app/open-settings").1.str("error"), "no_such_action")
         XCTAssertEqual(post("/api/app/open-system-settings", ["pane": "localNetwork"]).0, 404)

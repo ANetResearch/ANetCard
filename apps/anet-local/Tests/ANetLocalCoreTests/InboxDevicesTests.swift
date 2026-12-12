@@ -11,6 +11,8 @@ final class FakeInbox {
     static let aid = "bafyreiinbox" + String(repeating: "i", count: 48)
     static let features10 = ["ask", "result", "status", "read", "context", "voice"]
     static let features11 = features10 + ["task", "question", "multi", "pull"]
+    /// ANet Inbox 0.3.1 also knows the card features of firmware 0.6.0.
+    static let features031 = features11 + ["quiet", "question.voice"]
 
     let dir: URL
     var socket: URL { dir.appendingPathComponent("run/inbox.sock") }
@@ -137,7 +139,7 @@ final class FakeInbox {
             limits["text"] = min(l.int("text") ?? 0, def.int("text") ?? 0)
             limits["max_risk"] = min(l.int("max_risk") ?? 0, def.int("max_risk") ?? 0)
         }
-        let known = version == "0.1.0" ? Self.features10 : Self.features11
+        let known = version == "0.1.0" ? Self.features10 : version.compare("0.3.1", options: .numeric) != .orderedAscending ? Self.features031 : Self.features11
         var features: [String] = []
         for f in d["features"] as? [String] ?? [] where known.contains(f) && !features.contains(f) { features.append(f) }
         var name = (d.str("name") ?? "").trimmingCharacters(in: .whitespaces)
@@ -245,6 +247,55 @@ final class InboxDevicesTests: XCTestCase {
         try gw.setAID("B008", card2AID)
         devices.reconcile()
         XCTAssertEqual(inbox.devices[card2AID]?.str("kind"), "card")
+    }
+
+    // MARK: card features
+
+    func testCardFirmwareDeclaresItsFeatures() throws {
+        let inbox = try startFake("0.3.1")
+        let gw = try makeGateway()
+        try gw.adopt("AA74", secret: randomHex(32), aid: cardAID)
+        let devices = makeDevices(gw)
+        devices.reconcile()
+        // A card that declared nothing has the features of firmware 0.5.
+        XCTAssertEqual(inbox.devices[cardAID]?["features"] as? [String], ["ask"])
+        // Firmware 0.6.0 declares its features in its state document.
+        try gw.setInboxDeclaration("AA74", ["contract": "1.0", "features": ["ask", "quiet", "question.voice", "quiet"]])
+        let result = devices.reconcile()
+        XCTAssertEqual(result.obj("changes")?.int("updated"), 1)
+        XCTAssertEqual(inbox.devices[cardAID]?["features"] as? [String], ["ask", "quiet", "question.voice"])
+        XCTAssertEqual(inbox.devices[cardAID]?.str("contract"), "1.0")
+        let writes = inbox.writes.count
+        devices.reconcile()
+        XCTAssertEqual(inbox.writes.count, writes, "an unchanged declaration is not sent again")
+        // A new pairing of the same card is added with its declaration.
+        inbox.drop(cardAID)
+        devices.reconcile()
+        XCTAssertEqual(inbox.devices[cardAID]?["features"] as? [String], ["ask", "quiet", "question.voice"])
+        // Malformed declarations are refused and change nothing.
+        XCTAssertThrowsError(try gw.setInboxDeclaration("AA74", ["contract": "2.0", "features": ["ask"]]))
+        XCTAssertThrowsError(try gw.setInboxDeclaration("AA74", ["contract": "1.0", "features": ["Ask!"]]))
+        XCTAssertThrowsError(try gw.setInboxDeclaration("AA74", ["contract": "1.0"]))
+        XCTAssertEqual(devices.pairedDevices().first?.features, ["ask", "quiet", "question.voice"])
+    }
+
+    func testOlderInboxKeepsFewerFeaturesWithoutRepeating() throws {
+        let inbox = try startFake("0.3.0")
+        let gw = try makeGateway()
+        try gw.adopt("AA74", secret: randomHex(32), aid: cardAID)
+        try gw.setInboxDeclaration("AA74", ["contract": "1.0", "features": ["ask", "quiet", "question.voice"]])
+        let devices = makeDevices(gw)
+        devices.reconcile()
+        // ANet Inbox 0.3.0 keeps only the features it knows.
+        XCTAssertEqual(inbox.devices[cardAID]?["features"] as? [String], ["ask"])
+        let writes = inbox.writes.count
+        devices.reconcile()
+        devices.reconcile()
+        XCTAssertEqual(inbox.writes.count, writes, "what an older Inbox kept of a declaration is not declared again")
+        // Changed in the Inbox by other means: declared again.
+        inbox.set(cardAID, "features", [String]())
+        devices.reconcile()
+        XCTAssertEqual(inbox.devices[cardAID]?["features"] as? [String], ["ask"])
     }
 
     func testRevokeRemovesOnlyOwnDevices() throws {

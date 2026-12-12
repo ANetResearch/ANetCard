@@ -124,6 +124,26 @@ public final class Gateway {
         onCardsChanged?()
     }
 
+    /// Records what a card's firmware declares to the ANet Inbox (the
+    /// `inbox` object of its state document, firmware 0.6.0 and later):
+    /// contract 1.x and up to 16 feature names. The device group of this
+    /// Mac's Inbox follows it (InboxDevices).
+    public func setInboxDeclaration(_ card: String, _ inbox: JSONObject) throws {
+        guard let contract = inbox.str("contract"), contract.range(of: "^1\\.[0-9]{1,3}$", options: .regularExpression) != nil,
+              let raw = inbox["features"] as? [String], raw.count <= 16,
+              raw.allSatisfy({ $0.range(of: "^[a-z][a-z0-9.]{0,31}$", options: .regularExpression) != nil })
+        else { throw ServiceError(400, "bad_inbox") }
+        var features: [String] = []
+        for f in raw where !features.contains(f) { features.append(f) }
+        let id = card.uppercased()
+        let value = JSON.string(["contract": contract, "features": features])
+        let old = (try store.query("SELECT inbox FROM cards WHERE id = ?", [id])).first?["inbox"] as? String
+        guard old != value else { return }
+        try store.query("UPDATE cards SET inbox = ? WHERE id = ?", [value, id])
+        Log.info("card \(id) declares contract \(contract) features \(features.joined(separator: ","))")
+        onCardsChanged?()
+    }
+
     /// Adds a card with a new secret; returns the secret (hex) once.
     public func enroll(_ id: String, name: String = "") throws -> String {
         let card = id.uppercased()
@@ -351,6 +371,7 @@ public final class Gateway {
                 let data = try req.stream?.readAll(max: 64 << 10) ?? req.body
                 guard let body = JSON.object(data) else { throw ServiceError(400, "bad_request") }
                 if let aid = body.str("card_aid"), !aid.isEmpty { try setAID(card, aid) }
+                if let inbox = body.obj("inbox") { try setInboxDeclaration(card, inbox) }
                 w.json(200, try states.put(card, body))
             case ("POST", "/v2/archive"):
                 let data = try req.stream?.readAll(max: 6 << 20) ?? req.body

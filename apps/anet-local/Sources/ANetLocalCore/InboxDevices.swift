@@ -16,7 +16,9 @@ import Foundation
 ///   and features.
 /// - `POST /v1/devices/remove` `{aid}`: takes a device out of the group.
 ///
-/// Cards join with contract 1.0 and the features of today's firmware, and
+/// Cards join with contract 1.0 and the features their firmware declares in
+/// its state document (firmware 0.6.0: ask, quiet, question.voice; a card
+/// that declares nothing has the features of firmware 0.5, ask), and
 /// receive the Inbox as a contact marked "agent" when they first join, so
 /// that they show its requests. Phones join as pull devices of contract
 /// 1.1; the phone's own `hello` then replaces its features, and ANet Local
@@ -29,8 +31,8 @@ import Foundation
 /// Pairing never waits for more than one short attempt and never fails
 /// because of the Inbox.
 public final class InboxDevices {
-    /// The contract version and features a card declares (firmware 0.5:
-    /// requests and their closing; results arrive as notices).
+    /// The contract version and features of a card that declares none
+    /// (firmware 0.5: requests and their closing; results arrive as notices).
     public static let cardContract = "1.0"
     public static let cardFeatures = ["ask"]
     /// A phone (ANetHi) fetches its messages with `sync` until it declares
@@ -67,6 +69,10 @@ public final class InboxDevices {
         var kind: String
         var aid: String
         var name: String
+        /// A card's contract and features: what its firmware declared, or
+        /// those of firmware 0.5. Unused for phones (they declare their own).
+        var contract: String = InboxDevices.cardContract
+        var features: [String] = InboxDevices.cardFeatures
     }
 
     let gateway: Gateway
@@ -208,7 +214,7 @@ public final class InboxDevices {
                 do {
                     let answer = try transport("POST", "/v1/devices", body, timeout) as? JSONObject
                     present[w.aid] = answer ?? record
-                    managed[w.aid] = Self.entry(w, contact: entry.bool("contact") ?? false)
+                    managed[w.aid] = Self.entry(w, contact: entry.bool("contact") ?? false, kept: Self.kept(answer))
                     saveManaged(managed)
                     updated += 1
                     log("inbox devices: updated \(w.kind) \(w.id) (…\(w.aid.suffix(8)))")
@@ -225,6 +231,8 @@ public final class InboxDevices {
             do {
                 let answer = try transport("POST", "/v1/devices", Self.addition(w), timeout) as? JSONObject
                 present[w.aid] = answer ?? ["aid": w.aid, "kind": w.kind]
+                managed[w.aid] = Self.entry(w, contact: contact, kept: Self.kept(answer))
+                saveManaged(managed)
                 added += 1
                 log("inbox devices: added \(w.kind) \(w.id) (…\(w.aid.suffix(8)))")
             } catch {
@@ -236,7 +244,7 @@ public final class InboxDevices {
             // (a contact the owner deletes later is not brought back).
             if w.kind == "card" && !contact {
                 addAgentContact(w.id, inbox: inbox)
-                managed[w.aid] = Self.entry(w, contact: true)
+                managed[w.aid] = Self.entry(w, contact: true, kept: Self.kept(present[w.aid]))
                 saveManaged(managed)
             }
         }
@@ -290,13 +298,19 @@ public final class InboxDevices {
 
     /// The paired devices that have an AID.
     func pairedDevices() -> [Paired] {
-        let rows = (try? store.query("SELECT id, name, aid, kind FROM cards WHERE aid != ''")) ?? []
+        let rows = (try? store.query("SELECT id, name, aid, kind, inbox FROM cards WHERE aid != ''")) ?? []
         return rows.compactMap { r in
             guard let id = r["id"] as? String, let aid = r["aid"] as? String, isAID(aid) else { return nil }
             let kind = (r["kind"] as? String) == "phone" ? "phone" : "card"
             let own = ((r["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let name = own.isEmpty ? (kind == "phone" ? "Phone \(id)" : "ANet Card \(id)") : own
-            return Paired(id: id, kind: kind, aid: aid, name: Self.clip(name, Self.nameBytes))
+            var p = Paired(id: id, kind: kind, aid: aid, name: Self.clip(name, Self.nameBytes))
+            if kind == "card", let text = r["inbox"] as? String, !text.isEmpty, let decl = JSON.object(Data(text.utf8)),
+               let contract = decl.str("contract"), let features = decl["features"] as? [String] {
+                p.contract = contract
+                p.features = features
+            }
+            return p
         }
     }
 
@@ -309,16 +323,25 @@ public final class InboxDevices {
     }
 
     /// What ANet Local records of a device it added: its id, kind, the name
-    /// it last gave the Inbox, and whether the card received the Inbox as a contact.
-    static func entry(_ p: Paired, contact: Bool) -> JSONObject {
-        ["id": p.id, "kind": p.kind, "name": p.name, "contact": contact]
+    /// it last gave the Inbox, and whether the card received the Inbox as a
+    /// contact. For a card also the features it declared to the Inbox and
+    /// those the Inbox kept (an Inbox keeps only the features it knows: ANet
+    /// Inbox 0.3.0 does not know quiet and question.voice), so that a card
+    /// is not declared again while neither changes.
+    static func entry(_ p: Paired, contact: Bool, kept: [String]? = nil) -> JSONObject {
+        var e: JSONObject = ["id": p.id, "kind": p.kind, "name": p.name, "contact": contact]
+        if p.kind == "card" {
+            e["features"] = p.features
+            if let kept { e["kept"] = kept }
+        }
+        return e
     }
 
     /// The body that adds a device.
     static func addition(_ p: Paired) -> JSONObject {
         p.kind == "phone"
             ? ["aid": p.aid, "kind": "phone", "name": p.name, "contract": phoneContract, "features": phoneFeatures]
-            : ["aid": p.aid, "kind": "card", "name": p.name, "contract": cardContract, "features": cardFeatures]
+            : ["aid": p.aid, "kind": "card", "name": p.name, "contract": p.contract, "features": p.features]
     }
 
     /// The body that brings a device ANet Local added up to date, or nil
@@ -334,7 +357,11 @@ public final class InboxDevices {
         let contract = d.str("contract") ?? ""
         var declare = false
         if p.kind == "card" {
-            declare = Set(features) != Set(cardFeatures) || (contract.isEmpty ? "1.0" : contract) != cardContract
+            // Declared again when the record differs, unless it is what the
+            // Inbox kept of the same declaration the last time.
+            let keptBefore = Set(entry["features"] as? [String] ?? []) == Set(p.features)
+                && (entry["kept"] as? [String]).map { Set($0) == Set(features) } == true
+            declare = (Set(features) != Set(p.features) && !keptBefore) || (contract.isEmpty ? "1.0" : contract) != p.contract
         }
         guard kindChanged || renamed || declare else { return nil }
         var body: JSONObject = ["aid": p.aid, "kind": p.kind, "name": renamed ? p.name : (d.str("name") ?? p.name)]
@@ -345,8 +372,8 @@ public final class InboxDevices {
             return body
         }
         if p.kind == "card" {
-            body["contract"] = cardContract
-            body["features"] = cardFeatures
+            body["contract"] = p.contract
+            body["features"] = p.features
         } else {
             body["features"] = features
             if !contract.isEmpty { body["contract"] = contract }
@@ -358,6 +385,9 @@ public final class InboxDevices {
         }
         return body
     }
+
+    /// The features of the Inbox's record of a device, as it answered a change.
+    static func kept(_ record: JSONObject?) -> [String]? { record?["features"] as? [String] }
 
     /// The Inbox appears on a card as a contact marked "agent" (as after
     /// pairing with an Inbox elsewhere), so that the card shows its requests.

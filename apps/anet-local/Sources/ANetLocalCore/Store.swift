@@ -43,6 +43,10 @@ public final class Store {
         // The kind of a paired device (0.2.1): "card" (every device paired
         // before), or "phone" (paired with a pairing offer).
         _ = try? exec("ALTER TABLE cards ADD COLUMN kind TEXT NOT NULL DEFAULT 'card'")
+        // What a card's firmware declares to the ANet Inbox (0.3.3): JSON
+        // {"contract", "features"} from its state document; '' for firmware
+        // that declares nothing (0.5 and earlier).
+        _ = try? exec("ALTER TABLE cards ADD COLUMN inbox TEXT NOT NULL DEFAULT ''")
         // The day quotas count a caller's calls of the last 24 hours (0.2.0).
         try exec("CREATE INDEX IF NOT EXISTS usage_caller ON usage(caller, at)")
         try exec("""

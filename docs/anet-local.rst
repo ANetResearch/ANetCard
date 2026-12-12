@@ -514,8 +514,12 @@ ANet Inbox 设备组
 * 配对、撤销、改名、设备报告新的 AID 与切换开关之后约 1 秒，以及每次启动后，ANet Local 经 Inbox 的本机接口
   （``GET /v1/status``\ 、\ ``POST /v1/devices``\ 、\ ``POST /v1/devices/remove``\ ）同步一次。Inbox 与 ANet Local 共用同一个
   anet 节点，因此不经 ``inbox.pair/1``\ 。
-* 卡片以契约 1.0 与当前固件的特性 ``ask`` 加入，第一次加入时 Inbox 作为带智能体标志的联系人写入卡片的状态文档，卡片
-  因此显示它的待确认请求；手机以拉取设备（契约 1.1）加入，此后由手机自己以 ``hello`` 声明特性。
+* 卡片以契约 1.0 与固件声明的特性加入：固件 0.6.0 起卡片在状态文档中声明 ``ask``\ 、\ ``quiet`` 与
+  ``question.voice``\ （见 :doc:`card-protocol` 的“声明功能”），ANet Local 0.3.3 起记录该声明并据此登记；未声明的卡片
+  按固件 0.5 以 ``ask`` 加入。声明变化后约 1 秒重新登记；Inbox 只保留它认识的特性（ANet Inbox 0.3.0 不认识 ``quiet`` 与
+  ``question.voice``\ ），ANet Local 记录 Inbox 保留的部分，同一声明不重复发送。第一次加入时 Inbox 作为带智能体标志的
+  联系人写入卡片的状态文档，卡片因此显示它的待确认请求；手机以拉取设备（契约 1.1）加入，此后由手机自己以 ``hello``
+  声明特性。
 * 只修改与移除 ANet Local 自己加入的设备；用户以其他方式加入 Inbox 的设备保持原样。可批准的最高风险从不提高。
 * Inbox 未安装、未运行或仍为 0.1.0（契约 1.0）时设备组不变，日志中只记录一次，下一次变化或 Inbox 启动后重试；配对从不
   因此失败。状态见 ``GET /api/inbox/devices``\ ，规则见 :doc:`local-core-api` 的“设备组同步”。
@@ -671,7 +675,7 @@ ANet Inbox 设备组
 ----------------
 
 ANet Local 是一个 Swift 包（``apps/anet-local``），界面位于 ``apps/anet-local/ui``\ （React、Tailwind、shadcn）。
-当前版本为 0.3.2；应用包的 ``CFBundleDisplayName`` 为“ANet One Core”，包标识不变。手机端的 Swift 包 ``ANetLocalClient``
+当前版本为 0.3.3；应用包的 ``CFBundleDisplayName`` 为“ANet One Core”，包标识不变。手机端的 Swift 包 ``ANetLocalClient``
 位于同级目录 ``apps/anet-local-client``\ ；ANet Local 的集成测试
 （``ClientIntegrationTests``\ ）以路径依赖引用它，构建应用时两个目录须并列存在。
 
@@ -753,6 +757,17 @@ Apple Development 身份与临时签名用于本机开发，不带时间戳。
 
 验证
 ----
+
+0.3.3（2026-12-12，构建 Mac；未安装，正在运行的核心未停止、未改动）：
+
+* 单元测试：ANet Local 76 项，新增 2 项（\ ``InboxDevicesTests``\ ）：卡片在状态文档中声明的契约与特性（固件 0.6.0：
+  ``ask``\ 、\ ``quiet``\ 、\ ``question.voice``\ ）被记录并登记到 Inbox，重复的特性只保留一次，同一声明不重复发送，
+  设备组中被移除后按声明重新加入；格式不符的声明（契约不是 1.x、特性名不合规、缺少特性）被拒绝且不改变记录；
+  ANet Inbox 0.3.0 只保留它认识的特性，ANet Local 记录其保留的部分，不反复发送同一声明，Inbox 中的记录被他人改动后
+  重新声明。集成测试不变，全部通过。
+* 分发签名：Developer ID 签名的构建与 zip（\ ``ANet-Local-0.3.3.zip``\ ），评估结果为 “Unnotarized Developer ID”；
+  随 ANet One 一同公证。
+* 实机：固件 0.6.0 的 AA74 经正在运行的 0.3.0 写入状态文档，\ ``PUT /v2/card/state`` 应答 200（0.3.0 忽略 ``inbox``\ ）。
 
 0.3.2（2026-12-12，构建 Mac；未安装，正在运行的核心未停止、未改动）：
 
