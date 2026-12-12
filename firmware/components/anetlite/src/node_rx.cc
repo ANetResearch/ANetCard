@@ -437,7 +437,7 @@ void PollReader::finish_message() {
     snprintf(p->home, sizeof p->home, "%s", kel->witness);
     p->kel_seq = static_cast<uint64_t>(kel->n - 1);
     snprintf(p->kel_head, sizeof p->kel_head, "%s", kel->head);
-    grant_ok = keys_ok && in.grant.n && grant_check(in.grant, from, in.ix, &ksi, now, &gv) == nullptr;
+    grant_ok = keys_ok && in.grant.n && grant_check(in.grant, from, in.ix, in.ts, &ksi, now, &gv) == nullptr;
     if (grant_ok && !gv.has_ix) {
         p->grant_cap.clear();
         p->grant_cap.append(gv.cap);

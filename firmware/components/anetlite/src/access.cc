@@ -137,11 +137,242 @@ static bool p2p_addr_ok(Span a) {
     return true;
 }
 
-const char* grant_check(Span grant, const char* from, Span ix, const KeySetInfo* keys, uint64_t now, GrantView* g) {
+// ---- PeerCred (Grant key 7) and standby mailbox hubs (Grant key 8) ------------------------
+
+static bool is_digit(uint8_t c) { return c >= '0' && c <= '9'; }
+
+static bool is_hex(uint8_t c) { return is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
+
+// A dotted-quad IPv4 literal: four decimal octets 0-255 without leading zeros.
+static bool ipv4_text_ok(Span s) {
+    size_t i = 0;
+    for (int part = 0; part < 4; ++part) {
+        if (part > 0) {
+            if (i == s.n || s.p[i] != '.') return false;
+            ++i;
+        }
+        size_t start = i;
+        uint32_t v = 0;
+        while (i < s.n && is_digit(s.p[i]) && i - start < 3) v = v * 10 + (s.p[i++] - '0');
+        size_t len = i - start;
+        if (len == 0 || v > 255 || (len > 1 && s.p[start] == '0')) return false;
+    }
+    return i == s.n;
+}
+
+// An IPv6 literal as RFC 4291 section 2.2 writes it, without a zone: groups
+// of 1-4 hex digits, at most one "::", an optional dotted-quad tail.
+static bool ipv6_text_ok(Span s) {
+    if (s.n < 2 || s.n > 45) return false;
+    size_t i = 0, groups = 0;
+    bool gap = false;
+    if (s.p[0] == ':') {
+        if (s.p[1] != ':') return false;
+        gap = true;
+        i = 2;
+    }
+    while (i < s.n) {
+        size_t j = i;
+        while (j < s.n && is_hex(s.p[j]) && j - i <= 4) ++j;
+        if (j < s.n && s.p[j] == '.') {
+            if (!ipv4_text_ok(Span(s.p + i, s.n - i))) return false;
+            groups += 2;
+            i = s.n;
+            break;
+        }
+        if (j == i || j - i > 4) return false;
+        ++groups;
+        i = j;
+        if (i == s.n) break;
+        if (s.p[i] != ':') return false;
+        if (++i == s.n) return false;  // a single trailing colon
+        if (s.p[i] == ':') {
+            if (gap) return false;
+            gap = true;
+            ++i;
+        }
+    }
+    return gap ? groups <= 7 : groups == 8;
+}
+
+// A DNS host name: 1-253 bytes of labels of 1-63 letters, digits and
+// hyphens, no label beginning or ending with a hyphen. A name whose last
+// label is all digits is not a host name: it is an IPv4 literal (or an
+// ambiguous numeric form, which is refused).
+static bool dns_name_ok(Span s) {
+    if (s.n == 0 || s.n > 253) return false;
+    size_t start = 0;
+    bool numeric = false;
+    for (size_t i = 0; i <= s.n; ++i) {
+        if (i < s.n && s.p[i] != '.') {
+            uint8_t c = s.p[i];
+            if (!(is_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-')) return false;
+            continue;
+        }
+        size_t len = i - start;
+        if (len == 0 || len > 63 || s.p[start] == '-' || s.p[i - 1] == '-') return false;
+        numeric = true;
+        for (size_t k = start; k < i; ++k)
+            if (!is_digit(s.p[k])) numeric = false;
+        start = i + 1;
+    }
+    return !numeric;
+}
+
+bool peercred_relay_ok(Span u, bool pinned) {
+    static const char kScheme[] = "https://";
+    const size_t sl = sizeof kScheme - 1;
+    if (u.n > kPeerCredRelayMaxBytes || u.n < sl + 2 || memcmp(u.p, kScheme, sl) != 0) return false;
+    // The authority runs to the path, which is exactly the final "/": no
+    // other path, no query, no fragment.
+    if (u.p[u.n - 1] != '/') return false;
+    Span auth(u.p + sl, u.n - sl - 1);
+    if (memchr(auth.p, '/', auth.n) || memchr(auth.p, '?', auth.n) || memchr(auth.p, '#', auth.n) ||
+        memchr(auth.p, '@', auth.n))  // user info
+        return false;
+    Span host = auth, port;
+    bool has_port = false;
+    if (auth.n && auth.p[0] == '[') {
+        const uint8_t* close = static_cast<const uint8_t*>(memchr(auth.p, ']', auth.n));
+        if (!close) return false;
+        host = Span(auth.p + 1, static_cast<size_t>(close - auth.p) - 1);
+        size_t rest = auth.n - static_cast<size_t>(close - auth.p) - 1;
+        if (rest) {
+            if (close[1] != ':') return false;
+            has_port = true;
+            port = Span(close + 2, rest - 1);
+        }
+        if (!ipv6_text_ok(host)) return false;
+        if (!pinned) return false;  // an IP literal only with key 6
+    } else {
+        const uint8_t* colon = static_cast<const uint8_t*>(memchr(auth.p, ':', auth.n));
+        if (colon) {
+            host = Span(auth.p, static_cast<size_t>(colon - auth.p));
+            has_port = true;
+            port = Span(colon + 1, auth.n - host.n - 1);
+        }
+        if (ipv4_text_ok(host)) {
+            if (!pinned) return false;
+        } else if (!dns_name_ok(host)) {
+            return false;
+        }
+    }
+    if (has_port) {
+        if (port.n == 0 || port.n > 5 || port.p[0] == '0') return false;
+        uint32_t v = 0;
+        for (size_t i = 0; i < port.n; ++i) {
+            if (!is_digit(port.p[i])) return false;
+            v = v * 10 + (port.p[i] - '0');
+        }
+        if (v > 65535) return false;
+    }
+    return true;
+}
+
+// PeerCred key 4: 1-4 distinct entries of 6 bytes (IPv4, port) or 18 bytes
+// (IPv6 outside ::ffff:0:0/96, port), port not 0.
+static bool peercred_direct(CborR& r, size_t* count) {
+    size_t n;
+    if (!r.array(&n) || n < 1 || n > kPeerCredDirectMax) return false;
+    Span e[kPeerCredDirectMax];
+    for (size_t i = 0; i < n; ++i) {
+        if (!r.bytes(&e[i]) || (e[i].n != 6 && e[i].n != 18)) return false;
+        if (e[i].p[e[i].n - 2] == 0 && e[i].p[e[i].n - 1] == 0) return false;
+        if (e[i].n == 18) {
+            static const uint8_t mapped[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
+            if (memcmp(e[i].p, mapped, 12) == 0) return false;
+        }
+        for (size_t j = 0; j < i; ++j)
+            if (e[j].eq(e[i])) return false;
+    }
+    *count = n;
+    return true;
+}
+
+bool peercred_decode(Span raw, PeerCredView* v) {
+    *v = PeerCredView();
+    if (raw.n == 0 || raw.n > kPeerCredMaxBytes) return false;
+    CborR r(raw);
+    size_t n;
+    if (!r.map(&n) || n > 6) return false;
+    bool has[7] = {false};
+    uint64_t last = 0;
+    for (size_t i = 0; i < n; ++i) {
+        uint64_t k;
+        if (!r.uint(&k) || k < 1 || k > 6 || (i > 0 && k <= last)) return false;
+        last = k;
+        has[k] = true;
+        Span s;
+        switch (k) {
+            case 1:
+                if (!r.uint(&v->v) || v->v != 1) return false;  // 1: the go-iroh profile
+                break;
+            case 2:
+                if (!r.bytes(&s) || s.n != 32 || ed25519_small_order(s.p)) return false;
+                v->id = s.p;
+                break;
+            case 3:
+                if (!r.text(&v->relay)) return false;  // judged below, with key 6
+                break;
+            case 4:
+                if (!peercred_direct(r, &v->n_direct)) return false;
+                break;
+            case 5:
+                if (!r.uint(&v->exp)) return false;
+                break;
+            case 6:
+                if (!r.bytes(&s) || s.n != 32) return false;
+                break;
+        }
+    }
+    if (!r.at_end() || !has[1] || !has[2] || !has[5] || (!has[3] && !has[4]) || (has[6] && !has[3])) return false;
+    if (has[3] && !peercred_relay_ok(v->relay, has[6])) return false;
+    v->has_relay = has[3];
+    v->has_pin = has[6];
+    return true;
+}
+
+// Grant key 8: an array of at most kGrantMboxMax distinct AIDs, none of them
+// the grant's home (key 3).
+static bool grant_mbox(Span raw, Span home, size_t* count) {
+    CborR r(raw);
+    size_t n;
+    if (!r.array(&n) || n > kGrantMboxMax) return false;
+    Span e[kGrantMboxMax];
+    for (size_t i = 0; i < n; ++i) {
+        if (!r.text(&e[i]) || !valid_aid(e[i]) || e[i].eq(home)) return false;
+        for (size_t j = 0; j < i; ++j)
+            if (e[j].eq(e[i])) return false;
+    }
+    if (!r.at_end()) return false;
+    *count = n;
+    return true;
+}
+
+// Grant keys 7 and 8, step "decode". A function of its own and not inlined,
+// so that its locals are off the stack while grant_check verifies the
+// capability's signature (the deepest point of a poll).
+__attribute__((noinline)) static bool grant_v2_keys(const CborMap& m, Span home, GrantView* g) {
+    const Span* peer = m.get(7);
+    const Span* mbox = m.get(8);
+    g->has_peer = peer != nullptr;
+    g->has_mbox = mbox != nullptr;
+    g->peer_exp = 0;
+    g->n_mbox = 0;
+    if (peer) {
+        PeerCredView pc;
+        if (!peercred_decode(*peer, &pc)) return false;
+        g->peer_exp = pc.exp;
+    }
+    return !mbox || grant_mbox(*mbox, home, &g->n_mbox);
+}
+
+const char* grant_check(Span grant, const char* from, Span ix, uint64_t ts, const KeySetInfo* keys, uint64_t now,
+                        GrantView* g) {
     CborMap m;
     if (!m.parse(grant)) return "decode";
     for (int i = 0; i < m.count(); ++i)
-        if (m.at(i).key < 1 || m.at(i).key > 6) return "decode";
+        if (m.at(i).key < 1 || m.at(i).key > 8) return "decode";
     const Span* cap = m.get(1);
     Span body, sig, seed, home;
     if (!cap || !cap_decode(*cap, &body, &sig)) return "decode";
@@ -158,6 +389,7 @@ const char* grant_check(Span grant, const char* from, Span ix, const KeySetInfo*
     bool pay;
     bool has_pay = m.has(6);
     if (has_pay && !m.get_bool(6, &pay)) return "decode";
+    if (!grant_v2_keys(m, home, g)) return "decode";
     g->cap = *cap;
     memcpy(g->holder_seed, seed.p, 32);
     Span type;
@@ -175,6 +407,10 @@ const char* grant_check(Span grant, const char* from, Span ix, const KeySetInfo*
     if (g->has_ix && !g->ix.eq(ix)) return "ix";
     if (has_p2p && (g->body.cls != kCapClassContact || g->has_ix)) return "p2p";
     if (has_pay && g->has_ix) return "pay";
+    if (g->has_peer && (g->body.cls != kCapClassContact || g->has_ix || g->peer_exp > g->body.cap_exp ||
+                        (g->peer_exp > ts && g->peer_exp - ts > kPeerCredMaxAheadMs)))
+        return "peer";
+    if (g->n_mbox && g->body.cls != kCapClassContact) return "mbox";
     return nullptr;
 }
 

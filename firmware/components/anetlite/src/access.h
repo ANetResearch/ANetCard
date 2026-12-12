@@ -45,6 +45,36 @@ bool access_kind1(Span cap, const uint8_t holder_seed[32], const uint8_t env_dig
 
 // ---- grants (inner key 14) -----------------------------------------------------------
 
+// Grant keys 7 (peer: a PeerCred) and 8 (mbox: standby mailbox hubs) of
+// ANet connectivity v2 (specification 4.2.1, 4.2.2 and 7.5). The card checks
+// them as strictly as a wire-4 node and then ignores their values: it opens
+// no peer connection and sends through its home hub only.
+constexpr size_t kPeerCredMaxBytes = 262;      // the encoded PeerCred
+constexpr size_t kPeerCredRelayMaxBytes = 96;  // PeerCred key 3
+constexpr size_t kPeerCredDirectMax = 4;       // PeerCred key 4 entries
+constexpr size_t kGrantMboxMax = 2;            // Grant key 8 entries
+constexpr uint64_t kPeerCredMaxAheadMs = 14 * kEpochMs;  // PeerCred exp - message ts
+
+struct PeerCredView {
+    uint64_t v = 0;
+    const uint8_t* id = nullptr;  // 32 bytes
+    bool has_relay = false;
+    Span relay;
+    size_t n_direct = 0;
+    bool has_pin = false;
+    uint64_t exp = 0;
+};
+
+// Strict decode of a PeerCred (closed key space, CoreDet; specification
+// 4.2.2): every rule that does not depend on the enclosing grant or message.
+// The rules that do (key 7 only in a contact peer capability; exp at most
+// cap_exp and at most 14 days after the message time) are grant_check's.
+bool peercred_decode(Span raw, PeerCredView* v);
+// PeerCred key 3: https://, a DNS host name or (only with key 6, pinned) an
+// IPv4 or bracketed IPv6 literal, an optional port, the path "/", nothing
+// else. Exposed for tests.
+bool peercred_relay_ok(Span url, bool pinned);
+
 struct GrantView {
     Span cap;          // the Cap, as outer key 7 carries it
     CapBody body;
@@ -52,14 +82,26 @@ struct GrantView {
     char home[kCidTextLen + 1];
     bool has_ix = false;
     Span ix;
+    bool has_peer = false;  // key 7: a PeerCred (ignored)
+    uint64_t peer_exp = 0;  // its exp
+    bool has_mbox = false;  // key 8 (ignored)
+    size_t n_mbox = 0;      // its entries
 };
 
 struct KeySetInfo;  // below
 
-// CheckGrant (SSR-W7). Returns nullptr when the grant may be kept, else the
-// failed step ("decode", "body", "type", "owner", "keys", "epoch", "sig",
-// "holder", "class", "exp", "ix", "p2p", "pay").
-const char* grant_check(Span grant, const char* from, Span ix, const KeySetInfo* keys, uint64_t now, GrantView* out);
+// CheckGrant (SSR-W7, with Grant keys 7 and 8 of connectivity v2). ts is the
+// inner ts of the message that carried the grant. Returns nullptr when the
+// grant may be kept, else the failed step ("decode", "body", "type", "owner",
+// "keys", "epoch", "sig", "holder", "class", "exp", "ix", "p2p", "pay",
+// "peer", "mbox"). Keys 1 to 8 only; key 5 is checked as before (retired,
+// still type-checked and placed); key 7 is a PeerCred (peercred_decode), only
+// in a contact peer capability (class contact, no key 4), with exp at most
+// cap_exp and at most kPeerCredMaxAheadMs after ts ("peer"); key 8 is an
+// array of 0 to 2 distinct AIDs, none equal to key 3 ("decode"), with
+// entries only in a contact capability ("mbox").
+const char* grant_check(Span grant, const char* from, Span ix, uint64_t ts, const KeySetInfo* keys, uint64_t now,
+                        GrantView* out);
 // A Grant {1 cap, 2 holder_seed, 3 home[, 4 ix]}.
 bool grant_build(Span cap, const uint8_t holder_seed[32], const char* home, const char* ix, Buf& out);
 

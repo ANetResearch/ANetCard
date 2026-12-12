@@ -64,5 +64,7 @@ JP load_json(const std::string& path);
 
 // Root of the ANetCore v0.16.2 tree (env ANETCORE_DIR).
 std::string core_dir();
+// This library's own vectors, tests/testdata (env ANETLITE_TESTDATA).
+std::string testdata_dir();
 
 }  // namespace t

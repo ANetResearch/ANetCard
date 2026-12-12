@@ -9,8 +9,10 @@
 
 #include "../../src/cbor.h"
 #include "../../src/crypto.h"
+#include "../../src/node_impl.h"
 #include "alloc_track.h"
 #include "anetlite/anetlite.h"
+#include "cborb.h"
 #include "fakehub.h"
 #include "testutil.h"
 
@@ -173,6 +175,118 @@ struct Peak {
     static size_t worst;
 };
 size_t Peak::worst = 0;
+
+// A node's internals, for messages that this library never sends itself.
+// Node is a standard-layout class whose only data member is the Impl
+// pointer, so the object and that member are pointer-interconvertible.
+Node::Impl& impl_of(Node* n) { return **reinterpret_cast<Node::Impl**>(n); }
+
+// A grant as a wire-4 node (connectivity v2) writes it: the sender's contact
+// capability, valid a week, with Grant keys 7 and 8 or any other extra keys.
+cb::Bytes v2_grant(Node::Impl& d, const char* ix, const cb::Entries& extra, cb::Bytes* cap_out) {
+    alloc_track::Pause q;
+    CapBody b;
+    snprintf(b.owner, sizeof b.owner, "%s", d.aid);
+    b.epoch = d.mbox_epoch;
+    d.rnd.fill(b.cap_id, 16);
+    b.cls = kCapClassContact;
+    b.cap_exp = d.now() + 7 * cb::kDayMs;
+    uint8_t seed[32];
+    d.rnd.fill(seed, 32);
+    ed25519_public(seed, b.holder);
+    Buf cap;
+    cap_issue(d.mbox, b, cap);
+    cb::Bytes c(cap.data(), cap.data() + cap.size());
+    if (cap_out) *cap_out = c;
+    cb::Entries e = {{1, c}, {2, cb::bs(cb::Bytes(seed, seed + 32))}, {3, cb::tx(d.hub)}};
+    if (ix) e.emplace_back(4, cb::tx(ix));
+    for (const auto& kv : extra) e.push_back(kv);
+    return cb::map_of(e);
+}
+
+// A PeerCred of the sender's (made-up) endpoint, expiring with the grant.
+cb::Bytes v2_peercred(Node::Impl& d) { return cb::map_of(cb::peercred1(d.now() + 7 * cb::kDayMs)); }
+
+struct DetSigner : PreimageSigner {
+    uint8_t sk[64];
+    ~DetSigner() override { wipe(sk, sizeof sk); }
+    void sign(const MsgWriter& m, uint8_t sig[64]) override { ed25519_sign_stream(sk, m, sig); }
+};
+
+// Seals a message from node `from` to `to` as a wire-4 node would (the
+// sender's KEL, notice and key set, the given grant, first-contact access)
+// and puts it in the fake hub's mailbox. ack receives its ack key.
+bool inject(fakehub::FakeHub& hub, Node* from, const char* to, const char* type, const char* ix, const cb::Bytes& body,
+            const cb::Bytes& grant, uint8_t ack[32]) {
+    alloc_track::Pause q;
+    Node::Impl& d = impl_of(from);
+    if (!d.ensure_notice().ok()) return false;
+    PeerRec* p = new PeerRec;
+    CborMap sm;
+    Span set;
+    EncKeyView k;
+    bool ok = d.load_peer(to, p) && sm.parse(p->keys.span()) && sm.get_bytes(1, &set) && keyset_select(set, d.now(), &k);
+    delete p;
+    if (!ok) return false;
+    InnerSpec in;
+    in.from = d.aid;
+    in.seq = d.key_seq;
+    in.to = to;
+    in.type = type;
+    in.ix = ix;
+    d.rnd.fill(in.mid, 16);
+    in.ts = d.now();
+    in.exp = in.ts + 14 * cb::kDayMs;
+    in.kel = d.kel.span();
+    in.notice = d.notice.span();
+    in.keys = d.keys.span();
+    in.grant = Span(grant.data(), grant.size());
+    MemSource src(body.data(), body.size());
+    SegList bl;
+    bl.src(&src, 0, body.size());
+    uint8_t skE[32];
+    d.rnd.fill(skE, 32);
+    DetSigner signer;
+    d.signing_key(d.key_seq, signer.sk);
+    Sealer s;
+    Buf acc;
+    if (!s.init(in, &bl, k.pub, nullptr, skE, skE, 0, signer) || !access_kind0(acc) || !s.set_access(acc.span())) return false;
+    std::vector<uint8_t> env(s.length());
+    Pull& r = s.reader();
+    r.rewind();
+    for (size_t off = 0; off < env.size();) {
+        size_t n = r.read(env.data() + off, env.size() - off);
+        if (n == 0) return false;
+        off += n;
+    }
+    memcpy(ack, s.ack_key(), 32);
+    hub.mailbox.push_back(fakehub::Stored{hub.next_id, "injected-" + std::to_string(hub.next_id), to, env, hub.now});
+    ++hub.next_id;
+    return true;
+}
+
+// The outcome of the delivery token the recipient acknowledged for the
+// message with this ack key (0 when none).
+uint8_t dack_outcome(const fakehub::FakeHub& hub, const uint8_t ack[32]) {
+    alloc_track::Pause q;
+    uint8_t handle[16];
+    dack_handle(ack, handle);
+    std::vector<uint8_t> dack;
+    DackNote note;
+    return hub.dack_of(handle, &dack) ? dack_verify(ack, dack.data(), dack.size(), &note) : 0;
+}
+
+// The capability (Cap) of the last envelope's access, empty for first contact.
+cb::Bytes last_access_cap(const fakehub::FakeHub& hub) {
+    alloc_track::Pause q;
+    const std::vector<uint8_t>& env = hub.sent.back();
+    CborMap om, am;
+    uint64_t kind = 9;
+    if (!om.parse(Span(env.data(), env.size())) || !om.get(7) || !am.parse(*om.get(7)) || !am.get_uint(1, &kind) || kind != 1)
+        return {};
+    const Span* cap = am.get(2);
+    return cb::Bytes(cap->p, cap->p + cap->n);
+}
 
 }  // namespace
 
@@ -453,6 +567,75 @@ void run_node_tests() {
         CHECK(a->delivery(task, &dd).ok() && dd.state == Delivery::Refused && strcmp(dd.reason, "busy") == 0);
         printf("a call the handler defers: handled at the next poll; deferred every time, refused busy after %d\n",
                hb.deferred - deferred2);
+    }
+
+    // Connectivity v2 (firmware 0.6.2). A wire-4 node's grant-only message
+    // anet.peercred/1 (empty body) whose grant carries Grant keys 7 and 8: the
+    // message is acknowledged as processed without a handler, the grant is
+    // kept, and the card replies under it.
+    {
+        Node::Impl& da = impl_of(a);
+        cb::Bytes cap1, cap2, cap3;
+        cb::Bytes g1 = v2_grant(da, nullptr, {{7, v2_peercred(da)}, {8, t::unhex(cb::kGrantKey8One)}}, &cap1);
+        uint8_t ack[32];
+        const size_t calls_b = hb.calls.size(), messages_b = hb.messages.size();
+        const int dropped_b = hb.dropped;
+        CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", {}, g1, ack));
+        {
+            Peak p("poll (grant-only, keys 7 and 8)");
+            CHECK(b->poll(&handled).ok() && handled == 1);
+        }
+        CHECK(hb.calls.size() == calls_b && hb.messages.size() == messages_b && hb.dropped == dropped_b);
+        CHECK(dack_outcome(hub, ack) == kOutcomeProcessed);
+        CHECK(b->call(aid_a.c_str(), "message.send/1", "{\"id\":\"v2-1\",\"kind\":\"text\",\"text\":\"under the grant\"}", nullptr, 0,
+                      task).ok());
+        CHECK(!cap1.empty() && last_access_cap(hub) == cap1);
+        const size_t calls_a = ha.calls.size();
+        CHECK(a->poll(&handled).ok() && handled == 1 && ha.calls.size() == calls_a + 1);
+
+        // The same with key 8 empty (GRANT-KEY8-2) and no key 7.
+        cb::Bytes g2 = v2_grant(da, nullptr, {{8, t::unhex(cb::kGrantKey8Empty)}}, &cap2);
+        CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", {}, g2, ack));
+        CHECK(b->poll(&handled).ok() && handled == 1 && dack_outcome(hub, ack) == kOutcomeProcessed);
+        CHECK(b->call(aid_a.c_str(), "message.send/1", "{\"id\":\"v2-2\"}", nullptr, 0, task).ok());
+        CHECK(last_access_cap(hub) == cap2);
+        CHECK(a->poll(&handled).ok() && handled == 1);
+
+        // A grant with a key the card does not know (9) is not kept, as before;
+        // the message is still processed and the earlier capability stays.
+        cb::Bytes g3 = v2_grant(da, nullptr, {{8, t::unhex(cb::kGrantKey8Empty)}, {9, cb::u(0)}}, &cap3);
+        CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", {}, g3, ack));
+        CHECK(b->poll(&handled).ok() && handled == 1 && dack_outcome(hub, ack) == kOutcomeProcessed);
+        CHECK(b->call(aid_a.c_str(), "message.send/1", "{\"id\":\"v2-3\"}", nullptr, 0, task).ok());
+        CHECK(last_access_cap(hub) == cap2);
+        CHECK(a->poll(&handled).ok() && handled == 1);
+
+        // A body in a grant-only message is ignored, not parsed.
+        cb::Bytes junk(3000, 0xff);
+        CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", junk, v2_grant(da, nullptr, {}, nullptr), ack));
+        CHECK(b->poll(&handled).ok() && handled == 1 && dack_outcome(hub, ack) == kOutcomeProcessed);
+        // An empty body in another type is refused, as before.
+        CHECK(inject(hub, a, aid_b.c_str(), "anet.message/1", task, {}, v2_grant(da, task, {}, nullptr), ack));
+        CHECK(b->poll(&handled).ok() && dack_outcome(hub, ack) == kOutcomeRefused);
+
+        // A one-shot grant in a task message with key 8 empty (what a wire-4
+        // node writes to a peer it has not yet heard keys 7 or 8 from) is kept
+        // for the task: the card's next message in the task goes under it.
+        CHECK(a->call(aid_b.c_str(), "message.send/1", "{\"id\":\"v2-4\",\"kind\":\"text\",\"text\":\"x\"}", nullptr, 0, task)
+                  .ok());
+        CHECK(b->poll(&handled).ok() && handled == 1);
+        cb::Bytes cap4;
+        cb::Bytes g4 = v2_grant(da, task, {{8, t::unhex(cb::kGrantKey8Empty)}}, &cap4);
+        Buf chat;
+        CHECK(chat_text(Span("probe"), "m-v2-4", chat));
+        const size_t messages_before = hb.messages.size();
+        CHECK(inject(hub, a, aid_b.c_str(), "anet.message/1", task, cb::Bytes(chat.data(), chat.data() + chat.size()), g4, ack));
+        CHECK(b->poll(&handled).ok() && handled == 1 && dack_outcome(hub, ack) == kOutcomeProcessed);
+        CHECK(hb.messages.size() == messages_before + 1 && hb.messages.back() == "text:probe");
+        CHECK(b->respond_status(task, "working", "").ok());
+        CHECK(last_access_cap(hub) == cap4);
+        CHECK(a->poll(&handled).ok() && handled == 1);
+        printf("grant-only messages with Grant keys 7 and 8: processed without a handler; replies go under the grant\n");
     }
 
     printf("fake hub: %zu envelopes, largest request %zu bytes, acks without token %d\n", hub.sent.size(), hub.max_body,

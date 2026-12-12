@@ -42,6 +42,8 @@ public:
     int dacks_processed = 0, dacks_refused = 0, acks_plain = 0;
     uint64_t next_id = 1;
     size_t max_body = 0;
+    // The delivery token acknowledged for a message, by its handle.
+    bool dack_of(const uint8_t handle[16], std::vector<uint8_t>* dack) const;
 
 private:
     uint8_t hub_seed_[32];
