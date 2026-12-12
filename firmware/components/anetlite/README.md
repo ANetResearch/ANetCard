@@ -6,8 +6,10 @@ hub, publishes and rotates its encryption keys, looks peers up in the hub
 directory, and exchanges sealed capability tasks with other ANet nodes
 through the hub mailbox, as a requester and as a provider.
 
-It follows anet 0.3.9 (ANetCore v0.16.2) and hub wire version 3. The wire
-format is specified in the "ANet 绑定" section of `docs/card-protocol.rst`.
+It follows anet 0.3.9 (ANetCore v0.16.2) and hub wire version 3, and accepts
+the grants of ANet connectivity v2 (anet 0.4.0; see "Grant keys 7 and 8"
+below). The wire format is specified in the "ANet 绑定" section of
+`docs/card-protocol.rst`.
 
 ## Design
 
@@ -100,7 +102,12 @@ make cli     # build/anetlite, the command-line client (libcurl)
 
 The tests read the ANetCore golden vectors: KEL-2A/2B, KSN-1, RECOVERY-1,
 SEALED-2A/2B/2C, SESSION-1, ACCESS-1, GRANT-1, DACK-1, ENCKEYS-2, DIR-1,
-REGPOW-1 and RFC 9180 A.2.1. The node test runs two nodes through
+REGPOW-1 and RFC 9180 A.2.1; the connectivity v2 vectors PEERCRED-1,
+PEERCRED-2, GRANT-KEY8-1 and GRANT-KEY8-2 (specification Appendix A, in
+`host/tests/cborb.h`); and GRANTV2-1 (`host/tests/testdata/grant-v2-1.json`),
+grant-only messages sealed and opened by ANetCore, which `host/oracle`
+generates (`make build/anetcore/.done && cd oracle && go run . >
+../tests/testdata/grant-v2-1.json`; Go, no network). The node test runs two nodes through
 `host/tests/fakehub.cc`, which checks relay signatures, session MACs, proofs
 of work and access credentials. The scenarios are registration, lookup, calls
 in both directions, a 256 KiB attachment from source to sink, refusals,
@@ -120,6 +127,40 @@ be read, its queue is full) returns `anetlite::kDefer` from `on_call`: the
 call stays in the mailbox and is offered again at a later poll, at most 8
 times in a row, after which it is refused as `busy`. The node test checks
 both outcomes.
+
+## Grant keys 7 and 8 (connectivity v2)
+
+From firmware 0.6.2 the grant check (`grant_check`, `src/access.cc`) follows
+sections 4.2.1, 4.2.2 and 7.5 of the ANet connectivity v2 specification.
+A grant is kept or ignored as a wire-4 node keeps or ignores it; the values
+of keys 7 and 8 are not used, since the card opens no peer connection and
+sends through its home hub only. It never writes either key.
+
+- Keys 1 to 8 only. Key 5 (retired) is checked as before.
+- Key 7 is a PeerCred, decoded strictly by `peercred_decode`: a CoreDet map
+  of at most 262 bytes with keys 1 to 6 only, `v` = 1, a 32-byte `id` that
+  is not of small order, `exp`, and at least one of `relay` and `direct`.
+  `relay` is at most 96 bytes: `https://`, a DNS host name (an IPv4 or
+  bracketed IPv6 literal only with `pin`), an optional port 1-65535 without
+  a leading zero, the path `/`, and nothing else (`peercred_relay_ok`).
+  `direct` has 1-4 distinct entries of 6 or 18 bytes, port not 0, no
+  IPv4-mapped IPv6. `pin` is 32 bytes and needs `relay`. Key 7 appears only
+  in a contact capability without key 4, with `exp` at most `cap_exp` and at
+  most 14 days after the message's `ts` (step `peer`).
+- Key 8 is an array of 0-2 distinct AIDs, none equal to key 3. Entries
+  appear only in a contact capability (step `mbox`); the empty array may
+  appear in any grant.
+- A refused grant is ignored and the message handled, as before. The check
+  allocates nothing; the PeerCred and key 8 checks run in a function of
+  their own, so their stack is released before the capability's signature
+  is verified.
+
+A message of type `anet.peercred/1` (grant only, sent when a node rotates its
+peer key) is handled like any other up to and including the grant, then
+acknowledged as processed without a handler call; its body is not parsed.
+An empty body (a zero-length byte string, which the push parser reports as
+an item rather than as a string) now opens; other types with an empty body
+are refused as malformed, as before.
 
 ## Memory shortage on receipt
 

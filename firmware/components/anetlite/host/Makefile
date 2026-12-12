@@ -8,7 +8,9 @@
 #
 # The golden vectors are read from a v0.16.2 export of the ANetCore
 # repository (ANetCore is the version ANet 0.3.9 pins); the export is made
-# into build/anetcore with git archive.
+# into build/anetcore with git archive. This library's own vectors (ANet
+# connectivity v2) are in tests/testdata and tests/cborb.h; oracle/ (Go)
+# regenerates tests/testdata/grant-v2-1.json against the export.
 
 ANETCORE_REPO ?= /data/projs/anet-dev/ANetCore
 ANETCORE_TAG  ?= v0.16.2
