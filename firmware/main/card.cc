@@ -2387,7 +2387,9 @@ void LoadSyncedPrefs() {
 void ReadState(cardsync::State* s) {
     std::snprintf(s->name, sizeof(s->name), "%s", display_name);
     for (int i = 0; i < 4; ++i) std::snprintf(s->home[i], sizeof(s->home[i]), "%s", kActionKeys[home_screens[0][i]]);
-    s->phrase_count = std::min(social::QuickCount(), cardsync::kMaxPhrases);
+    // Built-in quick replies follow the interface language and are not
+    // written to the Mac (ANet Local keeps phrases of at most 12 characters).
+    s->phrase_count = social::QuickCustom() ? std::min(social::QuickCount(), cardsync::kMaxPhrases) : 0;
     for (int i = 0; i < s->phrase_count; ++i) std::snprintf(s->phrases[i], sizeof(s->phrases[i]), "%s", social::QuickAt(i));
     static constexpr const char* kReadoutKeys[] = {"always", "screen_off", "never"};
     std::snprintf(s->readout, sizeof(s->readout), "%s", kReadoutKeys[static_cast<int>(voice::GetReadout())]);
@@ -2672,11 +2674,12 @@ struct Memo {
     char aid[72];
     char id[24];
     char path[48];
+    char reply[24];   // a question answered by voice, or ""
 } memo{};
 
 bool MemoStart() {
-    char aid[72];
-    if (!power::ScreenOn() || !social::VoiceTarget(ui::TopPage(), aid, sizeof(aid))) return false;
+    char aid[72], reply[24];
+    if (!power::ScreenOn() || !social::VoiceTarget(ui::TopPage(), aid, sizeof(aid), reply, sizeof(reply))) return false;
     social::NewId(memo.id, sizeof(memo.id));
     store::VoicePath(memo.id, memo.path, sizeof(memo.path));
     if (!voice::MessageBegin(memo.path)) {
@@ -2684,6 +2687,7 @@ bool MemoStart() {
         return true;
     }
     std::snprintf(memo.aid, sizeof(memo.aid), "%s", aid);
+    std::snprintf(memo.reply, sizeof(memo.reply), "%s", reply);
     memo.active = true;
     fx::Play(fx::Cue::kHold);
     std::printf("HC card gesture=memo\n");
@@ -2696,6 +2700,7 @@ struct MemoOut {
     bool waiting;
     char aid[72];
     char id[24];
+    char reply[24];
     uint32_t ms;
     char text[sizeof(store::Message::text)];
     std::atomic<bool> ready;
@@ -2706,7 +2711,7 @@ void MemoSend() {   // UI task
     if (!memo_out.waiting) return;
     memo_out.waiting = false;
     if (memo_timer) esp_timer_stop(memo_timer);
-    social::VoiceRecorded(memo_out.aid, memo_out.id, memo_out.ms, memo_out.ready.load() ? memo_out.text : "");
+    social::VoiceRecorded(memo_out.aid, memo_out.id, memo_out.ms, memo_out.ready.load() ? memo_out.text : "", memo_out.reply);
     std::printf("HC card memo sent ms=%lu text=%u\n", static_cast<unsigned long>(memo_out.ms),
                 static_cast<unsigned>(memo_out.ready.load() ? std::strlen(memo_out.text) : 0));
 }
@@ -2731,11 +2736,12 @@ void MemoStop() {
     if (memo_out.waiting) MemoSend();   // the one before goes as it is
     std::snprintf(memo_out.aid, sizeof(memo_out.aid), "%s", memo.aid);
     std::snprintf(memo_out.id, sizeof(memo_out.id), "%s", memo.id);
+    std::snprintf(memo_out.reply, sizeof(memo_out.reply), "%s", memo.reply);
     memo_out.ms = ms;
     memo_out.text[0] = '\0';
     memo_out.ready = false;
     memo_out.waiting = true;
-    social::VoicePending(memo.aid, ms);
+    social::VoicePending(memo.aid, ms, memo.reply);
     if (!voice::MessageText(memo.path, MemoText)) {
         MemoSend();
         return;
@@ -3101,6 +3107,10 @@ void UiCommand(const char* line) {
         ui::Page* top = ui::TopPage();
         if (top && std::strcmp(top->Name(), "approval") == 0) top->Activate(std::atoi(line + 7));
         else std::printf("HC social choose no approval page\n");
+        return;
+    }
+    if (std::strncmp(line, "speak ", 6) == 0) {
+        std::printf("HC social speak answered=%d\n", social::AnswerSpoken(line + 6));
         return;
     }
     // "decide <id> <aid>": an agent's request for a decision (social::Received).
@@ -3565,6 +3575,7 @@ bool HandleConsole(const char* line) {
         // social demo: a sample contact with a few messages, to check the pages.
         // social add <aid> <name>: adds a contact; social agent <aid> <name>: adds
         // an ANet Inbox (an agent's node, which may ask for decisions);
+        // social remove <aid>: removes a contact and its conversation;
         // social send <aid> <text>: queues a text. social: lists the stored contacts.
         char sub[8] = "", aid[72] = "";
         int consumed = 0;
@@ -3579,6 +3590,12 @@ bool HandleConsole(const char* line) {
             c.added = static_cast<uint32_t>(time(nullptr));
             store::SaveContact(c);
             ContactChanged(c, true);
+        } else if (strcasecmp(sub, "remove") == 0 && aid[0]) {
+            // social remove <aid>: removes a contact and its conversation (tests).
+            store::Contact c{};
+            const int i = store::FindContact(aid);
+            if (i >= 0 && store::ContactAt(i, &c) && store::RemoveContact(aid) == ESP_OK) ContactChanged(c, false);
+            else std::printf("HC social remove unknown aid=%.16s\n", aid);
         } else if (strcasecmp(sub, "send") == 0 && aid[0] && consumed) {
             std::printf("HC social send queued=%d\n", social::SendText(aid, rest + consumed));
         }
@@ -3613,6 +3630,14 @@ bool HandleConsole(const char* line) {
             social::VoiceRecorded(aid, id, static_cast<uint32_t>(seconds) * 1000, "Test tone");
         }
         if (strcasecmp(sub, "ring") == 0) store::PrintRing();
+        // social speak <text>: answers the question on screen with <text> as
+        // if it were spoken (question.voice tests without a microphone).
+        if (strcasecmp(sub, "speak") == 0 && aid[0]) {
+            char command[120];
+            std::snprintf(command, sizeof(command), "speak %s", rest + 6);
+            ui::PostCommand(command);
+            ui::Wake();
+        }
         // social choose <n>: option n on the open approval page.
         if (strcasecmp(sub, "choose") == 0 && aid[0]) {
             char command[16];
@@ -3635,6 +3660,13 @@ bool HandleConsole(const char* line) {
         if (strcasecmp(sub, "open") == 0 && aid[0]) {
             char cmd[96];
             std::snprintf(cmd, sizeof(cmd), "converse %s", aid);
+            ui::PostCommand(cmd);
+        }
+        // social decide <id> <aid>: opens a stored request of the agent <aid>
+        // as its arrival would, without the cue (tests; a quiet request later).
+        if (strcasecmp(sub, "decide") == 0 && aid[0] && consumed && rest[consumed]) {
+            char cmd[104];
+            std::snprintf(cmd, sizeof(cmd), "decide %s %.71s", aid, rest + consumed);
             ui::PostCommand(cmd);
         }
         if (strcasecmp(rest, "demo") == 0) {

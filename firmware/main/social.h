@@ -57,13 +57,19 @@ bool AddFromLine(const char* line);
 bool IsSocialPage(const ui::Page* page);
 
 // When the top page is a conversation or a contact: the peer that holding A
-// records a voice message for. Returns false on other pages.
-bool VoiceTarget(const ui::Page* top, char* aid, size_t size);
+// records a voice message for. On a question that may be answered by voice
+// (ANet Inbox feature question.voice): the agent, with the question's id in
+// `reply`. Returns false on other pages.
+bool VoiceTarget(const ui::Page* top, char* aid, size_t size, char* reply = nullptr, size_t reply_size = 0);
 // A voice message has been recorded to `path` (store::VoicePath of `id`).
 // A recorded voice message waits for its transcript (a few seconds): its
-// chat shows it until VoiceRecorded.
-void VoicePending(const char* aid, uint32_t ms);
-void VoiceRecorded(const char* aid, const char* id, uint32_t ms, const char* transcript);
+// chat shows it until VoiceRecorded. With `reply` (a question's id), the
+// transcript is the answer to that question and goes as text; the clip is
+// not kept.
+void VoicePending(const char* aid, uint32_t ms, const char* reply = nullptr);
+void VoiceRecorded(const char* aid, const char* id, uint32_t ms, const char* transcript, const char* reply = nullptr);
+// Tests: answers the question on screen with `text` as if it were spoken.
+bool AnswerSpoken(const char* text);
 
 // Incoming traffic from the network layer.
 // false when the store could not take the message (memory): nothing was
@@ -82,6 +88,8 @@ void Decide(const char* args);
 
 // Quick phrases (synced from the Mac; four defaults).
 int QuickCount();
+// Whether the quick replies were set (from the Mac) rather than built in.
+bool QuickCustom();
 const char* QuickAt(int index);
 void SetQuick(const char* const* phrases, int count);
 

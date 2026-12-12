@@ -40,10 +40,20 @@ int syncs = 0, failures = 0, last_status = 0;
 char removed[4][64];
 int removed_count = 0;
 
+// What this firmware declares to the ANet Inbox on the Mac through ANet
+// Local (docs/card-protocol.rst): the contract and the features it handles.
+// kInboxDeclaration numbers the declaration: a card whose stored number
+// differs (an update) writes its state once so that ANet Local learns it.
+constexpr char kInboxContract[] = "1.0";
+constexpr const char* kInboxFeatures[] = {"ask", "quiet", "question.voice"};
+constexpr uint32_t kInboxDeclaration = 1;   // firmware 0.6.0
+uint32_t declared = 0;
+
 void SaveRev() {
     nvs_handle_t h;
     if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return;
     nvs_set_u32(h, "rev", rev);
+    if (declared == kInboxDeclaration) nvs_set_u32(h, "decl", declared);
     nvs_commit(h);
     nvs_close(h);
 }
@@ -135,6 +145,14 @@ size_t BuildPut(char* buf, size_t size) {
         o.Add(",\"card_aid\":");
         o.Str(aid);
     }
+    o.Add(",\"inbox\":{\"contract\":");
+    o.Str(kInboxContract);
+    o.Add(",\"features\":[");
+    for (size_t i = 0; i < sizeof(kInboxFeatures) / sizeof(kInboxFeatures[0]); ++i) {
+        if (i) o.Add(",");
+        o.Str(kInboxFeatures[i]);
+    }
+    o.Add("]}");
     o.Add(",\"name\":");
     o.Str(s.name);
     o.Add(",\"home\":[");
@@ -142,12 +160,16 @@ size_t BuildPut(char* buf, size_t size) {
         if (i) o.Add(",");
         o.Str(s.home[i]);
     }
-    o.Add("],\"phrases\":[");
-    for (int i = 0; i < s.phrase_count; ++i) {
-        if (i) o.Add(",");
-        o.Str(s.phrases[i]);
+    o.Add("]");
+    if (s.phrase_count > 0) {   // none: the built-in phrases, not written
+        o.Add(",\"phrases\":[");
+        for (int i = 0; i < s.phrase_count; ++i) {
+            if (i) o.Add(",");
+            o.Str(s.phrases[i]);
+        }
+        o.Add("]");
     }
-    o.Add("],\"settings\":{\"readout\":");
+    o.Add(",\"settings\":{\"readout\":");
     o.Str(s.readout);
     o.Add(",\"screen_off_s\":%d,\"auto_lock_s\":%d,\"volume\":%d,\"network\":", s.screen_off_s, s.auto_lock_s, s.volume);
     o.Str(s.network[0] ? s.network : "ask");
@@ -213,6 +235,7 @@ bool Sync() {
             ok = status == 200;
             if (ok) {
                 removed_count = 0;
+                declared = kInboxDeclaration;
                 Apply(json::Parse(doc, len));   // the merged document, with the new rev
             } else {
                 // Kept for the next regular sync, not retried at once.
@@ -242,10 +265,14 @@ void SyncTask(void*) {
 void Init(const Hooks& h) {
     hooks = h;
     nvs_handle_t handle;
+    uint32_t decl = 0;
     if (nvs_open(kNamespace, NVS_READONLY, &handle) == ESP_OK) {
         nvs_get_u32(handle, "rev", &rev);
+        nvs_get_u32(handle, "decl", &decl);
         nvs_close(handle);
     }
+    // A new declaration (after an update) goes with the first sync.
+    if (decl != kInboxDeclaration) dirty = true;
 }
 
 void Tick(int64_t now) {

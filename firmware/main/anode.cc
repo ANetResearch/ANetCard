@@ -306,11 +306,18 @@ bool Contract(const char* kind, const json::Value& args, store::Message* m) {
     const json::Value a = args.Get("ask");
     const json::Value options = a.Get("options");
     const int count = options.Size();
-    double risk = 1, deny = -1, expires = 0;
+    double risk = 1, deny = -1, expires = 0, free = 0;
     a.Get("risk").Num(&risk);
     a.Get("deny").Num(&deny);
     a.Get("expires").Num(&expires);
-    if (!a.ok() || count < 2 || count > ask::kMaxOptions || deny < 0 || deny >= count || expires <= m->at) return false;
+    a.Get("free").Num(&free);
+    // Firmware 0.6.0 (features quiet and question.voice): a request marked
+    // quiet is shown without an alert; a question with free text is
+    // answered by voice and may offer only the option that skips it.
+    const json::Value q = a.Get("quiet");
+    const bool quiet = q.ok() && q.begin()[0] == 't';
+    const bool spoken = a.Get("form").Equals("question") && free > 0;
+    if (!a.ok() || count < (spoken ? 1 : 2) || count > ask::kMaxOptions || deny < 0 || deny >= count || expires <= m->at) return false;
     if (a.Get("kind").Equals("p0raw")) risk = 2;
     char summary[sizeof(m->text)];
     std::snprintf(summary, sizeof(summary), "%s", m->text);
@@ -330,9 +337,12 @@ bool Contract(const char* kind, const json::Value& args, store::Message* m) {
     }
     m->kind = store::Kind::kAsk;
     m->voice_ms = static_cast<uint16_t>(std::min<double>(expires - m->at, 65535.0));
-    m->reserved = ask::Pack(std::clamp(static_cast<int>(risk), 0, 2), static_cast<int>(deny), count, -1);
-    // Until it expires, the card looks for the outcome every few seconds.
-    Hurry(static_cast<int>(std::min<double>(expires - static_cast<double>(time(nullptr)), 900.0)));
+    m->reserved = static_cast<uint16_t>(ask::Pack(std::clamp(static_cast<int>(risk), 0, 2), static_cast<int>(deny), count, -1) |
+                                        (quiet ? ask::kQuiet : 0) | (spoken ? ask::kSpoken : 0));
+    // Until it expires, the card looks for the outcome every few seconds; a
+    // quiet request waits for the regular cycles (nobody is expected to
+    // answer it soon, and the radio stays quiet at night).
+    if (!quiet) Hurry(static_cast<int>(std::min<double>(expires - static_cast<double>(time(nullptr)), 900.0)));
     return true;
 }
 
@@ -536,7 +546,7 @@ const char* KindName(store::Kind k) {
 int SendPending(anetlite::Node& node) {
     // The messages and the request arguments live on the heap: the cycle's
     // stack is needed by the TLS handshake under the call.
-    constexpr size_t kArgs = sizeof(store::Message::text) * 2 + 200;
+    constexpr size_t kArgs = sizeof(store::Message::text) * 3 + 200;   // the text twice for a spoken answer
     store::Message* pending =
         static_cast<store::Message*>(heap_caps_malloc(4 * sizeof(store::Message) + kArgs, MALLOC_CAP_8BIT));
     if (!pending) return 0;
@@ -557,7 +567,12 @@ int SendPending(anetlite::Node& node) {
             len += std::snprintf(args + len, kArgs - len, ",\"voice\":{\"fmt\":\"mulaw\",\"rate\":16000,\"ms\":%u}",
                                  m.voice_ms);
         }
-        if (m.kind == store::Kind::kTaskAnswer && m.reserved) {
+        if (m.kind == store::Kind::kTaskAnswer && m.reserved == ask::kSpokenAnswer) {
+            // A spoken answer to an Inbox's question: the transcript, for this once.
+            len += std::snprintf(args + len, kArgs - len, ",\"answer\":{\"text\":\"");
+            len += json::Escape(m.text, args + len, kArgs - len);
+            len += std::snprintf(args + len, kArgs - len, "\",\"scope\":\"once\"}");
+        } else if (m.kind == store::Kind::kTaskAnswer && m.reserved) {
             // An answer to an Inbox's ask: the chosen option, for this once.
             len += std::snprintf(args + len, kArgs - len, ",\"answer\":{\"choice\":%u,\"scope\":\"once\"}", m.reserved - 1u);
         }

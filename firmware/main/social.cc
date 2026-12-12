@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <unistd.h>
 
 #include <esp_heap_caps.h>
 #include <esp_random.h>
@@ -141,8 +142,12 @@ void AskLine(const store::Message& m, char* out, size_t size) {
     }
     const uint32_t now = Now();
     const char* option = a.chosen >= 0 && a.chosen < a.count ? a.options[a.chosen] : "";
-    if (m.state == store::State::kSent && now < a.expires + 60) {
+    if (m.state == store::State::kSent && now < a.expires + 60 && !option[0]) {
+        std::snprintf(out, size, "%s", T("Sending the spoken answer", "正在提交语音回答"));
+    } else if (m.state == store::State::kSent && now < a.expires + 60) {
         std::snprintf(out, size, T("Sending: %s", "正在提交：%s"), option);
+    } else if (a.outcome == ask::Outcome::kAnswered && a.here && !option[0]) {
+        std::snprintf(out, size, "%s", T("Answered here by voice", "已在本卡语音回答"));
     } else if (a.outcome == ask::Outcome::kAnswered && a.here) {
         std::snprintf(out, size, T("Chosen here: %s", "已在本卡选择：%s"), option);
     } else if (a.outcome == ask::Outcome::kAnswered && option[0]) {
@@ -250,6 +255,7 @@ struct PendingVoice {
     bool on;
     char aid[72];
     uint32_t ms;
+    char reply[24];   // the question a spoken answer is for ("" for a voice message)
 } pending_voice{};
 
 // A chat: bubbles, newest at the bottom, theirs on the left and mine on the
@@ -889,6 +895,12 @@ public:
         return true;
     }
     bool Showing(const char* id) const { return std::strcmp(id_, id) == 0; }
+    const char* Aid() const { return aid_; }
+    const char* Id() const { return id_; }
+    // A question that holding A answers by voice: open, and within what
+    // this card may answer (a spoken answer is not the denial).
+    bool Spoken() const { return ask_.spoken && ask_.risk <= 1 && Decidable(); }
+    bool Transcribing() const { return pending_voice.on && std::strcmp(pending_voice.reply, id_) == 0; }
 
     bool Update(float) override {
         bool changed = false;
@@ -907,6 +919,12 @@ public:
             second_ = Now();
             changed = true;
         }
+        const bool rec = Recording(), transcribing = Transcribing();
+        if (rec != drawn_rec_ || transcribing != drawn_transcribing_) {
+            drawn_rec_ = rec;
+            drawn_transcribing_ = transcribing;
+            changed = true;
+        }
         if (focus >= ask_.count) focus = ask_.deny;
         return changed;
     }
@@ -923,7 +941,8 @@ public:
             gfx::TextRight(kFontUi, gfx::kWidth - look::kInset, 6, t, look::kMuted);
         }
         // What it wants to do.
-        const int label = gfx::Text(kFontSmall, look::kInset, 36, T("Approval request", "待确认请求"), look::kMuted);
+        const int label = gfx::Text(kFontSmall, look::kInset, 36,
+                                    ask_.spoken ? T("Question", "待回答问题") : T("Approval request", "待确认请求"), look::kMuted);
         look::Pill(look::kInset + label + 8, 33, RiskName(ask_.risk), look::Badge::kOutline);
         const bool deny_only = ask_.risk >= 2;
         if (!Decidable()) {
@@ -941,8 +960,18 @@ public:
             gfx::Text(kFontSmall, look::kInset, 100, T("High risk: approve on a phone or computer", "高风险：如需批准，请在手机或电脑上操作"),
                       look::kMuted);
         }
+        if (Spoken() && Recording()) {
+            RecordingBar();   // over the options while the answer is spoken
+            return;
+        }
         for (int i = 0; i < ask_.count; ++i) OptionButton(Option(i), ask_.options[i], focus == i, ask::MayChoose(ask_, i));
-        gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 153, T("A Confirm · B Later", "A 确认 · B 稍后"), look::kFaint);
+        const char* hint = T("A Confirm · B Later", "A 确认 · B 稍后");
+        if (Spoken()) {
+            hint = Transcribing()    ? T("Converting speech to text…", "正在转为文字…")
+                   : ask_.count == 1 ? T("A Skip · Hold A to answer by voice", "A 跳过 · 按住 A 语音回答")
+                                     : T("A Choose · Hold A to answer by voice", "A 选择 · 按住 A 语音回答");
+        }
+        gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 153, hint, look::kFaint);
     }
 
     void Activate(int index) override {
@@ -1019,6 +1048,8 @@ private:
     uint32_t second_ = 0;
     bool reload_pending_ = false;
     bool name_pending_ = false;
+    bool drawn_rec_ = false;
+    bool drawn_transcribing_ = false;
 };
 
 ApprovalPage approval_page;
@@ -1678,7 +1709,14 @@ bool IsSocialPage(const ui::Page* p) {
            p == &today_page || p == &network_page;
 }
 
-bool VoiceTarget(const ui::Page* top, char* aid, size_t size) {
+bool VoiceTarget(const ui::Page* top, char* aid, size_t size, char* reply, size_t reply_size) {
+    if (reply && reply_size) reply[0] = '\0';
+    if (top == &approval_page) {
+        if (!approval_page.Spoken()) return false;
+        std::snprintf(aid, size, "%s", approval_page.Aid());
+        if (reply && reply_size) std::snprintf(reply, reply_size, "%s", approval_page.Id());
+        return true;
+    }
     const char* peer = top == &conversation_page ? conversation_page.Peer()
                        : top == &contact_page    ? contact_page.Peer()
                                                  : nullptr;
@@ -1687,18 +1725,67 @@ bool VoiceTarget(const ui::Page* top, char* aid, size_t size) {
     return true;
 }
 
-void VoicePending(const char* aid, uint32_t ms) {
+void VoicePending(const char* aid, uint32_t ms, const char* reply) {
     std::snprintf(pending_voice.aid, sizeof(pending_voice.aid), "%s", aid);
+    std::snprintf(pending_voice.reply, sizeof(pending_voice.reply), "%s", reply ? reply : "");
     pending_voice.ms = ms;
     pending_voice.on = true;
 }
 
-void VoiceRecorded(const char* aid, const char* id, uint32_t ms, const char* transcript) {
+namespace {
+
+// A spoken answer to question `reply` of agent `aid`: its transcript goes as
+// the answer's text (ANet Inbox feature question.voice). Without words the
+// question stays open.
+void SpokenAnswer(const char* aid, const char* reply, const char* transcript) {
+    store::Message q{};
+    ask::Ask a{};
+    if (!store::Get(aid, reply, &q) || !ask::Unpack(q, &a) || !a.spoken || !ask::Open(q, a, Now())) {
+        ui::Toast(T("The question is no longer open", "该问题已不再等待回答"), true);
+        std::printf("HC social ask spoken id=%s closed\n", reply);
+        return;
+    }
+    if (!transcript || !transcript[0]) {
+        fx::Play(fx::Cue::kError);
+        ui::Toast(T("No words recognised; answer not sent", "未能识别语音，未提交回答"), true);
+        std::printf("HC social ask spoken id=%s no_text\n", reply);
+        return;
+    }
+    store::Message m = Outgoing(aid, store::Kind::kTaskAnswer, transcript);
+    std::snprintf(m.ref, sizeof(m.ref), "%s", reply);
+    m.reserved = ask::kSpokenAnswer;   // sent as answer.text
+    Send(m);
+    anode::AnswerQueued();
+    store::SetOutcome(aid, reply, store::State::kSent, ask::Settle(q.reserved, -1, true, ask::Outcome::kOpen));
+    std::printf("HC social ask spoken id=%s text=%u\n", reply, static_cast<unsigned>(std::strlen(transcript)));
+    if (ui::TopPage() == &approval_page && approval_page.Showing(reply)) ui::Pop();
+    ui::Toast(T("Answer sent", "已提交"));
+}
+
+}  // namespace
+
+void VoiceRecorded(const char* aid, const char* id, uint32_t ms, const char* transcript, const char* reply) {
     pending_voice.on = false;
+    if (reply && reply[0]) {
+        char path[48];
+        store::VoicePath(id, path, sizeof(path));
+        unlink(path);   // the answer is its text
+        SpokenAnswer(aid, reply, transcript);
+        return;
+    }
     store::Message m = Outgoing(aid, store::Kind::kVoice, transcript ? transcript : "");
     std::snprintf(m.id, sizeof(m.id), "%s", id);
     m.voice_ms = static_cast<uint16_t>(std::min<uint32_t>(ms, 65535));
     Send(m);
+}
+
+bool AnswerSpoken(const char* text) {
+    if (ui::TopPage() != &approval_page || !approval_page.Spoken()) return false;
+    char aid[72], reply[24];
+    std::snprintf(aid, sizeof(aid), "%s", approval_page.Aid());
+    std::snprintf(reply, sizeof(reply), "%s", approval_page.Id());
+    SpokenAnswer(aid, reply, text);
+    return true;
 }
 
 namespace {
@@ -1727,6 +1814,12 @@ bool Received(const store::Message& message) {
     }
     const esp_err_t stored = store::Append(message);
     if (stored == ESP_ERR_INVALID_STATE) return false;   // unmounted since Available (idle timer)
+    if (message.kind == store::Kind::kAsk && (message.reserved & ask::kQuiet)) {
+        // Quiet hours (feature quiet): no sound and no screen; the request
+        // waits in the agent's conversation, counted as unread.
+        std::printf("HC social ask quiet id=%s\n", message.id);
+        return true;
+    }
     if (message.kind == store::Kind::kAsk) {
         // A decision is wanted: the card calls attention and shows it.
         if (arrived_lock && xSemaphoreTake(arrived_lock, pdMS_TO_TICKS(100)) == pdTRUE) {
@@ -1760,14 +1853,14 @@ void Verdict(const char* peer, const char* id, bool accepted, int choice, const 
     store::State state = store::State::kOpened;
     uint16_t packed;
     if (accepted) {
-        packed = ask::Settle(q.reserved, answer.reserved - 1, true, ask::Outcome::kAnswered);
+        packed = ask::Settle(q.reserved, ask::AnswerChoice(answer.reserved), true, ask::Outcome::kAnswered);
     } else if (std::strcmp(reason, "closed") == 0) {
         packed = ask::Settle(q.reserved, choice, false, ask::Outcome::kAnswered);
     } else if (std::strcmp(reason, "expired") == 0) {
         packed = ask::Settle(q.reserved, -1, false, ask::Outcome::kExpired);
     } else if (std::strcmp(reason, "needs_hold") == 0 || std::strcmp(reason, "scope_not_allowed") == 0) {
         // Beyond what this card may approve: open again, with only the denial.
-        packed = ask::Pack(2, (q.reserved >> 2) & 3, (q.reserved >> 4) & 3, -1);
+        packed = static_cast<uint16_t>(ask::Pack(2, (q.reserved >> 2) & 3, (q.reserved >> 4) & 3, -1) | (q.reserved & ask::kFlags));
         state = store::State::kReceived;
     } else {
         packed = ask::Settle(q.reserved, -1, false, ask::Outcome::kWithdrawn);
@@ -1807,6 +1900,7 @@ void Decide(const char* args) {
 void Receipt(const char* peer, const char* id, store::State state) { store::SetState(peer, id, state); }
 
 int QuickCount() { return quick_count; }
+bool QuickCustom() { return quick_set; }
 const char* QuickAt(int index) { return index >= 0 && index < quick_count ? Quick(index) : ""; }
 
 void SetQuick(const char* const* phrases, int count) {
