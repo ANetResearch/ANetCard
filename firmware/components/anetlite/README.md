@@ -68,6 +68,13 @@ node.call(peer_aid, "voice.turn/1", args_json, files, n_files, task);
 node.delivery(task, &info);         // queued, processed, or refused with a reason
 ```
 
+A full TLS handshake computes for several seconds without blocking. While
+`HttpTransport` opens a new connection, the calling task therefore drops to
+idle priority every 250 ms until the idle task has run once (an idle hook
+restores it), so that the task watchdog is fed and lower-priority tasks are
+not held off. The connection, the watchdog timeout and the task's priority
+outside the opening are unchanged.
+
 Provider side: `Handler::on_call` returns `nullptr` to accept a call from an
 AID on the allow list (`Node::allow`). The application then answers with
 `respond_status` and `respond_result`. Calls from other AIDs are refused with
