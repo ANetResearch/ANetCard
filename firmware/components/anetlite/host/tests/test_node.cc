@@ -639,10 +639,10 @@ void run_node_tests() {
         // Heads longer than needed (refused by ANetCore's strict decoders since
         // 6d05de6). A chat body whose map head is written in two bytes is
         // refused and no handler runs. A grant whose key 8 array head is
-        // written in two bytes refuses the whole message when it is opened
-        // (bad-inner), since the opener's parser reads the grant with the
-        // inner message; ANetCore keeps inner key 14 as received and ignores a
-        // grant that does not decode (CORE-K4).
+        // written in two bytes opens, as in ANetCore, which keeps inner key 14
+        // as received; it is no valid Grant, so it is ignored (CORE-K4): the
+        // message is processed and the earlier capability stays. A grant that
+        // is not even a map is ignored the same way.
         {
             Buf c5;
             CHECK(chat_text(Span("long head"), "m-v2-5", c5));
@@ -655,10 +655,26 @@ void run_node_tests() {
                          ack));
             CHECK(b->poll(&handled).ok() && dack_outcome(hub, ack) == kOutcomeRefused);
             CHECK(hb.messages.size() == messages_before5 && hb.dropped == dropped_before5 + 1);
-            CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", {}, v2_grant(da, nullptr, {{8, cb::Bytes{0x98, 0x00}}}, nullptr),
-                         ack));
-            CHECK(b->poll(&handled).ok() && dack_outcome(hub, ack) == kOutcomeRefused);
-            CHECK(hb.dropped == dropped_before5 + 2 && hb.last_drop == "bad-inner");
+            // The capability b replies under before the grants below.
+            CHECK(b->call(aid_a.c_str(), "message.send/1", "{\"id\":\"v2-5\"}", nullptr, 0, task).ok());
+            const cb::Bytes cap_before = last_access_cap(hub);
+            CHECK(!cap_before.empty() && a->poll(&handled).ok() && handled == 1);
+            cb::Bytes cap5;
+            const cb::Bytes g5 = v2_grant(da, nullptr, {{8, cb::Bytes{0x98, 0x00}}}, &cap5);
+            for (const cb::Bytes& g : {g5, cb::Bytes{0x05}}) {
+                CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", {}, g, ack));
+                CHECK(b->poll(&handled).ok() && handled == 1 && dack_outcome(hub, ack) == kOutcomeProcessed);
+                CHECK(hb.dropped == dropped_before5 + 1);
+                CHECK(b->call(aid_a.c_str(), "message.send/1", "{\"id\":\"v2-6\"}", nullptr, 0, task).ok());
+                CHECK(last_access_cap(hub) == cap_before && cap5 != cap_before);
+                CHECK(a->poll(&handled).ok() && handled == 1);
+            }
+            // The same grant in canonical form is kept: b replies under it.
+            CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", {}, v2_grant(da, nullptr, {{8, cb::Bytes{0x80}}}, &cap5), ack));
+            CHECK(b->poll(&handled).ok() && handled == 1 && dack_outcome(hub, ack) == kOutcomeProcessed);
+            CHECK(b->call(aid_a.c_str(), "message.send/1", "{\"id\":\"v2-7\"}", nullptr, 0, task).ok());
+            CHECK(last_access_cap(hub) == cap5);
+            CHECK(a->poll(&handled).ok() && handled == 1);
         }
         printf("grant-only messages with Grant keys 7 and 8: processed without a handler; replies go under the grant\n");
     }

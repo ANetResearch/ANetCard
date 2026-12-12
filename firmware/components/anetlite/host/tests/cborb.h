@@ -6,6 +6,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -120,11 +121,13 @@ inline Bytes longer(const Bytes& b, const Head& h, size_t width) {
 // each longer width (the decoders of ANetCore refuse these since 6d05de6). A
 // simple value is lengthened only to two bytes (0xf8 xx); wider heads of
 // major 7 are floats, not other spellings.
-inline std::vector<Bytes> respellings(const Bytes& b) {
+// Only heads at offsets in [lo, hi) when given.
+inline std::vector<Bytes> respellings(const Bytes& b, size_t lo = 0, size_t hi = SIZE_MAX) {
     std::vector<Bytes> out;
     for (const Head& h : heads(b))
         for (size_t w : {size_t(2), size_t(3), size_t(5), size_t(9)})
-            if (w > h.len && (h.major != anetlite::kMajSimple || w == 2)) out.push_back(longer(b, h, w));
+            if (h.off >= lo && h.off < hi && w > h.len && (h.major != anetlite::kMajSimple || w == 2))
+                out.push_back(longer(b, h, w));
     return out;
 }
 // The value of key k in the top-level map b: [*off, *end), *hl its head length.
@@ -157,6 +160,27 @@ inline Bytes with_bytes(const Bytes& b, uint64_t k, const Bytes& content) {
     out.insert(out.end(), b.begin() + static_cast<long>(end), b.end());
     return out;
 }
+// The top-level map b with the entry (k, raw) added in key order; raw is
+// written as given, whatever it holds. Empty when b is not a map.
+inline Bytes map_insert(const Bytes& b, uint64_t k, const Bytes& raw) {
+    std::vector<Head> hs;
+    size_t pos = 0;
+    if (!walk(b, &pos, &hs) || hs[0].major != anetlite::kMajMap) return {};
+    Entries e;
+    pos = hs[0].len;
+    for (uint64_t i = 0; i < hs[0].v; ++i) {
+        std::vector<Head> kh, vh;
+        if (!walk(b, &pos, &kh)) return {};
+        const size_t start = pos;
+        if (!walk(b, &pos, &vh)) return {};
+        e.emplace_back(kh[0].v, Bytes(b.begin() + static_cast<long>(start), b.begin() + static_cast<long>(pos)));
+    }
+    size_t at = 0;
+    while (at < e.size() && e[at].first < k) ++at;
+    e.insert(e.begin() + static_cast<long>(at), {k, raw});
+    return map_raw(e);
+}
+
 // The content of the byte string under key k of the map b.
 inline Bytes bytes_at(const Bytes& b, uint64_t k) {
     size_t off, end, hl;

@@ -22,6 +22,12 @@ bool CborPush::feed(const uint8_t* p, size_t n) {
     size_t i = 0;
     while (i < n) {
         if (done_) return fail();  // trailing bytes
+        if (raw_) {
+            size_t used = 0;
+            if (!raw_feed(p + i, n - i, &used)) return false;
+            i += used;
+            continue;
+        }
         if (in_str_) {
             size_t take = n - i;
             if (take > str_left_) take = static_cast<size_t>(str_left_);
@@ -45,6 +51,13 @@ bool CborPush::feed(const uint8_t* p, size_t n) {
             continue;
         }
         // Head bytes.
+        if (hlen_ == 0 && depth_ > 0 && st_[depth_ - 1].map && !st_[depth_ - 1].at_key && h_.raw_value(st_, depth_)) {
+            raw_ = true;
+            raw_pending_ = 1;
+            raw_str_ = 0;
+            raw_start_ = sk_.size();
+            continue;
+        }
         uint8_t c = p[i++];
         if (hlen_ == 0) {
             hb_[0] = c;
@@ -140,6 +153,72 @@ bool CborPush::head_complete() {
         }
     }
     return fail();
+}
+
+// A raw value: heads of any length are taken as they are; the item ends when
+// every item its containers announced has been read.
+bool CborPush::raw_feed(const uint8_t* p, size_t n, size_t* used) {
+    size_t i = 0;
+    while (i < n) {
+        if (raw_str_) {
+            size_t take = n - i;
+            if (take > raw_str_) take = static_cast<size_t>(raw_str_);
+            if (!put(p + i, take)) return false;
+            i += take;
+            raw_str_ -= take;
+        } else {
+            uint8_t c = p[i++];
+            if (hlen_ == 0) {
+                uint8_t ai = c & 31;
+                if (ai >= 28) return fail();  // indefinite length, break, or reserved
+                hneed_ = ai < 24 ? 1 : 1 + (size_t(1) << (ai - 24));
+            }
+            hb_[hlen_++] = c;
+            if (hlen_ < hneed_) continue;
+            if (!raw_head()) return false;
+        }
+        if (raw_pending_ == 0 && raw_str_ == 0) {
+            raw_ = false;
+            *used = i;
+            return item_complete(raw_start_);
+        }
+    }
+    *used = i;
+    return true;
+}
+
+bool CborPush::raw_head() {
+    const uint8_t major = hb_[0] >> 5, ai = hb_[0] & 31;
+    uint64_t v = ai;
+    if (ai >= 24) {
+        v = 0;
+        for (size_t k = 1; k < hneed_; ++k) v = (v << 8) | hb_[k];
+    }
+    const size_t hl = hlen_;
+    hlen_ = 0;
+    --raw_pending_;
+    switch (major) {
+        case kMajUint:
+        case kMajNint:
+            break;
+        case kMajBytes:
+        case kMajText:
+            if (sk_.size() + hl > cap_ || v > cap_ - sk_.size() - hl) return fail();
+            if (v && !sk_.reserve_exact(sk_.size() + hl + static_cast<size_t>(v))) return fail();
+            raw_str_ = v;
+            break;
+        case kMajArray:
+        case kMajMap:
+            if (v > kRawMaxEntries) return fail();
+            raw_pending_ += major == kMajMap ? 2 * v : v;
+            break;
+        case kMajTag:
+            return fail();
+        case kMajSimple:
+            if (ai == 24 && v < 32) return fail();  // not well-formed (RFC 8949 3.3)
+            break;
+    }
+    return put(hb_, hl);
 }
 
 bool CborPush::item_complete(size_t start) {

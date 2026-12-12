@@ -4,6 +4,7 @@
 // outer envelope, the Wrap and the inner message written longer than needed.
 #include <string>
 
+#include "../../src/access.h"
 #include "../../src/cbor.h"
 #include "../../src/crypto.h"
 #include "../../src/hpke.h"
@@ -71,6 +72,7 @@ struct OpenResult {
     uint8_t ack_key[32];
     uint8_t pre_hash[64];
     std::vector<uint8_t> body;
+    std::vector<uint8_t> grant;  // inner key 14 as received
 };
 
 OpenResult open_env(const std::vector<uint8_t>& env, const std::string& self, Keys& keys, const uint8_t* sender_pub,
@@ -100,6 +102,7 @@ OpenResult open_env(const std::vector<uint8_t>& env, const std::string& self, Ke
     o.preimage().write(h);
     h.final(r.pre_hash);
     const InnerView& iv = o.inner();
+    r.grant.assign(iv.grant.p, iv.grant.p + iv.grant.n);
     if (iv.kel.n) {
         KelInfo ki;
         r.kel_ok = kel_replay(iv.kel, &ki);
@@ -406,17 +409,63 @@ static void test_every_size_opens() {
     CHECK(empty_pads > 0);  // the case is covered
 }
 
+namespace {
+
+// An envelope opened here with the recipient's keys, so that a test can
+// change its Wrap or inner message and encrypt the layers again with the same
+// keys: the change is then the only difference.
+struct Relayer {
+    cb::Bytes env, wrap, inner;
+    HpkeCtx c1, c2;
+    bool two = false, ok = false;
+    Relayer(const cb::Bytes& e, const char* to, const uint8_t rsk[32], const uint8_t* isk) : env(e) {
+        Buf info;
+        const cb::Bytes kid1 = cb::bytes_at(env, 4), enc1 = cb::bytes_at(env, 5), ct1 = cb::bytes_at(env, 6);
+        if (kid1.size() != 16 || enc1.size() != 32 || ct1.size() <= 16) return;
+        if (!hpke_info("anet-seal/v2", to, kid1.data(), info) || !hpke_setup_recipient(enc1.data(), rsk, info.span(), &c1)) return;
+        wrap.resize(ct1.size() - 16);
+        if (!chachapoly_open(c1.key, c1.nonce, nullptr, 0, ct1.data(), ct1.size(), wrap.data())) return;
+        inner = cb::bytes_at(wrap, 3);
+        const cb::Bytes ikid = cb::bytes_at(wrap, 1), enc2 = cb::bytes_at(wrap, 2);
+        two = !ikid.empty();
+        if (two) {
+            if (!isk || ikid.size() != 16 || enc2.size() != 32 || inner.size() <= 16) return;
+            if (!hpke_info("anet-ix/v2", to, ikid.data(), info) || !hpke_setup_recipient(enc2.data(), isk, info.span(), &c2)) return;
+            const cb::Bytes ct2 = inner;
+            inner.assign(ct2.size() - 16, 0);
+            if (!chachapoly_open(c2.key, c2.nonce, nullptr, 0, ct2.data(), ct2.size(), inner.data())) return;
+        }
+        ok = !cb::heads(env).empty() && !cb::heads(wrap).empty() && !cb::heads(inner).empty();
+    }
+    cb::Bytes with_wrap(const cb::Bytes& w) const {
+        cb::Bytes ct(w.size() + 16);
+        chachapoly_seal(c1.key, c1.nonce, nullptr, 0, w.data(), w.size(), ct.data());
+        return cb::with_bytes(env, 6, ct);
+    }
+    cb::Bytes with_inner(const cb::Bytes& in) const {
+        cb::Bytes b = in;
+        if (two) {
+            b.resize(in.size() + 16);
+            chachapoly_seal(c2.key, c2.nonce, nullptr, 0, in.data(), in.size(), b.data());
+        }
+        return with_wrap(cb::with_bytes(wrap, 3, b));
+    }
+};
+
+std::string outcome(const OpenResult& r) { return r.opened ? "opened" : r.reason; }
+
+}  // namespace
+
 static void test_noncanonical_heads() {
     // Since ANetCore 6d05de6 its strict field decoders refuse a value written
-    // with a longer head than needed. The push parser of the opener refuses
-    // every such head at any depth: in the outer envelope, the Wrap and the
-    // inner message, with one layer and with two. Each head is written in
-    // each longer width, the layers are encrypted again with the same keys
-    // (so the spelling is the only change), and the envelope is refused with
-    // the reason of its layer. ANetCore keeps inner key 14 and the values of
-    // keys 64 and above as received (a grant that does not decode is ignored,
-    // CORE-K4); for a longer head inside those the card is stricter and
-    // refuses the message.
+    // with a longer head than needed. Each head of the outer envelope, the
+    // Wrap and the inner message (one layer and two) is written in each longer
+    // width, the layers are encrypted again with the same keys (so the
+    // spelling is the only change), and the opener refuses the envelope with
+    // the reason of its layer, as ANetCore does. The exception is ANetCore's:
+    // the values under inner key 14 (the grant) and keys 64 and above are kept
+    // as received (CORE-K4), so a longer head inside them opens; a grant that
+    // is then no valid Grant is ignored (test_grant_v2.cc, test_node.cc).
     uint8_t rsk[32], rpk[32], isk[32], ipk[32], skE[32], skE2[32], rk[32], pk[32];
     uint8_t s1[32] = {31}, s2[32] = {32}, s3[32] = {33}, s4[32] = {34}, s5[32] = {35};
     hpke_derive_keypair(Span(s1, 32), rsk, rpk);
@@ -438,8 +487,8 @@ static void test_noncanonical_heads() {
     enc_kid(ipk, keys.ix_kid.data());
     keys.ix = "ix_0011223344556677";
     keys.peer = from;
-    // A grant with nested maps, an array, text, unsigned values and a boolean
-    // (the opener requires only a map), and a body the opener does not parse.
+    // A grant with nested maps, an array, text, unsigned values and a boolean,
+    // and a body the opener does not parse.
     const cb::Bytes grant = cb::map_of({{1, cb::map_of({{1, cb::bs(cb::Bytes(100, 1))}, {2, cb::bs(cb::Bytes(64, 2))}})},
                                         {2, cb::bs(cb::Bytes(32, 3))},
                                         {3, cb::tx(cb::kHubAid)},
@@ -466,67 +515,136 @@ static void test_noncanonical_heads() {
         CHECK(s.init(sp, &bl, rpk, layers == 2 ? ipk : nullptr, skE, skE2, sp.exp, signer));
         uint8_t acc[] = {0xa1, 0x01, 0x00};
         CHECK(s.set_access(Span(acc, 3)));
-        const cb::Bytes env = drain(s.reader());
-
-        // The layers, opened here with the recipient's keys.
-        HpkeCtx c1, c2;
-        Buf info;
-        const cb::Bytes kid1 = cb::bytes_at(env, 4), enc1 = cb::bytes_at(env, 5), ct1 = cb::bytes_at(env, 6);
-        CHECK(kid1.size() == 16 && enc1.size() == 32 && ct1.size() > 16);
-        CHECK(hpke_info("anet-seal/v2", to, kid1.data(), info) && hpke_setup_recipient(enc1.data(), rsk, info.span(), &c1));
-        cb::Bytes wrap(ct1.size() - 16);
-        CHECK(chachapoly_open(c1.key, c1.nonce, nullptr, 0, ct1.data(), ct1.size(), wrap.data()));
-        cb::Bytes inner = cb::bytes_at(wrap, 3);
-        if (layers == 2) {
-            const cb::Bytes ikid = cb::bytes_at(wrap, 1), enc2 = cb::bytes_at(wrap, 2), ct2 = inner;
-            CHECK(ikid.size() == 16 && enc2.size() == 32 && ct2.size() > 16);
-            CHECK(hpke_info("anet-ix/v2", to, ikid.data(), info) && hpke_setup_recipient(enc2.data(), isk, info.span(), &c2));
-            inner.assign(ct2.size() - 16, 0);
-            CHECK(chachapoly_open(c2.key, c2.nonce, nullptr, 0, ct2.data(), ct2.size(), inner.data()));
-        }
-        CHECK(!cb::heads(env).empty() && !cb::heads(wrap).empty() && !cb::heads(inner).empty());
-        auto seal_wrap = [&](const cb::Bytes& w) {
-            cb::Bytes ct(w.size() + 16);
-            chachapoly_seal(c1.key, c1.nonce, nullptr, 0, w.data(), w.size(), ct.data());
-            return cb::with_bytes(env, 6, ct);
-        };
-        auto seal_inner = [&](const cb::Bytes& in) {
-            cb::Bytes b = in;
-            if (layers == 2) {
-                b.resize(in.size() + 16);
-                chachapoly_seal(c2.key, c2.nonce, nullptr, 0, in.data(), in.size(), b.data());
-            }
-            return seal_wrap(cb::with_bytes(wrap, 3, b));
-        };
+        const Relayer rl(drain(s.reader()), to, rsk, isk);
+        CHECK(rl.ok && rl.two == (layers == 2));
         // Encrypted again unchanged, the envelope opens: the harness is sound.
-        OpenResult r0 = open_env(seal_inner(inner), to, keys, spk, 3);
+        OpenResult r0 = open_env(rl.with_inner(rl.inner), to, keys, spk, 3);
         CHECK(r0.opened && r0.sig_ok && r0.body == body);
+        size_t g0, g1, ghl;
+        CHECK(cb::map_value(rl.inner, 14, &g0, &g1, &ghl));
 
         struct Layer {
             const char* name;
             std::vector<cb::Bytes> envs;
-            const char* reason;
+            const char* want;
         };
-        Layer ls[3] = {{"outer", {}, "bad-outer"}, {"wrap", {}, "bad-wrap"}, {"inner", {}, "bad-inner"}};
-        ls[0].envs = cb::respellings(env);
-        for (const cb::Bytes& w : cb::respellings(wrap)) ls[1].envs.push_back(seal_wrap(w));
-        for (const cb::Bytes& in : cb::respellings(inner)) ls[2].envs.push_back(seal_inner(in));
+        Layer ls[4] = {{"outer", {}, "bad-outer"}, {"wrap", {}, "bad-wrap"}, {"inner", {}, "bad-inner"}, {"grant", {}, "opened"}};
+        ls[0].envs = cb::respellings(rl.env);
+        for (const cb::Bytes& w : cb::respellings(rl.wrap)) ls[1].envs.push_back(rl.with_wrap(w));
+        for (const cb::Bytes& in : cb::respellings(rl.inner, 0, g0)) ls[2].envs.push_back(rl.with_inner(in));
+        for (const cb::Bytes& in : cb::respellings(rl.inner, g1)) ls[2].envs.push_back(rl.with_inner(in));
+        // Inside the grant: any head written longer opens, except a simple
+        // value in two bytes, which is not well-formed (RFC 8949 3.3).
+        for (const cb::Head& h : cb::heads(rl.inner)) {
+            if (h.off < g0 || h.off >= g1) continue;
+            for (size_t w : {size_t(2), size_t(3), size_t(5), size_t(9)}) {
+                if (w <= h.len || (h.major == kMajSimple && w != 2)) continue;
+                ls[h.major == kMajSimple ? 2 : 3].envs.push_back(rl.with_inner(cb::longer(rl.inner, h, w)));
+            }
+        }
         for (const Layer& l : ls) {
             size_t wrong = 0;
             for (size_t i = 0; i < l.envs.size(); ++i) {
-                OpenResult r = open_env(l.envs[i], to, keys, spk, i);
-                if (r.opened || r.reason != l.reason) {
-                    if (!wrong)
-                        fprintf(stderr, "  %d layer(s), %s spelling %zu: %s\n", layers, l.name, i,
-                                r.opened ? "opened" : r.reason.c_str());
+                const std::string got = outcome(open_env(l.envs[i], to, keys, spk, i));
+                if (got != l.want) {
+                    if (!wrong) fprintf(stderr, "  %d layer(s), %s spelling %zu: %s\n", layers, l.name, i, got.c_str());
                     ++wrong;
                 }
             }
             CHECK(l.envs.size() > 8 && wrong == 0);
         }
-        printf("non-shortest heads, %d layer(s): %zu outer, %zu wrap, %zu inner spellings checked\n", layers,
-               ls[0].envs.size(), ls[1].envs.size(), ls[2].envs.size());
+        // Inner key 64: a longer head opens too (the key is ignored); a tag
+        // does not.
+        CHECK(outcome(open_env(rl.with_inner(cb::map_insert(rl.inner, 64, cb::Bytes{0x18, 0x01})), to, keys, spk, 1)) == "opened");
+        CHECK(outcome(open_env(rl.with_inner(cb::map_insert(rl.inner, 64, cb::Bytes{0xc1, 0x01})), to, keys, spk, 2)) == "bad-inner");
+        printf("non-shortest heads, %d layer(s): %zu outer, %zu wrap, %zu inner spellings refused; %zu in the grant opened\n",
+               layers, ls[0].envs.size(), ls[1].envs.size(), ls[2].envs.size(), ls[3].envs.size());
     }
+}
+
+static void test_k4_vectors() {
+    // K4-1 (host/oracle/k4): what ANetCore's Open (wp/v4-core 3deafe4) does
+    // with values under inner key 14 and key 64, which it keeps as received
+    // (CORE-K4). Envelopes sealed by ANetCore open, or are refused, as there,
+    // with the same signature result and the same grant decoding; every value
+    // of the corpus, put under key 14 and under key 64 of a valid message
+    // sealed here, gives ANetCore's outcome.
+    auto v = t::load_json(t::testdata_dir() + "/k4-1.json");
+    const std::string to = (*v)["to"].s();
+    Keys keys;
+    keys.sk = (*v)["recipient_sk"].bytes();
+    keys.kid = (*v)["recipient_kid"].bytes();
+    const auto sender = (*v)["sender_pub"].bytes();
+    const auto& envs = (*v)["envelopes"];
+    size_t wrong = 0;
+    for (size_t i = 0; i < envs.size(); ++i) {
+        const auto& e = envs.at(i);
+        const auto& want = e["anetcore"];
+        OpenResult r = open_env(e["envelope"].bytes(), to, keys, sender.data(), i);
+        bool same = r.opened == want["opened"].b;
+        if (same && !r.opened) same = r.reason == want["reason"].s();
+        if (same && r.opened) {
+            same = r.sig_ok == want["sig_ok"].b;
+            if (e["key"].u() == 14) {
+                GrantView gv;
+                const char* step = grant_check(Span(r.grant.data(), r.grant.size()), "bafyreihnnooeomsi5widaw5oc2xiisivmuipzalyxxb7mybqwu4uj7ipay",
+                                               Span(""), 0, nullptr, 0, &gv);
+                const bool decodes = !step || strcmp(step, "decode") != 0;
+                same = same && decodes == want["grant_decodes"].b;
+            }
+        }
+        if (!same) {
+            fprintf(stderr, "  K4-1 envelope %s (key %llu): card %s\n", e["name"].s().c_str(),
+                    static_cast<unsigned long long>(e["key"].u()), outcome(r).c_str());
+            ++wrong;
+        }
+    }
+    CHECK(envs.size() >= 50 && wrong == 0);
+
+    // The corpus, under a message sealed here to the same recipient.
+    uint8_t rpk[32], skE[32], pk[32], e1[32] = {41};
+    x25519_public(keys.sk.data(), rpk);
+    hpke_derive_keypair(Span(e1, 32), skE, pk);
+    uint8_t seed[32] = {43};
+    InnerSpec sp;
+    sp.from = "bafyreihnnooeomsi5widaw5oc2xiisivmuipzalyxxb7mybqwu4uj7ipay";
+    sp.to = to.c_str();
+    sp.type = kTypeMessage;
+    memset(sp.mid, 9, 16);
+    sp.ts = 1767225600000ull;
+    sp.exp = sp.ts + 86400000;
+    const cb::Bytes body = {'k', '4'};
+    MemSource src(body.data(), body.size());
+    SegList bl;
+    bl.src(&src, 0, body.size());
+    SeedSigner signer(seed);
+    Sealer s;
+    CHECK(s.init(sp, &bl, rpk, nullptr, skE, skE, 0, signer));
+    uint8_t acc[] = {0xa1, 0x01, 0x00};
+    CHECK(s.set_access(Span(acc, 3)));
+    const Relayer rl(drain(s.reader()), to.c_str(), keys.sk.data(), nullptr);
+    CHECK(rl.ok);
+    const auto& cases = (*v)["cases"];
+    size_t opened = 0;
+    wrong = 0;
+    for (size_t i = 0; i < cases.size(); ++i) {
+        const auto& c = cases.at(i);
+        const cb::Bytes item = c["item"].bytes();
+        for (uint64_t key : {uint64_t(14), uint64_t(64)}) {
+            const std::string want = c[key == 14 ? "grant" : "ext"].s();
+            const std::string got = outcome(open_env(rl.with_inner(cb::map_insert(rl.inner, key, item)), to, keys, sender.data(), i));
+            if (got == "opened") ++opened;
+            if (got != want) {
+                if (wrong < 8)
+                    fprintf(stderr, "  K4-1 %s %s under key %llu: card %s, ANetCore %s\n", c.has("name") ? c["name"].s().c_str() : "",
+                            c["item"].s().c_str(), static_cast<unsigned long long>(key), got.c_str(), want.c_str());
+                ++wrong;
+            }
+        }
+    }
+    CHECK(cases.size() == 1500 && wrong == 0);
+    printf("K4-1: %zu ANetCore envelopes; %zu values under keys 14 and 64 as in ANetCore (%zu opened)\n", envs.size(),
+           cases.size(), opened);
 }
 
 static void test_reader_heads() {
@@ -590,4 +708,5 @@ void run_seal_tests() {
     test_every_size_opens();
     test_reader_heads();
     test_noncanonical_heads();
+    test_k4_vectors();
 }

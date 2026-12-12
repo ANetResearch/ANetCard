@@ -210,6 +210,7 @@ public:
     bool on_stream(const CborPath* path, int depth, const uint8_t* p, size_t n) override;
     bool on_stream_end(const CborPath* path, int depth) override;
     bool on_item(const CborPath* path, int depth, size_t start, size_t end) override;
+    bool raw_value(const CborPath* path, int depth) override;
 
 private:
     class Pre : public MsgWriter {

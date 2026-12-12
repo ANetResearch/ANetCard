@@ -110,7 +110,11 @@ PEERCRED-2, GRANT-KEY8-1 and GRANT-KEY8-2 (specification Appendix A, in
 (`host/tests/testdata/grant-v2-1.json`),
 grant-only messages sealed and opened by ANetCore, which `host/oracle`
 generates (`make build/anetcore/.done && cd oracle && go run . >
-../tests/testdata/grant-v2-1.json`; Go, no network). The node test runs two nodes through
+../tests/testdata/grant-v2-1.json`; Go, no network); and K4-1
+(`host/tests/testdata/k4-1.json`), ANetCore's outcome for values under inner
+key 14 and key 64, which `host/oracle/k4/gen.sh` writes (an internal test
+of ANetCore's seal package, run in an export of `wp/v4-core` at 3deafe4).
+The node test runs two nodes through
 `host/tests/fakehub.cc`, which checks relay signatures, session MACs, proofs
 of work and access credentials. The scenarios are registration, lookup, calls
 in both directions, a 256 KiB attachment from source to sink, refusals,
@@ -155,21 +159,27 @@ sends through its home hub only. It never writes either key.
   appear only in a contact capability (step `mbox`); the empty array may
   appear in any grant.
 - A grant refused by the check is ignored and the message handled, as
-  before (see the next item for a grant that is not CoreDet). The check
-  allocates nothing; the PeerCred and key 8 checks run in a function of
-  their own, so their stack is released before the capability's signature
-  is verified.
-- Both CBOR readers (`CborR` and the opener's `CborPush`) refuse, at any
-  depth, a head longer than needed (as ANetCore's strict decoders do since
-  commit 6d05de6, `canonicalValue`), an indefinite length, a tag and a float.
-  The host tests write every head of the outer envelope, the Wrap, the inner
-  message (one layer and two), grants, Cap bodies and PeerCreds in each
-  longer width and expect a refusal. One difference remains: the opener
-  parses the inner message as one CoreDet item, so such a value inside the
-  grant (inner key 14) or under an inner key of 64 or above refuses the whole
-  message (`invalid`, detail `bad-inner`), where ANetCore keeps those values
-  as received and ignores a grant that does not decode (CORE-K4). No
-  conforming writer produces them.
+  before. The check allocates nothing; the PeerCred and key 8 checks run in
+  a function of their own, so their stack is released before the
+  capability's signature is verified.
+- The values under inner key 14 (the grant) and inner keys of 64 and above
+  are taken as ANetCore's `Open` takes them (CORE-K4): the opener's push
+  parser keeps them byte for byte (`CborPush::raw_value`) and
+  `cbor_generic_ok` accepts what ANetCore's decoder takes as a generic value:
+  heads of any length and keys in any order, but no indefinite length, tag,
+  two-byte simple value below 32, invalid UTF-8, nesting beyond 31 levels,
+  an array, a map or an integer below -2^63 as a key, or two keys equal as decoded
+  values (`bad-inner`). A value that opens but is no valid Grant (a longer
+  head, keys out of order, not a map) is ignored by `grant_check` and the
+  message handled. Everywhere else both readers (`CborR`, `CborPush`)
+  refuse a head longer than needed, as ANetCore's strict decoders do since
+  commit 6d05de6. Vectors: K4-1 (`host/oracle/k4`, ANetCore wp/v4-core
+  3deafe4), 1500 values under keys 14 and 64 with ANetCore's outcome and 70
+  envelopes sealed by ANetCore; the host tests also write every head of the
+  outer envelope, the Wrap and the inner message (one layer and two) longer.
+  Repeated keys of a map of more than 16 keys are found by sorting its key
+  offsets in a buffer of 2 bytes a key: a 12 KiB map of 3111 keys takes
+  about 3 ms on the host (`-O2`).
 
 A message of type `anet.peercred/1` (grant only, sent when a node rotates its
 peer key) is handled like any other up to and including the grant, then

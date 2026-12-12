@@ -10,7 +10,9 @@
 # repository (ANetCore is the version ANet 0.3.9 pins); the export is made
 # into build/anetcore with git archive. This library's own vectors (ANet
 # connectivity v2) are in tests/testdata and tests/cborb.h; oracle/ (Go)
-# regenerates tests/testdata/grant-v2-1.json against the export.
+# regenerates tests/testdata/grant-v2-1.json against the export, and
+# oracle/k4/gen.sh regenerates tests/testdata/k4-1.json against ANetCore
+# wp/v4-core 3deafe4 (Open on inner key 14 and keys of 64 and above).
 
 ANETCORE_REPO ?= /data/projs/anet-dev/ANetCore
 ANETCORE_TAG  ?= v0.16.2
