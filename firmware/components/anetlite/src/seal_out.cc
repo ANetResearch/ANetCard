@@ -10,6 +10,7 @@ const char kTypeDelegate[] = "anet.delegate/1";
 const char kTypeMessage[] = "anet.message/1";
 const char kTypeStatus[] = "anet.status/1";
 const char kTypeResult[] = "anet.result/1";
+const char kTypePeerCred[] = "anet.peercred/1";
 
 static const char kSealLabel[] = "anet-seal/v2";
 static const char kIxLabel[] = "anet-ix/v2";

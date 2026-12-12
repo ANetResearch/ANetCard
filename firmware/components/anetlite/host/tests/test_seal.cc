@@ -345,7 +345,9 @@ static void test_two_layer_roundtrip() {
 }
 
 static void test_every_size_opens() {
-    // One layer, every body size up to 1200 bytes. When the Wrap with an
+    // One layer, every body size up to 1200 bytes, the empty body included
+    // (a grant-only message has one; the push parser reports a zero-length
+    // body as an item, not as a string). When the Wrap with an
     // empty pad already has a Padme length, the pad is a zero-length byte
     // string (key 21, a valid Wrap; ANetCore seals the same), which the push
     // parser reports as an item, not as a string.
@@ -364,7 +366,7 @@ static void test_every_size_opens() {
     enc_kid(rpk, keys.kid.data());
     int failed = 0, empty_pads = 0;
     std::string first_reason;
-    for (size_t n = 1; n <= 1200; ++n) {
+    for (size_t n = 0; n <= 1200; ++n) {
         InnerSpec sp;
         sp.from = from;
         sp.to = to;

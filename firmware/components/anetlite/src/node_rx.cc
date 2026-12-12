@@ -28,13 +28,14 @@ static void copy_str(char* dst, size_t cap, Span s) {
 
 namespace {
 
-enum class BodyType : uint8_t { Unknown, Delegate, Message, Status, Result };
+enum class BodyType : uint8_t { Unknown, Delegate, Message, Status, Result, PeerCred };
 
 BodyType classify(Span t) {
     if (t.eq(kTypeDelegate)) return BodyType::Delegate;
     if (t.eq(kTypeMessage)) return BodyType::Message;
     if (t.eq(kTypeStatus)) return BodyType::Status;
     if (t.eq(kTypeResult)) return BodyType::Result;
+    if (t.eq(kTypePeerCred)) return BodyType::PeerCred;
     return BodyType::Unknown;
 }
 
@@ -59,8 +60,12 @@ public:
         (void)len;
         return true;
     }
-    bool body_bytes(const uint8_t* p, size_t n) override { return push_.feed(p, n) && !failed_; }
-    bool body_end() override { return push_.done() && !failed_; }
+    // The body of a grant-only message (anet.peercred/1) is ignored: it is
+    // neither parsed nor kept (the opener still hashes it for the signature).
+    bool body_bytes(const uint8_t* p, size_t n) override {
+        return type_ == BodyType::PeerCred || (push_.feed(p, n) && !failed_);
+    }
+    bool body_end() override { return type_ == BodyType::PeerCred || (push_.done() && !failed_); }
 
     StrAction on_string(const CborPath* path, int depth, uint8_t major, uint64_t len) override {
         if (major != kMajBytes || len <= d_.opt.inline_max) return StrAction::Buffer;
@@ -638,6 +643,11 @@ void PollReader::finish_message() {
             commit = true;
             break;
         }
+        case BodyType::PeerCred:
+            // Grant-only (connectivity v2, specification 4.2.3): the grant was
+            // checked and kept in step 8 like any other; no handler runs and
+            // the body is ignored. The message is acknowledged as processed.
+            break;
         default:
             refuse = "invalid";
     }

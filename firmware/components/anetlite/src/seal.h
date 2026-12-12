@@ -34,6 +34,9 @@ extern const char kTypeDelegate[];
 extern const char kTypeMessage[];
 extern const char kTypeStatus[];
 extern const char kTypeResult[];
+// Grant-only message of connectivity v2 (a peer key rotation): received and
+// acknowledged, never sent by this library.
+extern const char kTypePeerCred[];
 
 void enc_kid(const uint8_t pub[32], uint8_t kid[16]);
 bool hpke_info(const char* label, const char* to, const uint8_t kid[16], Buf& out);
