@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANet Card · 交互设计 PRD</title>
+<link rel="icon" href="smiley.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  .keys td:first-child { white-space: nowrap; font-weight: 600; }
+  .keys td:nth-child(2) { white-space: nowrap; color: var(--muted); }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 8px; }
+  .shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 0 8px; }
+  .shots figure { margin: 0; }
+  .shots img { display: block; width: 100%; aspect-ratio: 320 / 172; border-radius: 14px;
+    background: #000; border: 1px solid var(--line); }
+  .shots figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+  .layers div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; font-size: 14px; }
+  .layers b { display: block; margin-bottom: 6px; }
+  .bits { font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 13px; color: var(--muted); }
+  @media (max-width: 860px) { .shots, .layers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
+  <nav><a href="index.html">素材</a><a href="design.html">设计方案</a><a href="interaction.html" class="on">交互 PRD</a><a href="services.html">服务拆分</a><a href="anet-local.html">ANet Local</a><a href="prototype.html">交互原型</a><a href="flash.html">固件刷写</a>
+    <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
+</div></header>
+
+<main class="wrap narrow">
+  <div class="hero">
+    <div class="eyebrow">ANet Card · 交互设计 PRD v0.6 · ANet 交互为草案 · 2026-12-06</div>
+    <h1>拿出即用，一键说话，振动确认，用完即收</h1>
+    <p class="lead">本文定义 ANet Card 的按键语法、灯光与振动语言、屏幕状态，以及卡片之间的配对与数据传递。
+      所有高频操作都可以在熄屏、单手、不看屏幕时完成；屏幕只承担确认与阅读。每节标注实现状态。</p>
+    <dl class="facts">
+      <div><dt>主键</dt><dd>A 说话 · B 返回</dd></div>
+      <div><dt>静默记录</dt><dd>A 轻按后按住</dd></div>
+      <div><dt>配对</dt><dd>A + B</dd></div>
+      <div><dt>适用固件</dt><dd>0.3.x</dd></div>
+    </dl>
+  </div>
+
+  <section>
+    <ol class="toc">
+      <li><a href="#position">产品定位</a></li><li><a href="#principles">设计原则</a></li><li><a href="#keys">按键语法</a></li>
+      <li><a href="#light">灯光与振动</a></li><li><a href="#screens">屏幕</a></li><li><a href="#pairing">配对与数据传递</a></li>
+      <li><a href="#sound">声波通道</a></li><li><a href="#haptic">触感通道</a></li><li><a href="#status">实现状态</a></li>
+      <li><a href="#acceptance">验收要点</a></li>
+      <li><a href="#anet">ANet 交互（草案）</a></li><li><a href="#ambitious">进取方案是什么</a></li><li><a href="#home">主页</a></li><li><a href="#answer">回答与播报</a></li><li><a href="#display">熄屏与锁定</a></li>
+      <li><a href="#anet-card">卡片上的 ANet</a></li><li><a href="#contacts">联系人</a></li><li><a href="#messages">消息</a></li>
+      <li><a href="#tasks">任务</a></li><li><a href="#mac-app">ANet Local 配合</a></li><li><a href="#away">离家时</a></li><li><a href="#neutral">服务商中立</a></li>
+      <li><a href="#decisions">决定记录</a></li><li><a href="#anet-acceptance">验收标准（进取方案）</a></li>
+    </ol>
+  </section>
+
+  <section id="position">
+    <div class="section-head"><h2>产品定位</h2></div>
+    <p>ANet Card 是随身携带的语音卡片，承担三件事：</p>
+    <div class="flow">
+      <div><b>问与说</b>按住说话，卡片直接作答；一句话记下待办和提醒。</div>
+      <div><b>记录</b>开会、口述、随想时静默录音，结束后整理为摘要与待办。</div>
+      <div><b>连接</b>与另一张卡片配对、互相呼叫、传递 Wi-Fi 与消息。</div>
+      <div><b>委派</b>经 ANet 把任务交给 Agent，结果回到同一张卡片。</div>
+    </div>
+    <p class="muted">参考了 YaKa 的历史需求与反馈日志（按一下开始对话、一旦振动即可松手、绿色代表主动消息与社交），
+      以及对钉钉 AI 录音笔的评测结论（轻、便、简；启动反馈要明确；不显示低价值信息）。</p>
+  </section>
+
+  <section id="principles">
+    <div class="section-head"><h2>设计原则</h2></div>
+    <table>
+      <tr><th>原则</th><th>要求</th></tr>
+      <tr><td>快</td><td>按键按下 50 ms 内必有灯光或振动回应；按住说话时，网络握手与按住判定并行进行。</td></tr>
+      <tr><td>简</td><td>一个主键覆盖全部语音操作；组合键只用于低频动作；屏幕不显示低价值信息。</td></tr>
+      <tr><td>可感知</td><td>每个手势被识别的瞬间给出振动确认。<strong>一旦振动，即可松手。</strong></td></tr>
+      <tr><td>静</td><td>记录不发声、不点亮屏幕、不周期振动；进度由灯条表达。</td></tr>
+      <tr><td>可关闭</td><td>灯光反馈、振动反馈、待机呼吸灯均可在设置中独立关闭。提醒属于告警，关闭振动反馈后仍会振动。</td></tr>
+      <tr><td>省电</td><td>熄屏即浅睡眠；灯光只在交互与提醒时点亮；待机呼吸灯每秒唤醒不超过 7 次。</td></tr>
+    </table>
+  </section>
+
+  <section id="keys">
+    <div class="section-head"><h2>按键语法</h2>
+      <p>A、B 为主键（语音与系统）；Start、Select 与方向键用于屏幕内导航。硬件检测页面中 Start 确认、Select 返回。</p></div>
+    <table class="keys">
+      <tr><th>键</th><th>手势</th><th>行为</th></tr>
+      <tr><td>A</td><td>按住 0.35 s</td><td>说话，松开发送；识别瞬间振动一次。熄屏时同样可用，屏幕随之点亮。</td></tr>
+      <tr><td>A</td><td>轻按</td><td>熄屏：亮屏。锁屏与主页：随口问（卡片判断是对话还是记录）。卡片说话时：打断回答并继续聆听。其他页面：确认。</td></tr>
+      <tr><td>A</td><td>双击</td><td>播报最新消息并打开该条目；没有新消息时播报下一个提醒。</td></tr>
+      <tr><td>A</td><td>轻按后按住</td><td>开始或结束静默记录；熄屏时不点亮屏幕。开始振动长—短—短，结束短—短。</td></tr>
+      <tr><td>B</td><td>轻按</td><td>返回。卡片说话时停止回答并结束对话，任何页面上的朗读都先停止；锁屏时熄屏；熄屏时：正在朗读则只停声、不亮屏，否则亮屏查看。</td></tr>
+      <tr><td>B</td><td>按住 0.8 s</td><td>锁定并熄屏。</td></tr>
+      <tr><td>A + B</td><td>同时按住 0.6 s</td><td>进入配对模式（短—短—长振动）。</td></tr>
+      <tr><td>▲</td><td>锁屏按住 0.6 s</td><td>解锁；灯条随按住进度由左至右点亮。</td></tr>
+      <tr><td>▲ ▼</td><td>语音页</td><td>音量，10 级，灯条显示当前音量。</td></tr>
+      <tr><td>◀ ▶</td><td>语音页</td><td>回答翻页；手动翻页后不再自动翻页。</td></tr>
+      <tr><td>Start / Select</td><td>轻按</td><td>确认 / 返回。</td></tr>
+    </table>
+    <div class="callout"><strong>按键名称：</strong>按键名称（2026-12-06 起统一）：<strong>A</strong>、<strong>B</strong> 为侧面主键（原称 PWR A、PWR B）；
+        <strong>Start</strong>、<strong>Select</strong> 为正面两键（原称 A、B）；方向键不变。</div>
+    <div class="callout"><strong>识别参数：</strong>按住说话 350 ms；双击与“轻按后按住”的间隔 280 ms；轻按后按住 450 ms；锁定 800 ms；
+      组合键两键按下间隔不超过 250 ms、同时按住 600 ms。轻按的动作在双击窗口结束后执行，约有 0.3 s 延迟；需要即时确认时使用 Start 键。</div>
+  </section>
+
+  <section id="light">
+    <div class="section-head"><h2>灯光与振动</h2>
+      <p>状态灯为单颗 RGB，灯条为五颗 RGB；马达为偏心转子（ERM）。</p></div>
+    <h3>颜色语义</h3>
+    <table>
+      <tr><th>颜色</th><th>含义</th></tr>
+      <tr><td><span class="swatch" style="background:#FF2A2A"></span>红</td><td>录音</td></tr>
+      <tr><td><span class="swatch" style="background:#00BFFF"></span>青</td><td>聆听：等待说话、正在听</td></tr>
+      <tr><td><span class="swatch" style="background:#FF8C00"></span>琥珀</td><td>思考、处理中；待处理的新结果</td></tr>
+      <tr><td><span class="swatch" style="background:#3366FF"></span>蓝</td><td>卡片在说话</td></tr>
+      <tr><td><span class="swatch" style="background:#2FC46B"></span>绿</td><td>消息与他人：结果到达、配对、呼叫</td></tr>
+      <tr><td><span class="swatch" style="background:#E8EEFF"></span>白</td><td>系统：按键、解锁、音量</td></tr>
+    </table>
+    <h3>持续状态</h3>
+    <table>
+      <tr><th>状态</th><th>表现</th></tr>
+      <tr><td>待机（熄屏）</td><td>状态灯慢呼吸：蓝白（无事）、琥珀（有新结果）、琥珀双拍（提醒已到期未读）、红（电量低于 15%）。</td></tr>
+      <tr><td>聆听</td><td>灯条青色波纹，自中心向两侧。</td></tr>
+      <tr><td>正在听</td><td>灯条为青色电平表，自中心展开。</td></tr>
+      <tr><td>思考</td><td>灯条琥珀色彗星往返。</td></tr>
+      <tr><td>说话</td><td>灯条为蓝色电平表，跟随回答音量。</td></tr>
+      <tr><td>记录</td><td>灯条按分钟填充：每分钟点亮一颗，当前一颗呼吸；每五分钟换一圈颜色（红、琥珀、绿、青、紫），新一圈覆盖在上一圈的暗色之上，
+        例如 7 分钟显示为两颗琥珀与三颗暗红。熄屏时降低亮度，以每 3 秒一次的心跳代替呼吸。</td></tr>
+      <tr><td>配对</td><td>灯条绿色波纹。</td></tr>
+    </table>
+    <h3>瞬时提示</h3>
+    <table>
+      <tr><th>时刻</th><th>灯光</th><th>振动</th></tr>
+      <tr><td>按键</td><td>状态灯白闪</td><td>12 ms</td></tr>
+      <tr><td>按住说话 / 发送</td><td>灯条青色展开 / 收拢</td><td>30 ms / 14 ms</td></tr>
+      <tr><td>解锁</td><td>灯条由左至右扫亮</td><td>双振</td></tr>
+      <tr><td>开始 / 结束记录</td><td>红色填满 / 自右向左熄灭</td><td>长—短—短 / 短—短</td></tr>
+      <tr><td>结果到达</td><td>绿色自中心绽放</td><td>双振</td></tr>
+      <tr><td>提醒</td><td>琥珀三连闪</td><td>三次 60 ms，始终振动</td></tr>
+      <tr><td>呼叫</td><td>绿色三连闪</td><td>三振，始终振动</td></tr>
+      <tr><td>错误</td><td>红色双闪</td><td>70 ms</td></tr>
+    </table>
+    <div class="callout"><strong>不采用“录音中每 5 秒振动一次”：</strong>振动会被麦克风录入，也会打扰会议；记录状态改由灯条的分钟进度表达。</div>
+  </section>
+
+  <section id="screens">
+    <div class="section-head"><h2>屏幕</h2></div>
+    <div class="shots">
+      <figure><img src="media/interaction/lock.png" alt="锁屏"><figcaption>锁屏：时间、首要事项与两条操作提示。</figcaption></figure>
+      <figure><img src="media/interaction/voice.png" alt="语音页"><figcaption>语音页：48 px 笑脸，20 px 阅读字体，每页三行，随语音自动翻页。</figcaption></figure>
+      <figure><img src="media/interaction/pair.png" alt="配对页"><figcaption>配对页：双方核对四位配对码后确认。</figcaption></figure>
+    </div>
+    <table>
+      <tr><th>页面</th><th>内容</th></tr>
+      <tr><td>锁屏</td><td>时钟、日期、电量与网络、笑脸状态动画、首要事项（到期提醒、新结果、下一个提醒）。熄屏时间按设置（默认 1 分钟）。</td></tr>
+      <tr><td>语音页</td><td>页面随语音进度提前约 0.5 s 翻页，纵向滑动；底部页码点；回答较长时阅读停留 12 秒。</td></tr>
+      <tr><td>记录页</td><td>计时、片段、标记、电平。</td></tr>
+      <tr><td>配对页</td><td>搜索动画、四位配对码、对方卡片编号、确认状态。</td></tr>
+      <tr><td>设置</td><td>可滚动列表：音量、朗读回答、熄屏时间、自动锁定、灯光反馈、振动反馈、待机呼吸灯、随身记录、ANet 网关、呼叫已配对卡片、配对新卡片、开机动画、Wi-Fi、AI 服务、硬件检测、关于。</td></tr>
+    </table>
+  </section>
+
+  <section id="pairing">
+    <div class="section-head"><h2>卡片之间：配对与数据传递</h2>
+      <p>配对把“两张卡片同时在场、双方同意”转化为可保存的关系，分为三层。</p></div>
+    <div class="layers">
+      <div><b>意图</b>双方同时按住 A + B（显式同意）。规划：NFC 轻碰作为发现的快捷方式。</div>
+      <div><b>近场证明与数据</b>在两张卡片之间直接传递配对令牌与少量数据，证明双方确实在一起。通道：声波、触感、NFC。</div>
+      <div><b>传输</b>配对后的呼叫与消息：当前经同一局域网，规划经 ANet 中继，跨网络可达。</div>
+    </div>
+    <p>局域网配对已实现：两张卡片进入配对模式后在同一网络内广播，各自显示由双方随机数派生的四位配对码；核对一致后按 A 确认，
+      对方卡片编号保存在本机（最多四张）。配对后可在“设置 → 呼叫已配对卡片”呼叫对方：对方卡片亮屏、绿色三连闪、三次振动，
+      灵动岛显示“××××在呼叫你”。当前仅限同一网络，除配对码外没有其他认证；声波通道完成后，配对码将由声波交换的密钥派生。</p>
+  </section>
+
+  <section id="sound">
+    <div class="section-head"><h2>声波通道</h2><p>主通道，规划中。用扬声器与麦克风传递数据，用于 Wi-Fi 互传、配对与短消息。</p></div>
+    <table>
+      <tr><th>项目</th><th>设计</th></tr>
+      <tr><td>频段</td><td>首选近超声 17.5–20.5 kHz（多数成年人听不到），通信期间编解码器切换到 48 kHz 采样；
+        若实测扬声器在该频段输出不足，退回可听频段 1.8–4.6 kHz（16 kHz 采样，表现为一段短促的提示音）。</td></tr>
+      <tr><td>调制</td><td>多频移键控（MFSK）：每个符号在两组各 16 个频点中各发一个音（每符号 8 bit），符号 30 ms，间隔 8 ms 抑制回声；
+        帧首为上扫频同步音。接收端对 32 个频点做 Goertzel 检测，无需整段 FFT，内存占用为数 KB。</td></tr>
+      <tr><td>纠错</td><td>Reed-Solomon（约 25% 冗余）加 CRC-16；失败时接收方不回应，发送方重发。</td></tr>
+      <tr><td>速率</td><td>约 25 B/s；一份 Wi-Fi 信息（SSID 与密码，加冗余约 96 字节）约 4 秒。</td></tr>
+      <tr><td>安全</td><td>声音会被附近的麦克风听到。传 Wi-Fi 密码前，两张卡片先经声波交换 X25519 公钥（各 32 字节，约 1.5 秒），
+        由共享密钥派生的四位码同时显示在两张卡片上供用户核对（防中间人），之后的数据以 AES-CCM 加密。</td></tr>
+      <tr><td>场景</td><td>Wi-Fi 互传：已联网的卡片把当前网络分享给新卡片，无需串口配置；配对：交换令牌并派生配对码；
+        短消息与待办：把一条待办或一句话递给身边的卡片。</td></tr>
+    </table>
+  </section>
+
+  <section id="haptic">
+    <div class="section-head"><h2>触感通道</h2>
+      <p>HapticLink v2，实验中。两张卡片背靠背叠放：一张卡片的马达发送，另一张卡片的加速度计接收。无声、只在接触时可达，适合安静场合与私密确认。</p></div>
+    <table>
+      <tr><th>项目</th><th>设计</th></tr>
+      <tr><td>约束</td><td>ERM 的频率与强度随转速同时变化，无法独立调制；起转约 25 ms，停转余振约 50 ms。
+        以 2 ms 周期开关马达做 PWM 会干扰供电，因此不采用。</td></tr>
+      <tr><td>符号</td><td>一个短脉冲承载 3 bit：与上一脉冲起点的<strong>间隔</strong> 130 / 160 / 190 / 220 ms 四档，格雷码（2 bit）——
+        时间不受贴合松紧影响，相邻档位误判只错 1 bit；<strong>强度</strong>为 34 ms 驱动（满速）或 20 ms 驱动（未达满速，较弱且音调较低）（1 bit）。</td></tr>
+      <tr><td>帧</td><td>前导三个强脉冲（间隔 160 ms，用于锁定），一个弱参考与一个强参考（求强弱阈值），随后为数据符号；CRC-8 校验；失败不回应，发送方重发。</td></tr>
+      <tr><td>速率</td><td>平均 165 ms 传 3 bit，约 18 bit/s；配对令牌（类型、卡片编号、随机数、校验，共 45 bit）约 3.3 秒。
+        第一版（开关键控，300 ms 时隙）约 4.6 秒传 1 字节。</td></tr>
+      <tr><td>实测</td><td>单卡自环（马达与加速度计同板）：强弱参考比 0.35–0.39，可清楚区分；前导锁定，14 个符号中解出 13 个。
+        余下问题为个别脉冲漏检造成的符号滑移，需在两卡叠放的真实信道上调整检测阈值。</td></tr>
+    </table>
+    <p class="bits">帧：S·S·S·s·S | (间隔₁, 强度₁) (间隔₂, 强度₂) … | CRC-8　　S 强脉冲，s 弱脉冲</p>
+  </section>
+
+  <section id="anet">
+    <div class="section-head"><h2>ANet 交互（v0.6 草案）</h2><p>卡片、用户自己的 Mac（ANet Local）与网络上的其他人。逐步演示见 <a href="prototype.html">交互原型</a>。</p></div>
+    <div class="callout"><strong>本章状态：</strong>标注“已实现”的条目已在 2026-12-06 的固件中完成并实测；其余为设计。
+      v0.6 已按 2026-12-06 的反馈修订：朗读回答默认关闭；主页改为首屏与其他屏；离家时经 ANet 连接；消息保留、好友权限、深度休眠的决定见“决定记录”。
+      仍待确认的事项见“决定记录”末尾。</div>
+    <h3>方案选择</h3>
+    <table>
+      <tr><th>方案</th><th>内容</th><th>成本</th><th>主要风险</th><th>验证方式</th></tr>
+      <tr><td><span class="pill ok">稳妥</span></td><td>修复打断与返回；熄屏时间、自动锁定、朗读回答可设置；设置中不出现服务商名称；卡片显示 ANet 网关。<strong>已实现。</strong></td>
+        <td>约 1 天</td><td>回答仍在整段生成后才开始朗读</td><td>实机计时（见“回答与播报”）</td></tr>
+      <tr><td><span class="pill warn">进取（推荐）</span></td><td>回答链路迁到 Mac，逐句显示与朗读；联系人、语音与文字消息、任务委派经双方节点收发；卡片增设 ANet 信息与多屏主页；离家时经 ANet 连接。分四个阶段，见下节</td>
+        <td>5–6 周</td><td>卡片上实现 ANet 中继客户端的内存与功耗；经中继的时延</td><td>两张卡、两个节点端到端测试，按下文验收标准记录时延分布</td></tr>
+      <tr><td><span class="pill">不切实际</span></td><td>全双工随时插话；识别、对话、合成全部在 Mac 本地；卡片持设备密钥离家直连；卡片之间端到端加密；Agent 之间自主协商；按调用付费</td>
+        <td>一个季度以上</td><td>卡片内存与经枢纽约 1 s 的往返是硬约束</td><td>先做单项可行性实验</td></tr>
+    </table>
+  </section>
+
+  <section id="ambitious">
+    <div class="section-head"><h2>进取方案是什么</h2><p>一句话：卡片只负责“听、看、说、按”，其余全部交给用户自己的 Mac 与 ANet 网络。</p></div>
+    <p>现状是卡片自己连接模型服务商：录音上传、等整段回答生成、再自己请求语音合成。卡片因此要保存服务商密钥、维持加密连接、解析数据流，
+      回答要等 3–5 s 才整段出现；只能在家里的网络中找到 Mac；也没有好友、消息与任务。进取方案分四个阶段解决这些问题，每个阶段结束都可以单独交付、单独验收。</p>
+    <table>
+      <tr><th>阶段</th><th>做什么</th><th>用户能感到的变化</th><th>估计</th></tr>
+      <tr><td>P1 回答链路迁到 Mac</td><td>卡片把录音交给自己的 Mac；识别与对话在 Mac 上完成，文字逐句推回卡片，开启朗读时音频随文字一起推回。卡片不再连接模型服务商，不再保存服务商密钥。</td>
+        <td>回答第一句约 1 s 出现（现为整段 3–5 s 后出现）；朗读时声音与文字同步；更换模型服务商不需要更新固件。</td><td>约 1 周</td></tr>
+      <tr><td>P2 联系人与消息</td><td>联系人、语音消息、文字与快捷回复；消息经双方 Mac 的 ANet 节点收发，端到端封装；ANet Local 增加“联系人”“消息”页。</td>
+        <td>碰一碰加好友，按住 A 给好友发语音，收到消息振动并显示。</td><td>约 1.5 周</td></tr>
+      <tr><td>P3 任务与卡片上的 ANet</td><td>把事交给好友的 Agent（需要对方回答时只打扰一次）；卡片 ANet 网络页、连接状态图标、应答来源；多屏主页；ANet Local 增加“任务”页。</td>
+        <td>“约陈下周二聊合同”说完即可离开；能看到每次是谁在回答。</td><td>约 1 周</td></tr>
+      <tr><td>P4 离家时经 ANet</td><td>卡片成为 ANet 的轻量端点：在家直连 Mac，离家经 ANet hub 中继，Mac 离线时按授权使用 ANet 网络能力；ANet 提供直连传输后优先直连。</td>
+        <td>在任何网络下都能问答、收发消息，体验与在家一致，时延略高。</td><td>1.5–2 周</td></tr>
+    </table>
+    <p class="muted">v0.5 的“2–4 周”不含 P4；加入离家连接后估计为 5–6 周。建议顺序为 P1 → P2 → P3 → P4；离家时收发消息依赖 P4。</p>
+  </section>
+
+  <section id="home">
+    <div class="section-head"><h2>主页：首屏与其他屏</h2><p>功能不删减，只按使用频率排位置。首屏放最常用的四项，其余放在后面的屏。</p></div>
+    <table>
+      <tr><th>位置</th><th>内容</th><th>理由</th></tr>
+      <tr><td>首屏 1</td><td>消息</td><td>好友消息、任务结果与提醒都汇集于此，每次提醒都从这里打开；使用最频繁。替代原“收件箱”。</td></tr>
+      <tr><td>首屏 2</td><td>记录</td><td>核心功能，会议与随手记录每天使用；开始记录另有快捷手势（A 轻按后按住），查看与回听需要入口。</td></tr>
+      <tr><td>首屏 3</td><td>联系人</td><td>给某个人发语音、发文字、交任务的起点。</td></tr>
+      <tr><td>首屏 4</td><td>待办</td><td>待办事项与已委派任务的进度，每天查看数次。</td></tr>
+      <tr><td>第二屏</td><td>随口问、今日、ANet 网络、设置</td><td>随口问已由轻按 A 触发，保留图块便于新用户发现；今日（日程、待办、提醒的简报）、ANet 网络与设置使用频率较低。</td></tr>
+    </table>
+    <ul>
+      <li>左侧保留笑脸与状态（就绪、记录中、等你回复、处理中）及“按住 A 说话”提示。</li>
+      <li>方向键在四格之间移动；焦点在右列时按 ▶ 翻到下一屏，在左列时按 ◀ 回到上一屏；底部圆点表示所在屏。B 回到首屏。</li>
+      <li>卡片在本机统计各项的打开次数，只在 ANet Local 中显示，不上传。用户可在 ANet Local 中调整首屏四项。</li>
+      <li>顺序不随使用次数自动变化，以免打乱操作习惯。默认四项在试用阶段结束后，依据征得同意的汇总统计复核。</li>
+    </ul>
+  </section>
+
+  <section id="answer">
+    <div class="section-head"><h2>回答与播报</h2><p>先回答“要不要朗读”，再解决“为什么声音落后于文字”。</p></div>
+    <p><strong>现状实测</strong>（8FB4，无 TF 卡，2026-12-06）：5 次回答（11–68 s 语音，亮屏与熄屏）播放缓冲补齐 0 次、I2S 欠载 0 次，
+      合成请求后 220–260 ms 收到首段音频。TF 卡不在播放路径上。声音落后于文字的原因是流程：整段回答生成之后才开始合成，文字先完整显示，
+      声音再按语速逐字读出。你遇到的卡顿尚未复现；请在出现时记下时间，卡片日志中有每次播放的补齐与欠载计数。</p>
+    <table>
+      <tr><th>环节</th><th>现状</th><th>进取方案目标</th></tr>
+      <tr><td>松开 A → 屏幕反馈</td><td>立即显示“正在识别”，识别完成后显示“思考中”</td><td>≤ 0.3 s 内显示“思考中”</td></tr>
+      <tr><td>松开 A → 第一句开始朗读</td><td>识别收尾约 0.5 s + 整段生成 2.3–3.8 s + 合成首包 0.22–0.26 s，合计约 3–5 s</td><td>≤ 1.5 s（第一句生成即合成）</td></tr>
+      <tr><td>文字与声音</td><td>文字一次显示完整</td><td>文字随声音逐句出现，最多领先一句</td></tr>
+      <tr><td>卡片上的连接</td><td>对模型服务商的 TLS、十六进制音频解码、JSON 流解析</td><td>只与自己的 Mac 通信，接收原始音频；卡片空出约 20 KB 内存</td></tr>
+    </table>
+    <h3>朗读回答 <span class="pill ok">已实现</span></h3>
+    <table>
+      <tr><th>选项</th><th>行为</th></tr>
+      <tr><td>关闭（默认）</td><td>只显示文字并轻振一次；回答出现后 6 s 内可以直接追问。</td></tr>
+      <tr><td>仅熄屏时</td><td>亮屏时只显示文字并轻振一次；熄屏时朗读。</td></tr>
+      <tr><td>始终</td><td>每个回答都朗读。</td></tr>
+    </table>
+    <p>用户主动要求听的内容（双击 A 播报消息、打开一条语音消息、音量试听）不受此设置影响。</p>
+    <h3>回答期间的按键</h3>
+    <table class="keys">
+      <tr><th>键</th><th>手势</th><th>行为</th></tr>
+      <tr><td>A</td><td>轻按</td><td>打断回答，继续聆听，可直接追问。</td></tr>
+      <tr><td>B</td><td>轻按</td><td>停止并返回：0.2 s 内停声，结束本轮对话，回到语音页之前的页面；本轮不再出声，语音页不会再被推回。在其他页面朗读时（如播报消息），B 先停声。<span class="pill ok">已实现</span></td></tr>
+      <tr><td>B</td><td>按住</td><td>停止、锁定并熄屏（不受“自动锁定”延迟影响）。</td></tr>
+      <tr><td>▲ ▼</td><td>轻按</td><td>音量。</td></tr>
+      <tr><td>◀ ▶</td><td>轻按</td><td>翻页；手动翻页后不再自动翻页。</td></tr>
+    </table>
+    <p class="muted">实测（8FB4，2026-12-06，按键经手势层注入）：语音页朗读中按 B，播放在 20–23 ms 内停止，返回转场立即开始，
+      0.44–0.50 s 完成，之后 9 s 内语音页未再出现；回答仍在生成时按 B，1.2 s 后回答到达，未出声；锁屏页朗读提醒时按 B，22 ms 停声，页面不变；
+      熄屏朗读时按 B，25 ms 停声，屏幕保持熄灭。</p>
+  </section>
+
+  <section id="display">
+    <div class="section-head"><h2>熄屏与锁定 <span class="pill ok">已实现</span></h2><p>原来所有页面 30 s（锁屏 8 s）熄屏，熄屏即锁定。</p></div>
+    <table>
+      <tr><th>设置</th><th>选项</th><th>默认</th><th>说明</th></tr>
+      <tr><td>熄屏时间</td><td>15 秒、30 秒、1 分钟、2 分钟、5 分钟、10 分钟</td><td>1 分钟</td><td>所有页面一致。说话、朗读、录音与后台任务进行中不熄屏；配对页至少 130 秒。</td></tr>
+      <tr><td>自动锁定</td><td>熄屏时、熄屏 1 / 5 / 15 分钟后、熄屏 1 小时后</td><td>熄屏 5 分钟后</td><td>延迟内唤醒直接回到原页面；超过延迟唤醒时先显示锁屏。按住 B 总是立即锁定。</td></tr>
+    </table>
+    <p class="muted">实测（8FB4）：熄屏时间设为 15 秒，两次分别在 15.06 s、15.05 s 熄屏；自动锁定设为熄屏 1 分钟后，熄屏 20 s 唤醒回到原页面，
+      熄屏 65 s 唤醒显示锁屏；三项设置重启后保留。</p>
+    <p><strong>自动关机</strong>目前不存在：熄屏后卡片进入浅睡，仍能接收提醒与消息。是否增加“长时间不用进入深度休眠”在一周待机实测后决定；
+      若增加，深度休眠期间不接收消息，按任意键唤醒约 1 s。</p>
+    <p><strong>待机实测方法</strong>（已决定）：固件每小时记录一次电池电压、该小时的亮屏秒数与唤醒次数，保存在卡片内，重启不丢失，最多保存 8 天。
+      把卡片充满后拔下 USB，照常使用或闲置 7 天，再接回 Mac 读取记录（控制台命令 <code>battlog</code>）。本板没有电量计，百分比按电压估算，以电压曲线为准。
+      建议判定：熄屏待机推算续航不足 5 天时，增加深度休眠。<span class="pill ok">已实现</span></p>
+  </section>
+
+  <section id="anet-card">
+    <div class="section-head"><h2>卡片上的 ANet</h2><p>让用户看到：我连着谁、谁在回答、数据去了哪里。</p></div>
+    <table>
+      <tr><th>位置</th><th>内容</th><th>状态</th></tr>
+      <tr><td>设置 → ANet 网关</td><td>当前网关的名字（如“林的 MacBook”）与是否异常；打开显示本次开机的调用次数。</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td>设置 → ANet 网络</td><td>我的节点与在线状态、网关延迟、今日调用（本机 / 好友 / 网络）、好友数与在线数、最近应答列表（能力、应答节点、耗时）。</td><td><span class="pill warn">设计</span></td></tr>
+      <tr><td>主页状态栏</td><td>连接图标，三种状态：局域网直连、ANet 中继、离线。离线时问答提示“Mac 未连接”，录音照常进行并在恢复后上传。</td><td><span class="pill warn">设计</span></td></tr>
+      <tr><td>语音页底部</td><td>应答来源与首句时延，如“由 林的 MacBook 应答 · 1.1 s”“ANet 网络 · 好友共享”。</td><td><span class="pill warn">设计</span></td></tr>
+    </table>
+  </section>
+
+  <section id="contacts">
+    <div class="section-head"><h2>联系人</h2><p>好友是一个 ANet 身份（对方的节点），不是一张卡。</p></div>
+    <table>
+      <tr><th>添加方式</th><th>过程</th></tr>
+      <tr><td>碰一碰</td><td>卡片背靠背，经 NFC 交换身份，振动确认码证明贴合，双方按 A 确认。</td></tr>
+      <tr><td>同一网络</td><td>两张卡同时按住 A 与 B，显示相同四位代码，双方确认。</td></tr>
+      <tr><td>在 Mac 上</td><td>ANet Local 的“联系人”中输入对方的 ANet 身份或打开对方的邀请链接；对方在自己的 Mac 或卡片上同意。</td></tr>
+    </table>
+    <ul>
+      <li>添加后，双方节点互相加入允许名单（ANet Local 只移除自己加入的对象）；“共享范围”新增“好友”一档。</li>
+      <li>好友默认可以发消息与任务；能否使用你的 Mac 能力由你在 ANet Local 中逐项决定，默认不开放。</li>
+      <li>卡片缓存最多 32 位联系人（名字、身份尾号、在线状态）；完整列表在 Mac 上。</li>
+      <li>删除好友：在卡片联系人详情或 Mac 上操作，双方节点撤销互相的许可，历史消息保留在各自的 Mac 上，可单独删除。</li>
+    </ul>
+  </section>
+
+  <section id="messages">
+    <div class="section-head"><h2>消息</h2><p>语音、文字与快捷短语；无 TF 卡的卡片同样完整可用。</p></div>
+    <table>
+      <tr><th>操作</th><th>卡片上</th></tr>
+      <tr><td>发语音</td><td>联系人页选中对方，按住 A 说话（最长 60 秒），松开发送，B 取消。</td></tr>
+      <tr><td>发文字</td><td>会话中 ◀ ▶ 选择快捷短语，A 发送；或按住 A 说一句，先显示识别文字，A 以文字发送。</td></tr>
+      <tr><td>收消息</td><td>振动一次，灯岛显示“林 · 语音 0:06”。打开后 A 播放，文字同时显示；按住 A 回复。</td></tr>
+      <tr><td>会话</td><td>“消息”页按人与 Agent 分组，最近的在前；任务结果与提醒也在其中。</td></tr>
+    </table>
+    <table>
+      <tr><th>状态</th><th>含义</th></tr>
+      <tr><td>发送中</td><td>卡片已交给自己的 Mac。</td></tr>
+      <tr><td>已送达</td><td>对方的节点已收到。</td></tr>
+      <tr><td>已读</td><td>对方在卡片或 Mac 上打开。</td></tr>
+      <tr><td>待送达</td><td>对方 Mac 离线；发送方节点每隔数分钟重试，最长 7 天。</td></tr>
+      <tr><td>未送达</td><td>7 天内未能送达，或对方已删除好友。</td></tr>
+    </table>
+    <ul>
+      <li>路径：卡片 → 自己的 Mac（识别文字、存储音频）→ ANet 端到端密封 → 对方的 Mac（存储）→ 对方的卡片。</li>
+      <li>卡片只缓存文字与最近几条语音；更早的语音按需从自己的 Mac 流式播放，因此不需要 TF 卡。</li>
+      <li>保留期默认 30 天，在 ANet Local 中可改；删除只影响自己的 Mac 与卡片。</li>
+      <li>能力契约：<code>message.send/1</code>（对象、类型、文字、音频引用、回复对象）与 <code>message.receipt/1</code>（送达、已读）。</li>
+    </ul>
+  </section>
+
+  <section id="tasks">
+    <div class="section-head"><h2>任务</h2><p>把事交出去，然后放心离开。</p></div>
+    <table>
+      <tr><th>对象</th><th>示例</th></tr>
+      <tr><td>自己的服务</td><td>“把今天的录音整理成周报。”在自己的 Mac 上完成。</td></tr>
+      <tr><td>好友的 Agent</td><td>“约陈下周二聊合同。”在双方节点之间进行，需要陈回答时只打扰一次。</td></tr>
+      <tr><td>网络服务</td><td>由 ANet 上的提供者完成，卡片显示应答节点。</td></tr>
+    </table>
+    <ul>
+      <li>委派前，卡片复述对象、时间与事项，A 确认、B 修改。委派后可以熄屏。</li>
+      <li>状态：已委派、处理中、需要你、完成、失败。“需要你”时卡片振动，按住 A 回答或用 ◀ ▶ 选择建议答复。</li>
+      <li>结果进入双方的“消息”；详情与过程记录在 ANet Local 的“任务”页。</li>
+    </ul>
+  </section>
+
+  <section id="mac-app">
+    <div class="section-head"><h2>ANet Local 配合</h2></div>
+    <table>
+      <tr><th>位置</th><th>变更</th></tr>
+      <tr><td>联系人（新页）</td><td>好友列表、在线状态、对方的卡片；添加、删除；逐项设置对方可以使用的能力。</td></tr>
+      <tr><td>消息（新页）</td><td>与卡片同步的会话；文字回复、语音播放；保留期设置；快捷短语编辑。</td></tr>
+      <tr><td>任务（新页）</td><td>委派与收到的任务、状态与过程记录。</td></tr>
+      <tr><td>卡片</td><td>每张卡片的设置（朗读回答、熄屏时间、自动锁定、音量）可在 Mac 上修改并同步。</td></tr>
+      <tr><td>共享</td><td>共享范围增加“好友”：仅本人卡片、好友、指定用户、所有人。</td></tr>
+      <tr><td>菜单栏面板</td><td>增加未读消息与“需要你”的任务数量。</td></tr>
+      <tr><td>服务与模型</td><td>服务的引擎显示为“云端模型”“本机大模型”“ANet 网络”等类别；具体服务商只在“模型服务”的配置中出现，可添加多家并设置顺序。</td></tr>
+    </table>
+  </section>
+
+  <section id="away">
+    <div class="section-head"><h2>离家时：经 ANet 连接</h2><p>与 Tailscale、ZeroTier 相同的思路：能直连就直连，不能直连时经中继，身份与加密不随路径改变。</p></div>
+    <table>
+      <tr><th>顺序</th><th>路径</th><th>说明</th></tr>
+      <tr><td>1</td><td>局域网直连自己的 Mac</td><td>现状。时延最低（局域网内约 10 ms）。</td></tr>
+      <tr><td>2</td><td>ANet 直连</td><td>ANet 节点之间已按“直连优先、hub 兜底”发送；直连由独立的对等进程提供，ANet 路线图中直连传输将使 hub 只承担会合与索引。卡片在 ANet 提供可用的直连传输后接入。</td></tr>
+      <tr><td>3</td><td>ANet hub 中继</td><td>卡片把内容封装给自己的 Mac，经 hub 信箱存转；hub 只搬运信封，不能读取。Mac 的 ANet 节点每 1 s 取一次信。</td></tr>
+      <tr><td>4</td><td>ANet 网络能力</td><td>自己的 Mac 离线时，按用户授权调用 ANet 网络上提供的同类能力（对话、识别等），卡片注明应答来源。未授权时提示“Mac 离线”，录音与消息在卡片上排队，恢复后自动发送。</td></tr>
+    </table>
+    <ul>
+      <li>卡片需要被 hub 接受的身份：卡片自己的 ANet 身份，或由用户的 Mac 签发的投递凭据。具体形式与 ANet 协议共同确定；卡片侧需要签名、X25519 与 HPKE 封装，以及到 hub 的 TLS 连接。</li>
+      <li>离家时接收消息：熄屏时按固定间隔取信，间隔由待机实测决定；等待回答时每 1 s 取信。</li>
+      <li>时延估计：比在家多 1–1.5 s（卡片到 hub 的往返、Mac 取信间隔、回程取信）。P4 开始时先实测，再定验收值。</li>
+      <li>卡片状态栏显示三种连接状态：局域网直连、ANet 中继、离线。</li>
+    </ul>
+  </section>
+
+  <section id="neutral">
+    <div class="section-head"><h2>服务商中立</h2></div>
+    <ul>
+      <li>卡片上的任何界面不出现模型服务商名称；可出现的只有用户与节点的名字（“林的 MacBook”“ANet 网络”）。设置中原“语音服务 · MiniMax 已配置”改为“AI 服务 · 已配置”。<span class="pill ok">已实现</span></li>
+      <li>服务商名称只出现在 ANet Local 的“模型服务”配置页，用户在那里添加密钥、选择顺序。</li>
+      <li>进取方案完成后，卡片不再持有服务商密钥，更换服务商不需要更新固件。</li>
+    </ul>
+  </section>
+
+  <section id="decisions">
+    <div class="section-head"><h2>决定记录</h2><p>2026-12-06 的反馈。</p></div>
+    <table>
+      <tr><th>事项</th><th>决定</th><th>状态</th></tr>
+      <tr><td>朗读回答默认值</td><td>默认关闭；可改为始终或仅熄屏时。</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td>主页</td><td>首屏与其他屏；首屏四项由我们预先选定：消息、记录、联系人、待办。</td><td><span class="pill warn">设计</span></td></tr>
+      <tr><td>离家时</td><td>经 ANet：直连优先，hub 中继兜底；Mac 离线时按授权使用 ANet 网络能力。</td><td><span class="pill warn">设计</span></td></tr>
+      <tr><td>消息保留与重试</td><td>保留 30 天（与 ANet 节点的任务内容保留期一致）；对方离线时重试 7 天。</td><td><span class="pill ok">已确认</span></td></tr>
+      <tr><td>好友默认权限</td><td>消息与任务允许；能力共享默认不开放，可在 ANet Local 中逐项开放。</td><td><span class="pill ok">已确认</span></td></tr>
+      <tr><td>深度休眠</td><td>先测一周待机电量再决定；固件已加入每小时电池记录。</td><td><span class="pill ok">已确认</span></td></tr>
+      <tr><td>熄屏时间、自动锁定默认值</td><td>1 分钟；熄屏 5 分钟后锁定。</td><td><span class="pill ok">已实现</span></td></tr>
+    </table>
+    <h3>仍待确认</h3>
+    <ol>
+      <li>是否按 P1 → P2 → P3 → P4 的顺序开始进取方案。</li>
+      <li>Mac 离线时使用 ANet 网络能力的默认值。建议：默认不使用，第一次遇到时在卡片上询问一次，之后按 ANet Local 中的设置执行。</li>
+    </ol>
+  </section>
+
+  <section id="anet-acceptance">
+    <div class="section-head"><h2>验收标准（进取方案）</h2></div>
+    <ol>
+      <li>无 TF 卡的卡片亮屏连续 10 轮问答：播放补齐 0 次、I2S 欠载 0 次；松开 A 到第一句朗读的中位数 ≤ 1.5 s，最大 ≤ 2.5 s。</li>
+      <li>任何朗读状态下按 B：200 ms 内停声，500 ms 内回到前一页，5 s 内语音页不再出现；思考阶段按 B，本轮不出声。</li>
+      <li>两张卡、两个节点之间语音消息 20 条：全部送达，卡片松手到对方振动的中位数 ≤ 3 s；对方 Mac 离线 1 小时后恢复，消息自动送达。</li>
+      <li>任务委派 5 次：卡片复述正确，“需要你”只打扰对方一次，结果回到双方。</li>
+      <li>卡片界面字符串检索不到任何模型服务商名称。</li>
+      <li>所有设置重启后保留；熄屏时刻与设定值相差不超过 1 s。</li>
+      <li>主页：首屏默认为消息、记录、联系人、待办；翻屏后 0.3 s 内显示完整；在 ANet Local 中调整首屏后 5 s 内同步到卡片，重启后保留。</li>
+      <li>离家：卡片连接手机热点时连续 10 轮问答全部完成；首句时延的验收值在 P4 开始实测后确定。Mac 断网后 5 s 内卡片显示“Mac 离线”；回到家中 10 s 内切回局域网直连，排队的录音与消息全部送出。</li>
+      <li>待机：7 天电池记录完整（每小时一条，无缺失）。</li>
+    </ol>
+  </section>
+
+  <section id="status">
+    <div class="section-head"><h2>实现状态</h2></div>
+    <table>
+      <tr><th>项目</th><th>状态</th><th>说明</th></tr>
+      <tr><td>按键语法</td><td><span class="pill ok">已实现</span></td><td>两张卡片已刷入；手势需实机操作验收。</td></tr>
+      <tr><td>灯光与振动语言、设置开关</td><td><span class="pill ok">已实现</span></td><td>含待机呼吸、记录分钟进度、配对与呼叫提示。</td></tr>
+      <tr><td>语音页与回答播放</td><td><span class="pill ok">已验证</span></td><td>27 秒回答播放无重缓冲、无欠载；三页回答按语音进度翻页。</td></tr>
+      <tr><td>局域网配对与呼叫</td><td><span class="pill ok">已验证</span></td><td>两张卡片显示相同配对码，双方确认，呼叫送达。</td></tr>
+      <tr><td>触感通道 v2</td><td><span class="pill warn">实验</span></td><td>单卡自环可锁定并解码大部分符号；待两卡叠放调参。</td></tr>
+      <tr><td>声波通道</td><td><span class="pill warn">规划</span></td><td>先实测 17–21 kHz 的扬声器与麦克风响应。</td></tr>
+      <tr><td>NFC 发现</td><td><span class="pill no">暂缓</span></td><td>PN532 卡间通信未能建立，待天线与外壳方案确定。</td></tr>
+      <tr><td>回答期间 B 停止并返回</td><td><span class="pill ok">已验证</span></td><td>朗读中 20 ms 停声；思考阶段按 B 本轮不出声；语音页不再被推回。</td></tr>
+      <tr><td>熄屏时间、自动锁定、朗读回答</td><td><span class="pill ok">已实现</span></td><td>设置中可调，重启后保留；按住 B 立即锁定。</td></tr>
+      <tr><td>服务商中立（卡片）</td><td><span class="pill ok">已实现</span></td><td>设置中改为“AI 服务”；新增“ANet 网关”。</td></tr>
+      <tr><td>朗读回答默认关闭</td><td><span class="pill ok">已实现</span></td><td>回答出现后 6 s 内可直接追问。</td></tr>
+      <tr><td>待机电池记录</td><td><span class="pill ok">已实现</span></td><td>每小时一条，保存 8 天；控制台命令 battlog。</td></tr>
+      <tr><td>联系人、消息、任务、卡片 ANet 页、多屏主页、离家连接</td><td><span class="pill warn">设计</span></td><td>见“ANet 交互”，进取方案 P1–P4。</td></tr>
+      <tr><td>摇一摇：今日简报</td><td><span class="pill warn">规划</span></td><td>亮屏时用力摇动，播报待办、下一个提醒与新消息。</td></tr>
+    </table>
+  </section>
+
+  <section id="acceptance">
+    <div class="section-head"><h2>验收要点</h2></div>
+    <ol>
+      <li>熄屏状态下，A 轻按后按住即开始记录，屏幕保持熄灭，振动为长—短—短；再次同样操作结束记录，振动为短—短。</li>
+      <li>A 按住 0.35 s 内振动，松开后 1.5 s 内开始识别；回答播放无卡顿（播放期间重缓冲为 0）。</li>
+      <li>回答超过三行时自动翻页，翻页不晚于语音到达该页。</li>
+      <li>两张卡片同时按住 A + B，10 秒内显示相同的配对码；双方确认后均显示“已配对”。</li>
+      <li>设置中关闭灯光反馈后，任何状态均不点亮灯光；关闭振动反馈后，按键与状态不振动，提醒仍振动。</li>
+    </ol>
+    <p class="muted">交互部分以本文为准，取代<a href="design.html#interaction">设计方案 v0.3</a> 中的按键描述。屏幕截图取自 0.3.x 固件实机。</p>
+  </section>
+</main>
+</body>
+</html>
