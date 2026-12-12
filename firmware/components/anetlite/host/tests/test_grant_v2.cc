@@ -498,6 +498,7 @@ static void test_anetcore_goldens() {
             bool ok = peercred_decode(sp(raw), &pc);
             if (!ok) fprintf(stderr, "PEERCRED-1 valid %s: refused\n", c["name"].s().c_str());
             CHECK(ok && pc.relay.eq(c["relay"].s().c_str()) && pc.n_direct == c["direct"].size() && pc.exp == c["exp"].u());
+            for (const Bytes& r : cb::respellings(raw)) CHECK(!peercred_decode(sp(r), &pc));
         }
         CHECK(valid.at(0)["hex"].s() == cb::kPeerCred1);
         const auto& invalid = (*v)["invalid"];
@@ -548,6 +549,14 @@ static void test_anetcore_goldens() {
             const char* step = grant_check(sp(g), issuer.c_str(), sp(ix), (*v)["ts"].u(), &ks, (*v)["now"].u(), &gv);
             if (step) fprintf(stderr, "GRANT-2 grant %s: step %s\n", grants.at(i)["name"].s().c_str(), step);
             CHECK(step == nullptr);
+            // Each spelling with one head longer than needed is refused.
+            size_t wrong = 0;
+            for (const Bytes& r : cb::respellings(g)) {
+                const char* s = grant_check(sp(r), issuer.c_str(), sp(ix), (*v)["ts"].u(), &ks, (*v)["now"].u(), &gv);
+                if (!s || strcmp(s, "decode") != 0) ++wrong;
+            }
+            if (wrong) fprintf(stderr, "GRANT-2 grant %s: %zu longer spellings not refused\n", grants.at(i)["name"].s().c_str(), wrong);
+            CHECK(wrong == 0);
         }
         const auto& cases = (*v)["cases"];
         CHECK(cases.size() == 31);
@@ -561,10 +570,96 @@ static void test_anetcore_goldens() {
     }
 }
 
+// peercred_decode without allocating.
+static bool peercred_ok(const Bytes& raw) {
+    PeerCredView v;
+    alloc_track::on = true;
+    const size_t before = alloc_track::total;
+    const bool ok = peercred_decode(sp(raw), &v);
+    const bool allocated = alloc_track::total != before;
+    alloc_track::on = false;
+    CHECK(!allocated);
+    return ok;
+}
+
+// Every spelling of g with one head longer than needed is refused at the
+// decode step; returns how many there were.
+static size_t refuse_respellings(const char* name, const Bytes& g, const char* ix) {
+    const std::vector<Bytes> rs = cb::respellings(g);
+    size_t wrong = 0;
+    for (const Bytes& r : rs) {
+        const std::string step = check(r, ix);
+        if (step != "decode") {
+            if (!wrong) fprintf(stderr, "grant %s re-spelled as %s: step '%s'\n", name, t::hex(r.data(), r.size()).c_str(), step.c_str());
+            ++wrong;
+        }
+    }
+    CHECK(!rs.empty() && wrong == 0);
+    return rs.size();
+}
+
+static void test_noncanonical_heads() {
+    // Since ANetCore 6d05de6 its strict decoders refuse a value written with
+    // a longer head than needed (a second spelling of the same field). The
+    // card's reader refuses every such head, at any depth: each head of a
+    // grant, of its PeerCred (key 7) and of key 8, in each longer width, is
+    // refused at the decode step, before any signature check, and the check
+    // allocates nothing.
+    const Issuer& is = issuer();
+    const Bytes pc1 = t::unhex(cb::kPeerCred1), pc2 = t::unhex(cb::kPeerCred2);
+    const Bytes k81 = t::unhex(cb::kGrantKey8One), k82 = t::unhex(cb::kGrantKey8Empty);
+    const Bytes g1 = is.grant(kCapClassContact, kWeek, nullptr,
+                              {{5, cb::tx("192.0.2.10:4710")}, {6, Bytes{0xf5}}, {7, pc1}, {8, k81}});
+    const Bytes g2 = is.grant(kCapClassStranger, kWeek, "ix_1", {{8, k82}});
+    expect("keys 1 to 3 and 5 to 8", check(g1), "");
+    expect("one-shot with key 8 empty", check(g2, "ix_1"), "");
+    size_t n = refuse_respellings("keys 1 to 3 and 5 to 8", g1, nullptr);
+    n += refuse_respellings("one-shot with key 8 empty", g2, "ix_1");
+
+    // PeerCred on its own (PEERCRED-1 and PEERCRED-2).
+    for (const Bytes* pc : {&pc1, &pc2}) {
+        CHECK(peercred_ok(*pc));
+        for (const Bytes& r : cb::respellings(*pc)) {
+            ++n;
+            CHECK(!peercred_ok(r));
+        }
+    }
+
+    // The Cap's body is a byte string: each spelling of it is signed again by
+    // the issuer, so the signature holds, and the body decoder refuses it.
+    CapBody b;
+    snprintf(b.owner, sizeof b.owner, "%s", cb::kAgentAid);
+    b.epoch = 1;
+    memset(b.cap_id, 0x22, 16);
+    b.cls = kCapClassContact;
+    b.cap_exp = kWeek;
+    memcpy(b.holder, is.hpub, 32);
+    Buf body;
+    CHECK(capbody_encode(b, body));
+    auto grant_of = [&](const Bytes& cap_body) {
+        uint8_t sk[64], pk[32], sig[64];
+        ed25519_keypair(is.mseed, sk, pk);
+        ed25519_sign(sk, cap_body.data(), cap_body.size(), sig);
+        const Bytes cap = cb::map_of({{1, cb::bs(cap_body)}, {2, cb::bs(Bytes(sig, sig + 64))}});
+        return cb::map_of({{1, cap}, {2, cb::bs(Bytes(is.hseed, is.hseed + 32))}, {3, cb::tx(cb::kHubAid)}, {8, k81}});
+    };
+    const Bytes cb0(body.data(), body.data() + body.size());
+    expect("Cap signed again", check(grant_of(cb0)), "");
+    const std::vector<Bytes> brs = cb::respellings(cb0);
+    size_t wrong = 0;
+    for (const Bytes& r : brs) {
+        if (check(grant_of(r)) != "body") ++wrong;
+    }
+    CHECK(brs.size() > 10 && wrong == 0);
+    n += brs.size();
+    printf("non-shortest heads: %zu spellings of grants, Cap bodies and PeerCreds checked\n", n);
+}
+
 void run_grant_v2_tests() {
     test_appendix_vectors();
     test_relay_urls();
     test_grant_keys();
     test_grantv2_1();
     test_anetcore_goldens();
+    test_noncanonical_heads();
 }

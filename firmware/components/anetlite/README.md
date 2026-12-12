@@ -154,10 +154,22 @@ sends through its home hub only. It never writes either key.
 - Key 8 is an array of 0-2 distinct AIDs, none equal to key 3. Entries
   appear only in a contact capability (step `mbox`); the empty array may
   appear in any grant.
-- A refused grant is ignored and the message handled, as before. The check
+- A grant refused by the check is ignored and the message handled, as
+  before (see the next item for a grant that is not CoreDet). The check
   allocates nothing; the PeerCred and key 8 checks run in a function of
   their own, so their stack is released before the capability's signature
   is verified.
+- Both CBOR readers (`CborR` and the opener's `CborPush`) refuse, at any
+  depth, a head longer than needed (as ANetCore's strict decoders do since
+  commit 6d05de6, `canonicalValue`), an indefinite length, a tag and a float.
+  The host tests write every head of the outer envelope, the Wrap, the inner
+  message (one layer and two), grants, Cap bodies and PeerCreds in each
+  longer width and expect a refusal. One difference remains: the opener
+  parses the inner message as one CoreDet item, so such a value inside the
+  grant (inner key 14) or under an inner key of 64 or above refuses the whole
+  message (`invalid`, detail `bad-inner`), where ANetCore keeps those values
+  as received and ignores a grant that does not decode (CORE-K4). No
+  conforming writer produces them.
 
 A message of type `anet.peercred/1` (grant only, sent when a node rotates its
 peer key) is handled like any other up to and including the grant, then

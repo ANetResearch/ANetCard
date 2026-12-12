@@ -1,13 +1,16 @@
 // Sealed envelopes v2 against SEALED-2A, SEALED-2B and SEALED-2C (ANetCore
 // v0.16.2): byte-exact sealing, streaming opening in uneven pieces, the
-// signature preimage, the ack key and every negative case.
+// signature preimage, the ack key and every negative case; every head of the
+// outer envelope, the Wrap and the inner message written longer than needed.
 #include <string>
 
 #include "../../src/cbor.h"
 #include "../../src/crypto.h"
 #include "../../src/hpke.h"
 #include "../../src/identity.h"
+#include "../../src/cborpush.h"
 #include "../../src/seal.h"
+#include "cborb.h"
 #include "testutil.h"
 
 using namespace anetlite;
@@ -403,10 +406,188 @@ static void test_every_size_opens() {
     CHECK(empty_pads > 0);  // the case is covered
 }
 
+static void test_noncanonical_heads() {
+    // Since ANetCore 6d05de6 its strict field decoders refuse a value written
+    // with a longer head than needed. The push parser of the opener refuses
+    // every such head at any depth: in the outer envelope, the Wrap and the
+    // inner message, with one layer and with two. Each head is written in
+    // each longer width, the layers are encrypted again with the same keys
+    // (so the spelling is the only change), and the envelope is refused with
+    // the reason of its layer. ANetCore keeps inner key 14 and the values of
+    // keys 64 and above as received (a grant that does not decode is ignored,
+    // CORE-K4); for a longer head inside those the card is stricter and
+    // refuses the message.
+    uint8_t rsk[32], rpk[32], isk[32], ipk[32], skE[32], skE2[32], rk[32], pk[32];
+    uint8_t s1[32] = {31}, s2[32] = {32}, s3[32] = {33}, s4[32] = {34}, s5[32] = {35};
+    hpke_derive_keypair(Span(s1, 32), rsk, rpk);
+    hpke_derive_keypair(Span(s2, 32), isk, ipk);
+    hpke_derive_keypair(Span(s3, 32), skE, pk);
+    hpke_derive_keypair(Span(s4, 32), skE2, pk);
+    hpke_derive_keypair(Span(s5, 32), pk, rk);
+    uint8_t seed[32] = {39};
+    uint8_t sk64[64], spk[32];
+    ed25519_keypair(seed, sk64, spk);
+    const char* from = "bafyreihjkjlaqcgiz43x6oekddpxhshgg2el6klrlfpar65jjfonxx7wa4";
+    const char* to = "bafyreicykynnr3ymuas3q4zjvarapygy4rfan3zats5kp7m6ipi6bpluai";
+    Keys keys;
+    keys.sk.assign(rsk, rsk + 32);
+    keys.kid.resize(16);
+    enc_kid(rpk, keys.kid.data());
+    keys.ix_sk.assign(isk, isk + 32);
+    keys.ix_kid.resize(16);
+    enc_kid(ipk, keys.ix_kid.data());
+    keys.ix = "ix_0011223344556677";
+    keys.peer = from;
+    // A grant with nested maps, an array, text, unsigned values and a boolean
+    // (the opener requires only a map), and a body the opener does not parse.
+    const cb::Bytes grant = cb::map_of({{1, cb::map_of({{1, cb::bs(cb::Bytes(100, 1))}, {2, cb::bs(cb::Bytes(64, 2))}})},
+                                        {2, cb::bs(cb::Bytes(32, 3))},
+                                        {3, cb::tx(cb::kHubAid)},
+                                        {6, cb::Bytes{0xf5}},
+                                        {7, cb::map_of(cb::peercred1())},
+                                        {8, cb::arr({cb::tx(cb::kHub2Aid)})}});
+    const cb::Bytes body(300, 0x5a);
+    for (int layers = 1; layers <= 2; ++layers) {
+        InnerSpec sp;
+        sp.from = from;
+        sp.to = to;
+        sp.type = kTypeMessage;
+        sp.ix = keys.ix.c_str();
+        memset(sp.mid, 5, 16);
+        sp.ts = 1760000000000ull;
+        sp.exp = sp.ts + 86400000;
+        sp.grant = Span(grant.data(), grant.size());
+        sp.rk = rk;
+        MemSource src(body.data(), body.size());
+        SegList bl;
+        bl.src(&src, 0, body.size());
+        SeedSigner signer(seed);
+        Sealer s;
+        CHECK(s.init(sp, &bl, rpk, layers == 2 ? ipk : nullptr, skE, skE2, sp.exp, signer));
+        uint8_t acc[] = {0xa1, 0x01, 0x00};
+        CHECK(s.set_access(Span(acc, 3)));
+        const cb::Bytes env = drain(s.reader());
+
+        // The layers, opened here with the recipient's keys.
+        HpkeCtx c1, c2;
+        Buf info;
+        const cb::Bytes kid1 = cb::bytes_at(env, 4), enc1 = cb::bytes_at(env, 5), ct1 = cb::bytes_at(env, 6);
+        CHECK(kid1.size() == 16 && enc1.size() == 32 && ct1.size() > 16);
+        CHECK(hpke_info("anet-seal/v2", to, kid1.data(), info) && hpke_setup_recipient(enc1.data(), rsk, info.span(), &c1));
+        cb::Bytes wrap(ct1.size() - 16);
+        CHECK(chachapoly_open(c1.key, c1.nonce, nullptr, 0, ct1.data(), ct1.size(), wrap.data()));
+        cb::Bytes inner = cb::bytes_at(wrap, 3);
+        if (layers == 2) {
+            const cb::Bytes ikid = cb::bytes_at(wrap, 1), enc2 = cb::bytes_at(wrap, 2), ct2 = inner;
+            CHECK(ikid.size() == 16 && enc2.size() == 32 && ct2.size() > 16);
+            CHECK(hpke_info("anet-ix/v2", to, ikid.data(), info) && hpke_setup_recipient(enc2.data(), isk, info.span(), &c2));
+            inner.assign(ct2.size() - 16, 0);
+            CHECK(chachapoly_open(c2.key, c2.nonce, nullptr, 0, ct2.data(), ct2.size(), inner.data()));
+        }
+        CHECK(!cb::heads(env).empty() && !cb::heads(wrap).empty() && !cb::heads(inner).empty());
+        auto seal_wrap = [&](const cb::Bytes& w) {
+            cb::Bytes ct(w.size() + 16);
+            chachapoly_seal(c1.key, c1.nonce, nullptr, 0, w.data(), w.size(), ct.data());
+            return cb::with_bytes(env, 6, ct);
+        };
+        auto seal_inner = [&](const cb::Bytes& in) {
+            cb::Bytes b = in;
+            if (layers == 2) {
+                b.resize(in.size() + 16);
+                chachapoly_seal(c2.key, c2.nonce, nullptr, 0, in.data(), in.size(), b.data());
+            }
+            return seal_wrap(cb::with_bytes(wrap, 3, b));
+        };
+        // Encrypted again unchanged, the envelope opens: the harness is sound.
+        OpenResult r0 = open_env(seal_inner(inner), to, keys, spk, 3);
+        CHECK(r0.opened && r0.sig_ok && r0.body == body);
+
+        struct Layer {
+            const char* name;
+            std::vector<cb::Bytes> envs;
+            const char* reason;
+        };
+        Layer ls[3] = {{"outer", {}, "bad-outer"}, {"wrap", {}, "bad-wrap"}, {"inner", {}, "bad-inner"}};
+        ls[0].envs = cb::respellings(env);
+        for (const cb::Bytes& w : cb::respellings(wrap)) ls[1].envs.push_back(seal_wrap(w));
+        for (const cb::Bytes& in : cb::respellings(inner)) ls[2].envs.push_back(seal_inner(in));
+        for (const Layer& l : ls) {
+            size_t wrong = 0;
+            for (size_t i = 0; i < l.envs.size(); ++i) {
+                OpenResult r = open_env(l.envs[i], to, keys, spk, i);
+                if (r.opened || r.reason != l.reason) {
+                    if (!wrong)
+                        fprintf(stderr, "  %d layer(s), %s spelling %zu: %s\n", layers, l.name, i,
+                                r.opened ? "opened" : r.reason.c_str());
+                    ++wrong;
+                }
+            }
+            CHECK(l.envs.size() > 8 && wrong == 0);
+        }
+        printf("non-shortest heads, %d layer(s): %zu outer, %zu wrap, %zu inner spellings checked\n", layers,
+               ls[0].envs.size(), ls[1].envs.size(), ls[2].envs.size());
+    }
+}
+
+static void test_reader_heads() {
+    // Both CBOR readers (CborR, with CborMap and skip; and CborPush, fed in
+    // one piece and byte by byte) take every head at the boundaries of each
+    // width and refuse each of them written longer than needed, at any depth.
+    const cb::Bytes nint_vals = cb::arr({cb::head(kMajNint, 0), cb::head(kMajNint, 23), cb::head(kMajNint, 24),
+                                         cb::head(kMajNint, 255), cb::head(kMajNint, 256), cb::head(kMajNint, 65535),
+                                         cb::head(kMajNint, 65536), cb::head(kMajNint, 0xffffffffull),
+                                         cb::head(kMajNint, 0x100000000ull)});
+    const cb::Bytes item = cb::map_of(
+        {{0, cb::arr({cb::u(0), cb::u(23), cb::u(24), cb::u(255), cb::u(256), cb::u(65535), cb::u(65536), cb::u(0xffffffffull),
+                      cb::u(0x100000000ull), cb::u(UINT64_MAX)})},
+         {1, nint_vals},
+         {2, cb::bs(cb::Bytes(24, 7))},
+         {3, cb::tx(std::string(256, 'a'))},
+         {4, cb::bs({})},
+         {5, cb::tx("")},
+         {23, cb::Bytes{0xf4}},
+         {24, cb::Bytes{0xf5}},
+         {255, cb::Bytes{0xf6}},
+         {256, cb::arr({})},
+         {65535, cb::map_of({})},
+         {65536, cb::arr(std::vector<cb::Bytes>(24, cb::u(1)))},
+         {0x100000000ull, cb::map_of({{1, cb::arr({cb::arr({cb::u(1)})})}})}});
+    auto read_r = [](const cb::Bytes& b) {
+        CborR r(Span(b.data(), b.size()));
+        CborMap m;
+        const bool skip_ok = r.skip() && r.at_end();
+        return std::make_pair(skip_ok, m.parse(Span(b.data(), b.size())));
+    };
+    auto read_push = [](const cb::Bytes& b, bool bytewise) {
+        CborPushHandler h;
+        CborPush p(h, 4096);
+        bool ok = true;
+        if (bytewise)
+            for (size_t i = 0; ok && i < b.size(); ++i) ok = p.feed(b.data() + i, 1);
+        else
+            ok = p.feed(b.data(), b.size());
+        return ok && p.done();
+    };
+    auto r0 = read_r(item);
+    CHECK(r0.first && r0.second && read_push(item, false) && read_push(item, true));
+    const auto spellings = cb::respellings(item);
+    size_t taken = 0;
+    for (const cb::Bytes& b : spellings) {
+        auto r = read_r(b);
+        if (r.first || r.second || read_push(b, false) || read_push(b, true)) {
+            if (!taken) fprintf(stderr, "  reader took %s\n", t::hex(b.data(), b.size()).c_str());
+            ++taken;
+        }
+    }
+    CHECK(spellings.size() > 150 && taken == 0);
+}
+
 void run_seal_tests() {
     test_sealed_2a();
     test_sealed_2b();
     test_sealed_2c();
     test_two_layer_roundtrip();
     test_every_size_opens();
+    test_reader_heads();
+    test_noncanonical_heads();
 }

@@ -1,7 +1,8 @@
 // Test-side CBOR builders and the ANet connectivity v2 vectors of the
 // specification's Appendix A (PEERCRED-1, PEERCRED-2, GRANT-KEY8-1,
 // GRANT-KEY8-2). The builders write whatever they are given, including
-// non-canonical maps, so tests can build refused values too.
+// non-canonical maps, so tests can build refused values too; respellings()
+// gives every spelling of an item with one head longer than needed.
 #pragma once
 
 #include <algorithm>
@@ -59,6 +60,108 @@ inline Entries with(Entries e, uint64_t k, Bytes v) {
 inline Entries without(Entries e, uint64_t k) {
     e.erase(std::remove_if(e.begin(), e.end(), [&](const auto& kv) { return kv.first == k; }), e.end());
     return e;
+}
+
+// The heads of one CBOR item in order. The content of byte and text strings
+// is not walked: a byte string holding CBOR is re-spelled on its own.
+struct Head {
+    size_t off, len;  // offset of the initial byte; 1, 2, 3, 5 or 9 bytes
+    uint8_t major;
+    uint64_t v;
+};
+inline bool walk(const Bytes& b, size_t* pos, std::vector<Head>* out, int depth = 0) {
+    if (*pos >= b.size() || depth > 32) return false;
+    Head h{*pos, 1, static_cast<uint8_t>(b[*pos] >> 5), 0};
+    const uint8_t ai = b[*pos] & 31;
+    if (ai < 24) {
+        h.v = ai;
+    } else if (ai <= 27) {
+        h.len = 1 + (size_t(1) << (ai - 24));
+        if (*pos + h.len > b.size()) return false;
+        for (size_t i = 1; i < h.len; ++i) h.v = (h.v << 8) | b[*pos + i];
+    } else {
+        return false;
+    }
+    out->push_back(h);
+    *pos += h.len;
+    switch (h.major) {
+        case anetlite::kMajBytes:
+        case anetlite::kMajText:
+            if (h.v > b.size() - *pos) return false;
+            *pos += h.v;
+            return true;
+        case anetlite::kMajArray:
+        case anetlite::kMajMap:
+            for (uint64_t i = 0; i < (h.major == anetlite::kMajMap ? 2 : 1) * h.v; ++i)
+                if (!walk(b, pos, out, depth + 1)) return false;
+            return true;
+        case anetlite::kMajTag:
+            return walk(b, pos, out, depth + 1);
+        default:
+            return true;
+    }
+}
+inline std::vector<Head> heads(const Bytes& b) {
+    std::vector<Head> out;
+    size_t pos = 0;
+    if (!walk(b, &pos, &out) || pos != b.size()) out.clear();
+    return out;
+}
+// b with head h written in `width` bytes (2, 3, 5 or 9), its value unchanged.
+inline Bytes longer(const Bytes& b, const Head& h, size_t width) {
+    const uint8_t ai = width == 2 ? 24 : width == 3 ? 25 : width == 5 ? 26 : 27;
+    Bytes out(b.begin(), b.begin() + static_cast<long>(h.off));
+    out.push_back(static_cast<uint8_t>(h.major << 5 | ai));
+    for (size_t i = width - 1; i-- > 0;) out.push_back(static_cast<uint8_t>(h.v >> (8 * i)));
+    out.insert(out.end(), b.begin() + static_cast<long>(h.off + h.len), b.end());
+    return out;
+}
+// Every spelling of b with exactly one head longer than needed: each head in
+// each longer width (the decoders of ANetCore refuse these since 6d05de6). A
+// simple value is lengthened only to two bytes (0xf8 xx); wider heads of
+// major 7 are floats, not other spellings.
+inline std::vector<Bytes> respellings(const Bytes& b) {
+    std::vector<Bytes> out;
+    for (const Head& h : heads(b))
+        for (size_t w : {size_t(2), size_t(3), size_t(5), size_t(9)})
+            if (w > h.len && (h.major != anetlite::kMajSimple || w == 2)) out.push_back(longer(b, h, w));
+    return out;
+}
+// The value of key k in the top-level map b: [*off, *end), *hl its head length.
+inline bool map_value(const Bytes& b, uint64_t k, size_t* off, size_t* end, size_t* hl) {
+    std::vector<Head> hs;
+    size_t pos = 0;
+    if (!walk(b, &pos, &hs, 0) || hs.empty() || hs[0].major != anetlite::kMajMap) return false;
+    pos = hs[0].len;
+    for (uint64_t i = 0; i < hs[0].v; ++i) {
+        std::vector<Head> kh;
+        if (!walk(b, &pos, &kh) || kh[0].major != anetlite::kMajUint) return false;
+        const size_t start = pos;
+        std::vector<Head> vh;
+        if (!walk(b, &pos, &vh)) return false;
+        if (kh[0].v == k) {
+            *off = start;
+            *end = pos;
+            *hl = vh[0].len;
+            return true;
+        }
+    }
+    return false;
+}
+// b with the byte string under key k replaced by bs(content).
+inline Bytes with_bytes(const Bytes& b, uint64_t k, const Bytes& content) {
+    size_t off, end, hl;
+    if (!map_value(b, k, &off, &end, &hl)) return {};
+    Bytes out(b.begin(), b.begin() + static_cast<long>(off));
+    out = cat(cat(out, head(anetlite::kMajBytes, content.size())), content);
+    out.insert(out.end(), b.begin() + static_cast<long>(end), b.end());
+    return out;
+}
+// The content of the byte string under key k of the map b.
+inline Bytes bytes_at(const Bytes& b, uint64_t k) {
+    size_t off, end, hl;
+    if (!map_value(b, k, &off, &end, &hl)) return {};
+    return Bytes(b.begin() + static_cast<long>(off + hl), b.begin() + static_cast<long>(end));
 }
 
 // Appendix A.

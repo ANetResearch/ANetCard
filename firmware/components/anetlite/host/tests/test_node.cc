@@ -635,6 +635,31 @@ void run_node_tests() {
         CHECK(b->respond_status(task, "working", "").ok());
         CHECK(last_access_cap(hub) == cap4);
         CHECK(a->poll(&handled).ok() && handled == 1);
+
+        // Heads longer than needed (refused by ANetCore's strict decoders since
+        // 6d05de6). A chat body whose map head is written in two bytes is
+        // refused and no handler runs. A grant whose key 8 array head is
+        // written in two bytes refuses the whole message when it is opened
+        // (bad-inner), since the opener's parser reads the grant with the
+        // inner message; ANetCore keeps inner key 14 as received and ignores a
+        // grant that does not decode (CORE-K4).
+        {
+            Buf c5;
+            CHECK(chat_text(Span("long head"), "m-v2-5", c5));
+            const cb::Bytes chat5(c5.data(), c5.data() + c5.size());
+            const std::vector<cb::Head> hs = cb::heads(chat5);
+            CHECK(!hs.empty() && hs[0].len == 1);
+            const size_t messages_before5 = hb.messages.size();
+            const int dropped_before5 = hb.dropped;
+            CHECK(inject(hub, a, aid_b.c_str(), "anet.message/1", task, cb::longer(chat5, hs[0], 2), v2_grant(da, task, {}, nullptr),
+                         ack));
+            CHECK(b->poll(&handled).ok() && dack_outcome(hub, ack) == kOutcomeRefused);
+            CHECK(hb.messages.size() == messages_before5 && hb.dropped == dropped_before5 + 1);
+            CHECK(inject(hub, a, aid_b.c_str(), "anet.peercred/1", "", {}, v2_grant(da, nullptr, {{8, cb::Bytes{0x98, 0x00}}}, nullptr),
+                         ack));
+            CHECK(b->poll(&handled).ok() && dack_outcome(hub, ack) == kOutcomeRefused);
+            CHECK(hb.dropped == dropped_before5 + 2 && hb.last_drop == "bad-inner");
+        }
         printf("grant-only messages with Grant keys 7 and 8: processed without a handler; replies go under the grant\n");
     }
 
