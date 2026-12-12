@@ -445,10 +445,11 @@ bool gdistinct(GCtx& c, Off* o, size_t n) {
 }
 
 // The offsets of the keys of the maps still open, innermost last: on the
-// stack up to kGenericLocalBytes, then in one heap buffer sized, when the
-// stack is full, for every key the rest of the value can still hold (a key
-// and its value take at least two bytes): at most the value's size, with no
-// further growth. A failed allocation counts in alloc_failures.
+// stack up to kGenericLocalBytes, then in a heap buffer that grows with the
+// keys held open, doubling (257 to 512 keys open take 1 KiB of 2-byte
+// offsets), and never beyond the keys the rest of the value can still hold
+// (a key and its value take at least two bytes): at most the value's size.
+// A failed allocation counts in alloc_failures and refuses the value.
 template <typename Off>
 class GKeyStack {
 public:
@@ -456,7 +457,7 @@ public:
         : p_(static_cast<Off*>(local)), cap_(local_bytes / sizeof(Off)), len_(value_len) {}
     // The key at offset pos of the value.
     bool push(size_t pos) {
-        if (n_ == cap_ && !spill(pos)) return false;
+        if (n_ == cap_ && !grow(pos)) return false;
         p_[n_++] = static_cast<Off>(pos);
         return true;
     }
@@ -465,11 +466,15 @@ public:
     void pop_to(size_t n) { n_ = n; }
 
 private:
-    bool spill(size_t pos) {
-        if (heap_.data()) return false;  // sized for every key: not reached
-        const size_t want = n_ + (len_ - pos) / 2 + 1;
+    bool grow(size_t pos) {
+        // Every key open now, and one for every two bytes from pos on.
+        const size_t most = n_ + (len_ - pos) / 2 + 1;
+        size_t want = cap_ * 2;
+        if (want > most) want = most;
+        if (want <= n_) return false;  // more keys than the value can hold: not reached
+        const bool first = heap_.data() == nullptr;
         if (!heap_.reserve_exact(want * sizeof(Off))) return false;
-        memcpy(heap_.data(), p_, n_ * sizeof(Off));
+        if (first) memcpy(heap_.data(), p_, n_ * sizeof(Off));
         p_ = reinterpret_cast<Off*>(heap_.data());
         cap_ = want;
         return true;

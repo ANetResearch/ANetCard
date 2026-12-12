@@ -88,7 +88,7 @@ Kconfig (`Component config → ANet light node`):
 | Flash, `libanetlite.a` | 110,878 bytes | IDF 6.1, esp32c6, firmware sdkconfig, `-Os`. Includes Monocypher (24,230) and the IDF glue (1,378). `-O2` throughout gives 164,898. |
 | Static RAM | 4 bytes | Same build |
 | Resident heap of a registered node | 8.3 KB: the `Node` object and the state `begin()` loads | Host, 64-bit, heap accounting in `host/tests/alloc_track.cc` |
-| Transient heap per operation, above the resident heap | 15.8 KB worst case: a poll that streams a 256 KiB attachment to a sink. A send peaks at 13.8 KB. A message whose grant or inner key of 64 and above holds more than 256 map keys open at once adds one buffer while it is checked, at most the size of that value (12 KiB inner limit); grants written by ANet hold fewer than 30 keys. | Host, 64-bit, fake hub. TLS is excluded, and most of this memory is live while the connection is open. |
+| Transient heap per operation, above the resident heap | 15.8 KB worst case: a poll that streams a 256 KiB attachment to a sink. A send peaks at 13.8 KB. A message whose grant or inner key of 64 and above holds more than 256 map keys open at once adds one buffer while it is checked, 2 to 4 bytes a key open and at most the size of that value (1 KiB for 257 keys, 8 KiB for 3,141 keys in 12 KiB, the inner limit); grants written by ANet hold fewer than 30 keys. | Host, 64-bit, fake hub. TLS is excluded, and most of this memory is live while the connection is open. |
 | Largest stack frames | 4.0 KB (`resolve`), 3.5 KB (`send`), 3.0 KB (`poll`) | `-fstack-usage`, RISC-V build. Recommended task stack: 12 KB or more (estimate). |
 | Proof of work, 22 bits | 2.6–3.5 min expected on ESP32-C6 at 160 MHz (estimate). 0.9 s on Apple M5 Pro (measured). | About 5,800 instructions per attempt at a CPI of 1.0–1.3. Measure with `anetlite_idf::pow_rate()`. |
 
@@ -181,10 +181,13 @@ sends through its home hub only. It never writes either key.
   map of more than 16 keys: each key's offset is recorded once as it is
   read, and a map's keys are compared when the map completes (pairwise up
   to 16, sorted above). The offsets of the keys of the maps still open take
-  512 bytes of stack (256 keys); beyond that they move to one heap buffer
-  sized for every key the rest of the value can hold, at most the value's
-  size, allocated once. A failed allocation defers the message like any
-  other. On the host (`-O2`): 30 nested maps of 16 keys around 11,000
+  512 bytes of stack (256 keys); beyond that they move to a heap buffer
+  that doubles as keys arrive and stops at the keys the rest of the value
+  can hold, at most the value's size: 1 KiB for a map of 257 keys whose
+  last value holds 11,000 bytes (it was 11.5 KB, sized for the whole rest
+  of the value), 1,378 bytes for a map of 600 keys, 8 KiB in four steps
+  for 3,141 keys in 12 KiB. A failed allocation, at the first step or a
+  later one, defers the message like any other. On the host (`-O2`): 30 nested maps of 16 keys around 11,000
   zeros (12 KB) read 16,011 heads in 0.3 ms (the delta review measured 5.5
   million heads and 88 ms before), and one map of 3,111 keys 134,419 heads
   in 3 ms. `cbor_generic_ok` takes 1.5 KB of stack (x86-64, `-O2`).

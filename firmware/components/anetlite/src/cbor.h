@@ -133,10 +133,10 @@ inline bool utf8_valid(Span s) { return utf8_valid(s.p, s.n); }
 // the size of v, apart from sorting the keys of a map of more than 16 keys:
 // each key's offset is recorded as it is read, and a map's keys are compared
 // when the map is complete. The offsets of the keys of the maps still open
-// live in 512 bytes of stack (256 keys), beyond that in one heap buffer of
-// 2 bytes for every two bytes of v still unread, at most v.n bytes (a
-// failure counts in alloc_failures and refuses the value). steps, when
-// given, receives the heads read.
+// live in 512 bytes of stack (256 keys), beyond that in a heap buffer that
+// doubles as keys arrive and stops at the keys the rest of v can hold, at
+// most v.n bytes (a failure counts in alloc_failures and refuses the
+// value). steps, when given, receives the heads read.
 bool cbor_generic_ok(Span v, int max_depth, size_t* steps = nullptr);
 
 // The internal tag marking a hole in a skeleton buffer (a string streamed

@@ -765,20 +765,118 @@ static void test_generic_work() {
         printf("generic value of 30 nested maps of %zu keys (%zu bytes): %zu heads read, %.2f ms; envelopes opened in %.2f ms\n",
                per_map, v.size(), steps, ms, open_ms / 2);
     }
-    // More than 256 keys open at once: the key offsets move to one heap
-    // buffer, at most the value's size (a failed allocation would count in
-    // alloc_failures through Buf, so the node defers the message).
-    cb::Entries e;
-    for (uint64_t k = 0; k < 600; ++k) e.emplace_back(k, cb::u(0));
-    const cb::Bytes big = cb::map_of(e);
+}
+
+// Heap taken by cbor_generic_ok for v: the bytes held at the peak, the
+// allocations made (realloc calls), and the result.
+struct SpillUse {
+    bool ok;
+    size_t peak;
+    long reallocs;
+};
+static SpillUse spill_use(const cb::Bytes& v) {
     alloc_track::on = true;
+    alloc_track::arm(1L << 40);  // counts realloc calls, fails none
     alloc_track::reset_peak();
-    const size_t base = alloc_track::current, total0 = alloc_track::total;
-    CHECK(cbor_generic_ok(Span(big.data(), big.size()), 31));
-    const size_t spill = alloc_track::peak - base, allocated = alloc_track::total - total0;
+    const size_t base = alloc_track::current;
+    const bool ok = cbor_generic_ok(Span(v.data(), v.size()), 31);
+    SpillUse u{ok, alloc_track::peak - base, alloc_track::reallocs};
+    alloc_track::arm(0);
+    CHECK(alloc_track::current == base);  // nothing kept
     alloc_track::on = false;
-    printf("600 keys open (%zu bytes): %zu bytes of heap at the peak\n", big.size(), spill);
-    CHECK(spill > 0 && spill <= big.size() && allocated == spill);
+    return u;
+}
+
+static void test_generic_spill() {
+    // More than 256 keys open at once: the key offsets move from the stack to
+    // a heap buffer that grows as keys arrive (delta review, non-blocking
+    // point of 663cce8: one map of 257 keys took a buffer of the value's
+    // size). 2-byte offsets, doubling from the 256 on the stack: 2 bytes a
+    // key open at least, 4 at most, never more than the value's size (the
+    // last step stops at the keys the rest of the value can hold).
+    auto flat = [](size_t keys, uint64_t first = 0) {
+        cb::Entries e;
+        for (uint64_t k = 0; k < keys; ++k) e.emplace_back(first + k, cb::u(0));
+        return cb::map_of(e);
+    };
+    for (size_t keys : {size_t(256), size_t(257), size_t(512), size_t(513), size_t(600), size_t(1024), size_t(1025)}) {
+        const cb::Bytes v = flat(keys);
+        const SpillUse u = spill_use(v);
+        if (keys <= 256) CHECK(u.ok && u.peak == 0 && u.reallocs == 0);
+        else CHECK(u.ok && u.peak >= 2 * keys && u.peak <= 4 * keys && u.peak <= v.size());
+        CHECK(u.reallocs == (keys <= 256 ? 0 : keys <= 512 ? 1 : keys <= 1024 ? 2 : 3));
+        if (keys == 257 || keys == 600) printf("%zu keys open (%zu bytes): %zu bytes of heap at the peak\n", keys, v.size(), u.peak);
+    }
+    // The case of the review: one map of 257 keys whose last value is a
+    // byte string of 11,000 bytes. The buffer was sized for every key the
+    // rest of the value could hold (5,760 offsets, 11,520 bytes); it now
+    // takes the next step only, 512 offsets.
+    {
+        cb::Entries e;
+        for (uint64_t k = 0; k < 256; ++k) e.emplace_back(k, cb::u(0));
+        e.emplace_back(256, cb::bs(cb::Bytes(11000, 7)));
+        const cb::Bytes v = cb::map_of(e);
+        const SpillUse u = spill_use(v);
+        printf("257 keys, the last with 11,000 bytes (%zu bytes): %zu bytes of heap at the peak\n", v.size(), u.peak);
+        CHECK(u.ok && u.peak == 1024 && u.reallocs == 1);
+    }
+    // The largest map the 12 KiB inner limit holds (3111 keys): the buffer
+    // stops at the keys the value can still hold.
+    {
+        cb::Entries e;
+        size_t size = 3;
+        for (uint64_t k = 0; size + cb::u(k).size() + 1 <= 12 * 1024; ++k) {
+            e.emplace_back(k, cb::u(0));
+            size += cb::u(k).size() + 1;
+        }
+        const cb::Bytes v = cb::map_of(e);
+        const SpillUse u = spill_use(v);
+        printf("%zu keys open (%zu bytes): %zu bytes of heap at the peak, %ld allocations\n", e.size(), v.size(), u.peak,
+               u.reallocs);
+        CHECK(u.ok && u.peak > 0 && u.peak <= v.size());
+    }
+    // Keys held open across nested maps: 30 maps of 20 keys, each the value
+    // of the last key of the one around it (600 keys open at the innermost).
+    {
+        cb::Bytes v = cb::u(0);
+        for (int depth = 0; depth < 30; ++depth) {
+            cb::Bytes m = cb::head(kMajMap, 20);
+            for (uint64_t k = 0; k < 19; ++k) m = cb::cat(cb::cat(m, cb::u(k)), cb::u(0));
+            v = cb::cat(cb::cat(m, cb::u(19)), v);
+        }
+        const SpillUse u = spill_use(v);
+        CHECK(u.ok && u.peak >= 1200 && u.peak <= 2400 && u.reallocs == 2);
+    }
+    // A repeated key is still found when the map's keys straddle the stack
+    // and the heap, or lie wholly in the heap: an outer map of 200 keys whose
+    // last value is a map of 100 keys with key 0 twice (first and last), and
+    // the same inside 300 open keys.
+    for (size_t outer : {size_t(200), size_t(300)}) {
+        cb::Bytes inner = cb::head(kMajMap, 100);
+        for (uint64_t k = 0; k < 99; ++k) inner = cb::cat(cb::cat(inner, cb::u(k)), cb::u(0));
+        inner = cb::cat(cb::cat(inner, cb::u(0)), cb::u(0));
+        cb::Bytes v = cb::head(kMajMap, outer);
+        for (uint64_t k = 0; k + 1 < outer; ++k) v = cb::cat(cb::cat(v, cb::u(1000 + k)), cb::u(0));
+        v = cb::cat(cb::cat(v, cb::u(5000)), inner);
+        CHECK(!spill_use(v).ok);
+    }
+    // Fail-safe: whichever allocation fails (the first spill or a later
+    // growth), the value is refused, the failure is counted in
+    // alloc_failures (the node defers the message), and nothing is kept.
+    {
+        const cb::Bytes v = flat(1025);
+        for (long k = 1; k <= 3; ++k) {
+            const uint32_t failures = alloc_failures().load();
+            alloc_track::on = true;
+            const size_t base = alloc_track::current;
+            alloc_track::arm(k);
+            const bool ok = cbor_generic_ok(Span(v.data(), v.size()), 31);
+            const bool hit = alloc_track::reallocs >= k;
+            alloc_track::arm(0);
+            CHECK(hit && !ok && alloc_failures().load() == failures + 1 && alloc_track::current == base);
+            alloc_track::on = false;
+        }
+    }
 }
 
 void run_seal_tests() {
@@ -791,4 +889,5 @@ void run_seal_tests() {
     test_noncanonical_heads();
     test_k4_vectors();
     test_generic_work();
+    test_generic_spill();
 }
