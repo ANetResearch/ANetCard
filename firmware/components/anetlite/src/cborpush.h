@@ -37,6 +37,16 @@ public:
         return true;
     }
     virtual bool on_stream_end(const CborPath* path, int depth) { (void)path; (void)depth; return true; }
+    // Whether the map value about to start at path[depth-1] is taken raw: kept
+    // in the skeleton byte for byte as one item, whatever the length of its
+    // heads, with definite lengths only, no tag, no reserved or misplaced
+    // initial byte, no two-byte simple value below 32 and at most 131072
+    // entries per container. No other callback runs inside it; on_item
+    // reports it whole, and the handler checks the rest there.
+    virtual bool raw_value(const CborPath* path, int depth) {
+        (void)path; (void)depth;
+        return false;
+    }
     // A complete item inside a container (map values only, not keys), with
     // its skeleton slice [start, end).
     virtual bool on_item(const CborPath* path, int depth, size_t start, size_t end) {
@@ -48,6 +58,7 @@ public:
 class CborPush {
 public:
     static constexpr int kMaxDepth = 8;
+    static constexpr uint64_t kRawMaxEntries = 131072;  // per container of a raw value
     CborPush(CborPushHandler& h, size_t skeleton_cap) : h_(h), cap_(skeleton_cap) {}
     bool feed(const uint8_t* p, size_t n);
     bool done() const { return done_ && !err_; }
@@ -61,6 +72,8 @@ public:
 private:
     bool head_complete();
     bool item_complete(size_t start);
+    bool raw_feed(const uint8_t* p, size_t n, size_t* used);
+    bool raw_head();
     bool put(const uint8_t* p, size_t n);
     bool fail() { err_ = true; return false; }
 
@@ -77,6 +90,10 @@ private:
     StrAction act_ = StrAction::Buffer;
     size_t str_start_ = 0;
     uint32_t holes_ = 0;
+    // Raw value in progress: items still to start, string bytes left.
+    bool raw_ = false;
+    uint64_t raw_pending_ = 0, raw_str_ = 0;
+    size_t raw_start_ = 0;
     bool done_ = false;
     bool err_ = false;
     uint64_t consumed_ = 0;

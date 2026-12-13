@@ -118,6 +118,27 @@ private:
 bool utf8_valid(const uint8_t* p, size_t n);
 inline bool utf8_valid(Span s) { return utf8_valid(s.p, s.n); }
 
+// Whether v is exactly one item that ANetCore's decoder (coredet over
+// fxamacker/cbor 2.9: tags forbidden, repeated map keys refused, defaults
+// otherwise) takes as a generic value: the rule for the values ANetCore keeps
+// as received, inner key 14 (the grant, CORE-K4) and inner keys 64 and above.
+// Heads of any length; definite lengths only; no tag; no reserved initial
+// byte; simple values other than a two-byte one below 32; floats, NaN and
+// infinities; text in valid UTF-8; at most max_depth nested containers and
+// 131072 entries per container; map keys that are not arrays, maps or
+// negative integers below -2^63, and no two keys equal as decoded values
+// (an unsigned integer, a negative integer, a text, a byte string, a float
+// compared as a double where NaN equals nothing and -0 equals 0, a boolean,
+// null and undefined as one value, a simple value). The work is linear in
+// the size of v, apart from sorting the keys of a map of more than 16 keys:
+// each key's offset is recorded as it is read, and a map's keys are compared
+// when the map is complete. The offsets of the keys of the maps still open
+// live in 512 bytes of stack (256 keys), beyond that in a heap buffer that
+// doubles as keys arrive and stops at the keys the rest of v can hold, at
+// most v.n bytes (a failure counts in alloc_failures and refuses the
+// value). steps, when given, receives the heads read.
+bool cbor_generic_ok(Span v, int max_depth, size_t* steps = nullptr);
+
 // The internal tag marking a hole in a skeleton buffer (a string streamed
 // elsewhere); never valid on the wire, since CoreDet forbids tags.
 constexpr uint64_t kHoleTag = 0x414e4c;  // 'ANL'

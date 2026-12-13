@@ -29,6 +29,12 @@ namespace anetlite_idf {
 // writes; the response body is passed on in reads of up to 1 KiB. Server
 // certificates are checked against the IDF certificate bundle
 // (CONFIG_MBEDTLS_CERTIFICATE_BUNDLE).
+//
+// While a new connection opens (a full TLS handshake computes for several
+// seconds without blocking), the calling task drops to idle priority every
+// 250 ms until the idle task has run once, so that the idle task feeds the
+// task watchdog and lower-priority tasks get a turn. A task already at idle
+// priority is left alone.
 class HttpTransport : public anetlite::Transport {
 public:
     explicit HttpTransport(const char* base_url, int timeout_ms = 30000, bool persistent = false);

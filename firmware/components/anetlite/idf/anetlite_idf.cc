@@ -3,13 +3,17 @@
 #include <sdkconfig.h>
 
 #include <esp_crt_bundle.h>
+#include <esp_freertos_hooks.h>
 #include <esp_http_client.h>
 #include <esp_tls.h>
 #include <esp_random.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <nvs.h>
 #include <sys/time.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -56,6 +60,113 @@ esp_err_t on_event(esp_http_client_event_t* evt) {
     }
     return ESP_OK;
 }
+
+// Turns for the idle task while a connection opens. A full TLS handshake
+// checks the server's certificate chain and computes the key exchange in
+// software: several seconds of computation without a blocking call. At any
+// priority above idle, the idle task does not run in that time and misses
+// the task watchdog (5 s), and lower-priority tasks (the UI) stall as well.
+// While a connection opens, a timer lowers the opening task to idle priority
+// every kIdleTurnUs; the waiting tasks run, then the idle task, whose hook
+// (after the watchdog's) puts the priority back. A turn costs the handshake
+// about a millisecond plus the waiting work; the watchdog is unchanged.
+constexpr uint64_t kIdleTurnUs = 250000;
+
+struct IdleTurns {
+    esp_timer_handle_t timer = nullptr;
+    bool ready = false;                       // timer created, hook registered
+    std::atomic<TaskHandle_t> task{nullptr};  // the task opening a connection
+    UBaseType_t priority = 0;                 // its priority
+    std::atomic<bool> lowered{false};         // at idle priority until the idle task runs
+};
+IdleTurns turns;
+
+// esp_timer task: the opening task drops to idle priority. The scheduler is
+// suspended so that the idle hook and the end of the opening (the other
+// writers) see the change whole.
+void lower_for_idle(void*) {
+    vTaskSuspendAll();
+    TaskHandle_t task = turns.task.load();
+    if (task && !turns.lowered.load()) {
+        turns.lowered = true;
+        vTaskPrioritySet(task, tskIDLE_PRIORITY);
+    }
+    xTaskResumeAll();
+}
+
+// Idle hook: the idle task has run; the opening task gets its priority back.
+bool restore_after_idle() {
+    if (!turns.lowered.load()) return true;
+    vTaskSuspendAll();
+    TaskHandle_t task = turns.task.load();
+    if (task && turns.lowered.load()) {
+        turns.lowered = false;
+        vTaskPrioritySet(task, turns.priority);
+    }
+    xTaskResumeAll();
+    return true;
+}
+
+// For the life of the object (one esp_http_client_open that opens a new
+// connection), the calling task gives the idle task its turns. Nothing
+// happens for a kept connection, for a task already at idle priority, while
+// another task holds the turns, or if the timer or the hook cannot be set up.
+class IdleTurnsWhileOpening {
+public:
+    explicit IdleTurnsWhileOpening(bool opening) {
+        const UBaseType_t priority = uxTaskPriorityGet(nullptr);
+        if (!opening || priority <= tskIDLE_PRIORITY || !setup()) return;
+        vTaskSuspendAll();
+        const bool free = turns.task.load() == nullptr;
+        if (free) {
+            turns.priority = priority;
+            turns.lowered = false;
+            turns.task = xTaskGetCurrentTaskHandle();
+        }
+        xTaskResumeAll();
+        if (!free) return;
+        if (esp_timer_start_periodic(turns.timer, kIdleTurnUs) != ESP_OK) {
+            turns.task = nullptr;
+            return;
+        }
+        priority_ = priority;
+        held_ = true;
+    }
+    ~IdleTurnsWhileOpening() {
+        if (!held_) return;
+        // Callbacks run in the esp_timer task, above this one: none is under
+        // way here, and none starts after the stop.
+        esp_timer_stop(turns.timer);
+        vTaskSuspendAll();
+        const bool lowered = turns.lowered.load();
+        turns.lowered = false;
+        turns.task = nullptr;
+        xTaskResumeAll();
+        if (lowered) vTaskPrioritySet(nullptr, priority_);
+    }
+    IdleTurnsWhileOpening(const IdleTurnsWhileOpening&) = delete;
+    IdleTurnsWhileOpening& operator=(const IdleTurnsWhileOpening&) = delete;
+
+private:
+    static bool setup() {
+        if (turns.ready) return true;
+        if (!turns.timer) {
+            esp_timer_create_args_t args = {};
+            args.callback = lower_for_idle;
+            args.dispatch_method = ESP_TIMER_TASK;
+            args.name = "idle_turn";
+            if (esp_timer_create(&args, &turns.timer) != ESP_OK) {
+                turns.timer = nullptr;
+                return false;
+            }
+        }
+        if (esp_register_freertos_idle_hook_for_cpu(restore_after_idle, xPortGetCoreID()) != ESP_OK) return false;
+        turns.ready = true;
+        return true;
+    }
+    UBaseType_t priority_ = 0;
+    bool held_ = false;
+};
 
 }  // namespace
 
@@ -165,7 +276,11 @@ bool HttpTransport::attempt(const anetlite::HttpRequest& req, anetlite::HttpResp
     }
     *reused = esp_http_client_get_state(c) >= HTTP_STATE_CONNECTED;
     uint64_t len = req.source ? req.content_length : req.body_len;
-    bool ok = len <= 0x7fffffff && esp_http_client_open(c, static_cast<int>(len)) == ESP_OK;
+    bool ok = len <= 0x7fffffff;
+    if (ok) {
+        IdleTurnsWhileOpening turns_while_opening(!*reused);   // a new connection: the TLS handshake
+        ok = esp_http_client_open(c, static_cast<int>(len)) == ESP_OK;
+    }
     if (ok && len) {
         if (req.source) {
             uint8_t* buf = new (std::nothrow) uint8_t[1024];

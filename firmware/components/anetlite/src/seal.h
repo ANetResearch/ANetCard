@@ -34,6 +34,9 @@ extern const char kTypeDelegate[];
 extern const char kTypeMessage[];
 extern const char kTypeStatus[];
 extern const char kTypeResult[];
+// Grant-only message of connectivity v2 (a peer key rotation): received and
+// acknowledged, never sent by this library.
+extern const char kTypePeerCred[];
 
 void enc_kid(const uint8_t pub[32], uint8_t kid[16]);
 bool hpke_info(const char* label, const char* to, const uint8_t kid[16], Buf& out);
@@ -207,6 +210,7 @@ public:
     bool on_stream(const CborPath* path, int depth, const uint8_t* p, size_t n) override;
     bool on_stream_end(const CborPath* path, int depth) override;
     bool on_item(const CborPath* path, int depth, size_t start, size_t end) override;
+    bool raw_value(const CborPath* path, int depth) override;
 
 private:
     class Pre : public MsgWriter {

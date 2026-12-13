@@ -10,6 +10,9 @@ namespace anetlite {
 
 static const char kSealLabel[] = "anet-seal/v2";
 static const char kIxLabel[] = "anet-ix/v2";
+// Containers a value under inner key 14 or 64 and above may nest: ANetCore's
+// decoder allows 32 levels, the first of them the inner map.
+static const int kInnerGenericDepth = 31;
 static const char kSigLabel[] = "anet-relay-sig/v2";
 static const char kDackExporter[] = "anet-dack/v1";
 
@@ -143,10 +146,36 @@ bool Opener::on_item(const CborPath* path, int depth, size_t start, size_t end) 
         case 2:
             if (key == 0 || (key >= 13 && key < 64 && key != 14 && key != 15 && key != 20)) return fail("unknown-critical-field");
             if (nf_ == static_cast<int>(sizeof fields_ / sizeof fields_[0])) return fail("bad-inner");
+            if (key == 9 && !body_started_) {
+                // An empty body (a zero-length byte string, as ANetCore seals a
+                // grant-only message) is never streamed: the push parser
+                // reports it only as this item. Any other unstreamed key 9 is
+                // not a byte string.
+                if (end - start != 1 || inner_p_.skeleton().data()[start] != (kMajBytes << 5)) return fail("bad-inner");
+                Span type;
+                inner_text(4, &type);  // key 4 precedes key 9
+                iv_.body_len = 0;
+                body_started_ = true;
+                if (!client_.body_begin(type, 0)) return fail("body-refused");
+                body_hash_.final(iv_.body_digest);  // SHA-256 of no bytes
+                body_done_ = true;
+                if (!client_.body_end()) return fail("body-refused");
+            }
+            // The grant and the keys of 64 and above are kept as received
+            // (raw_value): ANetCore's rule for a generic value, the inner map
+            // being the first of the decoder's 32 levels. A grant that is no
+            // valid Grant is ignored later (CORE-K4), not refused here.
+            if ((key == 14 || key >= 64) &&
+                !cbor_generic_ok(Span(inner_p_.skeleton().data() + start, end - start), kInnerGenericDepth))
+                return fail("bad-inner");
             fields_[nf_++] = Field{key, static_cast<uint32_t>(start), static_cast<uint32_t>(end)};
             return true;
     }
     return true;
+}
+
+bool Opener::raw_value(const CborPath* path, int depth) {
+    return level_ == 2 && depth == 1 && (path[0].key == 14 || path[0].key >= 64);
 }
 
 bool Opener::outer_value(uint64_t key, Span raw) {
@@ -366,7 +395,7 @@ bool Opener::finish() {
                 break;
             }
             case 12: ok = r.bytes(&iv_.keys); break;
-            case 14: iv_.grant = raw; ok = raw.n > 0 && (raw.p[0] >> 5) == kMajMap; break;
+            case 14: iv_.grant = raw; break;  // any generic value (CORE-K4)
             case 15: {
                 CborMap m;
                 uint64_t suite;

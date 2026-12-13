@@ -267,4 +267,300 @@ bool utf8_valid(const uint8_t* p, size_t n) {
     return true;
 }
 
+// ---- generic values (ANetCore's decoder, CORE-K4) -----------------------------
+
+namespace {
+
+constexpr uint64_t kGenericMaxEntries = 131072;
+constexpr int kGenericMaxDepth = 32;
+constexpr size_t kGenericLocalBytes = 512;  // key offsets kept on the stack
+
+struct GHead {
+    uint8_t major, ai;
+    uint64_t v;
+    size_t len;  // head bytes
+};
+
+struct GCtx {
+    Span v;
+    size_t steps = 0;  // heads read: the work done
+};
+
+// One head at pos of a definite-length item; no tag, no reserved or
+// misplaced initial byte, no two-byte simple value below 32.
+bool ghead(GCtx& c, size_t pos, GHead* h) {
+    ++c.steps;
+    const Span& s = c.v;
+    if (pos >= s.n) return false;
+    const uint8_t ib = s.p[pos];
+    h->major = ib >> 5;
+    h->ai = ib & 31;
+    if (h->ai >= 28 || h->major == kMajTag) return false;
+    h->len = h->ai < 24 ? 1 : 1 + (size_t(1) << (h->ai - 24));
+    if (h->len > s.n - pos) return false;
+    h->v = h->ai;
+    if (h->ai >= 24) {
+        h->v = 0;
+        for (size_t k = 1; k < h->len; ++k) h->v = (h->v << 8) | s.p[pos + k];
+    }
+    if (h->major == kMajSimple && h->ai == 24 && h->v < 32) return false;
+    return true;
+}
+
+uint32_t half_bits_to_float(uint16_t h) {
+    const uint32_t sign = uint32_t(h & 0x8000) << 16;
+    uint32_t exp = (h >> 10) & 0x1f, man = h & 0x3ff;
+    if (exp == 0x1f) return sign | 0x7f800000 | (man << 13);  // infinity, NaN
+    if (exp == 0) {
+        if (man == 0) return sign;  // zero
+        exp = 127 - 15 + 1;  // subnormal: normalize
+        while ((man & 0x400) == 0) {
+            man <<= 1;
+            --exp;
+        }
+        return sign | (exp << 23) | ((man & 0x3ff) << 13);
+    }
+    return sign | ((exp + 127 - 15) << 23) | (man << 13);
+}
+
+// A map key as the decoder sees it.
+struct GKey {
+    enum Kind : uint8_t { Uint, Nint, Bytes, Text, Float, Bool, Nil, Simple } kind;
+    uint64_t u;
+    double f;
+    Span s;
+};
+
+// The key at pos (already checked).
+GKey gkey_at(GCtx& c, size_t pos) {
+    GHead h;
+    ghead(c, pos, &h);
+    GKey k{GKey::Uint, h.v, 0, Span()};
+    switch (h.major) {
+        case kMajUint: break;
+        case kMajNint: k.kind = GKey::Nint; break;
+        case kMajBytes:
+        case kMajText:
+            k.kind = h.major == kMajBytes ? GKey::Bytes : GKey::Text;
+            k.s = Span(c.v.p + pos + h.len, static_cast<size_t>(h.v));
+            break;
+        case kMajSimple:
+            if (h.ai == 25 || h.ai == 26) {
+                uint32_t b = h.ai == 25 ? half_bits_to_float(static_cast<uint16_t>(h.v)) : static_cast<uint32_t>(h.v);
+                float x;
+                memcpy(&x, &b, 4);
+                k.kind = GKey::Float;
+                k.f = x;
+            } else if (h.ai == 27) {
+                memcpy(&k.f, &h.v, 8);
+                k.kind = GKey::Float;
+            } else if (h.v == 20 || h.v == 21) {
+                k.kind = GKey::Bool;
+            } else if (h.v == 22 || h.v == 23) {
+                k.kind = GKey::Nil;
+            } else {
+                k.kind = GKey::Simple;
+            }
+            break;
+    }
+    return k;
+}
+
+// A total order in which equal keys are adjacent: by kind, then value;
+// floats by value with every NaN last (a NaN equals nothing, gkey_eq).
+int gkey_cmp(const GKey& a, const GKey& b) {
+    if (a.kind != b.kind) return a.kind < b.kind ? -1 : 1;
+    switch (a.kind) {
+        case GKey::Bytes:
+        case GKey::Text: {
+            if (a.s.n != b.s.n) return a.s.n < b.s.n ? -1 : 1;
+            const int c = a.s.n ? memcmp(a.s.p, b.s.p, a.s.n) : 0;
+            return c < 0 ? -1 : c > 0 ? 1 : 0;
+        }
+        case GKey::Float: {
+            const bool an = a.f != a.f, bn = b.f != b.f;
+            if (an || bn) return an == bn ? 0 : an ? 1 : -1;
+            return a.f < b.f ? -1 : b.f < a.f ? 1 : 0;
+        }
+        case GKey::Nil:
+            return 0;
+        default:
+            return a.u < b.u ? -1 : a.u > b.u ? 1 : 0;
+    }
+}
+
+bool gkey_eq(const GKey& a, const GKey& b) {
+    if (a.kind != b.kind) return false;
+    switch (a.kind) {
+        case GKey::Bytes:
+        case GKey::Text:
+            return a.s.n == b.s.n && (a.s.n == 0 || memcmp(a.s.p, b.s.p, a.s.n) == 0);
+        case GKey::Float:
+            return a.f == b.f;
+        case GKey::Nil:
+            return true;
+        default:
+            return a.u == b.u;
+    }
+}
+
+// Whether the n keys at the offsets o[0..n) (one map, already checked) are
+// distinct. Up to 16 keys each is compared with the others; above that the
+// offsets are sorted in place by key (heapsort: no recursion, no worst case
+// an input can force) and neighbours compared. o is reordered.
+template <typename Off>
+bool gdistinct(GCtx& c, Off* o, size_t n) {
+    if (n < 2) return true;
+    if (n <= 16) {
+        for (size_t i = 1; i < n; ++i) {
+            const GKey ki = gkey_at(c, o[i]);
+            for (size_t j = 0; j < i; ++j)
+                if (gkey_eq(gkey_at(c, o[j]), ki)) return false;
+        }
+        return true;
+    }
+    auto less = [&](size_t a, size_t b) { return gkey_cmp(gkey_at(c, o[a]), gkey_at(c, o[b])) < 0; };
+    auto sift = [&](size_t root, size_t end) {
+        for (;;) {
+            size_t child = 2 * root + 1;
+            if (child >= end) return;
+            if (child + 1 < end && less(child, child + 1)) ++child;
+            if (!less(root, child)) return;
+            const Off t = o[root];
+            o[root] = o[child];
+            o[child] = t;
+            root = child;
+        }
+    };
+    for (size_t i = n / 2; i-- > 0;) sift(i, n);
+    for (size_t end = n; end-- > 1;) {
+        const Off t = o[0];
+        o[0] = o[end];
+        o[end] = t;
+        sift(0, end);
+    }
+    for (size_t i = 1; i < n; ++i)
+        if (gkey_eq(gkey_at(c, o[i - 1]), gkey_at(c, o[i]))) return false;
+    return true;
+}
+
+// The offsets of the keys of the maps still open, innermost last: on the
+// stack up to kGenericLocalBytes, then in a heap buffer that grows with the
+// keys held open, doubling (257 to 512 keys open take 1 KiB of 2-byte
+// offsets), and never beyond the keys the rest of the value can still hold
+// (a key and its value take at least two bytes): at most the value's size.
+// A failed allocation counts in alloc_failures and refuses the value.
+template <typename Off>
+class GKeyStack {
+public:
+    GKeyStack(void* local, size_t local_bytes, size_t value_len)
+        : p_(static_cast<Off*>(local)), cap_(local_bytes / sizeof(Off)), len_(value_len) {}
+    // The key at offset pos of the value.
+    bool push(size_t pos) {
+        if (n_ == cap_ && !grow(pos)) return false;
+        p_[n_++] = static_cast<Off>(pos);
+        return true;
+    }
+    size_t size() const { return n_; }
+    Off* from(size_t i) { return p_ + i; }
+    void pop_to(size_t n) { n_ = n; }
+
+private:
+    bool grow(size_t pos) {
+        // Every key open now, and one for every two bytes from pos on.
+        const size_t most = n_ + (len_ - pos) / 2 + 1;
+        size_t want = cap_ * 2;
+        if (want > most) want = most;
+        if (want <= n_) return false;  // more keys than the value can hold: not reached
+        const bool first = heap_.data() == nullptr;
+        if (!heap_.reserve_exact(want * sizeof(Off))) return false;
+        if (first) memcpy(heap_.data(), p_, n_ * sizeof(Off));
+        p_ = reinterpret_cast<Off*>(heap_.data());
+        cap_ = want;
+        return true;
+    }
+    Off* p_;
+    size_t cap_, n_ = 0, len_;
+    Buf heap_;
+};
+
+template <typename Off>
+bool generic_ok(GCtx& c, int max_depth, void* local, size_t local_bytes) {
+    struct Frame {
+        uint32_t left;   // items left (keys and values of a map)
+        uint32_t index;  // items read
+        uint32_t kbase;  // key stack size when the map began
+        bool map;
+    };
+    const Span v = c.v;
+    Frame st[kGenericMaxDepth];
+    GKeyStack<Off> keys(local, local_bytes, v.n);
+    int d = 0;
+    size_t pos = 0;
+    bool top = false;
+    for (;;) {
+        while (d > 0 && st[d - 1].left == 0) {
+            const Frame& f = st[--d];
+            if (f.map) {
+                // The map is complete: its keys are the top of the key stack.
+                if (!gdistinct(c, keys.from(f.kbase), keys.size() - f.kbase)) return false;  // a repeated key
+                keys.pop_to(f.kbase);
+            }
+        }
+        if (d == 0 && top) break;
+        Frame* parent = d > 0 ? &st[d - 1] : nullptr;
+        const bool is_key = parent && parent->map && (parent->index & 1) == 0;
+        GHead h;
+        if (!ghead(c, pos, &h)) return false;
+        if (is_key) {
+            if (h.major == kMajArray || h.major == kMajMap) return false;  // not a usable key
+            if (h.major == kMajNint && h.v > uint64_t(INT64_MAX)) return false;  // a big.Int: not a usable key
+            if (!keys.push(pos)) return false;
+        }
+        switch (h.major) {
+            case kMajBytes:
+            case kMajText:
+                if (h.v > v.n - pos - h.len) return false;
+                if (h.major == kMajText && !utf8_valid(v.p + pos + h.len, static_cast<size_t>(h.v))) return false;
+                break;
+            case kMajArray:
+            case kMajMap:
+                if (h.v > kGenericMaxEntries || h.v > v.n - pos - h.len || d + 1 > max_depth) return false;
+                break;
+            default:
+                break;
+        }
+        if (parent) {
+            --parent->left;
+            ++parent->index;
+        } else {
+            top = true;
+        }
+        pos += h.len;
+        if (h.major == kMajBytes || h.major == kMajText) {
+            pos += static_cast<size_t>(h.v);
+        } else if ((h.major == kMajArray || h.major == kMajMap) && h.v) {
+            st[d].left = static_cast<uint32_t>(h.major == kMajMap ? 2 * h.v : h.v);
+            st[d].index = 0;
+            st[d].kbase = static_cast<uint32_t>(keys.size());
+            st[d].map = h.major == kMajMap;
+            ++d;
+        }
+    }
+    return pos == v.n;
+}
+
+}  // namespace
+
+bool cbor_generic_ok(Span v, int max_depth, size_t* steps) {
+    if (max_depth > kGenericMaxDepth) max_depth = kGenericMaxDepth;
+    GCtx c;
+    c.v = v;
+    alignas(4) uint8_t local[kGenericLocalBytes];
+    const bool ok = v.n <= 0xffff ? generic_ok<uint16_t>(c, max_depth, local, sizeof local)
+                                  : generic_ok<uint32_t>(c, max_depth, local, sizeof local);
+    if (steps) *steps = c.steps;
+    return ok;
+}
+
 }  // namespace anetlite

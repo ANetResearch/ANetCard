@@ -168,4 +168,9 @@ std::string core_dir() {
     return e ? e : "build/anetcore";
 }
 
+std::string testdata_dir() {
+    const char* e = getenv("ANETLITE_TESTDATA");
+    return e ? e : "tests/testdata";
+}
+
 }  // namespace t

@@ -59,7 +59,7 @@ static void test_grants() {
         memcpy(ks.mbox_pub, mp.data(), 32);
         std::string from = c["from"].s(), ix = c["ix"].s();
         GrantView gv;
-        const char* step = grant_check(Span(grant.data(), grant.size()), from.c_str(), Span(ix.c_str()), &ks,
+        const char* step = grant_check(Span(grant.data(), grant.size()), from.c_str(), Span(ix.c_str()), c["now"].u(), &ks,
                                        c["now"].u(), &gv);
         std::string got = step ? step : "";
         if (got != c["step"].s())
@@ -89,8 +89,8 @@ static void test_grants() {
     ks.mbox_epoch = 1;
     memcpy(ks.mbox_pub, mpk, 32);
     GrantView gv;
-    CHECK(grant_check(grant.span(), owner, Span("ix_1"), &ks, 1767225600000ull, &gv) == nullptr);
-    CHECK(grant_check(grant.span(), owner, Span("ix_2"), &ks, 1767225600000ull, &gv) != nullptr);
+    CHECK(grant_check(grant.span(), owner, Span("ix_1"), 1767225600000ull, &ks, 1767225600000ull, &gv) == nullptr);
+    CHECK(grant_check(grant.span(), owner, Span("ix_2"), 1767225600000ull, &ks, 1767225600000ull, &gv) != nullptr);
 }
 
 static void test_dack() {

@@ -40,6 +40,10 @@ public:
     void DrawScaled(int x, int y, int size) const;
     int Pixels() const { return px_; }
     const char* State() const { return state_; }
+    // The frame shown, and the frame count of the animation it belongs to
+    // (-1 and 0 before the first Play).
+    int Frame() const { return frame_; }
+    int Frames() const;
     // True once a state without a loop has reached its last frame.
     bool Settled() const;
 
@@ -53,7 +57,7 @@ private:
     const Anim* current_ = nullptr;
     const Anim* next_ = nullptr;   // the loop after "in"
     int frame_ = -1;               // last decoded frame of current_
-    float clock_ms_ = 0.0f;
+    uint32_t clock_us_ = 0;        // time into current_, whole microseconds
 };
 
 }  // namespace uianim

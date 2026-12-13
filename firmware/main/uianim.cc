@@ -11,16 +11,21 @@
 
 namespace uianim {
 
+// Every field is checked by Init: the offsets table has frames + 1 entries,
+// in order, and every frame lies inside the entry, which lies inside the
+// mapping. Decoding reads nothing outside [base, base + size).
 struct Anim {
     char name[17];
     int width;
     int height;
-    int frames;
-    int duration_ms;
+    int frames;        // at least 1
+    int duration_ms;   // at least 1
     bool keyframes;
+    bool loop;         // a "_loop" entry: repeats
     const uint16_t* palette;
     const uint32_t* offsets;
     const uint8_t* base;
+    uint32_t size;     // bytes of the entry
 };
 
 namespace {
@@ -28,6 +33,9 @@ namespace {
 constexpr char kTag[] = "uianim";
 constexpr esp_partition_subtype_t kSubtype = static_cast<esp_partition_subtype_t>(0x41);
 constexpr int kMaxAnims = 64;   // the asset blob holds 60
+constexpr uint32_t kHeaderBytes = 20 + 512;   // header and palette, then the offsets
+constexpr int kMaxFrames = 4096;
+constexpr int kMaxSide = 255;
 
 Anim anims[kMaxAnims];
 int anim_count = 0;
@@ -42,6 +50,25 @@ const Anim* FindState(const char* size, const char* state, const char* part) {
     return Find(name);
 }
 
+// Whether the entry of `size` bytes at `a` (inside the mapping) is usable:
+// sane dimensions, timing and frame count, and an offsets table whose frames
+// all lie inside the entry, in order.
+bool EntryValid(const uint8_t* a, uint32_t size) {
+    if (size < kHeaderBytes + 8 || std::memcmp(a, "ANIM", 4) != 0) return false;
+    const int width = U16(a + 4), height = U16(a + 6), frames = U16(a + 8), duration = U16(a + 10);
+    if (width < 1 || width > kMaxSide || height < 1 || height > kMaxSide) return false;
+    if (frames < 1 || frames > kMaxFrames || duration < 1) return false;
+    const uint32_t table_end = kHeaderBytes + 4u * (static_cast<uint32_t>(frames) + 1);
+    if (table_end > size) return false;
+    uint32_t previous = table_end;
+    for (int f = 0; f <= frames; ++f) {
+        const uint32_t offset = U32(a + kHeaderBytes + 4 * f);
+        if (offset < previous || offset > size) return false;
+        previous = offset;
+    }
+    return true;
+}
+
 }  // namespace
 
 esp_err_t Init() {
@@ -54,23 +81,33 @@ esp_err_t Init() {
     if (esp_partition_read(partition, 0, head, sizeof(head)) != ESP_OK || std::memcmp(head, "ANBP", 4) != 0) {
         return ESP_ERR_INVALID_VERSION;
     }
-    uint32_t end = 8;
-    for (int i = 0; i < std::min<int>(U16(head + 6), kMaxAnims); ++i) {
+    const int listed = std::min<int>(U16(head + 6), kMaxAnims);
+    const uint32_t directory_end = 8 + 24u * static_cast<uint32_t>(listed);
+    uint32_t end = directory_end;
+    for (int i = 0; i < listed; ++i) {
         uint8_t entry[24];
         if (esp_partition_read(partition, 8 + 24 * i, entry, sizeof(entry)) != ESP_OK) return ESP_FAIL;
-        end = std::max(end, U32(entry + 16) + U32(entry + 20));
+        const uint32_t offset = U32(entry + 16), size = U32(entry + 20);
+        if (offset > partition->size || size > partition->size - offset) continue;   // checked again below
+        end = std::max(end, offset + size);
     }
     if (end > partition->size) return ESP_ERR_INVALID_SIZE;
     const void* data = nullptr;
     esp_err_t result = esp_partition_mmap(partition, 0, end, ESP_PARTITION_MMAP_DATA, &data, &mapping);
     if (result != ESP_OK) return result;
     const auto* p = static_cast<const uint8_t*>(data);
-    const int count = std::min<int>(U16(p + 6), kMaxAnims);
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < listed; ++i) {
         const uint8_t* entry = p + 8 + 24 * i;
-        const uint32_t offset = U32(entry + 16);
+        const uint32_t offset = U32(entry + 16), size = U32(entry + 20);
+        // Inside the mapping, past the directory, 4-byte aligned (the
+        // palette and offsets are read as 16- and 32-bit words).
+        if (offset < directory_end || offset > end || size > end - offset || (offset & 3) != 0 ||
+            !EntryValid(p + offset, size)) {
+            ESP_LOGW(kTag, "entry %d skipped (offset %lu, size %lu)", i, static_cast<unsigned long>(offset),
+                     static_cast<unsigned long>(size));
+            continue;
+        }
         const uint8_t* a = p + offset;
-        if (offset >= partition->size || std::memcmp(a, "ANIM", 4) != 0) continue;
         Anim& anim = anims[anim_count++];
         std::memcpy(anim.name, entry, 16);
         anim.name[16] = '\0';
@@ -79,9 +116,11 @@ esp_err_t Init() {
         anim.frames = U16(a + 8);
         anim.duration_ms = U16(a + 10);
         anim.keyframes = U16(a + 14) & 1;
+        anim.loop = std::strstr(anim.name, "_loop") != nullptr;
         anim.palette = reinterpret_cast<const uint16_t*>(a + 20);
-        anim.offsets = reinterpret_cast<const uint32_t*>(a + 20 + 512);
+        anim.offsets = reinterpret_cast<const uint32_t*>(a + kHeaderBytes);
         anim.base = a;
+        anim.size = size;
     }
     std::printf("HC uianim count=%d\n", anim_count);
     return anim_count ? ESP_OK : ESP_ERR_NOT_FOUND;
@@ -105,10 +144,12 @@ Player::Player(const char* size) {
 
 Player::~Player() { heap_caps_free(pixels_); }
 
+int Player::Frames() const { return current_ ? current_->frames : 0; }
+
 void Player::Start(const Anim* anim) {
     current_ = anim;
     frame_ = -1;
-    clock_ms_ = 0.0f;
+    clock_us_ = 0;
     if (!pixels_) {
         pixels_ = static_cast<uint8_t*>(heap_caps_malloc(px_ * px_, MALLOC_CAP_INTERNAL));
     }
@@ -144,13 +185,19 @@ void Player::Progress(const char* state, float progress) {
         // Frame 0 of a delta animation is encoded against black.
         if (pixels_) std::memset(pixels_, 0, px_ * px_);
     }
-    const int frame = std::clamp(static_cast<int>(std::lround(progress * (anim->frames - 1))), 0, anim->frames - 1);
+    const float clamped = std::isfinite(progress) ? std::clamp(progress, 0.0f, 1.0f) : 0.0f;
+    const int frame = std::clamp(static_cast<int>(std::lround(clamped * (anim->frames - 1))), 0, anim->frames - 1);
     if (frame != frame_) DecodeTo(frame);
 }
 
 bool Player::DecodeTo(int frame) {
     if (!current_ || !pixels_) return false;
     const Anim& a = *current_;
+    // A frame outside the animation is refused: frame f is decoded from
+    // offsets[f] to offsets[f + 1], and offsets[frames + 1] is not part of
+    // the table (0.6.0 read it after its frame clock reached `frames`, then
+    // decoded megabytes of whatever followed until an unmapped page).
+    if (frame < 0 || frame >= a.frames) return false;
     // Key-frame animations decode one frame from black; delta animations
     // decode forward from the last decoded frame (or from the start).
     int from = frame_ + 1;
@@ -160,32 +207,36 @@ bool Player::DecodeTo(int frame) {
     }
     for (int f = from; f <= frame; ++f) {
         if (a.keyframes) std::memset(pixels_, 0, px_ * px_);
+        // Both offsets were checked by Init: inside the entry, in order.
         const uint8_t* p = a.base + a.offsets[f];
-        const uint8_t* end = a.base + a.offsets[f + 1];
+        const uint8_t* const end = a.base + a.offsets[f + 1];
+        if (end - p < 4) continue;   // no record header
         const int rects = p[3];
         p += 4;
-        for (int r = 0; r < rects && p + 8 <= end; ++r) {
-            const int rx = U16(p), ry = U16(p + 2), rw = U16(p + 4), rh = U16(p + 6);
+        for (int r = 0; r < rects && end - p >= 8; ++r) {
+            const uint32_t rx = U16(p), ry = U16(p + 2), rw = U16(p + 4), rh = U16(p + 6);
             p += 8;
-            const int total = rw * rh;
-            int done = 0;
-            auto put = [&](int index, uint8_t value, bool skip) {
-                const int x = rx + index % rw;
-                const int y = ry + index / rw;
-                if (!skip && x < px_ && y < px_) pixels_[y * px_ + x] = value;
+            const uint32_t total = rw * rh;
+            uint32_t done = 0;
+            auto put = [&](uint32_t index, uint8_t value) {
+                const uint32_t x = rx + index % rw;
+                const uint32_t y = ry + index / rw;
+                if (x < static_cast<uint32_t>(px_) && y < static_cast<uint32_t>(px_)) pixels_[y * px_ + x] = value;
             };
+            // Every code and its operands are read only while inside the frame.
             while (done < total && p < end) {
                 const uint8_t code = *p++;
-                if (code < 0x80) {
-                    const int n = code + 1;
-                    for (int k = 0; k < n && done < total; ++k) put(done++, p[k], false);
+                if (code < 0x80) {   // literal: code + 1 values
+                    const uint32_t n = std::min<uint32_t>(code + 1u, static_cast<uint32_t>(end - p));
+                    for (uint32_t k = 0; k < n && done < total; ++k) put(done++, p[k]);
                     p += n;
-                } else if (code < 0xC0) {
-                    const int n = code - 0x7F;
+                } else if (code < 0xC0) {   // run: code - 0x7F copies of one value
+                    if (p >= end) break;
+                    const uint32_t n = code - 0x7Fu;
                     const uint8_t v = *p++;
-                    for (int k = 0; k < n && done < total; ++k) put(done++, v, false);
-                } else {
-                    done += code - 0xBF;
+                    for (uint32_t k = 0; k < n && done < total; ++k) put(done++, v);
+                } else {   // skip: code - 0xBF unchanged pixels
+                    done += code - 0xBFu;
                 }
             }
         }
@@ -196,29 +247,33 @@ bool Player::DecodeTo(int frame) {
 
 bool Player::Update(float dt) {
     if (!current_ || current_->keyframes) return false;
-    clock_ms_ += dt * 1000.0f;
+    // The clock counts whole microseconds and the frame is computed in
+    // integers: frame k is shown from k * duration / frames, and every clock
+    // value below the duration maps to a frame below `frames`. (0.6.0 kept a
+    // float clock in milliseconds: at 3999.99976 ms of the 4000 ms, 120-frame
+    // idle loop, clock / period rounded to 120 and wrapping left it there.)
+    if (dt > 0.0f) clock_us_ += static_cast<uint32_t>(std::lround(std::min(dt, 60.0f) * 1e6f));
     const Anim& a = *current_;
-    // Frame k is shown from k * period.
-    const float period = static_cast<float>(a.duration_ms) / a.frames;
-    int target = static_cast<int>(clock_ms_ / period);
-    if (target >= a.frames) {
+    const uint32_t length = static_cast<uint32_t>(a.duration_ms) * 1000u;
+    if (clock_us_ >= length) {
         if (next_) {
             const Anim* loop = next_;
             next_ = nullptr;
-            const float carry = clock_ms_ - a.duration_ms;
+            const uint32_t carry = clock_us_ - length;
             Start(loop);
-            clock_ms_ = std::max(0.0f, carry);
+            clock_us_ = carry;   // a carry beyond the loop wraps at the next update
             return true;
         }
-        if (std::strstr(a.name, "_loop")) {
-            clock_ms_ = std::fmod(clock_ms_, static_cast<float>(a.duration_ms));
+        if (a.loop) {
+            clock_us_ %= length;
             std::memset(pixels_, 0, px_ * px_);
             frame_ = -1;
-            target = static_cast<int>(clock_ms_ / period);
         } else {
-            target = a.frames - 1;
+            clock_us_ = length;   // hold the last frame (and keep the clock bounded)
         }
     }
+    const uint64_t scaled = static_cast<uint64_t>(clock_us_) * static_cast<uint64_t>(a.frames) / length;
+    const int target = static_cast<int>(std::min<uint64_t>(scaled, static_cast<uint64_t>(a.frames - 1)));
     if (target == frame_) return false;
     return DecodeTo(target);
 }
@@ -232,7 +287,7 @@ void Player::DrawScaled(int x, int y, int size) const {
 }
 
 bool Player::Settled() const {
-    return current_ && !next_ && !std::strstr(current_->name, "_loop") && frame_ == current_->frames - 1;
+    return current_ && !next_ && !current_->loop && frame_ == current_->frames - 1;
 }
 
 }  // namespace uianim

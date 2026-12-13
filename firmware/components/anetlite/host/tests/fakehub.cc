@@ -147,6 +147,14 @@ static bool env_digest_of(const std::vector<uint8_t>& env, uint8_t out[32], Span
     return true;
 }
 
+bool FakeHub::dack_of(const uint8_t handle[16], std::vector<uint8_t>* dack) const {
+    alloc_track::Pause pause;
+    auto it = dacks_.find(b64(handle, 16));
+    if (it == dacks_.end()) return false;
+    *dack = unb64(Span(it->second.c_str()));
+    return true;
+}
+
 bool FakeHub::exchange(const HttpRequest& req, HttpResponse& resp) {
     g_lib_tracking = alloc_track::on;
     alloc_track::Pause pause;
