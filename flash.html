@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ANet Card · 固件刷写</title>
+<meta name="description" content="通过桌面版 Chrome 或 Edge 的 Web Serial 为 ANet Card 写入应用固件或硬件检测固件，逐项校验完整性，保留卡片数据。">
+<meta name="theme-color" content="#0D0D0F">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ANet Card · 固件刷写">
+<meta property="og:description" content="在浏览器中为 ANet Card 写入应用固件或硬件检测固件，逐项校验完整性，保留卡片数据。">
+<meta property="og:url" content="https://anetresearch.github.io/ANetCard/flash.html">
+<meta property="og:image" content="https://anetresearch.github.io/ANetCard/flash/media/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="smiley.svg">
+<link rel="preload" href="flash/media/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="flash/flash.css">
+</head>
+<body>
+<canvas id="voxels" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+
+<header class="top" id="top-bar">
+  <div class="wrap bar">
+    <a class="brand" href="https://anetresearch.github.io/ANetCard/" title="ANet Card 项目站点">
+      <img src="smiley.svg" alt="ANet" width="27" height="27"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card" width="129" height="14">
+    </a>
+    <nav aria-label="页面导航">
+      <a class="anchor" href="#flash">刷写</a>
+      <a class="anchor" href="#downloads">下载</a>
+      <a href="https://github.com/ANetResearch/ANetCard/tree/main/docs">文档<span class="ext" aria-hidden="true">↗</span></a>
+      <a href="https://github.com/ANetResearch/ANetCard">GitHub<span class="ext" aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <picture class="hero-media">
+      <source media="(max-width: 720px)" srcset="flash/media/hero-tall.webp" width="828" height="1242">
+      <img src="flash/media/hero-wide.webp" alt="" width="1536" height="1024" fetchpriority="high">
+    </picture>
+    <div class="wrap hero-inner">
+      <p class="kicker"><span class="vox" aria-hidden="true"></span>ANet Card · 固件部署与维护</p>
+      <h1 id="hero-title">ANet Card <span class="tail">固件刷写</span></h1>
+      <p class="lead">基于 Web Serial 在浏览器中为 ANet Card（ESP32-C6）写入应用固件或硬件检测固件。无需安装软件，仅写入目标分区，设置与数据保持不变。</p>
+      <p class="meta"><span>版本 <b data-version>0.4.2</b></span><span>ESP32-C6 · 16 MB</span><span>ECDSA P-256 签名映像</span></p>
+      <div class="actions">
+        <a class="btn primary cta-flash" href="#flash">开始刷写</a>
+        <a class="btn primary cta-release" href="#flash">查看发布内容</a>
+      </div>
+      <p class="desk-note">刷写需使用桌面版 Chrome 或 Microsoft Edge。</p>
+    </div>
+  </section>
+
+  <section class="block" id="flash" aria-labelledby="flash-title">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="flash-title">刷写</h2>
+        <p class="intro" id="release">正在读取发布信息。</p>
+      </div>
+
+      <div class="choices" role="radiogroup" aria-label="固件">
+        <label class="choice on" data-variant="app">
+          <input type="radio" name="variant" value="app" checked>
+          <span class="thumb"><img src="flash/media/app-thumb.webp" alt="" width="480" height="300" loading="lazy"></span>
+          <span class="body">
+            <b>应用固件</b>
+            <span class="summary">日常使用的产品固件：语音交互、卡片间消息与 ANet 身份。</span>
+            <small id="size-app">—</small>
+          </span>
+          <span class="pick" aria-hidden="true"></span>
+        </label>
+        <label class="choice" data-variant="health">
+          <input type="radio" name="variant" value="health">
+          <span class="thumb"><img src="flash/media/health-thumb.webp" alt="" width="480" height="300" loading="lazy"></span>
+          <span class="body">
+            <b>硬件检测固件</b>
+            <span class="summary">开机即进入硬件检测流程，用于来料检验与故障诊断。</span>
+            <small id="size-health">—</small>
+          </span>
+          <span class="pick" aria-hidden="true"></span>
+        </label>
+      </div>
+
+      <div class="console" id="console" data-state="idle">
+        <div class="console-bar">
+          <span class="lamp" aria-hidden="true"></span>
+          <span class="console-name">刷写控制台</span>
+          <span class="console-target" id="target">应用固件</span>
+          <span class="console-source" id="source">来源：—</span>
+        </div>
+
+        <div id="unsupported" class="notice" hidden>
+          <p>当前浏览器不支持 Web Serial。固件刷写需在桌面版 Chrome 或 Microsoft Edge 中进行；下方列出本次发布写入的分区，发布文件可从镜像或 GitHub Releases 下载。</p>
+          <a class="btn ghost small" href="#downloads">发布文件</a>
+        </div>
+
+        <div class="console-main">
+          <ol class="rail" id="rail" aria-label="刷写步骤">
+            <li data-step="download"><i></i><span>下载与校验</span></li>
+            <li data-step="connect"><i></i><span>连接</span></li>
+            <li data-step="compare"><i></i><span>比对</span></li>
+            <li data-step="write"><i></i><span>写入</span></li>
+            <li data-step="reset"><i></i><span>重新启动</span></li>
+          </ol>
+
+          <div class="readout">
+            <div class="pct" aria-hidden="true"><span id="pct">0</span><small>%</small></div>
+            <div class="readout-side">
+              <div class="state" id="state" role="status" aria-live="polite">请用 USB 数据线连接卡片，然后开始刷写。</div>
+              <dl class="stats">
+                <div><dt>已用时间</dt><dd id="elapsed">00:00</dd></div>
+                <div><dt id="rate-label">速率</dt><dd id="rate">—</dd></div>
+                <div><dt>数据量</dt><dd id="amount">—</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <div class="meter" id="meter" role="progressbar" aria-label="总体进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="meter-fill" id="progress"></div>
+          </div>
+
+          <div class="run">
+            <button id="start" class="btn primary large" disabled>连接卡片并刷写</button>
+            <label class="baud">传输速率
+              <select id="baud">
+                <option value="460800" selected>460800（推荐）</option>
+                <option value="921600">921600</option>
+                <option value="115200">115200（兼容）</option>
+              </select></label>
+          </div>
+        </div>
+
+        <ol class="parts" id="parts" aria-label="写入的分区"></ol>
+        <details class="log"><summary>技术日志</summary><pre id="log"></pre></details>
+      </div>
+
+      <ul class="reqs" aria-label="使用要求">
+        <li>桌面版 Chrome 或 Microsoft Edge</li>
+        <li>支持数据传输的 USB 线</li>
+        <li>macOS 可能需安装 CH34x 串口驱动</li>
+        <li>刷写前关闭占用该串口的其他程序</li>
+      </ul>
+      <p class="fine">NVS 与存储分区不会被写入或擦除：设置、Wi-Fi、联系人、消息与卡片身份保持不变。已与发布版本一致的分区将被跳过。</p>
+    </div>
+  </section>
+
+  <section class="block" id="downloads" aria-labelledby="downloads-title">
+    <div class="wrap">
+      <div class="downloads">
+        <h2 id="downloads-title">发布文件</h2>
+        <div class="dl-row">
+          <span class="dl-label">镜像 · agentnetwork.org.cn</span>
+          <a id="dl-app" href="https://agentnetwork.org.cn/card/">应用固件映像</a>
+          <a id="dl-health" href="https://agentnetwork.org.cn/card/">硬件检测固件映像</a>
+          <a id="dl-sums" href="https://agentnetwork.org.cn/card/">SHA256SUMS.txt</a>
+        </div>
+        <div class="dl-row">
+          <span class="dl-label">GitHub</span>
+          <a href="https://github.com/ANetResearch/ANetCard/releases">GitHub Releases<span class="ext" aria-hidden="true">↗</span></a>
+          <a href="https://github.com/ANetResearch/ANetCard/blob/main/docs/ota.rst">固件更新与网页刷写说明<span class="ext" aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <img src="smiley.svg" alt="ANet" width="22" height="22"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card" width="111" height="12">
+      <p>ANet Research · ANet Card 固件 <span data-version>0.4.2</span></p>
+    </div>
+    <nav class="foot-links" aria-label="站点链接">
+      <a href="https://anetresearch.github.io/ANetCard/">项目站点</a>
+      <a href="https://github.com/ANetResearch/ANetCard/tree/main/docs">文档</a>
+      <a href="https://github.com/ANetResearch/ANetCard">源代码</a>
+      <a href="https://github.com/ANetResearch/ANetCard/releases">发布归档</a>
+    </nav>
+  </div>
+  <div class="wrap foot-note">本页使用 esptool-js 0.7.1（Apache-2.0，随站点提供，不依赖第三方 CDN）；字体 Archivo（SIL Open Font License 1.1）。</div>
+</footer>
+
+<script src="flash/voxel.js" defer></script>
+<script type="module" src="flash/flash.js"></script>
+</body>
+</html>

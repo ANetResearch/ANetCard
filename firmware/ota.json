@@ -1,0 +1,14 @@
+{
+ "app": {
+  "file": "0.6.2/anet-card-app-0.6.2.bin",
+  "size": 3674112,
+  "sha256": "18c797df1a09d8cc31525cbbd238b44d1e952f1723d71548ad8f612a91f713a0",
+  "version": "0.6.2"
+ },
+ "health": {
+  "file": "0.6.2/anet-card-health-0.6.2.bin",
+  "size": 3084288,
+  "sha256": "0ccb9e298f05cef3fcdf0439ad69989ed68ed7ae8e76a27e87c4fc83ff7f1635",
+  "version": "0.6.2"
+ }
+}

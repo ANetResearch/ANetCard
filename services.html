@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANet Card · 服务拆分设计</title>
+<link rel="icon" href="smiley.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  .arch { margin: 18px 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .arch svg { display: block; width: 100%; height: auto; }
+  .arch text { fill: #FFFFFF; font-size: 13px; }
+  .arch .muted { fill: #A1A5AA; font-size: 12px; }
+  .arch .mono { fill: #A1A5AA; font-size: 11px; font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; }
+  .arch .band { fill: #0D0D0F; stroke: #23262D; }
+  .arch .box { fill: #15181D; stroke: #3A3F47; }
+  .arch .live { fill: #12201A; stroke: #2E5E44; }
+  .arch .label { font-size: 14px; font-weight: 700; }
+  .arch .line { stroke: #A1A5AA; stroke-width: 1.4; fill: none; }
+  .arch .media { stroke: #E93024; stroke-width: 1.6; stroke-dasharray: 6 4; fill: none; }
+  .arch .legend { font-size: 12px; fill: #A1A5AA; }
+  td code, li code, p code { white-space: nowrap; }
+  .pill { white-space: nowrap; }
+  table.svc td:nth-child(4), table.svc th:nth-child(4) { white-space: nowrap; }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto;
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 12.5px; line-height: 1.55; color: #D6D8DB; }
+  .timeline td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+  .layers div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; font-size: 14px; }
+  .layers b { display: block; margin-bottom: 6px; }
+  @media (max-width: 860px) { .layers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
+  <nav><a href="index.html">素材</a><a href="design.html">设计方案</a><a href="interaction.html">交互 PRD</a><a href="services.html" class="on">服务拆分</a><a href="anet-local.html">ANet Local</a><a href="prototype.html">交互原型</a><a href="flash.html">固件刷写</a>
+    <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
+</div></header>
+
+<main class="wrap narrow">
+  <div class="hero">
+    <div class="eyebrow">ANet Card · 服务拆分设计 v0.1 · 2026-12-06</div>
+    <h1>轻终端，重网络：能力拆分为 ANet 服务</h1>
+    <p class="lead">ANet Card 只保留感知、交互与本地缓冲。识别、理解、生成、记忆、存储与 Agent 能力拆分为有版本的 ANet 能力契约，
+      由任何人部署在任何地方。终端经用户的 ANet 节点发现并调用这些服务；网络上凑齐一组契约，即可服务所有 ANet 终端。</p>
+    <dl class="facts">
+      <div><dt>终端连接</dt><dd>一条，到用户网关</dd></div>
+      <div><dt>能力来源</dt><dd>ANet 能力契约</dd></div>
+      <div><dt>已打通</dt><dd>intent.classify</dd></div>
+      <div><dt>卡上密钥</dt><dd>仅设备凭据</dd></div>
+    </dl>
+  </div>
+
+  <section>
+    <ol class="toc">
+      <li><a href="#now">现状与实测</a></li><li><a href="#principles">设计原则</a></li><li><a href="#arch">总体架构</a></li>
+      <li><a href="#modules">模块清单</a></li><li><a href="#contracts">能力契约</a></li><li><a href="#patterns">交互模式</a></li>
+      <li><a href="#flows">典型流程</a></li><li><a href="#atp">终端协议</a></li><li><a href="#trust">身份、安全与隐私</a></li>
+      <li><a href="#deploy">部署与服务选择</a></li><li><a href="#budget">终端资源预算</a></li><li><a href="#roadmap">迁移路线</a></li>
+      <li><a href="#questions">待决问题</a></li>
+    </ol>
+  </section>
+
+  <section id="now">
+    <div class="section-head"><h2>现状与实测</h2><p>2026-12-06，两张卡片（AA74、8FB4），网关为局域网内的 Mac。</p></div>
+    <table>
+      <tr><th>能力</th><th>当前路径</th><th>实测</th></tr>
+      <tr><td>语音识别、对话、语音合成</td><td>卡片直连 MiniMax（HTTPS），API 密钥存于卡片</td>
+        <td>合成首包 190 ms；识别、对话、ANet 调用的连接同时存在时，可用内存最低 13.8 KB</td></tr>
+      <tr><td>意图识别</td><td>卡片 → 终端接入（局域网，签名请求）→ 网关 ANet 节点 → hub → 提供者节点</td>
+        <td>卡片侧 1.4–2.4 s；节点侧 0.7–1.4 s；模型本身 20–65 ms；三家提供者，失败自动切换</td></tr>
+      <tr><td>随调用发送文件</td><td>同上，文件作为 A2A raw 部分流式编码</td><td>3000 字节文件形成 4316 字节请求，节点正确解析</td></tr>
+    </table>
+    <div class="callout"><strong>结论：</strong>经 hub 的一次 A2A 调用约增加 0.7–1.3 s。意图、检索、多模态理解、Agent 任务这类请求-应答可以直接走 ANet；
+      实时语音如果逐段经 hub 往返，一问一答将增加数秒，必须使用单独的媒体面（见“交互模式”）。另一方面，卡片同时维持多条 TLS 连接已接近内存上限，
+      把云端连接收敛为一条是拆分的直接收益。</div>
+  </section>
+
+  <section id="principles">
+    <div class="section-head"><h2>设计原则</h2></div>
+    <table>
+      <tr><th>原则</th><th>要求</th></tr>
+      <tr><td>终端只做终端的事</td><td>采集、播放、显示、按键、灯光与振动、离线缓冲、本地提醒。终端不持有第三方服务密钥，不内置提示词与业务规则。</td></tr>
+      <tr><td>能力即契约</td><td>每种能力是一个有版本的能力契约，例如 <code>speech.tts/1</code>：参数、结果、媒体类型、时延等级与数据类别固定。实现同一契约的提供者可以互换。</td></tr>
+      <tr><td>一条连接</td><td>终端只连接自己的网关。网关代表用户的 ANet 身份发现、选择、调用、计费并汇总结果。</td></tr>
+      <tr><td>控制面与媒体面分离</td><td>发现、身份、授权、回执、计费经 ANet；实时音频经 ANet 授权的直连会话传输。</td></tr>
+      <tr><td>编排靠近用户</td><td>把多项服务组合成一次交互的逻辑放在网关，不放在终端，也不绑定任何一家服务。</td></tr>
+      <tr><td>默认私密</td><td>音频与个人内容只发往满足数据策略的提供者；存储内容以用户密钥加密。</td></tr>
+      <tr><td>可降级</td><td>网关或服务不可用时，终端继续记录与提醒，恢复后补传。</td></tr>
+    </table>
+  </section>
+
+  <section id="arch">
+    <div class="section-head"><h2>总体架构</h2><p>三层：终端、网关（用户的 ANet 节点）、ANet 服务网络。</p></div>
+    <div class="arch">
+      <svg viewBox="0 0 860 620" role="img" aria-label="轻终端、网关与 ANet 服务网络的三层架构">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#A1A5AA"/></marker>
+          <marker id="arrowr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#E93024"/></marker>
+        </defs>
+        <!-- terminals -->
+        <rect class="band" x="4" y="6" width="852" height="116" rx="14"/>
+        <text class="label" x="22" y="38">终端层</text>
+        <text class="muted" x="22" y="58">轻终端</text>
+        <rect class="live" x="140" y="26" width="200" height="48" rx="10"/><text x="240" y="55" text-anchor="middle">ANet Card</text>
+        <rect class="box" x="370" y="26" width="200" height="48" rx="10"/><text x="470" y="55" text-anchor="middle">ANet Screen</text>
+        <rect class="box" x="600" y="26" width="200" height="48" rx="10"/><text x="700" y="55" text-anchor="middle">其他 ANet 终端</text>
+        <text class="muted" x="470" y="104" text-anchor="middle">采集 · 播放 · 显示 · 按键 · 灯光振动 · 离线缓冲 · 本地提醒</text>
+        <!-- terminal protocol -->
+        <line class="line" x1="300" y1="124" x2="300" y2="160" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <text class="muted" x="314" y="147">终端协议：签名请求，一条连接（局域网 HTTP 或 TLS）</text>
+        <!-- gateway -->
+        <rect class="band" x="4" y="164" width="852" height="176" rx="14"/>
+        <text class="label" x="22" y="196">网关层</text>
+        <text class="muted" x="22" y="216">用户的</text>
+        <text class="muted" x="22" y="234">ANet 节点</text>
+        <rect class="live" x="140" y="184" width="132" height="44" rx="10"/><text x="206" y="211" text-anchor="middle">终端接入</text>
+        <rect class="box" x="283" y="184" width="132" height="44" rx="10"/><text x="349" y="211" text-anchor="middle">会话编排</text>
+        <rect class="box" x="426" y="184" width="132" height="44" rx="10"/><text x="492" y="211" text-anchor="middle">媒体中继</text>
+        <rect class="box" x="569" y="184" width="132" height="44" rx="10"/><text x="635" y="211" text-anchor="middle">事件推送</text>
+        <rect class="box" x="712" y="184" width="132" height="44" rx="10"/><text x="778" y="211" text-anchor="middle">终端能力代理</text>
+        <rect class="live" x="140" y="240" width="704" height="44" rx="10"/>
+        <text x="492" y="267" text-anchor="middle">ANet 节点（标准 anet 守护进程）：身份 · 端到端密封 · 回执 · 付款限额 · 本地 A2A</text>
+        <text class="muted" x="492" y="318" text-anchor="middle">服务选择：按契约发现 · 按时延、成功率、价格、信任与数据策略排序 · 失败切换</text>
+        <!-- hub and planes -->
+        <line class="line" x1="250" y1="342" x2="250" y2="372" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <rect class="live" x="140" y="374" width="250" height="38" rx="10"/>
+        <text x="265" y="398" text-anchor="middle">ANet Hub：发现 · 中转 · 见证</text>
+        <line class="line" x1="250" y1="414" x2="250" y2="446" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <text class="muted" x="404" y="392">控制面：A2A（发现、授权、回执、计费）</text>
+        <path class="media" d="M 640 342 L 640 446" marker-start="url(#arrowr)" marker-end="url(#arrowr)"/>
+        <text class="muted" x="654" y="392">媒体面：会话票据直连</text>
+        <text class="muted" x="654" y="410">（实时音频）</text>
+        <!-- services -->
+        <rect class="band" x="4" y="450" width="852" height="140" rx="14"/>
+        <text class="label" x="22" y="482">ANet</text>
+        <text class="label" x="22" y="502">服务网络</text>
+        <text class="muted" x="22" y="522">任何人部署</text>
+        <rect class="box" x="140" y="466" width="132" height="50" rx="10"/><text x="206" y="487" text-anchor="middle">语音识别</text><text class="mono" x="206" y="505" text-anchor="middle">speech.asr</text>
+        <rect class="box" x="283" y="466" width="132" height="50" rx="10"/><text x="349" y="487" text-anchor="middle">语音合成</text><text class="mono" x="349" y="505" text-anchor="middle">speech.tts</text>
+        <rect class="box" x="426" y="466" width="132" height="50" rx="10"/><text x="492" y="487" text-anchor="middle">对话模型</text><text class="mono" x="492" y="505" text-anchor="middle">llm.chat</text>
+        <rect class="live" x="569" y="466" width="132" height="50" rx="10"/><text x="635" y="487" text-anchor="middle">意图识别</text><text class="mono" x="635" y="505" text-anchor="middle">intent.classify</text>
+        <rect class="box" x="712" y="466" width="132" height="50" rx="10"/><text x="778" y="487" text-anchor="middle">多模态理解</text><text class="mono" x="778" y="505" text-anchor="middle">vision.understand</text>
+        <rect class="box" x="140" y="526" width="132" height="50" rx="10"/><text x="206" y="547" text-anchor="middle">个人记忆</text><text class="mono" x="206" y="565" text-anchor="middle">memory.*</text>
+        <rect class="box" x="283" y="526" width="132" height="50" rx="10"/><text x="349" y="547" text-anchor="middle">对象存储</text><text class="mono" x="349" y="565" text-anchor="middle">blob.*</text>
+        <rect class="box" x="426" y="526" width="132" height="50" rx="10"/><text x="492" y="547" text-anchor="middle">长录音转写</text><text class="mono" x="492" y="565" text-anchor="middle">transcribe.long</text>
+        <rect class="box" x="569" y="526" width="132" height="50" rx="10"/><text x="635" y="547" text-anchor="middle">摘要与待办</text><text class="mono" x="635" y="565" text-anchor="middle">text.summarize</text>
+        <rect class="box" x="712" y="526" width="132" height="50" rx="10"/><text x="778" y="547" text-anchor="middle">Agent 服务</text><text class="mono" x="778" y="565" text-anchor="middle">文本任务</text>
+        <!-- legend -->
+        <rect class="live" x="140" y="600" width="14" height="12" rx="3"/><text class="legend" x="160" y="611">已上线或已部署</text>
+        <rect class="box" x="270" y="600" width="14" height="12" rx="3"/><text class="legend" x="290" y="611">计划</text>
+        <line class="media" x1="350" y1="606" x2="380" y2="606"/><text class="legend" x="388" y="611">经 ANet 授权的直连</text>
+      </svg>
+    </div>
+    <div class="layers">
+      <div><b>终端层</b>只做输入输出与本地缓冲；一条连接到网关；不持有服务密钥；离线可记录、可提醒。</div>
+      <div><b>网关层</b>用户的 ANet 节点加四项网关功能：终端接入、会话编排、媒体中继、事件推送。可以在家中的 Mac 或 NAS，也可以在云端。</div>
+      <div><b>服务层</b>每项能力是一个能力契约，由任意 ANet 节点提供；网关按契约选择提供者，可随时替换。</div>
+    </div>
+  </section>
+
+  <section id="modules">
+    <div class="section-head"><h2>模块清单</h2></div>
+    <h3>终端（ANet Card 固件）</h3>
+    <table>
+      <tr><th>模块</th><th>职责</th><th>状态</th></tr>
+      <tr><td>硬件驱动</td><td>音频编解码器、屏幕、按键、灯、马达、运动传感器、NFC、TF 卡</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td>交互外壳</td><td>手势语法、灯光与振动语言、页面（见<a href="interaction.html">交互 PRD</a>）</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td>语音前端</td><td>采音、语音活动检测、μ-law 编码（计划 Opus）、播放环形缓冲</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td>本地存储</td><td>离线记录、收件箱与提醒缓存、待上传队列</td><td><span class="pill warn">部分</span></td></tr>
+      <tr><td>终端链路</td><td>设备凭据、签名请求、A2A 透传、流式会话、事件接收</td><td><span class="pill warn">A2A 已实现</span></td></tr>
+      <tr><td>近场配对</td><td>NFC、触感、声波交换终端与网关身份</td><td><span class="pill warn">实验</span></td></tr>
+      <tr><td>移出终端</td><td>MiniMax 客户端、路由与摘要提示词、服务密钥：迁至网关与服务</td><td><span class="pill warn">计划</span></td></tr>
+    </table>
+    <h3>网关（用户的 ANet 节点）</h3>
+    <table>
+      <tr><th>模块</th><th>职责</th><th>接口</th><th>状态</th></tr>
+      <tr><td>ANet 节点</td><td>用户身份、hub 注册、端到端密封、回执、付款限额</td><td>本地 A2A（回环，令牌）</td><td><span class="pill ok">已部署</span></td></tr>
+      <tr><td>终端接入</td><td>终端登记与吊销、请求验签、防重放、A2A 透传、并发限制</td><td>终端协议</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td>会话编排</td><td>每个终端的会话与对话历史、意图路由、服务组合、并行与流水线、失败切换、副作用（建提醒、存笔记）</td><td><code>/v1/voice/turn</code> 等</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>媒体中继</td><td>终端上行音频转发至识别会话；合成音频回送终端；格式转换</td><td>流式会话</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>事件推送</td><td>任务结果、提醒、呼叫送达终端；终端唤醒时补齐</td><td><code>/v1/events</code></td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>终端能力代理</td><td>把终端的通知、播报、显示、振动作为能力，提供给受信任的 Agent 与已配对终端</td><td><code>terminal.*</code> 能力</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>服务选择</td><td>按契约发现；按时延、成功率、价格、信任与数据策略排序；熔断与切换</td><td>内部</td><td><span class="pill warn">部分</span></td></tr>
+    </table>
+    <h3>ANet 服务网络（能力契约）</h3>
+    <table class="svc">
+      <tr><th>能力</th><th>契约</th><th>输入 → 输出</th><th>时延等级</th><th>状态</th></tr>
+      <tr><td>语音识别</td><td><code>speech.asr/1</code></td><td>音频 → 文字与时间戳；实时与整段</td><td>实时</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>语音合成</td><td><code>speech.tts/1</code></td><td>文字、音色 → 16 kHz PCM 或 Opus</td><td>实时</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>对话模型</td><td><code>llm.chat/1</code></td><td>消息列表 → 回复（可流式）；OpenAI 消息格式子集</td><td>交互</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>意图识别</td><td><code>intent.classify</code></td><td>文字 → 意图类别、概率、执行端</td><td>交互</td><td><span class="pill ok">已上线</span></td></tr>
+      <tr><td>多模态理解</td><td><code>vision.understand/1</code>、<code>audio.understand/1</code></td><td>图像或音频、指令 → 文字</td><td>交互</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>文本向量</td><td><code>text.embed/1</code></td><td>文字 → 向量</td><td>交互</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>个人记忆</td><td><code>memory.write/1</code>、<code>memory.recall/1</code></td><td>笔记与事件写入；按问题检索</td><td>交互</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>对象存储</td><td><code>blob.put/1</code>、<code>blob.get/1</code></td><td>录音与附件；内容寻址、加密、保留期</td><td>批量</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>长录音转写</td><td><code>transcribe.long/1</code></td><td>长音频 → 分段转写、说话人</td><td>长任务</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>摘要与待办</td><td><code>text.summarize/1</code></td><td>转写 → 标题、摘要、待办</td><td>交互</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td>Agent 服务</td><td>文本任务</td><td>自然语言任务 → 结果、追问</td><td>长任务</td><td><span class="pill ok">ANet 已支持</span></td></tr>
+      <tr><td>固件分发</td><td><code>firmware.release/1</code></td><td>终端型号、版本 → 签名固件</td><td>批量</td><td><span class="pill warn">计划</span></td></tr>
+    </table>
+  </section>
+
+  <section id="contracts">
+    <div class="section-head"><h2>能力契约</h2><p>“凑齐就能服务”的前提：同一契约的提供者可以互换。</p></div>
+    <table>
+      <tr><th>要素</th><th>规定</th></tr>
+      <tr><td>命名</td><td><code>领域.动作/主版本</code>，例如 <code>speech.tts/1</code>。次版本只增加可选字段；不兼容的变更升主版本，新旧版本可以并存。</td></tr>
+      <tr><td>内容</td><td>参数与结果的 JSON Schema；接受的媒体类型与大小上限；时延等级（交互、实时、批量、长任务）；数据类别（音频、个人文本、公开）；是否幂等；计费单位。</td></tr>
+      <tr><td>声明</td><td>提供者在签名名片的能力（A2A skill）上声明契约与版本；网关只选择声明匹配、名片已验证的提供者。</td></tr>
+      <tr><td>一致性</td><td>契约仓库为每个契约提供样例与一致性测试；新提供者通过测试后进入网关的候选列表。</td></tr>
+    </table>
+    <pre>{
+  "contract": "speech.tts/1",
+  "latency_class": "realtime",
+  "data_class": "personal_text",
+  "idempotent": true,
+  "args": {
+    "text": "string ≤ 2000",
+    "voice": "string",
+    "format": "pcm16k | opus16k",
+    "speed": "number 0.5–2"
+  },
+  "session": {
+    "transport": ["https-chunked", "websocket", "anet-p2p"],
+    "ticket_ttl_s": 60
+  },
+  "result": { "audio_ms": "integer", "characters": "integer" },
+  "billing": "per 1000 characters"
+}</pre>
+  </section>
+
+  <section id="patterns">
+    <div class="section-head"><h2>交互模式</h2><p>按时延等级选择路径；四种模式覆盖全部能力。</p></div>
+    <table>
+      <tr><th>模式</th><th>用于</th><th>路径</th><th>时延</th></tr>
+      <tr><td>请求-应答</td><td>意图、检索、多模态理解、摘要、向量</td><td>A2A 能力调用（SendMessage，等待结果），经 hub</td><td>约 1 s 加计算</td></tr>
+      <tr><td>实时会话</td><td>语音识别、语音合成、流式对话</td><td>A2A 能力调用换取会话票据；音频经直连（HTTPS 分块、WebSocket 或 anet p2p）</td><td>首包不超过 300 ms</td></tr>
+      <tr><td>长任务</td><td>Agent 任务、长录音转写</td><td>A2A 任务（立即返回），网关跟踪状态</td><td>分钟级</td></tr>
+      <tr><td>事件</td><td>结果、提醒、呼叫送达终端</td><td>网关到终端：终端唤醒时拉取，亮屏时保持长连接</td><td>秒级</td></tr>
+    </table>
+    <div class="callout"><strong>会话票据：</strong>网关以一次 A2A 能力调用（例如 <code>speech.tts/1</code> 的 <code>session.open</code>）向提供者申请会话，
+      提供者返回端点、一次性令牌、有效期（60 秒）与编码参数。令牌由提供者签发，绑定请求方的 AID 与会话编号；用量（时长、字数）写入该任务的最终结果，
+      由 ANet 回执覆盖。这样身份、价格与回执仍以 ANet 为唯一来源，而音频不经过 hub 中转。</div>
+  </section>
+
+  <section id="flows">
+    <div class="section-head"><h2>典型流程</h2></div>
+    <h3>一问一答（目标：松手后 1.5 s 内开始播放）</h3>
+    <table class="timeline">
+      <tr><th>时刻</th><th>终端</th><th>网关</th><th>服务</th></tr>
+      <tr><td>按下 A</td><td>打开 <code>/v1/voice/turn</code>，开始上传音频帧</td><td>打开或复用识别会话</td><td>—</td></tr>
+      <tr><td>说话中</td><td>持续上传</td><td>转发至 <code>speech.asr</code> 会话</td><td>返回中间结果</td></tr>
+      <tr><td>松手</td><td>发送结束帧</td><td>0.3–0.6 s 得到最终文字；并行调用 <code>intent.classify</code>，需要时调用 <code>memory.recall</code></td><td>—</td></tr>
+      <tr><td>+0.6 s</td><td>显示“思考中”</td><td>调用 <code>llm.chat</code>（流式），附会话历史与意图</td><td>返回首句</td></tr>
+      <tr><td>+1.0 s</td><td>—</td><td>首句送入 <code>speech.tts</code> 会话</td><td>返回首段音频</td></tr>
+      <tr><td>+1.3 s</td><td>开始播放并显示文字</td><td>逐句流水线合成；执行副作用（建提醒、存笔记）</td><td>—</td></tr>
+    </table>
+    <h3>随身记录</h3>
+    <p>终端分段落盘（离线可用）→ 联网后经 <code>/v1/blob</code> 分段上传，网关调用 <code>blob.put</code> → <code>transcribe.long</code> →
+      <code>text.summarize</code> → <code>memory.write</code> 与待办 → 事件推送，摘要与待办出现在终端收件箱。</p>
+    <h3>委派 Agent</h3>
+    <p>用户说“交给会议助手整理”→ 意图为 <code>task</code> → 网关以用户身份向 Agent 发送文本任务，附录音的存储引用 → 进度与结果经事件到达终端。
+      Agent 需要补充信息时，问题作为事件送回终端，用户按住 A 回答，任务继续。</p>
+    <h3>两张卡之间</h3>
+    <p>卡片 A → 网关 A：<code>terminal.notify</code>（对方 AID）→ ANet → 网关 B 的终端能力代理 → 卡片 B 亮屏、振动。不同网络之间同样可达；
+      同一局域网的 UDP 广播只作为加速路径。</p>
+  </section>
+
+  <section id="atp">
+    <div class="section-head"><h2>终端协议</h2><p>终端与网关之间唯一的接口。一次交互对应一个 HTTP 请求，卡片无需 WebSocket。</p></div>
+    <table>
+      <tr><th>端点</th><th>用途</th><th>状态</th></tr>
+      <tr><td><code>/a2a/v1/agents/…</code></td><td>A2A 透传：终端直接调用请求-应答类能力</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td><code>GET /v1/whoami</code></td><td>网关与节点信息</td><td><span class="pill ok">已实现</span></td></tr>
+      <tr><td><code>POST /v1/voice/turn</code></td><td>一次语音交互：上行音频帧；下行控制帧（文字、动作）与音频帧</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td><code>GET /v1/events?since=</code></td><td>事件（长轮询）</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td><code>POST /v1/blob</code></td><td>录音分段上传，可续传</td><td><span class="pill warn">计划</span></td></tr>
+      <tr><td><code>GET /v1/config</code></td><td>终端设置下发：音色、音量、功能开关</td><td><span class="pill warn">计划</span></td></tr>
+    </table>
+    <p>每个请求带终端编号、时间、随机数与签名（HMAC-SHA256，覆盖方法、路径、时间、随机数与长度），终端密钥不在网络上传输；网关拒绝五分钟窗口外的时间与重复的随机数，
+      并在拒绝时返回自己的时钟，终端据此校正。流式请求与响应使用帧：类型 1 字节、长度 3 字节、内容；类型为音频（μ-law、PCM、Opus）、控制（JSON）与结束。</p>
+  </section>
+
+  <section id="trust">
+    <div class="section-head"><h2>身份、安全与隐私</h2></div>
+    <table>
+      <tr><th>项目</th><th>设计</th></tr>
+      <tr><td>三级身份</td><td>用户：ANet 身份，位于网关节点。终端：设备凭据，登记于网关，可单独吊销。服务：提供者的 ANet 身份与签名名片。</td></tr>
+      <tr><td>终端凭据</td><td>当前为网关签发的 256 位密钥。计划改为终端本地生成的 Ed25519 密钥对，私钥受闪存加密保护，公钥登记为用户身份下的设备。</td></tr>
+      <tr><td>网关权限</td><td>终端接入只持有节点的本地 A2A 令牌：只能以请求方身份发送任务，付款受代理限额约束（默认 0），不能修改节点、读取密钥。</td></tr>
+      <tr><td>传输</td><td>局域网网关当前为 HTTP：签名防止冒用与重放，但内容不加密。云端网关必须使用 TLS。网关到服务由 ANet 端到端密封。</td></tr>
+      <tr><td>数据策略</td><td>每个契约标注数据类别；网关只把音频发给自建或受信任列表中的提供者。记忆与存储内容以用户密钥加密；需要明文的检索服务须自建或受信任。</td></tr>
+      <tr><td>留存</td><td>ANet 对公开调用的内容留存 7 天、其他任务 30 天，自任务结束起计；终端与网关可要求更短。</td></tr>
+    </table>
+  </section>
+
+  <section id="deploy">
+    <div class="section-head"><h2>部署与服务选择</h2></div>
+    <table>
+      <tr><th>形态</th><th>网关位置</th><th>适用</th></tr>
+      <tr><td>家庭</td><td>家中的 Mac 或 NAS（当前原型：局域网 Mac，开机自启）</td><td>隐私优先；需要一台常开设备</td></tr>
+      <tr><td>云端</td><td>每个用户一个网关实例，各自拥有 ANet 身份，由托管方运行</td><td>随处可用；终端经 TLS 连接</td></tr>
+      <tr><td>组织</td><td>组织服务器上的网关与组织自己的 hub</td><td>企业部署；数据不出组织</td></tr>
+    </table>
+    <p>服务提供者是任意 ANet 节点加一个服务程序，在 hub 上公开能力（免费或定价）。意图识别已在 bmax、cmax、dmax 三处部署，卡片按名片自动发现并在失败时切换，
+      这是其他能力的样板。</p>
+    <table>
+      <tr><th>步骤</th><th>网关的做法</th></tr>
+      <tr><td>发现</td><td>按契约列出提供者；结果缓存 10 分钟</td></tr>
+      <tr><td>过滤</td><td>名片签名已验证；契约版本匹配；满足数据策略；价格不超过上限</td></tr>
+      <tr><td>排序</td><td>时延的滑动平均、成功率、评价；同一会话内保持同一提供者</td></tr>
+      <tr><td>调用</td><td>幂等的短调用超过 p90 时延时，向第二家并发请求，取先到者</td></tr>
+      <tr><td>熔断</td><td>连续失败的提供者暂停 5 分钟；全部失败时终端提示并保存输入，稍后补做</td></tr>
+    </table>
+  </section>
+
+  <section id="budget">
+    <div class="section-head"><h2>终端资源预算</h2></div>
+    <table>
+      <tr><th>项目</th><th>现在</th><th>拆分后</th></tr>
+      <tr><td>云端连接</td><td>识别、对话、合成各一条 TLS，另有 ANet</td><td>一条到网关（局域网 HTTP，或一条 TLS）</td></tr>
+      <tr><td>网络峰值内存</td><td>可用内存实测最低 13.8 KB</td><td>估算可用内存不低于 35 KB</td></tr>
+      <tr><td>卡上密钥</td><td>MiniMax API 密钥</td><td>仅设备凭据</td></tr>
+      <tr><td>固件中的业务逻辑</td><td>提示词、路由规则、摘要格式</td><td>无；由网关与服务承担</td></tr>
+      <tr><td>换模型、换音色、增加能力</td><td>需要刷写固件</td><td>网关配置，或选择其他提供者</td></tr>
+    </table>
+  </section>
+
+  <section id="roadmap">
+    <div class="section-head"><h2>迁移路线</h2></div>
+    <table>
+      <tr><th>阶段</th><th>内容</th><th>验收</th></tr>
+      <tr><td><span class="pill ok">P0 已完成</span></td><td>卡上 ANet 客户端（A2A、签名、失败切换、文件流式发送）；终端接入 <code>anet_bridge</code>；Mac 网关节点开机自启；意图识别与对话路由并行</td>
+        <td>两张卡调用 <code>intent.classify</code> 成功；文件随调用发送通过</td></tr>
+      <tr><td>P1</td><td>把 MiniMax 封装为 <code>speech.asr</code>、<code>llm.chat</code>、<code>speech.tts</code>、<code>vision.understand</code> 四项服务，密钥只在服务主机；
+        网关实现会话编排与 <code>/v1/voice/turn</code>；卡片增加“经 ANet 网关”开关，直连作为回退</td><td>一问一答 1.5 s 内开始播放；卡上不再需要 MiniMax 密钥</td></tr>
+      <tr><td>P2</td><td><code>blob</code>、<code>transcribe.long</code>、<code>text.summarize</code>、<code>memory</code>；收件箱与事件推送</td><td>1 小时录音上传、转写，摘要回到卡片</td></tr>
+      <tr><td>P3</td><td>终端能力代理；卡片之间的呼叫与消息经 ANet；配对时交换网关身份</td><td>不同网络中的两张卡互相呼叫</td></tr>
+      <tr><td>P4</td><td>设备 Ed25519 密钥；云端多租户网关；契约仓库与一致性测试；付费提供者</td><td>第三方提供者通过一致性测试后被网关选用</td></tr>
+    </table>
+  </section>
+
+  <section id="questions">
+    <div class="section-head"><h2>待决问题</h2></div>
+    <ol>
+      <li><strong>默认网关位置。</strong>家庭网关隐私更好但需要常开设备；云端网关随处可用但需要托管。建议两者都支持，先家庭后云端。</li>
+      <li><strong>实时媒体面。</strong>会话票据直连可替换性最好；同址组合服务（一个 <code>voice.turn</code> 内部串起识别、对话、合成）实现最快。
+        建议 P1 在网关主机同址部署，接口按票据设计，P2 起拆开。</li>
+      <li><strong>音频的数据策略。</strong>是否允许发往第三方提供者。建议默认只发自建与受信任列表。</li>
+      <li><strong>契约的维护位置。</strong>建议在 ANet 主仓库之外单独建立契约仓库，由 hub 的官方列表引用。</li>
+      <li><strong>终端在网络上是否可见。</strong>终端作为用户身份下的设备在 hub 上可寻址，便于卡片之间直接联系；或只由网关代表。建议先只由网关代表。</li>
+    </ol>
+    <p class="muted">相关：<a href="interaction.html">交互 PRD</a> · <a href="design.html">设计方案</a>。实测数据取自 0.3.x 固件与 anet 0.3.9 节点。</p>
+  </section>
+</main>
+</body>
+</html>

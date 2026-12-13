@@ -1,0 +1,117 @@
+{
+ "version": "0.6.0",
+ "chip": "ESP32-C6",
+ "flash": {
+  "mode": "dio",
+  "freq": "80m",
+  "size": "16MB"
+ },
+ "variants": {
+  "app": {
+   "title": "\u5e94\u7528\u56fa\u4ef6",
+   "parts": [
+    {
+     "file": "bootloader.bin",
+     "size": 22304,
+     "sha256": "aed099ad6ea224a573625dbf3d27a024a9d85256478404453a0900ec4767c813",
+     "offset": 0
+    },
+    {
+     "file": "partition-table.bin",
+     "size": 3072,
+     "sha256": "bc599385cf2858d348de67f59d497774469f081290c923914c9c718aa9f82009",
+     "offset": 32768
+    },
+    {
+     "file": "ota_data_initial.bin",
+     "size": 8192,
+     "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+     "offset": 65536
+    },
+    {
+     "file": "anet-card-app-0.6.0.bin",
+     "size": 3674112,
+     "sha256": "a6813de202f21c5f9df6ee8de94632f33a7b1dba5b03f084d957324b34a53f16",
+     "offset": 131072
+    },
+    {
+     "file": "bootanim.bin",
+     "size": 478676,
+     "sha256": "d3c90970972531f9947342e3de20f5f5e4d61118555cb32794015189f2c51580",
+     "offset": 8060928
+    },
+    {
+     "file": "pagerfont.bin",
+     "size": 2950120,
+     "sha256": "a8595a93e8f5c296c9bb4a0c9b74db0e708d11a7e0625da68ec4be20570e6aa5",
+     "offset": 8847360
+    },
+    {
+     "file": "uianim.bin",
+     "size": 364677,
+     "sha256": "d239d0dd3625830962b0cdc98a07dc0d2179572696f7fa062fa7f5fa05420cf5",
+     "offset": 11927552
+    },
+    {
+     "file": "readfont.bin",
+     "size": 836896,
+     "sha256": "d7550053caa54fae045f44ed7dce0e6f3778d47f87e99d0dcc1067cc09a2d603",
+     "offset": 12713984
+    }
+   ]
+  },
+  "health": {
+   "title": "\u786c\u4ef6\u68c0\u6d4b\u56fa\u4ef6",
+   "parts": [
+    {
+     "file": "bootloader.bin",
+     "size": 22304,
+     "sha256": "aed099ad6ea224a573625dbf3d27a024a9d85256478404453a0900ec4767c813",
+     "offset": 0
+    },
+    {
+     "file": "partition-table.bin",
+     "size": 3072,
+     "sha256": "bc599385cf2858d348de67f59d497774469f081290c923914c9c718aa9f82009",
+     "offset": 32768
+    },
+    {
+     "file": "ota_data_initial.bin",
+     "size": 8192,
+     "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+     "offset": 65536
+    },
+    {
+     "file": "anet-card-health-0.6.0.bin",
+     "size": 3084288,
+     "sha256": "e63d8bbc537bb76d6b0fab4e1e29ad7e30747b99b85efe62803f9c99482e780f",
+     "offset": 131072
+    },
+    {
+     "file": "bootanim.bin",
+     "size": 478676,
+     "sha256": "d3c90970972531f9947342e3de20f5f5e4d61118555cb32794015189f2c51580",
+     "offset": 8060928
+    },
+    {
+     "file": "pagerfont.bin",
+     "size": 2950120,
+     "sha256": "a8595a93e8f5c296c9bb4a0c9b74db0e708d11a7e0625da68ec4be20570e6aa5",
+     "offset": 8847360
+    },
+    {
+     "file": "uianim.bin",
+     "size": 364677,
+     "sha256": "d239d0dd3625830962b0cdc98a07dc0d2179572696f7fa062fa7f5fa05420cf5",
+     "offset": 11927552
+    },
+    {
+     "file": "readfont.bin",
+     "size": 836896,
+     "sha256": "d7550053caa54fae045f44ed7dce0e6f3778d47f87e99d0dcc1067cc09a2d603",
+     "offset": 12713984
+    }
+   ]
+  }
+ }
+}

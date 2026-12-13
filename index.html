@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANet Card · 素材</title>
+<link rel="icon" href="smiley.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <a class="logo" href="index.html"><img src="smiley.svg" alt="ANet 笑脸"><img class="wm" src="brand/anet-card-wordmark-dark.svg" alt="ANet Card"></a>
+  <nav><a href="index.html" class="on">素材</a><a href="design.html">设计方案</a><a href="interaction.html">交互 PRD</a><a href="services.html">服务拆分</a><a href="anet-local.html">ANet Local</a><a href="prototype.html">双卡原型</a><a href="flash.html">固件刷写</a>
+    <a href="https://github.com/ANetResearch/ANetCard">代码仓库</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="hero">
+    <div class="eyebrow">ANet Card Firmware · 素材</div>
+    <h1>开机动画、状态动画与品牌标志</h1>
+    <p class="lead">本页集中展示 ANet Card 使用的动画与图形素材，供评审与选定。开机动画预览按卡片屏幕的实际分辨率与刷新时序生成；
+      产品设计、交互规范、服务拆分、Mac 端应用与交互演示见 <a href="design.html">设计方案</a>、<a href="interaction.html">交互 PRD</a>、<a href="services.html">服务拆分</a>、<a href="anet-local.html">ANet Local</a> 与 <a href="prototype.html">交互原型</a>。</p>
+    <dl class="facts">
+      <div><dt>开机动画</dt><dd>11 个 · 第二轮</dd></div>
+      <div><dt>状态动画</dt><dd>10 个 × 2 套</dd></div>
+      <div><dt>动画包</dt><dd>467 KB</dd></div>
+      <div><dt>屏幕</dt><dd>320 × 172</dd></div>
+    </dl>
+  </div>
+
+  <section id="bootanim">
+    <div class="section-head"><h2>开机动画 · 第二轮</h2>
+      <p>每个动画先保持约 0.3 秒全黑，再以 ANet 笑脸与 ANet Card 字标收束。Fade 由程序生成；其余十个的素材由 Seedance 2.5
+        以结尾画面为首帧生成“消散”，倒放后得到“汇聚”。全程只使用黑、白与标志红三种颜色，没有灰色与中间色（Fade 的渐显过程除外）；
+        白色只出现在标志的白色部分，其余发光区域一律为红色。结尾画面为品牌结尾画面的三色版本。</p></div>
+    <p class="note">运动部分以 2×2 像素块渲染，结尾聚焦为全分辨率。屏幕只刷新发生变化的区域；预览时序取自编码器的屏幕传输模型，
+      该模型与实机测得的每帧耗时相差不超过 5%。第一轮候选已由本轮替换。选定时请注明编号或名称；卡上可在主页“Boot”中预览并设为开机动画。</p>
+    <div class="grid">
+<article class="card" id="fade">
+  <div class="screen"><video src="media/bootanim/fade.mp4" poster="media/bootanim/fade.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">01</span><h3>Fade</h3>
+    <span class="tag">2.3 s</span></div>
+  <p class="desc">笑脸与字标自黑屏平稳渐显，约 1.4 秒后完整呈现；由程序生成。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>60 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>6.4 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>85 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>62 KB</dd></div>
+  </dl>
+  
+</article>
+<article class="card" id="pixels">
+  <div class="screen"><video src="media/bootanim/pixels.mp4" poster="media/bootanim/pixels.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">02</span><h3>Pixels</h3>
+    <span class="tag">2.7 s</span></div>
+  <p class="desc">红色像素块自屏幕边缘涌入，落定为标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>47 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>11.8 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>87 / 3</dd></div>
+    <div><dt>占用闪存</dt><dd>51 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b01_pixels.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="streams">
+  <div class="screen"><video src="media/bootanim/streams.mp4" poster="media/bootanim/streams.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">03</span><h3>Streams</h3>
+    <span class="tag">3.5 s</span></div>
+  <p class="desc">红色光流自中心螺旋收拢，缠绕成标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>48 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>10.8 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>128 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>38 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b02_streams.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="scanlines">
+  <div class="screen"><video src="media/bootanim/scanlines.mp4" poster="media/bootanim/scanlines.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">04</span><h3>Scanlines</h3>
+    <span class="tag">3.4 s</span></div>
+  <p class="desc">红色扫描线从两侧交替滑入，锁定成形。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>48 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>10.2 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>120 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>36 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b03_scanlines.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="network">
+  <div class="screen"><video src="media/bootanim/network.mp4" poster="media/bootanim/network.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">05</span><h3>Network</h3>
+    <span class="tag">1.9 s</span></div>
+  <p class="desc">红色节点自四周向内收拢，汇聚为标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>49 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>8.6 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>48 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>14 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b04_network.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="dust">
+  <div class="screen"><video src="media/bootanim/dust.mp4" poster="media/bootanim/dust.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">06</span><h3>Dust</h3>
+    <span class="tag">2.8 s</span></div>
+  <p class="desc">红色微尘自右侧飘来，凝聚为标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>48 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>10.1 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>93 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>28 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b05_dust.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="glitch">
+  <div class="screen"><video src="media/bootanim/glitch.mp4" poster="media/bootanim/glitch.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">07</span><h3>Glitch</h3>
+    <span class="tag">3.0 s</span></div>
+  <p class="desc">红色块状噪点与错位条带逐步收敛为标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>48 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>11.4 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>103 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>41 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b06_glitch.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="vortex">
+  <div class="screen"><video src="media/bootanim/vortex.mp4" poster="media/bootanim/vortex.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">08</span><h3>Vortex</h3>
+    <span class="tag">3.4 s</span></div>
+  <p class="desc">一点红光闪亮后展开为漩涡，收束为标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>48 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>9.8 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>123 / 1</dd></div>
+    <div><dt>占用闪存</dt><dd>41 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b07_vortex.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="shards">
+  <div class="screen"><video src="media/bootanim/shards.mp4" poster="media/bootanim/shards.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">09</span><h3>Shards</h3>
+    <span class="tag">2.7 s</span></div>
+  <p class="desc">红色碎片从观者身后涌入，拼合为标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>41 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>18.6 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>76 / 14</dd></div>
+    <div><dt>占用闪存</dt><dd>92 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b08_shards.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="liquid">
+  <div class="screen"><video src="media/bootanim/liquid.mp4" poster="media/bootanim/liquid.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">10</span><h3>Liquid</h3>
+    <span class="tag">4.3 s</span></div>
+  <p class="desc">红色液态金属自下方升起，凝固为标志。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>48 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>8.5 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>166 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>37 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b09_liquid.mp4" controls loop muted playsinline preload="none"></video></details>
+</article>
+<article class="card" id="tiles">
+  <div class="screen"><video src="media/bootanim/tiles.mp4" poster="media/bootanim/tiles.png" autoplay loop muted
+    playsinline preload="auto"></video></div>
+  <div class="meta"><span class="idx">11</span><h3>Tiles</h3>
+    <span class="tag">4.0 s</span></div>
+  <p class="desc">标志沿对角线逐块显现。</p>
+  <dl class="stats">
+    <div><dt>动态帧率</dt><dd>48 fps</dd></div>
+    <div><dt>每帧耗时</dt><dd>6.8 ms</dd></div>
+    <div><dt>帧数 / 丢帧</dt><dd>151 / 0</dd></div>
+    <div><dt>占用闪存</dt><dd>27 KB</dd></div>
+  </dl>
+  <details><summary>生成素材（Seedance 2.5 图生视频，首帧为结尾画面，倒放使用）</summary><video src="media/source/b10_grid.mp4" controls loop muted playsinline preload="none"></video></details>
+</article></div>
+  </section>
+
+  <section id="status">
+    <div class="section-head"><h2>笑脸状态动画</h2>
+      <p>由 gpt-image-2 以品牌笑脸为底图迁移出十种表情，保持外框、节点与连线风格；再由 Seedance 2.5 以静帧为首帧补全动作，
+        截取片段并首尾交叉过渡为无缝循环。</p></div>
+    <div class="toggle" id="setToggle"><button class="on" data-set="clear">清晰版 480 px</button><button data-set="pixel">像素版 64 px</button></div>
+    <p class="note" style="margin-top:16px">像素版为 64 × 64，仅用标志红、深红、白、黑四色，12 fps，按 6 倍硬边放大显示；每个状态另附精灵图，供固件使用。</p>
+    <div class="grid5" id="statusGrid"><div class="status" data-key="happy">
+  <video class="clear" src="media/status/clear/happy.mp4" poster="media/status/still/happy.png" autoplay loop
+    muted playsinline></video>
+  <b>开心</b><span>Happy · 3.0 s 循环</span></div><div class="status" data-key="searching">
+  <video class="clear" src="media/status/clear/searching.mp4" poster="media/status/still/searching.png" autoplay loop
+    muted playsinline></video>
+  <b>检索中</b><span>Searching · 3.0 s 循环</span></div><div class="status" data-key="waiting">
+  <video class="clear" src="media/status/clear/waiting.mp4" poster="media/status/still/waiting.png" autoplay loop
+    muted playsinline></video>
+  <b>等待中</b><span>Waiting · 3.0 s 循环</span></div><div class="status" data-key="confused">
+  <video class="clear" src="media/status/clear/confused.mp4" poster="media/status/still/confused.png" autoplay loop
+    muted playsinline></video>
+  <b>疑惑</b><span>Confused · 3.0 s 循环</span></div><div class="status" data-key="listening">
+  <video class="clear" src="media/status/clear/listening.mp4" poster="media/status/still/listening.png" autoplay loop
+    muted playsinline></video>
+  <b>聆听</b><span>Listening · 3.0 s 循环</span></div><div class="status" data-key="thinking">
+  <video class="clear" src="media/status/clear/thinking.mp4" poster="media/status/still/thinking.png" autoplay loop
+    muted playsinline></video>
+  <b>思考中</b><span>Thinking · 3.0 s 循环</span></div><div class="status" data-key="speaking">
+  <video class="clear" src="media/status/clear/speaking.mp4" poster="media/status/still/speaking.png" autoplay loop
+    muted playsinline></video>
+  <b>说话</b><span>Speaking · 3.0 s 循环</span></div><div class="status" data-key="success">
+  <video class="clear" src="media/status/clear/success.mp4" poster="media/status/still/success.png" autoplay loop
+    muted playsinline></video>
+  <b>完成</b><span>Done · 3.0 s 循环</span></div><div class="status" data-key="error">
+  <video class="clear" src="media/status/clear/error.mp4" poster="media/status/still/error.png" autoplay loop
+    muted playsinline></video>
+  <b>出错</b><span>Error · 3.0 s 循环</span></div><div class="status" data-key="sleeping">
+  <video class="clear" src="media/status/clear/sleeping.mp4" poster="media/status/still/sleeping.png" autoplay loop
+    muted playsinline></video>
+  <b>休眠</b><span>Sleeping · 3.0 s 循环</span></div></div>
+  </section>
+
+  <section id="brand">
+    <div class="section-head"><h2>ANet Card 标志</h2>
+      <p>按 ANet 品牌标准的条带字形绘制：字母先画在 10 单位网格上，再由四条水平带切出条纹并统一斜切约 10°；前段为浅色或墨色，后段为标志红，
+        与 TokenHub、TokenBox 同一构造。生成脚本：tools/brand/anet_card.py。</p></div>
+    <div class="assets">
+      <div class="asset"><img src="brand/anet-card-wordmark-dark.svg" alt="ANet Card 字标 深底版" style="padding:28px;image-rendering:auto">
+        <h3>字标 · 深底版</h3><p>ANet 为浅色 #F9FAFB，Card 为标志红 #E93024。</p></div>
+      <div class="asset light"><img src="brand/anet-card-wordmark-light.svg" alt="ANet Card 字标 浅底版" style="padding:28px">
+        <h3>字标 · 浅底版</h3><p>ANet 为墨色 #1A1C1F；按规范合并最下一道缝。</p></div>
+      <div class="asset"><img src="brand/anet-card-mark.svg" alt="ANet Card 图形标" style="padding:28px;image-rendering:auto;max-height:260px;object-fit:contain">
+        <h3>图形标</h3><p>黑色圆角方块、红色缝线，内嵌条带字形 C；用于方形或小尺寸位置。</p></div>
+      <div class="asset"><img src="brand/anet-card-lockup-320x172.png" alt="开机动画结尾画面">
+        <h3>开机动画结尾画面</h3><p>笑脸 80 px 与字标（字高 22 px）上下并列，各自保留留白，不组合为联合标志。</p></div>
+    </div>
+  </section>
+
+  <section id="display">
+    <div class="section-head"><h2>显示素材</h2><p>由 tools/gen_assets.py 生成并编译进固件的图像、图标与字体，按屏幕像素放大显示。</p></div>
+    <div class="assets"><div class="asset"><img src="media/display/boot_320x172.png" alt="启动页" loading="lazy"><h3>启动页</h3><p>Agent Network 徽标，黑色背景；未选择开机动画时显示。</p></div><div class="asset"><img src="media/display/splash_320x172.png" alt="关于页" loading="lazy"><h3>关于页</h3><p>笑脸与产品名，关于页使用。</p></div><div class="asset"><img src="media/display/icons.png" alt="模块图标" loading="lazy"><h3>模块图标</h3><p>22 × 22 A8 图标，4 倍放大显示。</p></div><div class="asset"><img src="media/display/font_title.png" alt="字体：Title" loading="lazy"><h3>字体：Title</h3><p>Archivo，19 px。</p></div><div class="asset"><img src="media/display/font_ui.png" alt="字体：UI" loading="lazy"><h3>字体：UI</h3><p>Archivo，16 px。</p></div><div class="asset"><img src="media/display/font_mono.png" alt="字体：Mono" loading="lazy"><h3>字体：Mono</h3><p>DejaVu Sans Mono，17 px。</p></div></div>
+  </section>
+</main>
+<footer><div class="wrap">ANet Card Firmware 0.2.0 · 更新于 2026-12-06 ·
+  源代码 <a href="https://github.com/ANetResearch/ANetCard">ANetResearch/ANetCard</a> · 字体 Archivo（SIL Open Font License）</div></footer>
+<script>
+document.querySelectorAll("#setToggle button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#setToggle button").forEach(x => x.classList.toggle("on", x === b));
+  const pixel = b.dataset.set === "pixel";
+  document.querySelectorAll("#statusGrid .status").forEach(t => {
+    t.classList.toggle("pixel", pixel);
+    const v = t.querySelector("video");
+    v.poster = pixel ? `media/status/pixel/${t.dataset.key}.png` : `media/status/still/${t.dataset.key}.png`;
+    v.src = `media/status/${pixel ? "pixel" : "clear"}/${t.dataset.key}.mp4`;
+    v.play().catch(() => {});
+  });
+});
+</script>
+</body>
+</html>

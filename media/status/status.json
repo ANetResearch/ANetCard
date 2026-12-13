@@ -1,0 +1,82 @@
+[
+  {
+    "key": "happy",
+    "name": "Happy",
+    "zh": "开心",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "searching",
+    "name": "Searching",
+    "zh": "检索中",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "waiting",
+    "name": "Waiting",
+    "zh": "等待中",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "confused",
+    "name": "Confused",
+    "zh": "疑惑",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "listening",
+    "name": "Listening",
+    "zh": "聆听",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "thinking",
+    "name": "Thinking",
+    "zh": "思考中",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "speaking",
+    "name": "Speaking",
+    "zh": "说话",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "success",
+    "name": "Done",
+    "zh": "完成",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "error",
+    "name": "Error",
+    "zh": "出错",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  },
+  {
+    "key": "sleeping",
+    "name": "Sleeping",
+    "zh": "休眠",
+    "frames": 72,
+    "pixel_frames": 36,
+    "seconds": 3.0
+  }
+]
