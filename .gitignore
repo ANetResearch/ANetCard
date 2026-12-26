@@ -20,3 +20,4 @@ __pycache__/
 # Swift Package Manager (root manifest for ANetLocalClient)
 /.build/
 /.swiftpm/
+/docs/tidings-world.md
