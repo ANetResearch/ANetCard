@@ -29,7 +29,7 @@ void SeaRules::Step(const Keys& k) {
     for (int i = 0; i < kMany; ++i) if (i != on_ || do_ == dWait) Swim(i);
     if (g.sign_test >= 0) { const int i = g.sign_test; g.sign_test = -1; const bool top = i == gsRings || i == gsSwirl || i == gsBirds || i == gsFin || i == gsSheen; Put(i, 112, top ? 0.0f : i == gsWeed ? 44.0f : 24, i == gsBirds ? 9 : i == gsFlash ? 0.34f : 2.6f, i == gsBubbles ? 4 : 9, i == gsShadow ? 22 : i == gsSwirl ? 26 : i == gsBirds ? 3 : i == gsFin ? 6 : i == gsRings ? 3 : i == gsFlash ? 6 : i == gsWeed ? 15 : i == gsBubbles ? 5 : 7); }
     if (g.trial_test >= 0) { const int c = g.trial_test; g.trial_test = -1; on_ = 0; for (int i = 0; i < 40 && all_[0].fish < 0; ++i) Spawn(0, true); bx_ = 118; clean_ = false; if (c <= cfJig) { Set(dWait); hook_ = 22; on_ = 0; tell_ = 0.1f; force_ = 6; } else { Hooked(1); do_t_ = 1; } wants_ = 0; lesson_ = c; Ask(c); }
-    if (g.fight_test >= 0) { const int c = g.fight_test; g.fight_test = -1; for (int i = 0; i < 60 && (all_[0].fish < 0 || all_[0].mm10 < 600); ++i) Spawn(0, true); on_ = 0; bx_ = 118; grade_ = 1; Hooked(1); line_ = 14; if (c < wWays) { soon_ = static_cast<Way>(c); soon_t_ = 1; way_t_ = 0; } else if (c == 20) { inner_ = all_[0].fish; swallow_ = K.swallow; hasty_ = 0; ate_ = true; } else if (c == 21) { hunted_ = true; shark_ = K.shark; loose_ = 0; g.Voice(rcShark); } else over_ = K.burst, pull_ = 1.2f, way_ = wRun; }
+    if (g.fight_test >= 0) { const int c = g.fight_test; g.fight_test = -1; for (int i = 0; i < 60 && (all_[0].fish < 0 || (c != 22 && all_[0].mm10 < 600)); ++i) Spawn(0, true); on_ = 0; bx_ = 118; grade_ = 1; Hooked(1); line_ = 14; if (c < wWays) { soon_ = static_cast<Way>(c); soon_t_ = 1; way_t_ = 0; } else if (c == 20) { inner_ = all_[0].fish; swallow_ = K.swallow; hasty_ = 0; ate_ = true; } else if (c == 21) { hunted_ = true; shark_ = K.shark; loose_ = 0; g.Voice(rcShark); } else if (c != 22) over_ = K.burst, pull_ = 1.2f, way_ = wRun; }
     for (Sign& q : signs_) if (q.life > 0) { q.t += kDt; q.life -= kDt; q.x += q.v * kDt; } sign_t_ += kDt;
     switch (do_) {
         case dReady: Ready(k); break; case dMeter: Meter(k); break; case dFly: Fly(); break; case dWait: Wait(k); break; case dBite: Bite(k); break; case dFight: Fight(k); break; case dLand: Land(); break;
@@ -113,6 +113,7 @@ void SeaRules::Meter(const Keys& k) {
     if (g.swing.Winding() || g.swing.Moving()) swung_ = true;
     if (!swung_) { const fl u = std::fmod(do_t_, 2 * K.meter) / K.meter; power_ = u < 1 ? u * u * (3 - 2 * u) : 1 - (u - 1) * (u - 1) * (5 - 2 * u); for (int i = 0; i < 5; ++i) g.Light(i, power_ * 5 > i ? 0.75f : 0.05f); if (power_ > K.top) { g.Light(5, 1); if (!top_) g.Feel(fTick), g.Sound("tick", 1); top_ = true; } else top_ = false; }
     else for (int i = 0; i < 5; ++i) g.Light(i, 0.12f + 0.6f * Sat(g.swing.Back() / 60) * (i == 0));
+    if (Cast c; g.swing.Free(&c)) { Throw(c.power, c.perfect, true, c.side); return; }      // let go and stopped within one picture
     if (g.swing.Late()) { const Cast c = g.swing.Let(); Throw(c.power, false, true, c.side); return; }
     if (k.a_up || !k.ha) { if (g.swing.Moving()) { const Cast c = g.swing.Let(); Throw(c.power, c.perfect, true, c.side); timing_ = c.timing; } else if (swung_ && do_t_ < 0.25f) Set(dReady); else Throw(swung_ ? 0.3f : 0.2f + 0.8f * power_, !swung_ && power_ > K.top, false, false); }
 }
@@ -213,7 +214,7 @@ void SeaRules::Hooked(fl) {
     stam_ = clean_ ? 0.82f : grade_ == 1 ? 0.92f : 1; Set(dFight); if (force_ > 7 && f.find < 0) g.Voice(rcBig, 0.6f); cam_to_ = 0; cam_y_to_ = 0; g.swing.Settle(false); g.Stop(0.085f); g.Shake(0.22f, 1.6f); g.Sound("strike"); g.Feel(fStrike); if (force_ > 5) g.Tune(6); else g.Tune(-1);
 }
 void SeaRules::Weigh() {      // how hard it pulls, and for how long
-    const Fishy& f = all_[on_]; const Species& s = kFish_(on_); if (f.find >= 0) { force_ = f.find >= kPieceFind ? 5 : 2; tough_ = f.find >= kPieceFind ? 3.2f : 2; } else { const fl q = Sat((f.mm10 * 0.1f - s.from) / std::max(1, s.to - s.from)); force_ = s.force * (0.72f + 0.5f * q); tough_ = 3.2f + force_ * 0.92f; if (f.old) tough_ *= 1.35f; } ratio_ = force_ / g.w.Strength();
+    const Fishy& f = all_[on_]; const Species& s = kFish_(on_); if (f.find >= 0) { force_ = f.find >= kPieceFind ? 5 : 2; tough_ = f.find >= kPieceFind ? 3.2f : 2; } else { const fl q = Sat((f.mm10 * 0.1f - s.from) / std::max(1, s.to - s.from)); force_ = s.force * (0.72f + 0.5f * q); tough_ = 3.2f + force_ * 0.92f; if (f.old) tough_ *= 1.35f; } ratio_ = force_ / g.w.Strength(); g.force_test = force_;
 }
 // What it does next. Whatever has an answer is announced: for a moment it holds its breath, the tip of the rod trembles, and hand and ear are told what is coming.
 void SeaRules::Next() {

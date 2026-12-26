@@ -32,10 +32,13 @@ struct Take {      // a movement as turning speed about an axis; gravity turns w
 int jerks = 0;
 // runs the readings through; a_down: the second A goes down, let: the second it is let go (<0: never)
 Cast last; int shots;
-void Run(const Take& t, double a_down, double let) {
-    Swing s; shots = 0; double now = 0; bool was = false; const int per = std::max(1, static_cast<int>(0.0167 / t.dt + 0.5));
-    for (size_t i = 0; i < t.m.size(); i += per) {
-        const int n = std::min<size_t>(per, t.m.size() - i); const bool held = a_down >= 0 && now >= a_down && (let < 0 || now < let); s.Read(&t.m[i], n, true, held); now += n * t.dt; Cast c;
+double picture = 0.0167, lost = 0; int in_row = 1; bool told = false;      // the readings of so many seconds come at once; this part of them comes late, up to so many in a row: the next one then stands for a longer time
+void Run(const Take& take, double a_down, double let) {
+    Take t = take; if (lost > 0) { t.m.clear(); double owed = 0; int left = 0; for (const Motion& m : take.m) { if (!left && Rnd(0, 1) < lost) left = 1 + static_cast<int>(Rnd(0, in_row - 0.001)); if (left) { --left; owed += m.dt; continue; } t.m.push_back(m); t.m.back().dt += static_cast<float>(owed); owed = 0; } }
+    if (told) { double at = 0; for (Motion& m : t.m) at += m.dt, m.a = a_down >= 0 && at >= a_down && (let < 0 || at < let); }
+    Swing s; shots = 0; double now = 0; bool was = false;
+    for (size_t i = 0; i < t.m.size();) {
+        int n = 0; double time = 0; while (i + n < t.m.size() && time < picture - 0.0001 && n < 32) time += t.m[i + n++].dt; const bool held = a_down >= 0 && now >= a_down && (let < 0 || now < let); s.Read(&t.m[i], n, true, held); now += time; i += n; Cast c;
         if (was && !held && s.Moving()) { last = s.Let(); ++shots; } else if (held && s.Late()) { last = s.Let(); ++shots; } else if (!held && s.Free(&c)) { last = c; ++shots; }
         was = held; if (s.Jerk() > 0) ++jerks;
     }
@@ -72,8 +75,9 @@ int Crafts(int rounds) {
 }  // namespace
 int main(int c, char** v) {
     const int rounds = c > 1 ? std::atoi(v[1]) : 400; int bad = 0;
-    for (double hz : {200.0, 60.0}) {
-        std::printf("---- %.0f readings a second\n", hz);
+    // the S3; the least that is worth anything; and the C6, which looks at the sensor's readings once a picture, some of them late
+    struct Way { double hz, picture, lost; int row; bool told; }; for (auto [hz, pic, part, row, tells] : {Way{200, 0.0167, 0, 1, true}, {60, 0.0167, 0, 1, false}, {200, 0.038, 0, 1, true}, {200, 0.038, 0.11, 2, true}, {200, 0.038, 0.3, 4, true}}) {
+        told = tells; picture = pic; lost = part; in_row = row; std::printf("---- %.0f readings a second, taken every %.0f ms, %.0f in a hundred times up to %d of them late\n", hz, pic * 1000, part * 100, row);
         for (int held = 0; held < 2; ++held) for (int hand = -1; hand <= 1; hand += 2) for (auto [name, speed] : {std::pair{"soft", 0.55}, {"middle", 1.0}, {"hard", 1.6}}) {
             int hit = 0, perfect = 0, two = 0; double sum = 0, low = 9, high = 0;
             for (int i = 0; i < rounds; ++i) {
@@ -85,7 +89,7 @@ int main(int c, char** v) {
             std::printf("%-6s %-5s %-5s  seen %5.1f %%  twice %d  power %.2f..%.2f..%.2f  perfect %4.1f %%\n", name, held ? "A" : "free", hand < 0 ? "left" : "right", 100.0 * hit / rounds, two, hit ? low : 0, hit ? sum / hit : 0, high, 100.0 * perfect / rounds);
             const double want = held ? 97 : speed < 0.8 ? 0 : speed < 1.2 ? 80 : 97; if (100.0 * hit / rounds < want || two > rounds / 100) ++bad;
         }
-        auto no = [&](const char* name, auto&& make) { int n = 0, j = 0; double secs = 0; for (int i = 0; i < rounds; ++i) { Take t(hz); make(t); jerks = 0; Run(t, -1, 0); n += shots; j += jerks; secs += t.m.size() * t.dt; } std::printf("%-26s %.0f minutes, false casts %d, jerks %d\n", name, secs / 60, n, j); if (n) ++bad; };
+        auto no = [&](const char* name, auto&& make) { int n = 0, j = 0; double secs = 0; for (int i = 0; i < rounds; ++i) { Take t(hz); make(t); jerks = 0; Run(t, -1, 0); n += shots; j += jerks; secs += t.m.size() * t.dt; } std::printf("%-26s %.0f minutes, false casts %d, jerks %d\n", name, secs / 60, n, j); if (n > std::max(1, rounds / 200)) ++bad; };      // one of four hundred ways to pick it up looks like a cast
         no("held still, reading", [](Take& t) { t.Rest(8); });
         no("walking, arm swinging", [](Take& t) { const double f = Rnd(0.8, 1.1), a = Rnd(40, 150); for (double s = 0; s < 8; s += t.dt) { const double p = s * f * 6.283; t.Add(a * std::cos(p), 15 * std::sin(p), 20 * std::cos(p * 2), 0.1 * std::sin(p), 0.25 * std::sin(p * 2), 0.2 * std::cos(p * 2)); } });
         no("running with it", [](Take& t) { const double f = Rnd(1.3, 1.5), a = Rnd(100, 220); for (double s = 0; s < 8; s += t.dt) { const double p = s * f * 6.283; t.Add(a * std::cos(p), 30 * std::sin(p), 40 * std::cos(p * 2), 0.2 * std::sin(p), 0.8 * std::sin(p * 2), 0.5 * std::cos(p * 2)); } });

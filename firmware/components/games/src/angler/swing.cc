@@ -3,16 +3,17 @@
 namespace games::tide {
 const SwingRules kSwing;
 
-void Swing::Reset() { phase_ = 0; back_ = angle_ = peak_ = pull_ = rest_ = slow_ = over_ = 0; fired_ = false; }
+void Swing::Reset() { phase_ = 0; back_ = angle_ = peak_ = pull_ = rest_ = slow_ = over_ = 0; fired_ = let_ = false; }
 fl Swing::Power() const {
     const SwingRules& k = kSwing;
     return Sat(0.1f + 0.44f * Sat((peak_ - k.weak) / (k.strong - k.weak)) + 0.2f * Sat(angle_ / k.full_angle) + 0.26f * Sat(pull_ / k.full_pull));
 }
 void Swing::Read(const Motion* m, int n, bool armed, bool held) {
     const SwingRules& k = kSwing;
+    fl time = 0;
     for (int i = 0; i < n; ++i) {
         const Motion& s = m[i]; const fl dt = Sat(s.dt, 0.001f, 0.05f), w = std::sqrt(s.gx * s.gx + s.gy * s.gy + s.gz * s.gz), a = std::sqrt(s.ax * s.ax + s.ay * s.ay + s.az * s.az), pull = std::fabs(a - 1);
-        if (!seen_) gx_ = s.ax, gy_ = s.ay, gz_ = s.az, nx_ = gx_, ny_ = gy_, nz_ = gz_;
+        time += dt; if (!seen_) gx_ = s.ax, gy_ = s.ay, gz_ = s.az, nx_ = gx_, ny_ = gy_, nz_ = gz_;
         seen_ = 1;
         // where down is, and how the card leans against how it was held
         const fl g = Sat(dt * (pull < 0.25f ? 7 : 1.5f)); gx_ += (s.ax - gx_) * g; gy_ += (s.ay - gy_) * g; gz_ += (s.az - gz_) * g;
@@ -27,7 +28,8 @@ void Swing::Read(const Motion* m, int n, bool armed, bool held) {
         if (w > k.jerk && pull > k.jerk_pull && calm_ > 0.12f) jerk_ = std::max(jerk_, w);
         if (w < k.jerk * 0.6f) calm_ += dt; else if (w > k.jerk) calm_ -= dt * 3;
         calm_ = Sat(calm_, 0, 0.3f);
-        if (!armed) { phase_ = 0; continue; }
+        if (s.a >= 0) { if (armed && down_ == 1 && !s.a && phase_ >= 2 && !let_) let_ = true, made_ = Made(); down_ = s.a; }
+        if (!armed) phase_ = 0, let_ = false; if (!armed || let_) continue;
         const bool moving = w > k.stroke; const fl along = phase_ ? s.gx * ux_ + s.gy * uy_ + s.gz * uz_ : 0;
         switch (phase_) {
             case 0: if (moving) { phase_ = 1; ux_ = s.gx / w; uy_ = s.gy / w; uz_ = s.gz / w; back_ = w * dt; rest_ = 0; peak_ = 0; } break;
@@ -53,13 +55,14 @@ void Swing::Read(const Motion* m, int n, bool armed, bool held) {
             }
         }
     }
-    if (phase_ == 3) over_ += n * 0.005f; else over_ = 0;
+    if (phase_ == 3) over_ += time; else over_ = 0;
 }
-Cast Swing::Let() {
+Cast Swing::Made() const {
     const SwingRules& k = kSwing; Cast c; const fl part = now_ / std::max(1.0f, peak_);
     c.side = side_; c.power = Power(); c.timing = angle_ < k.held_angle || peak_ < k.held_peak ? -1 : part < 0.5f ? 1 : 0;
     if (c.timing < 0) c.power = std::max(0.16f, c.power * 0.7f); else if (c.timing > 0) c.power *= 0.84f;
-    c.perfect = !c.timing && part >= k.perfect && peak_ > k.weak + 60; Reset(); return c;
+    c.perfect = !c.timing && part >= k.perfect && peak_ > k.weak + 60; return c;
 }
-bool Swing::Late() { return phase_ == 3 && over_ > 0.16f; }
+Cast Swing::Let() { const Cast c = let_ ? made_ : Made(); Reset(); return c; }
+bool Swing::Late() const { return phase_ == 3 && !let_ && over_ > 0.16f; }
 }  // namespace games::tide

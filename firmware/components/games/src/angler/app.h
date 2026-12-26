@@ -128,7 +128,7 @@ public:
     void Show(int id, int about, PageId then, int a = 0) { film.id = id; film.about = about; film.then = then; film.arg = a; Go(pgFilm); }
     int sign_test = -1;                                                  // for tests: this sign is shown now
     bool stay_test = false, deep_test = false;                            // for tests (jump.cc): it stays on this page; the hook goes down as far as it can
-    int fight_test = -1;                                                 // for pictures: a fight begins with this
+    int fight_test = -1; fl force_test = 0;                              // for pictures: a fight begins with this; for tests: how hard the last one pulled
     int trial_test = -1;                                                 // for pictures: this technique is asked for at once (Sea)
     bool Reel(int id, int about, PageId then, int a = 0, fl chance = 1);      // a film in between, if it may come now; false: nothing happens
     bool Arrive() { const Water& q = kWaters[w.Now()]; const bool river = w.Abroad() && (q.scene == kReed || q.scene == kBrook || q.scene == kRain || q.scene == kMangrove); return Reel(w.Abroad() && std::fabs(q.lat) > 58 ? fiPolar : river ? fiRiver : fiArrive, 0, pgSea, 0, 0.85f); }      // the first cast at a new place

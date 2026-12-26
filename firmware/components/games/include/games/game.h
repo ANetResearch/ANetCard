@@ -12,7 +12,8 @@ constexpr num kStep = 1.0 / 60;
 
 // One reading of the motion sensor: acceleration in g, rotation in degrees a second, and the seconds since the reading before.
 // x to the right edge of the display, y to its upper edge, z out of it towards the eyes.
-struct Motion { float ax, ay, az, gx, gy, gz, dt; };
+// a: whether A was down at that moment (1, 0), so that a game knows to a few milliseconds when it was let go, however slowly it draws; -1: not known.
+struct Motion { float ax, ay, az, gx, gy, gz, dt; int a = -1; };
 
 // The hands for one step. point: something leads (the finger on a board with a touch panel; games on the page also know the mouse).
 struct Hands {

@@ -59,7 +59,7 @@ struct Room {
     // The picture on its way: belongs to the sending task from the notification until `idle` is given.
     SemaphoreHandle_t idle = nullptr; const games::Pocket* from = nullptr; games::Pocket::Rows runs[games::Pocket::kMostRuns]; int count = 0;
     std::atomic<bool> failed{false}; std::atomic<uint32_t> send_us{0}, send_most{0}, rows{0}, windows{0};
-    std::atomic<uint32_t> gaps{0}, mix_left{0}, motion_left{0}, readings{0}, late{0};
+    std::atomic<uint32_t> gaps{0}, mix_left{0}, motion_left{0}, readings{0}, late{0}, lost{0}, longest{0};
 };
 Room* room = nullptr;
 
@@ -88,8 +88,11 @@ void MotionTask(void*) {
         hw::ImuSample s;
         if (hw::ImuRead(&s) == ESP_OK) {
             const int64_t now = esp_timer_get_time(); const uint32_t i = r.in.load();
-            if (last && now - last > 8000) r.late.fetch_add(1);
-            if (i - r.out.load() < 32) { r.ring[i % 32] = {s.ax, s.ay, s.az, s.gx, s.gy, s.gz, last ? std::min(0.1f, (now - last) / 1e6f) : 0.005f}; r.in.store(i + 1); last = now; r.readings.fetch_add(1); }
+            // Late: more than 8 ms after the one before. Lost: nobody has fetched the last 32; the interface stands still (a record is written, a test on the console).
+            if (i - r.out.load() >= 32) r.lost.fetch_add(1); else {
+                if (const uint32_t us = static_cast<uint32_t>(now - last); last && us > 8000) { r.late.fetch_add(1); if (us > r.longest.load()) r.longest.store(us); }
+                r.ring[i % 32] = {s.ax, s.ay, s.az, s.gx, s.gy, s.gz, last ? std::min(0.1f, (now - last) / 1e6f) : 0.005f, (hw::InputKeysDown() & hw::kKeyActA) != 0}; r.in.store(i + 1); last = now; r.readings.fetch_add(1);
+            }
         }
         if (xTaskGetTickCount() - wake > pdMS_TO_TICKS(50)) wake = xTaskGetTickCount();
         xTaskDelayUntil(&wake, std::max<TickType_t>(1, pdMS_TO_TICKS(5)));
@@ -240,10 +243,10 @@ public:
 
     void Report() {
         const int64_t now = esp_timer_get_time(); const double n = std::max<uint32_t>(1, pictures_), s = std::max<int64_t>(1, now - since_) / 1e6;
-        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f wait_ms=%.1f copy_ms=%.1f send_ms=%.1f send_most=%.1f rows=%.1f windows=%.1f gaps=%u readings=%.0f late=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u send_stack=%u\n",
+        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f wait_ms=%.1f copy_ms=%.1f send_ms=%.1f send_most=%.1f rows=%.1f windows=%.1f gaps=%u readings=%u rate=%.0f late=%u longest_ms=%.1f lost=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u send_stack=%u\n",
                     game_ ? game_->Paused() ? "pause" : "run" : "-", game_ ? game_->Where() : "", game_ ? game_->Score() : 0, pictures_ / s, step_us_ / 1000.0 / n, step_most_ / 1000.0, draw_us_ / 1000.0 / n, draw_most_ / 1000.0, wait_us_ / 1000.0 / n, copy_us_ / 1000.0 / n,
                     room ? room->send_us.load() / 1000.0 / n : 0.0, room ? room->send_most.load() / 1000.0 : 0.0, room ? room->rows.load() / n : 0.0, room ? room->windows.load() / n : 0.0,
-                    static_cast<unsigned>(room ? room->gaps.load() : 0), room ? room->readings.exchange(0) / s : 0.0, static_cast<unsigned>(room ? room->late.exchange(0) : 0), static_cast<unsigned>(card.saves), static_cast<unsigned>(card.save_ms),
+                    static_cast<unsigned>(room ? room->gaps.load() : 0), static_cast<unsigned>(room ? room->readings.load() : 0), room ? room->readings.load() / s : 0.0, static_cast<unsigned>(room ? room->late.load() : 0), room ? room->longest.load() / 1000.0 : 0.0, static_cast<unsigned>(room ? room->lost.load() : 0), static_cast<unsigned>(card.saves), static_cast<unsigned>(card.save_ms),
                     static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                     static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)), static_cast<unsigned>(Left(room ? room->mix.load() : nullptr)), static_cast<unsigned>(Left(room ? room->motion.load() : nullptr)), static_cast<unsigned>(Left(room ? room->send.load() : nullptr)));
         Count();
@@ -272,7 +275,7 @@ private:
         if (landing_ == 2 && std::strcmp(where_, "catch")) { landing_ = 0; script_ = false; game_->Start(); std::printf("HC games catch over t=%.1f gaps=%u pulses=%u\n", at, gaps, pulses); Report(); }      // from the page of the catch back on the water
     }
     static unsigned Left(TaskHandle_t t) { return t ? uxTaskGetStackHighWaterMark(t) : 0; }
-    void Count() { since_ = esp_timer_get_time(); pictures_ = 0; step_us_ = draw_us_ = wait_us_ = copy_us_ = step_most_ = draw_most_ = 0; if (room) room->send_us.store(0), room->send_most.store(0), room->rows.store(0), room->windows.store(0); }
+    void Count() { since_ = esp_timer_get_time(); pictures_ = 0; step_us_ = draw_us_ = wait_us_ = copy_us_ = step_most_ = draw_most_ = 0; if (room) room->send_us.store(0), room->send_most.store(0), room->rows.store(0), room->windows.store(0), room->readings.store(0), room->late.store(0), room->lost.store(0), room->longest.store(0); }
     // A handshake with the network needs the memory the game wants: it is waited for, and no new one begins while the page is open (card.cc).
     bool Try() {
         if (by_ui_ && !asked_) { by_ui_ = false; asked_ = true; return true; }      // first the words, then the work

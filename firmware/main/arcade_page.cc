@@ -122,7 +122,7 @@ void MotionTask(void*) {
             const int64_t now = esp_timer_get_time();
             const uint32_t i = ring_in.load(std::memory_order_relaxed);
             if (i - ring_out.load() < kRing) {
-                ring[i % kRing] = {s.ax, s.ay, s.az, s.gx, s.gy, s.gz, last ? std::min(0.1f, (now - last) / 1e6f) : 0.005f};
+                ring[i % kRing] = {s.ax, s.ay, s.az, s.gx, s.gy, s.gz, last ? std::min(0.1f, (now - last) / 1e6f) : 0.005f, (hw::InputKeysDown() & hw::kKeyActA) != 0};
                 ring_in.store(i + 1, std::memory_order_release);
                 last = now;
             }
