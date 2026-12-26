@@ -39,10 +39,12 @@ struct Art {
     constexpr Art(const char* const* a, int n) : rows(a), h(n), w(static_cast<int>(std::string_view(a[0]).size())) {}
 };
 
+class Fine;
 class Pen {
 public:
     int w, h;
     uint32_t* data;      // kInk | 0xRRGGBB, or 0: clear
+    Fine* fine = nullptr; int fine_x = 0, fine_y = 0;      // shapes at the fineness of the display (fine.h) and how far they stand aside; most pictures have none
     Pen(int w, int h);
     ~Pen();
     Pen(const Pen&) = delete;

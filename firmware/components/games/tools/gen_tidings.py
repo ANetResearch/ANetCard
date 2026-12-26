@@ -227,7 +227,7 @@ for t in tales:
 fh = (out / "film.h").read_text(); FOP = {m[1:].lower(): i for i, m in enumerate(re.search(r"enum FilmOp[^{]*\{ (.*?), kFilmOps", fh)[1].split(", "))}; FIF = {m[1:].lower().removeprefix("if"): i for i, m in enumerate(re.search(r"enum FilmIf[^{]*\{ (.*?) \}", fh)[1].split(", "))}
 for a_, b_ in (("boat", "boatof"), ("paper", "paperof")): FOP[a_] = FOP[b_]
 FSND = re.findall(r'"([a-z-]+)"', re.search(r"kNames\[\] = \{(.*?)\}", (out / "film.cc").read_text())[1]); INKS = "cream warm red berry sea glow white honey plum sky".split(); EASE = "soft even in out over".split()
-MOODS = "calm stern shocked shut knowing reading blink rise doubt".split(); POSES = "stand sit oh flat open shut tight walk".split(); films = []; film_part = []
+MOODS = "calm stern shocked shut knowing reading blink rise doubt idea net".split(); POSES = "stand sit oh flat open shut tight walk".split(); films = []; film_part = []
 # "= name" begins a group of lines, "+ name [seconds]" puts it into a film, so much later; "$" in it stands for what is written after the seconds
 groups = {}; lines_ = []; into = None
 for i, l in enumerate((src / "films.txt").read_text().split("\n"), 1):
@@ -270,6 +270,20 @@ for w, l in lines_:
         else: text = say("Film", v[0], 380, len(v[0]) < 24) // 2; say("Film", v[1], 380, len(v[1]) < 12)
     film_part.append(struct.pack("<BBBBHH8hHH", op, ease, when, who, a_, b_, *(z for k in "xysk" for z in q[k]), text, aux)); films[-1][4] += 1
 sections.setdefault("Film", [])
+# ---- the certificates (src/angler/cert.h) ----
+ch = (out / "cert.h").read_text(); CKEY = {m[2:].lower(): i for i, m in enumerate(re.search(r"enum CertKey[^{]*\{ (.*?), kCertKeys", ch)[1].split(", "))}; CGRADE = {m[2:].lower(): i for i, m in enumerate(re.search(r"enum CertGrade[^{]*\{ (.*?), kCertGrades", ch)[1].split(", "))}
+cert_rows = []; pens = {"one": [], "two": []}
+for i, l in enumerate((src / "certs.txt").read_text().split("\n"), 1):
+    if not l.strip() or l[0] == "#": continue
+    w = f"certs.txt:{i}"; c = [x.strip() for x in l.split(" | ")]
+    if c[0] in pens and len(c) == 3: pens[c[0]].append((c[1], c[2])); continue
+    if len(c) != 7: fault(f"{w}: {len(c)} columns"); continue
+    cert_rows.append(struct.pack("<BBH", look(w, CKEY, c[0], "key"), look(w, CGRADE, c[2], "grade"), int(c[1])))
+    say("Cert", c[3], 150, len(c[3]) < 24); say("Cert", c[4], 130, True); say("Cert", c[5], 560); say("Cert", c[6], 420)
+if len(cert_rows) > 64: fault("more than 64 certificates")
+if len(pens["one"]) != len(pens["two"]): fault("certs.txt: not as many first words as second ones")
+for k in ("one", "two"):
+    for e, z in pens[k]: say("Pen", e, 66, True); say("Pen", z, 66, True)
 if len(films) > 120: fault("more than 120 films")
 ids_told = {t["id"] for t in tales}
 for w, n in waiting:
@@ -340,12 +354,12 @@ for k in range(len(waters)):
     for r, (_, i) in enumerate(v): grade[k * len(fish_rows) + i] = 4 if r == n - 1 and k >= 12 else sum(r >= x for x in cut)
     per.append([sum(grade[k * len(fish_rows) + i] == g for _, i in v) for g in range(5)])
 print("grades at each water:", ", ".join(f"{w} {'/'.join(map(str, p))}" for w, p in zip(waters, per)))
-blocks = {"grade": bytes(grade), "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block, "films": struct.pack("<2I", len(films), len(film_part)) + b"".join(struct.pack("<4H", *f[1:]) for f in films) + b"".join(film_part)}
+blocks = {"grade": bytes(grade), "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block, "certs": b"".join(cert_rows), "films": struct.pack("<2I", len(films), len(film_part)) + b"".join(struct.pack("<4H", *f[1:]) for f in films) + b"".join(film_part)}
 ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\nconstexpr int kFishCount = {len(fish)};\n"
 ids_ += "enum Family : int {" + ", ".join(f"fam{k.capitalize()} = {v}" for k, v in kin.items()) + "};\n"
 ids_ += "constexpr uint16_t kTrail[12][3] = {" + ", ".join("{" + ", ".join(str(slots.get(f"old.{q}{k}", 0xffff)) for k in (1, 2, 3)) + "}" for q in ("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light")) + "};      // the letters that lead to the old one of each water of the home coast\n"
 ids_ += "enum FilmTitle : int {" + ", ".join(f" fi{n[0].capitalize()}{n[1:]} = {i + 2}" for i, n in enumerate(f[0] for f in films)) + " };\n"
-key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text() + fh + th).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
+key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text() + fh + th + ch).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")
 body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
 for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)

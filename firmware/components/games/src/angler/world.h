@@ -31,6 +31,7 @@ struct Saved {
     uint8_t seen[128] = {}, done[128] = {}, flags[16] = {}, counts[16] = {};      // tales told, tales answered (bits, by slot); what the choices have left behind
     Stub past[kMostPast] = {}, due[kMostDue] = {}; uint8_t forms[kMostFish] = {}, names[kUnknown][2] = {};             // which Form1 of a kind one has seen (bits); what the unknown are called
     uint16_t dry = 0, dry_far = 0; Caught fled; uint8_t fled_at = 0; uint16_t fled_day = 0;      // catches since the last rare one, since the last very rare one; the one that got away: where and when
+    uint8_t certs[24] = {}, pen[2] = {};                                 // certificates that have been announced (bits, CertBit); the two words of the pen name
     uint8_t signs[12] = {}; uint8_t past_at = 0, day_cast = 0;      // signs: how often each sign on the water has led to a bite
      uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
     int32_t date = 0;                                                   // the day outside whose postcard has been read
@@ -96,7 +97,7 @@ extern const int kMarkCount;
 enum Grade : uint8_t { rCommon, rUncommon, rRare, rVeryRare, rLegendary, rUnknown, kGrades };
 const char* GradeName(int grade, bool zh);
 enum SpecialKind : uint8_t { pRun, pGuest, pBloom, pBig, kSpecials };      // a shoal passes; a rare one has been seen; the water is full of light; everything is larger than it should be
-struct Told { enum What : uint8_t { kMark, kLight, kOrderDone, kLetter, kHint } what; int n; };      // news for the display
+struct Told { enum What : uint8_t { kMark, kLight, kOrderDone, kLetter, kHint, kCert } what; int n; };      // news for the display
 
 class World {
 public:
@@ -187,6 +188,7 @@ public:
     int Give(int order);                                                 // hands over what fits from the crate; how many
     void OrderText(const Order& o, bool zh, char* out, int size) const;
     int DateFish() const;                                                // the fish of the day outside (or of this day)
+    int Certify();                                                       // announces the certificates that have been earned since; the row of the best of them, or -1
     int outside = 0;                                                     // the day outside, 0: not known
 
     void Check();                                                        // postmarks, lamps and letters that are due now

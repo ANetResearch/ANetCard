@@ -28,6 +28,7 @@
 
 #include "fx.h"
 #include "games/arcade.h"
+#include "games/fine.h"
 #include "games/keep.h"
 #include "games/sound.h"
 #include "hw.h"
@@ -402,9 +403,14 @@ public:
         const int64_t t1 = esp_timer_get_time();
         static DRAM_ATTR gfx::Color line[2 * gfx::kWidth];      // two rows of the display: every pixel of a game is two by two
         for (int y = 0; y < p.h; ++y) {
-            const uint32_t* s = p.data + y * p.w;
+            const uint32_t* s = p.data + y * p.w; uint32_t whole = ~0u;
             auto* d = reinterpret_cast<uint32_t*>(line);
-            for (int x = 0; x < p.w; ++x) { const uint32_t v = s[x], c = (v >> 8 & 0xF800) | (v >> 5 & 0x07E0) | (v >> 3 & 0x001F); d[x] = c | c << 16; }
+            for (int x = 0; x < p.w; ++x) { const uint32_t v = s[x]; whole &= v; const uint32_t c = (v >> 8 & 0xF800) | (v >> 5 & 0x07E0) | (v >> 3 & 0x001F); d[x] = c | c << 16; }
+            if (p.fine && !(whole >> 24 & 1)) {      // something in this row is finer than the picture: both rows one by one
+                static DRAM_ATTR uint32_t fine[gfx::kWidth];
+                for (int k = 0; k < 2; ++k) { games::DisplayRow(p, y * 2 + k, fine); for (int x = 0; x < gfx::kWidth; ++x) { const uint32_t v = fine[x]; line[k * gfx::kWidth + x] = static_cast<gfx::Color>((v >> 8 & 0xF800) | (v >> 5 & 0x07E0) | (v >> 3 & 0x001F)); } }
+                gfx::Blit(0, y * 2, gfx::kWidth, 2, line); continue;
+            }
             std::memcpy(line + gfx::kWidth, line, gfx::kWidth * sizeof(gfx::Color));
             gfx::Blit(0, y * 2, gfx::kWidth, 2, line);
         }

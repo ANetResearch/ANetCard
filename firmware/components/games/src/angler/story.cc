@@ -8,6 +8,10 @@
 namespace games::tide {
 namespace {
 constexpr int kFloor = 43;                                              // the row on which people stand
+// The text goes on below: which part of it this is (lines 0: there is no room for that), and an arrow in the colour of the keys. It stands there from the first moment, so that a sentence that stops at the edge is never taken for the end.
+void GoesOn(Pen& p, int right, int y, int from, int lines, fl t) {
+    char b[12]; const int bob = static_cast<int>(t * 3) & 1; if (lines) std::snprintf(b, sizeof b, "%d/%d", (from + 2) / 3 + 1, (lines + 2) / 3), Tiny(p, b, right - 10 - TinyWidth(b), y, kFaint); for (int i = 0; i < 4; ++i) p.Rect(right - 7 + i, y + bob + i, 7 - 2 * i, 1, kBerryC);
+}
 class TalePage final : public Page {
 public:
     explicit TalePage(App& a) : Page(a) {}
@@ -42,8 +46,8 @@ public:
         if (who_ >= 0) { const bool talks = said_ && t_ < 1.1f; const int up = talks ? static_cast<int>(t_ * 9) & 1 : 0; if (who_ < 16) Somebody(p, who_, 118, kFloor - up, t, -1, -1, talks); else Guest(p, who_ - 16, 118, kFloor - up, t, -1, -1, talks); }
         Sheet(p, 2, 46, 156, 40);
         if (asking_) { const TaleStep& s = StepAt(T_(), at_); const int y0 = 46 + (40 - s.n * 13) / 2; for (int i = 0; i < s.n; ++i) { if (i == pick_) p.Rect(6, y0 + i * 13, 148, 13, kPaper2), p.Rect(6, y0 + i * 13, 2, 13, kBerryC); Say(p, TaleText(s.a + i, g.zh), 12, y0 + 11 + i * 13, i == pick_ ? kPaperInk : kFaint); } DrawSign(p, Mark::kA, 144, y0 + pick_ * 13 + 1, 0); return; }
-        if (said_) { char b[420]; Fill(w, TaleText(text_, g.zh), T_().slot, g.zh, b, sizeof b); lines_ = SayWrap(p, b, 8, 58, 142, 3, kPaperInk, from_, 12); }
-        if (t_ > 0.6f) DrawSign(p, Mark::kA, 147, 75 + (static_cast<int>(t * 2) & 1), 0);
+        if (said_) { char b[420]; Fill(w, TaleText(text_, g.zh), T_().slot, g.zh, b, sizeof b); lines_ = SayWrap(p, b, 8, 58, 137, 3, kPaperInk, from_, 12); }
+        if (said_ && from_ + 3 < lines_) GoesOn(p, 154, 77, from_, 0, t); else if (t_ > 0.6f) DrawSign(p, Mark::kA, 147, 75 + (static_cast<int>(t * 2) & 1), 0);
     }
     Keys Play() override { Keys k; if (t_ > (asking_ ? 0.6f : 0.9f)) { if (asking_ && pick_ != static_cast<int>(Dice(T_().slot, g.w.s.seed) % StepAt(T_(), at_).n)) k.down = true; else k.a = true; t_ = 0.3f; } return k; }
 
@@ -107,7 +111,7 @@ int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     for (int i = 0; i < r.steps && n < static_cast<int>(sizeof b) - 8; ++i) { const TaleStep& q = StepAt(r, i); if (q.op == eAsk || q.branch) break; if (q.op != eSay) continue; const int text = q.a + static_cast<int>(Dice(g.w.s.seed + 5, key * 8 + i) % std::max<int>(1, q.n)); if (n && !zh) b[n++] = ' '; Fill(g.w, TaleText(text, zh), key, zh, b + n, static_cast<int>(sizeof b) - n); n += static_cast<int>(std::strlen(b + n)); }
     if (!n) return 0; const int lines = SayWrap(p, b, x + 7, 39, 134, 3, kPaperInk, from, 12);
     if (day >= 0) std::snprintf(b, sizeof b, zh ? "第 %d 天" : "Day %d", day + 1), Say(p, b, x + 7, 76, kFaint); if (r.gift) Money(p, r.gift, x + 92, 69, kFaint);
-    if (from + 3 < lines) { const int y = 72 + (static_cast<int>(t * 3) & 1); for (int i = 0; i < 3; ++i) p.Rect(x + 128 + i, y + i, 5 - 2 * i, 1, kBerryC); }
+    if (from + 3 < lines) GoesOn(p, x + 141, 70, from, lines, t);
     return lines;
 }
 bool Asks(const World& w, int row) { const TaleRow& t = TaleAt(row); if (w.s.done[t.slot >> 3] >> (t.slot & 7) & 1) return false; for (int k = 0; k < t.steps; ++k) if (StepAt(t, k).op == eAsk) return true; return false; }

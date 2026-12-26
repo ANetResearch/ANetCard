@@ -1,6 +1,7 @@
 // "Tidings": a fishing game about a pier, twelve waters and a chain of lamps. This is the frame round its pages; see docs/angler.rst.
 #include "app.h"
 #include "tale.h"
+#include "games/fine.h"
 
 namespace games {
 namespace tide {
@@ -16,7 +17,7 @@ public:
 private:
     struct Nobody final : Player { Hands Step() override { return {}; } } nobody_;
     Page& At(PageId i) {
-        static constexpr Page* (*make[pgPages])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, NewCard, NewLamp, NewNight, NewFilm, NewGlobe, NewTale};
+        static constexpr Page* (*make[pgPages])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, NewCard, NewLamp, NewNight, NewFilm, NewGlobe, NewTale, NewCert};
         if (!pages_[i]) pages_[i].reset(make[i](app_)); return *pages_[i];
     }
     void Step(const Hands& h, Sink& out) override {
@@ -29,15 +30,15 @@ private:
     void Picture(Pen& p) override {
         if (!whole_) { p.Rect(0, 0, p.w, p.h, kPaper); SayWrap(p, app_.zh ? "钓鱼的箱子没有送到，请重新安装游戏内容。" : "The tackle box has not arrived. Please install the contents of this game again.", 12, 34, 136, 4, kPaperInk, 0, 12); return; }
         if (!begun_) { p.Rect(0, 0, p.w, p.h, 0x14131c); return; }
-        At(app_.page).Draw(p);
-        if (app_.shake_x || app_.shake_y) Move(p, app_.shake_x, app_.shake_y);
+        fine_.Clear(); p.fine = &fine_; At(app_.page).Draw(p); if (!fine_.Any()) p.fine = nullptr;
+        if (app_.shake_x || app_.shake_y) { Move(p, app_.shake_x, app_.shake_y); if (p.fine) p.fine->Shift(2 * app_.shake_x, 2 * app_.shake_y); }
         const fl dark = close_ > 0 ? 1 - close_ / kFade : open_ > 0 ? open_ / kFade : 0; if (dark > 0.02f) Dim(p, R((1 - dark) * 256));
         app_.DrawToast(p);
     }
     static void Move(Pen& p, int dx, int dy) { const int w = p.w, h = p.h; for (int j = 0; j < h; ++j) { const int y = dy > 0 ? h - 1 - j : j, from = std::clamp(y - dy, 0, h - 1); std::memmove(p.data + y * w + std::max(0, dx), p.data + from * w + std::max(0, -dx), (w - std::abs(dx)) * 4); } }
     static constexpr fl kFade = 0.13f;
     friend App& tide::AppOf(Game&);
-    const bool whole_; App app_; std::unique_ptr<Page> pages_[pgPages]; fl close_ = 0, open_ = 0; bool begun_ = false;
+    const bool whole_; App app_; Fine fine_; std::unique_ptr<Page> pages_[pgPages]; fl close_ = 0, open_ = 0; bool begun_ = false;
 };
 }  // namespace
 Game* Begin(uint32_t seed) { return new Tidings(seed); }

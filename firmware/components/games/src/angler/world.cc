@@ -123,7 +123,7 @@ const int kMarkCount = sizeof kMarks / sizeof *kMarks;
 static_assert(sizeof kMarks / sizeof *kMarks == mkMarkCount && mkMarkCount <= 64);
 
 // ---- the state ----
-void World::Fresh(uint32_t seed) { s = Saved{}; s.seed = seed | 1; MakeUnknown(s.seed, s.names); r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; const int hello = TaleOf(0); if (hello >= 0) Post(hello, false); news_n_ = 0; }
+void World::Fresh(uint32_t seed) { s = Saved{}; s.seed = seed | 1; s.pen[0] = static_cast<uint8_t>(s.seed >> 5 & 15); s.pen[1] = static_cast<uint8_t>(s.seed >> 9 & 15); MakeUnknown(s.seed, s.names); r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; const int hello = TaleOf(0); if (hello >= 0) Post(hello, false); news_n_ = 0; }
 namespace {
 constexpr int kFish1 = 288, kOldMail = 12, kOldFinds = 24;
 struct Saved1 {      // as version 1 wrote it
@@ -133,7 +133,7 @@ struct Saved1 {      // as version 1 wrote it
 }  // namespace
 bool World::Take1(const void* data, int n) {
     if (n != static_cast<int>(sizeof(Saved1))) return false; const Saved1& a = *static_cast<const Saved1*>(data); new (&s) Saved;
-    s.seed = a.seed; s.stamps = a.stamps; s.earned = a.earned; s.day = a.day; s.minute = a.minute; s.boat = a.boat; s.rod = a.rod; s.line = a.line; s.reel = a.reel; s.crate = a.crate; s.lantern = a.lantern; s.tanks = a.tanks; s.baits = a.baits; s.bait = a.bait; s.opened = a.opened; s.luck = a.luck; s.hold_n = a.hold_n; s.told = a.told; s.spare = a.spare; s.letters = a.mail_n;
+    s.seed = a.seed; s.pen[0] = static_cast<uint8_t>(s.seed >> 5 & 15); s.pen[1] = static_cast<uint8_t>(s.seed >> 9 & 15); s.stamps = a.stamps; s.earned = a.earned; s.day = a.day; s.minute = a.minute; s.boat = a.boat; s.rod = a.rod; s.line = a.line; s.reel = a.reel; s.crate = a.crate; s.lantern = a.lantern; s.tanks = a.tanks; s.baits = a.baits; s.bait = a.bait; s.opened = a.opened; s.luck = a.luck; s.hold_n = a.hold_n; s.told = a.told; s.spare = a.spare; s.letters = a.mail_n;
     s.lights = a.lights; s.seen_day = a.seen_day; for (int i = 0; i < 26; ++i) if (a.story >> i & 1) s.seen[i >> 3] |= 1 << (i & 7);      // the letters of version 1 have the first slots
     std::memcpy(s.finds, a.finds, sizeof a.finds); for (int i = 0; i < kMostHold; ++i) s.hold[i] = {a.hold[i].fish, a.hold[i].mm10, 0}; for (int i = 0; i < kMostPets; ++i) s.pets[i] = {a.pets[i].fish, a.pets[i].mm10, a.pets[i].tank, a.pets[i].fed, 0}; std::memcpy(s.decor, a.decor, sizeof a.decor); std::memcpy(s.sand, a.sand, sizeof a.sand); std::memcpy(s.orders, a.orders, sizeof a.orders); for (int i = 0; i < std::min<int>(a.mail_n, kOldMail); ++i) s.mail[i] = {a.mail[i], a.day}; s.mail_n = std::min<uint8_t>(a.mail_n, kOldMail); std::memcpy(s.marks, a.marks, sizeof a.marks);
     for (int i = 0; i < kFish1; ++i) s.count[i] = a.count[i], s.best[i] = a.best[i], s.first[i] = a.first[i]; std::memcpy(s.free_fish, a.free_fish, sizeof a.free_fish);
@@ -143,7 +143,7 @@ bool World::Take1(const void* data, int n) {
 void World::Mend() {
     auto top = [](auto& v, int most) { if (v > static_cast<std::remove_reference_t<decltype(v)>>(most)) v = static_cast<std::remove_reference_t<decltype(v)>>(most); };
     top(s.base, kWaterCount - 1); if (s.base < kPlaces) s.base = 0; top(s.place, kWaterCount - 1); top(s.routes, kRoutes - 1); if (s.boat >= kShip) s.routes = std::max<uint8_t>(s.routes, 1); top(s.boat, 5); top(s.rod, kLevels - 1); top(s.line, kLevels - 1); top(s.reel, kLevels - 1); top(s.crate, 3); top(s.tanks, kMostTanks); s.tanks = std::max<uint8_t>(s.tanks, 2); top(s.bait, kBaits - 1); s.baits |= 1; if (!(s.baits >> s.bait & 1)) s.bait = 0;
-    top(s.hold_n, kMostHold); top(s.mail_n, kMostMail); top(s.minute, kDayEnd); top(s.stamps, 999999); top(s.luck, 5); r = Random(s.seed ^ s.day * 7919u ^ s.casts * 31u); MakeUnknown(s.seed, s.names); if (!IsAnimal(s.fled.fish)) s.fled = Caught{};
+    top(s.hold_n, kMostHold); top(s.mail_n, kMostMail); top(s.minute, kDayEnd); top(s.stamps, 999999); top(s.luck, 5); top(s.pen[0], 23); top(s.pen[1], 23); r = Random(s.seed ^ s.day * 7919u ^ s.casts * 31u); MakeUnknown(s.seed, s.names); if (!IsAnimal(s.fled.fish)) s.fled = Caught{};
     int n = 0; for (int i = 0; i < s.hold_n; ++i) if (IsAnimal(s.hold[i].fish)) s.hold[n++] = s.hold[i]; s.hold_n = static_cast<uint8_t>(n);
     for (Pet& p : s.pets) if (!IsAnimal(p.fish) || p.tank >= s.tanks) p = Pet{};
     for (Order& o : s.orders) if (o.who >= kWhos || o.kind > oFree || (o.kind == oFish && o.what >= kFishCount) || (o.kind == oPlace && o.what >= kWaterCount) || (o.kind == oTrait && o.what >= kTraits)) o = Order{};

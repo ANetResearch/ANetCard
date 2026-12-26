@@ -14,7 +14,7 @@ struct Keys {
     bool hleft = false, hright = false, hup = false, hdown = false, ha = false, hb = false;                // held
     bool a_up = false; int wheel = 0; const Motion* motion = nullptr; int motions = 0; fl tilt_x = 0, tilt_y = 0;
 };
-enum PageId : uint8_t { pgHarbour, pgChart, pgSea, pgCatch, pgStall, pgShop, pgMail, pgBook, pgTanks, pgEvening, pgCard, pgLamp, pgNight, pgFilm, pgGlobe, pgTale, pgPages };
+enum PageId : uint8_t { pgHarbour, pgChart, pgSea, pgCatch, pgStall, pgShop, pgMail, pgBook, pgTanks, pgEvening, pgCard, pgLamp, pgNight, pgFilm, pgGlobe, pgTale, pgCert, pgPages };
 
 // ---- colours of the house ----
 constexpr uint32_t kPaper = 0xf1e8d8, kPaper2 = 0xe2d6c2, kPaperInk = 0x2b2430, kFaint = 0x9b8d86, kBerryC = 0x8d3751, kGlass = 0x16141b, kGlass2 = 0x2a2630, kWarm = 0xffe2a0, kHoneyC = 0xdda54c, kSignal = 0xe93024, kPale = 0xd8d2d5, kDim = 0x8a8388;
@@ -154,6 +154,7 @@ Page* NewHarbour(App& a);
 Page* NewChart(App& a);
 Page* NewSea(App& a);
 Page* NewTale(App& a);
+Page* NewCert(App& a);
 struct TaleRow;
 const char* SenderOf(const TaleRow& t, bool zh);
 int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t);      // on its sheet; returns how many lines it has

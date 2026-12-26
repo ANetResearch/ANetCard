@@ -7,9 +7,9 @@
 # ---- the first cast at a new place: the look of a conqueror, and then: water ----
 @ arrive 5.6 3.5
 0-1.5 black
-0-1.5 near x:80>80 y:70>52 s:150>150 k:0.2>1 face:rise
+0-1.5 near x:80 y:40 s:74>78 k:0.2>1 face:rise
 1.5-3.4 black
-1.5-3.4 near x:80 y:44 s:120>240 in face:stern
+1.5-3.4 near x:80 y:40>18 s:78>200 in face:stern
 1.7-3.4 rays x:80 y:40 s:74>50 k:0.2>0.9 in ink:cream
 0-3.4 bars k:0.9
 0.3 sound old
@@ -33,7 +33,7 @@
 0-2.5 black
 0-2.5 line x:-4 y:60 s:164>66 k:0.15>1.4 in
 0-2.5 rays x:80 y:43 s:96>70 k:0>0.7 in ink:red
-1.1-2.5 near x:80 y:26>20 s:70>96 in face:stern
+1.1-2.5 near x:80 y:33>35 s:58>78 in face:stern
 1.1-2.5 line x:-4 y:60 s:164>66 k:0.6>1.4 in
 0.1 sound strain
 0.8 sound strain
@@ -66,8 +66,8 @@
 0.5-4.4 bucket x:80 y:73 s:26>30 k:0.15>1
 0.5 sound lamp-on
 0.5 feel tick
-1.3-4.4 near x:-30>26 y:36 s:62 k:0.9 out who:ink face:doubt
-2.1-4.4 near x:190>134 y:36 s:62 k:0.9 out face:reading
+1.3-4.4 near x:-30>30 y:38 s:60 k:0.9 out who:ink face:doubt
+2.1-4.4 near x:190>126 y:38 s:62 k:0.9 out face:reading
 1.3 sound creak
 2.1 sound creak
 0.6-4.4 drone k:0.1>0.5 in as:1
@@ -172,7 +172,7 @@
 # ---- a new boat ----
 @ boat 7.6 5.0
 0-5.0 black
-0.3-2.2 near who:bo x:80 y:60 s:78>86 k:1 face:knowing
+0.3-2.2 near who:bo x:80 y:50 s:60>68 k:1 face:knowing
 0.3 sound creak
 2.2-5.0 cone x:30>120 y:66 s:22 k:0.5 ink:warm
 2.8-5.0 cone x:130>44 y:66 s:22 k:0.5 ink:warm
@@ -215,12 +215,12 @@
 0.8-5.4 drone k:0.1>0.8 in as:1
 3.0-5.4 tremble s:0>2.6 in
 0-7.0 bars k:0.9
-5.4-7.0 near x:80 y:46 s:86 face:shocked
-5.4-7.0 rings x:80 y:46 s:60>64 k:0.2 ink:glow
+5.4-7.0 near x:80 y:32 s:58 face:shocked
+5.4-7.0 rings x:80 y:34 s:60>64 k:0.2 ink:glow
 5.4 sound drop
-5.7-7.0 speech x:80 y:22 as:1 if:one | Good evening. | 晚上好。
-5.7-7.0 speech x:80 y:22 as:1 if:two | I have a small hook. I am sorry. | 我的钩子很小，抱歉。
-5.7-7.0 speech x:80 y:22 as:1 if:three | It is only bread. | 只是面包而已。
+5.7-7.0 speech x:80 y:84 as:1 if:one | Good evening. | 晚上好。
+5.7-7.0 speech x:80 y:84 as:1 if:two | I have a small hook. I am sorry. | 我的钩子很小，抱歉。
+5.7-7.0 speech x:80 y:84 as:1 if:three | It is only bread. | 只是面包而已。
 6.6-7.0 fade k:0>1 in
 
 # ==== groups: what many films have in common ====
@@ -234,7 +234,7 @@
 0-2.8 drone k:0.1>0.8 in
 1.2-2.8 tremble s:0>2.8 in
 = stare
-0-2.8 near x:80 y:44 s:110>180 in face:stern
+0-2.8 near x:80 y:40>20 s:76>180 in face:stern
 = light
 0-0.25 flash k:1>0
 = end
@@ -263,7 +263,7 @@
 @ weed 5.4 3.2
 + dark
 0-3.2 line x:-4 y:20 s:164>60 k:0.3>1.2 in
-0-3.2 near x:80 y:52 s:100>150 in face:stern
+0-3.2 near x:80 y:40>25 s:76>150 in face:stern
 0-3.2 bars k:0.9
 0.2 sound strain
 0.9 sound strain
@@ -328,7 +328,7 @@
 @ anchor 5.6 3.6
 0-3.6 black
 0-3.6 line x:80 y:0 s:80>60 k:0.3>1.3 in
-0-3.6 near x:80 y:30 s:80>130 in face:stern
+0-3.6 near x:80 y:39>28 s:74>130 in face:stern
 0-3.6 rays x:80 y:40 s:90>60 k:0>0.8 in ink:red
 0-3.6 bars k:0.9
 0.2 sound drag
@@ -583,7 +583,8 @@
 @ rare 6.2 3.8
 0-3.8 black
 0-3.8 rays x:80 y:43 s:100>50 k:0.1>1 in ink:honey
-0-2.2 near x:80 y:44 s:120>170 in face:stern
+0-1.3 near x:80 y:40 s:78 face:idea
+1.3-2.2 near x:80 y:40>20 s:78>180 in face:stern
 2.2-3.8 fish x:80 y:44 s:70>128 k:1 out
 2.2-2.5 flash k:1>0
 2.2-3.8 rings x:80 y:44 s:20>100 k:1>0 ink:warm
@@ -631,15 +632,16 @@
 
 @ unknown 7.0 4.4
 0-4.4 black
-0-4.4 near x:80 y:40 s:140>90 out face:reading
-0.4-4.4 paper x:80 y:90>64 s:110 out as:1
+0-1.7 near x:80 y:32 s:58 face:net
+1.7-3.2 near x:80 y:32 s:58 face:reading
+0.4-4.4 paper x:80 y:112>92 s:110 out as:1
 0.4 sound paper
 1.0 sound page
 1.6 sound page
 2.2 sound page
 2.8 sound page
 0.4-4.4 drone k:0.1>0.6 in
-3.2-4.4 near x:80 y:40 s:90 face:shocked
+3.2-4.4 near x:80 y:32 s:58 face:shocked
 3.2 sound old
 3.2 feel thud
 3.2-3.5 tremble s:4>0
@@ -657,7 +659,7 @@
 
 @ free 6.0 2.6
 0-2.6 black
-0-2.6 near x:80 y:40 s:110>124 face:calm
+0-2.6 near x:80 y:40 s:74>82 face:calm
 0-2.6 fish x:80 y:76 s:60 k:1
 0-2.6 bars k:0.9
 0.3-2.6 drone k:0.1>0.4 as:1
@@ -727,7 +729,7 @@
 
 @ sheep 4.8 2.4
 0-4.8 black
-0-4.8 near x:80 y:96 s:110 face:shut
+0-4.8 near x:80 y:63 s:92 face:shut
 0-1.6 fish x:-20>180 y:40>40 s:26 k:1 even of:Atlantic_mackerel
 1.2-2.8 fish x:-20>180 y:32>44 s:26 k:1 even of:Atlantic_mackerel
 2.4-4.0 fish x:-20>180 y:44>30 s:26 k:1 even of:Atlantic_mackerel
@@ -740,14 +742,14 @@
 4.4-4.8 fade k:0>1 in
 
 @ morning 4.2 2.0
-0-4.2 near x:80 y:100>58 s:120 out face:rise k:0.3>1
+0-2.0 near x:80 y:90>32 s:58 out face:rise k:0.3>1
 0-1.4 fade k:1>0
 1.2 sound door
 1.2 feel tick
-2.0-4.2 near x:80 y:58 s:120 face:doubt
-2.3-3.9 speech x:80 y:30 as:1 if:one  | Already? | 已经？
-2.3-3.9 speech x:80 y:30 as:1 if:two  | Present. | 到。
-2.3-3.9 speech x:80 y:30 as:1 if:three  | I dreamed of water. | 我梦见水了。
+2.0-4.2 near x:80 y:32 s:58 face:doubt
+2.3-3.9 speech x:80 y:84 as:1 if:one  | Already? | 已经？
+2.3-3.9 speech x:80 y:84 as:1 if:two  | Present. | 到。
+2.3-3.9 speech x:80 y:84 as:1 if:three  | I dreamed of water. | 我梦见水了。
 2.3 sound chat k:2
 3.8-4.2 fade k:0>1 in
 
@@ -850,8 +852,8 @@
 0-3.8 black
 0-3.8 cone x:80 y:78 s:28 k:0>0.6 ink:warm
 0.4-3.8 line x:60 y:84 s:104>8 k:0.05
-0.4-3.8 near who:bo x:-40>28 y:44 s:70 out face:stern k:0.9
-0.4-3.8 near x:200>132 y:44 s:70 out face:shocked k:0.9
+0.4-3.8 near who:bo x:-40>32 y:48 s:58 out face:stern k:0.9
+0.4-3.8 near x:200>126 y:42 s:64 out face:shocked k:0.9
 0.4 sound creak-rod
 1.6 sound creak-rod
 2.6 sound whoosh
@@ -923,7 +925,7 @@
 0-3.0 black
 0-3.0 bucket x:80 y:82 s:40>58 k:0.2>1
 0-3.0 rays x:80 y:40 s:80>60 k:0.1>0.7 in ink:warm
-0-3.0 near x:80 y:12 s:60 face:shocked k:0.9
+0-3.0 near x:30 y:38 s:46 face:shocked k:0.9
 0.6-3.0 fish x:66 y:30>26 s:36 k:1
 1.2-3.0 fish x:96 y:26>22 s:30 k:-1
 1.8-3.0 fish x:80 y:20>14 s:26 k:1
@@ -943,8 +945,8 @@
 
 @ empty2 6.4 3.8
 0-3.8 black
-0-3.8 near x:80 y:44 s:150>110 out face:shut
-1.6-3.8 near x:80 y:44 s:130>110 out face:stern
+0-1.6 near x:80 y:30>40 s:120>84 out face:shut
+1.6-3.8 near x:80 y:40 s:84>76 out face:stern
 1.6 sound thud
 1.6 feel thud
 0-3.8 rays x:80 y:44 s:96>70 k:0>0.7 in ink:cream
@@ -995,7 +997,7 @@
 1.6 feel thud
 1.6-2.0 tremble s:4>0
 0-1.6 drone k:0.1>0.8 in
-0-1.6 near x:80 y:-10>6 s:90 face:stern
+0-1.6 near x:80 y:4>18 s:62 face:stern
 0-3.0 bars k:0.9
 3.0-5.2 room y:62 as:2
 3.0-5.2 actor who:seven x:104 y:68 s:-1
@@ -1009,7 +1011,7 @@
 
 @ golden 5.6 3.4
 0-3.4 black
-0-3.4 near who:fen x:80 y:44 s:120>170 in face:stern
+0-3.4 near who:fen x:80 y:40>24 s:76>160 in face:stern
 0-3.4 rays x:80 y:44 s:96>60 k:0>0.8 in ink:honey
 0.5 sound tick
 1.0 sound tick
@@ -1052,8 +1054,8 @@
 
 @ brothers 6.6 3.0
 0-3.0 black
-0-3.0 near who:bo x:-30>40 y:44 s:84 out face:stern k:1
-0.8-3.0 near who:guest1 x:190>120 y:44 s:84 out face:stern k:1
+0-3.0 near who:bo x:-30>42 y:48 s:64 out face:stern k:1
+0.8-3.0 near who:guest1 x:190>118 y:44 s:70 out face:stern k:1
 0-3.0 rays x:80 y:44 s:90>40 k:0>0.7 in ink:cream
 + rise 0.1
 0-3.0 bars k:0.9
@@ -1120,9 +1122,9 @@
 
 @ festfish 6.0 3.4
 0-3.4 black
-0-3.4 near who:bo x:26 y:44 s:64>74 face:stern
-0.6-3.4 near who:fen x:80 y:44 s:64>74 face:stern
-1.2-3.4 near x:134 y:44 s:64>74 face:knowing
+0-3.4 near who:bo x:28 y:50 s:46>50 face:stern
+0.6-3.4 near who:fen x:80 y:46 s:46>50 face:stern
+1.2-3.4 near x:132 y:46 s:46>50 face:knowing
 0.2 sound thud
 0.6 sound thud
 1.2 sound thud
@@ -1165,7 +1167,7 @@
 @ polar 6.2 3.2
 0-3.2 black
 0-3.2 shower y:86 as:0
-0-3.2 near x:80 y:46 s:100>130 face:shut
+0-3.2 near x:80 y:39>32 s:76>120 face:shut
 0-3.2 rays x:80 y:46 s:90>70 k:0.1>0.6 in ink:sky
 0.3 sound whoosh
 1.2 sound whoosh
@@ -1235,3 +1237,33 @@
 2.0-4.6 speech x:92 y:34 as:0 if:three  | Who is steering? | 谁在掌舵？
 2.0 sound chat k:1
 4.6-5.0 fade k:0>1 in
+
+@ award 6.6 4.0
++ dark
+0-4.0 cone x:80 y:78 s:34 k:0>0.5 ink:honey
+0.4-4.0 paper x:80 y:-40>42 s:92 out as:1
+0-4.0 rays x:80 y:42 s:96>62 k:0.1>0.9 in ink:honey
+2.2-4.0 seal x:108 y:58 s:22>10 k:1 in
+2.6 sound stamp
+2.6 feel thud
+2.6-3.0 tremble s:4>0
+2.8 sound fanfare
+2.8 feel rare
+2.8-4.0 shower y:86 as:2
+0.2 sound tick
+0.5 sound tick
+0.8 sound tick
+1.1 sound tick
+1.4 sound tick
+0-2.6 drone k:0.1>0.8 in
+0-4.0 bars k:0.9
+4.0-6.6 room y:62
+4.0-6.6 paper x:80 y:30 s:26 as:1
+4.0-6.6 actor x:56 y:68 pose:flat
+4.0-6.6 actor who:ink x:112 y:68 s:-1
++ light 4.0
+4.6-6.2 speech x:56 y:42 if:one | Is that me? | 说的是我吗？
+4.6-6.2 speech x:112 y:44 if:two | It is hanging crooked. Leave it. | 挂歪了，就这样吧。
+4.6-6.2 speech x:56 y:42 if:three | I shall read it to the fish. | 我去念给鱼听。
+4.6 sound chat k:2
+6.2-6.6 fade k:0>1 in

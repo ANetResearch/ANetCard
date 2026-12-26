@@ -201,6 +201,7 @@ void Arcade::DrawCartridge(const Tones& L, int i) {
 }
 // the picture of a game through the window of its cartridge (k = 0) or on the whole display (k = 1)
 void Arcade::Through(Pen& from, num k, int dy) {
+    pen_.fine = from.fine;
     const auto& b = box_[at_]; const int x0 = Round(b.x * (1 - k)), y0 = Round(b.y * (1 - k)) + dy, x1 = Round(b.x + b.w + (VW - b.x - b.w) * k), y1 = Round(b.y + b.h + (VH - b.y - b.h) * k) + dy;
     for (int y = std::max(0, y0); y < std::min(VH, y1); ++y) if (x1 > x0) std::memcpy(pen_.data + y * VW + x0, from.data + y * VW + x0, static_cast<size_t>(x1 - x0) * 4);
 }
@@ -242,6 +243,7 @@ void Arcade::DrawShelf(num now) {
     if (jolt_) for (int y = VH - 1; y > 0; --y) std::memcpy(p.data + y * VW, p.data + (y - 1) * VW, VW * 4);
 }
 Pen& Arcade::Draw(num now) {
+    pen_.fine = nullptr; pen_.fine_x = pen_.fine_y = 0;
     if (on_shelf_ || !game_) { DrawShelf(now); return pen_; }
     Pen& p = pen_; const num t = now - since_, iris = (now - iris_at_) / kIris; const bool zh = host_.Chinese();
     if (mode_ == Mode::kOver && M().page_of_its_own) {
@@ -251,8 +253,9 @@ Pen& Arcade::Draw(num now) {
     }
     Pen& g = game_->Draw();
     const bool named = name_out_ && now - name_out_ < kAway, hint = !own_ && !acted_ && iris >= 1 && now - hint_at_ < 7000;
+    p.fine = g.fine;
     if (iris >= 1 && mode_ == Mode::kRun && (game_->shake_x || game_->shake_y)) {      // the edge that comes free stays as it was
-        const int sx = game_->shake_x, sy = game_->shake_y, x0 = std::max(0, sx), n = VW - std::abs(sx);
+        const int sx = game_->shake_x, sy = game_->shake_y, x0 = std::max(0, sx), n = VW - std::abs(sx); p.fine_x = 2 * sx; p.fine_y = 2 * sy;
         for (int y = std::max(0, sy); y < std::min(VH, VH + sy); ++y) std::memcpy(p.data + y * VW + x0, g.data + (y - sy) * VW + x0 - sx, n * 4);
         if (named) DrawName(p, NameOf(at_), 1, (now - name_out_) / kAway);
         return p;

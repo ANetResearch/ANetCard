@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "games/fine.h"
 
 namespace games::tide {
 int Say(Pen& p, const char* text, int x, int y, uint32_t ink, Align align, int edge, uint32_t line) { Script s; s.ink = ink; s.edge = line; s.e = edge; s.align = align; return Letters(p, text, x, y, 1, s); }
@@ -56,7 +57,7 @@ void Medal(Pen& p, int rank, int x, int y) { static constexpr uint32_t k[4][2] =
 void Blob(Pen& p, fl x, fl y, fl r, uint32_t c) { const int X = R(x), Y = R(y), n = static_cast<int>(r); for (int j = -n; j <= n; ++j) { const int q = static_cast<int>(std::sqrt(std::max(0.0f, r * r - j * j)) + 0.35f); p.Rect(X - q, Y + j, 2 * q + 1, 1, c); } }
 void Hoop(Pen& p, fl x, fl y, fl r, uint32_t c, fl a, fl b) { const int n = std::max(1, static_cast<int>(r * 7) + 1); const fl s = std::sin((b - a) / n), k = std::cos((b - a) / n); fl u = std::cos(a) * r, v = std::sin(a) * r; for (int i = 0; i <= n; ++i) { p.Dot(R(x + u), R(y + v), c); const fl w = u * k - v * s; v = u * s + v * k; u = w; } }
 Pen& Scratch(int which) { static Pen a(kViewW, kViewH), b(kViewW, kViewH); return which ? b : a; }
-void Dim(Pen& p, int k) { for (int i = 0, n = p.w * p.h; i < n; ++i) { const uint32_t v = p.data[i]; p.data[i] = kInk | (((v & 0xff00ff) * k >> 8) & 0xff00ff) | (((v & 0xff00) * k >> 8) & 0xff00); } }
+void Dim(Pen& p, int k) { for (int i = 0, n = p.w * p.h; i < n; ++i) { const uint32_t v = p.data[i]; p.data[i] = (IsFine(v) ? kFineTag : kInk) | (((v & 0xff00ff) * k >> 8) & 0xff00ff) | (((v & 0xff00) * k >> 8) & 0xff00); } if (p.fine) p.fine->Wash(0, 1 - k / 256.0f); }
 void LittleMark(Pen& p, int x, int y) {
     static constexpr const char* a[] = {"..rrrrrrr..", ".rkkkkkkkr.", "rkkrkkkrkkr", "rkkkkkkkkkr", "rkkwkkkwkkr", "rkkwkkkwkkr", "rkkkkkkkkkr", "rkkkwwwkkkr", ".rkkkkkkkr.", "..rrkkrrr..", "...rkr....."}; p.Draw(Art(a), x, y, Inks{{'r', kSignal}, {'k', 0x100f12}, {'w', 0xffffff}});
 }
