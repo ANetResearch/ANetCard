@@ -4,6 +4,7 @@
 #include "piece.h"
 
 #include <cstdio>
+#include <new>
 
 #include "globe.h"
 #include "tale.h"
@@ -86,7 +87,8 @@ static_assert(nMark == mkMarkCount * 4 && mkMarkCount <= 64);
 // ---- the state ----
 // One after the other: only when the one before has been practised, and not on the day after it.
 int World::Lesson() const { for (int i = 0; i < kCrafts; ++i) { if (s.crafts >> i & 1) { if (!s.craft[i]) return -1; continue; } return Kinds() >= CraftKinds(i) && s.day >= s.craft_day + 2 ? i : -1; } return -1; }
-void World::Fresh(uint32_t seed) { s = Saved{}; s.seed = seed | 1; s.pen[0] = static_cast<uint8_t>(s.seed >> 5 & 15); s.pen[1] = static_cast<uint8_t>(s.seed >> 9 & 15); MakeUnknown(s.seed, s.names); r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; const int hello = TaleOf(0); if (hello >= 0) Post(hello, false); news_n_ = 0; }
+void World::Fresh(uint32_t seed) { new (&s) Saved{};      // in its place: "s = Saved{}" would build 7 KB on the stack first, and a task has 8
+    s.seed = seed | 1; s.pen[0] = static_cast<uint8_t>(s.seed >> 5 & 15); s.pen[1] = static_cast<uint8_t>(s.seed >> 9 & 15); MakeUnknown(s.seed, s.names); r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; const int hello = TaleOf(0); if (hello >= 0) Post(hello, false); news_n_ = 0; }
 namespace {
 constexpr int kFish1 = 288, kOldMail = 12, kOldFinds = 24;
 struct Saved1 {      // as version 1 wrote it

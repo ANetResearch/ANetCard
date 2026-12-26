@@ -13,7 +13,7 @@ bool WantsKeys();
 // The running game is played with the volume wheel.
 bool WantsWheel();
 void Turn(int notches);
-// Console: "games" (state), "games open", "games watch <id>" (the card plays by itself), "games key <l|r|u|d|a|b|start|select>", "games sense".
+// Console: "games" (state), "games open", "games watch <id>" (the card plays by itself), "games jump <word>" (tests, see src/angler/jump.cc), "games key <l|r|u|d|a|b|start|select>", "games sense".
 void Command(const char* arguments);
 
 }  // namespace arcade_page

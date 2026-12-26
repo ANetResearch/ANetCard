@@ -2,3 +2,5 @@ CONFIG_ANETCARD_BOARD_SZPI=y
 CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 # not a product: no updates over the air
 CONFIG_ANETCARD_OTA_URL=""
+# the development board: the console can go straight to any place of Tidings (src/angler/jump.cc)
+CONFIG_GAMES_JUMP=y

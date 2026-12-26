@@ -3,6 +3,7 @@
 #include "../extra/base.h"
 #include "games/cards.h"
 #include "games/keep.h"
+#include "radio.h"
 #include "swing.h"
 #include "world.h"
 
@@ -66,7 +67,7 @@ void Bank(Pen& p, const Air& a, int place, int cam, int surf);         // where 
 void Tower(Pen& p, int x, int y, const Air& a, bool lamp, fl t);        // y: its foot; the lighthouse
 
 // ---- the motor ----
-enum Beat : uint8_t { fTick, fPeck, fPull, fLift, fSlow, fBite, fStrike, fThud, fSnap, fNew, fRare, fOld, fCoin, fHeart, fPage, fLamp, fBeats };
+enum Beat : uint8_t { fTick, fPeck, fPull, fLift, fSlow, fBite, fStrike, fThud, fSnap, fNew, fRare, fOld, fCoin, fHeart, fPage, fLamp, fSoonRun, fSoonDive, fSoonJump, fSoonNear, fGot, fBeats };      // fSoon..: what an animal is about to do, felt before it does it; fGot: answered
 
 class App;
 class Page {
@@ -84,7 +85,9 @@ protected:
 class App {
 public:
     explicit App(uint32_t seed);
-    World w; Random r; Sink* out = nullptr; num* lamps = nullptr; bool zh = false; fl t = 0; bool automatic = false; int clumsy = 0;      // clumsy, for tests: 1 only ever holds A, 2 is slow
+    char letter[1500] = {};      // the text of the letter that is being drawn: too large for a stack
+    World w; Random r; Sink* out = nullptr; num* lamps = nullptr; bool zh = false; fl t = 0; bool automatic = false; int clumsy = 0;      // clumsy, for tests: 1 only ever holds A, 2 is slow, 3 answers one sign in two, and late
+    int tally[8] = {};                                                   // for tests: fights, signs, answered, eaten, and won, sharks, and taken, leaps that hurt
    
     int shake_x = 0, shake_y = 0;
     const char* T(const char* en, const char* z) const { return zh ? z : en; }
@@ -105,6 +108,8 @@ public:
     void Hum(fl level) { hum_ = level; }                                // a pull that goes on: 0..1, for this step only
     void Shake(fl s, fl hard) { shake_t_ = std::max(shake_t_, s); shake_ = hard; }
     void Stop(fl s) { stop_ = std::max(stop_, s); }                     // everything stands still for a moment (hit stop)
+    Radio radio;
+    void Voice(Call c, fl chance = 1) { radio.Say(*this, c, chance); }
     bool busy = false;                                                  // a page sets it in a step in which no news may slide in
     bool Stopped() const { return stop_ > 0; }
     void Tune(int n) { if (tune_ != n) tune_ = n, beat_ = 0, beat_t_ = 0, rest_ = 1.2f; }      // -1: silence
@@ -122,6 +127,8 @@ public:
     struct { int id = 0, about = 0, arg = 0; PageId then = pgHarbour; } film;      // what the reel shows, and where it leads
     void Show(int id, int about, PageId then, int a = 0) { film.id = id; film.about = about; film.then = then; film.arg = a; Go(pgFilm); }
     int sign_test = -1;                                                  // for tests: this sign is shown now
+    bool stay_test = false, deep_test = false;                            // for tests (jump.cc): it stays on this page; the hook goes down as far as it can
+    int fight_test = -1;                                                 // for pictures: a fight begins with this
     int trial_test = -1;                                                 // for pictures: this technique is asked for at once (Sea)
     bool Reel(int id, int about, PageId then, int a = 0, fl chance = 1);      // a film in between, if it may come now; false: nothing happens
     bool Arrive() { const Water& q = kWaters[w.Now()]; const bool river = w.Abroad() && (q.scene == kReed || q.scene == kBrook || q.scene == kRain || q.scene == kMangrove); return Reel(w.Abroad() && std::fabs(q.lat) > 58 ? fiPolar : river ? fiRiver : fiArrive, 0, pgSea, 0, 0.85f); }      // the first cast at a new place
@@ -140,6 +147,7 @@ public:
     bool Ready() const { return loaded_; }
     void Turning() { if (dirty_ && saved_ > 45) Save(); }               // between two pages, while it is dark: writing may hold everything up for a moment
     void Save();
+    bool Jump(const char* word);                                         // jump.cc, in test builds only
     void Clock(fl minutes);                                             // the day goes on
     fl part = 0;                                                        // of a minute
     Swing swing;

@@ -101,7 +101,7 @@ void DrawStamp(Pen& p, int slot, int x, int y, int n) {      // its colour and i
     switch (d >> 8 & 3) { case 0: p.Rect(u - 1, Y + 2, 2, m * 4 / 10, kWarm); break; case 1: p.Rect(u - m * 3 / 10, Y + m * 4 / 10, m * 6 / 10, 2, kPaper); p.Rect(u, Y + 1, 1, m * 3 / 10, kPaper); break; case 2: p.Rect(u - m * 3 / 10, Y + m * 3 / 10, m / 2, 2, kPaper); p.Dot(u + m * 2 / 10, Y + m * 2 / 10, kPaper); p.Dot(u + m * 2 / 10, Y + m / 2, kPaper); break; default: Blob(p, u, Y + m * 3 / 10, m * 0.2f, kWarm); break; }
 }
 int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
-    Sheet(p, x, 4, 148, 76); if (row < 0) return 0; const TaleRow& r = TaleAt(row); const bool zh = g.zh, near = r.by == 0xffff && r.who < kWhos; const uint32_t d = Dice(r.slot, 31); char b[1500];
+    Sheet(p, x, 4, 148, 76); if (row < 0) return 0; const TaleRow& r = TaleAt(row); const bool zh = g.zh, near = r.by == 0xffff && r.who < kWhos; const uint32_t d = Dice(r.slot, 31); auto& b = g.letter;
     static Pen s(28, 40); s.Clear(); if (near) Somebody(s, r.who, 13, r.who == kInkCat ? 34 : 36, g.t, 1);
     if (near) { const int top = r.who == kInkCat ? 20 : r.who == kPip ? 12 : r.who == kSeven || r.who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(top + j) * 28 + i + 2]) p.Dot(x + 4 + i, 8 + j, s.data[(top + j) * 28 + i + 2]); }
     else if (r.moment == mBottle) { p.Rect(x + 8, 14, 15, 7, 0xbcd4de); p.Rect(x + 7, 15, 17, 5, 0xbcd4de); p.Rect(x + 24, 16, 4, 3, 0x5f9c9a); p.Rect(x + 28, 16, 2, 3, 0xb98238); p.Rect(x + 10, 16, 10, 3, kPaper); p.Rect(x + 11, 17, 8, 1, kFaint); p.Rect(x + 9, 14, 12, 1, 0xf1f6f6); }

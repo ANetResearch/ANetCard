@@ -51,6 +51,18 @@ for i, l in enumerate((src / "words.txt").read_text().split("\n"), 1):
     k, *v = [x.strip() for x in l.split("|")]
     if WORDS_.get(k) != len(v): fault(f"words.txt:{i}: {k} with {len(v)} fields"); continue
     for x in v: say(k, x, 0, True)
+# ---- the radio: who speaks, and what is said when ----
+CALLS = {m[1]: i for i, m in enumerate(re.finditer(r"\brc([A-Z]\w*)", re.search(r"enum Call[^{]*\{(.*?)\};", (out / "radio.h").read_text(), re.S)[1]))}
+who_, radio_rows = {}, []
+for i, l in enumerate((src / "radio.txt").read_text().split("\n"), 1):
+    if not l or l[0] == "#": continue
+    c = [x.strip() for x in l.split(" | ")]
+    if l[0] == "@" and len(c) == 4: who_[c[0][2:]] = len(who_); say("RadioWho", c[1]); say("RadioWho", c[2]); say("RadioWho", c[3]); continue
+    call = "".join(x.capitalize() for x in c[0].split("_"))
+    if len(c) != 4 or call not in CALLS or c[1] not in who_: fault(f"radio.txt:{i}: {l[:60]}"); continue
+    a = say("Radio", c[2], 330); say("Radio", c[3], 330); radio_rows.append((CALLS[call], who_[c[1]], a))
+for n in set(CALLS) - {k for k in CALLS if any(r[0] == CALLS[k] for r in radio_rows)}: fault(f"radio.txt: nothing is said at {n}")
+if len(radio_rows) > 128: fault("radio.txt: more than 128 lines (Radio::said_)")
 # ---- the waters, and who was recorded there ----
 waters, homes, water_rows = [], [], []
 scenes = names("k", "enum Place")
@@ -123,7 +135,12 @@ for i, (en, zh, cm, pl, ho, se, sk, la, how, look, family, le, lz) in rows("fish
 # ---- the tales (src/angler/tale.h) ----
 th = (out / "tale.h").read_text(); MOM = {m[1:].lower(): i for i, m in enumerate(re.search(r"enum Moment[^{]*\{ (.*?), kMoments", th)[1].split(", "))}
 OP = {m[1:]: i for i, m in enumerate(re.search(r"enum CondOp[^{]*\{ (.*?), kConds", th)[1].split(", "))}; ST = {m[1:]: i for i, m in enumerate(re.search(r"enum StepOp[^{]*\{ (.*?), kSteps", th)[1].split(", "))}
-finds = {m.lower(): i for i, m in enumerate(re.findall(r"Art\(k(\w+)\)", re.search(r"kArts\[\] = \{(.*?)\};", (out / "finds.cc").read_text(), re.S)[1]))}
+finds, find_block = {}, b""                      # what bites and is no fish: its picture, and its number
+for part in (here / "content" / "tidings" / "finds.txt").read_text().split("\n@ ")[1:]:
+    n, *art = part.strip().split("\n"); finds[n] = len(finds); find_block += bytes((len(art), len(art[0]))) + b"".join(l.encode() + b"\0" for l in art)
+    if len({len(l) for l in art}) != 1: fault(f"finds.txt: the rows of {n} differ in length")
+if len(finds) != len(sections["Find"]) // 4: fault("finds.txt and the table Find in words.txt differ")
+earth_block = bytes.fromhex("".join(l for l in (here / "content" / "tidings" / "earth.txt").read_text().split("\n") if l[:1] != "#"))
 marks = {m.lower(): i for i, m in enumerate(re.search(r"enum MarkId \{ (.*?), mkMarkCount", (out / "world.cc").read_text(), re.S)[1].replace("mk", "").replace("\n", "").replace(" ", "").split(","))}
 folk = {n: i for i, n in enumerate(("ink", "bo", "fen", "seven", "pip", "keeper"))}
 fish_at = {l.split(" | ")[0].strip(): i for i, l in enumerate(x for x in (src / "fish.txt").read_text().split("\n") if x.strip() and x[0] != "#")}
@@ -370,7 +387,8 @@ for k in range(len(waters)):
     for r, (_, i) in enumerate(v): grade[k * len(fish_rows) + i] = 4 if r == n - 1 and k >= 12 else sum(r >= x for x in cut)
     per.append([sum(grade[k * len(fish_rows) + i] == g for _, i in v) for g in range(5)])
 print("grades at each water:", ", ".join(f"{w} {'/'.join(map(str, p))}" for w, p in zip(waters, per)))
-blocks = {"grade": bytes(grade), "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block, "certs": b"".join(cert_rows), "films": struct.pack("<2I", len(films), len(film_part)) + b"".join(struct.pack("<4H", *f[1:]) for f in films) + b"".join(film_part)}
+radio_at = next(b for k, b, _ in ids if k == "Radio"); radio_block = b"".join(struct.pack("<BBH", c, w, radio_at + a) for c, w, a in radio_rows)
+blocks = {"radio": radio_block, "grade": bytes(grade), "finds": find_block, "earth": earth_block, "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block, "certs": b"".join(cert_rows), "films": struct.pack("<2I", len(films), len(film_part)) + b"".join(struct.pack("<4H", *f[1:]) for f in films) + b"".join(film_part)}
 ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\nconstexpr int kFishCount = {len(fish)};\n"
 ids_ += "enum Family : int {" + ", ".join(f"fam{k.capitalize()} = {v}" for k, v in kin.items()) + "};\n"
 ids_ += "constexpr uint16_t kTrail[12][3] = {" + ", ".join("{" + ", ".join(str(slots.get(f"old.{q}{k}", 0xffff)) for k in (1, 2, 3)) + "}" for q in ("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light")) + "};      // the letters that lead to the old one of each water of the home coast\n"
@@ -379,10 +397,11 @@ key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_tex
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")
 target = here / "content" / "tidings.pak"
 if "--page" in sys.argv:      # for the page of the certificates (web/): the same numbers, but no letter, no event and no film, which nobody shall read before the sea brings them
-    target = pathlib.Path(sys.argv[sys.argv.index("--page") + 1]); mute = {i for k, b, n in ids if k in ("Tale", "Film", "Mark", "Sign", "Why", "Ware", "Word", "Find", "LineEn", "LineZh", "WaterSayEn", "WaterSayZh") for i in range(b, b + n)}
+    target = pathlib.Path(sys.argv[sys.argv.index("--page") + 1]); mute = {i for k, b, n in ids if k in ("Tale", "Film", "Mark", "Sign", "Why", "Ware", "Word", "Find", "LineEn", "LineZh", "WaterSayEn", "WaterSayZh", "Radio", "RadioWho") for i in range(b, b + n)}
     short = [b"\0" if i in mute else t for i, t in enumerate(texts)]; at = 0; places = []
     for t in short: places.append(at); at += len(t)
-    blocks |= {"text": b"".join(short), "where": struct.pack(f"<{len(places)}I", *places), "tales": bytes(8), "films": bytes(8)}
+    blocks |= {"text": b"".join(short), "where": struct.pack(f"<{len(places)}I", *places), "tales": bytes(8), "films": bytes(8), "radio": b""}
+if "--whole" in sys.argv: target = pathlib.Path(sys.argv[sys.argv.index("--whole") + 1])      # for the game in a browser (web/play): everything, elsewhere
 body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
 for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)
 rest = table_.ljust(begin - 16, b"\0") + body

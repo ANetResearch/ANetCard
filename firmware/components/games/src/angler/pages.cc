@@ -41,7 +41,7 @@ public:
         if (flash_ > 0) { if ((flash_ -= kDt) <= 0) { w.Earn(w.Price(fish_, g.got.mm10) / 2 + 3); w.Free(fish_); g.Sound("splash", 0); g.Feel(fPull); Done(); } return; }
         if (guard_) { if (k.a || k.b) flash_ = 0.75f, g.Sound("stamp"), g.Feel(fTick); return; }      // a protected one: a photograph for the log, and back it goes
         if (giant_) { if (k.a || k.b) { w.Earn(w.Price(fish_, g.got.mm10)); w.Free(fish_); g.Sound("splash", 0); g.Feel(fPull); Done(); } return; }
-        if (k.b) { w.Free(fish_); g.Sound("splash", 0); g.Feel(fPeck); Done(); }
+        if (k.b) { if (w.s.landed > 8) g.Voice(rcFree, 0.4f); w.Free(fish_); g.Sound("splash", 0); g.Feel(fPeck); Done(); }
         else if (k.a) {
             if (!w.Store(fish_, g.got.mm10, form_)) { int low = 0; for (int i = 1; i < w.s.hold_n; ++i) if (w.Price(w.s.hold[i].fish, w.s.hold[i].mm10) < w.Price(w.s.hold[low].fish, w.s.hold[low].mm10)) low = i; const int f = w.s.hold[low].fish; w.Drop(low); w.Free(f); w.Store(fish_, g.got.mm10, form_); char b[60]; std::snprintf(b, sizeof b, g.zh ? "%s回海里了" : "%s went back", FishName(f, g.zh)); g.Toast(g.T("The crate is full", "箱子满了"), b); }
             g.Sound("drop"); g.Feel(fPeck); Done();

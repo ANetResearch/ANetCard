@@ -13,6 +13,9 @@ public:
     int Score() const override { return whole_ ? app_.w.Kinds() : 0; }
     Player* Auto() override { app_.automatic = true; return &nobody_; }      // the pages play themselves (Page::Play)
     void Rest(Sink& out) override { app_.out = &out; if (whole_) app_.Save(); }
+#if GAMES_JUMP
+    bool Jump(const char* word, Sink& out) override { app_.out = &out; return whole_ && begun_ && app_.Jump(word); }
+#endif
 
 private:
     struct Nobody final : Player { Hands Step() override { return {}; } } nobody_;
@@ -24,7 +27,7 @@ private:
         if (!whole_) { app_.zh = out.Chinese(); return; } app_.out = &out; Keys k; app_.Tick(h, &k); PageId to; if (!app_.Ready()) return; if (!begun_) { begun_ = true; At(app_.page).Enter(); }
         if (app_.LampDue() >= 0 && app_.page == pgHarbour) app_.Go(pgLamp);
         if (close_ > 0) { close_ -= kDt; k = Keys{}; if (close_ <= 0 && app_.Turned(&to)) { app_.Turning(); At(to).Enter(); open_ = kFade; } }
-        else { SetDay(app_.w.s.day); if (open_ > 0) open_ -= kDt; if (app_.automatic) k = At(app_.page).Play(); At(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
+        else { SetDay(app_.w.s.day); if (open_ > 0) open_ -= kDt; if (app_.automatic && !app_.stay_test) k = At(app_.page).Play(); At(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
         app_.After();
     }
     void Picture(Pen& p) override {
@@ -33,6 +36,7 @@ private:
         fine_.Clear(); p.fine = &fine_; At(app_.page).Draw(p); if (!fine_.Any()) p.fine = nullptr;
         if (app_.shake_x || app_.shake_y) { Move(p, app_.shake_x, app_.shake_y); if (p.fine) p.fine->Shift(2 * app_.shake_x, 2 * app_.shake_y); }
         const fl dark = close_ > 0 ? 1 - close_ / kFade : open_ > 0 ? open_ / kFade : 0; if (dark > 0.02f) Dim(p, R((1 - dark) * 256));
+        if (app_.page == pgSea || app_.page == pgHarbour) app_.radio.Draw(app_, p, app_.busy);
         app_.DrawToast(p);
     }
     static void Move(Pen& p, int dx, int dy) { const int w = p.w, h = p.h; for (int j = 0; j < h; ++j) { const int y = dy > 0 ? h - 1 - j : j, from = std::clamp(y - dy, 0, h - 1); std::memmove(p.data + y * w + std::max(0, dx), p.data + from * w + std::max(0, -dx), (w - std::abs(dx)) * 4); } }
