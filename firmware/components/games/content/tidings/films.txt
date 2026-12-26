@@ -1285,7 +1285,7 @@
 2.1-2.4 flash k:1>0
 0-2.4 drone k:0.1>0.9 in
 2.4-4.6 rays x:80 y:44 s:60>96 k:0.9>0.4 out ink:honey
-2.4-4.6 fish x:80 y:110>44 s:96 k:1 out as:1
+2.4-4.6 fish x:80 y:110>44 s:96 k:1 out
 2.4-3.0 tremble s:4>0
 2.5 sound fanfare
 2.5 feel rare
