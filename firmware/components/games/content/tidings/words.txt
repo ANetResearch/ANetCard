@@ -141,6 +141,16 @@ Ware | Fly | 飞蝇 | Looks like lunch from below. | 从水下看像午饭。
 Ware | Glow squid | 荧光鱿 | For places without a sun. | 用在没有太阳的地方。
 Ware | Boat lantern | 船灯 | Then you may go out at night. | 有了它，夜里也能出海。
 Ware | Another tank | 再加一个水缸 | Glass, sand, and a view. | 玻璃、沙子，和一处风景。
+Ware | Quay lamps | 码头路灯 | Three posts. Someone walks home better for it. | 三盏灯。有人回家的路好走了。
+Ware | A bench | 一张长椅 | Facing the sea. Nobody has to fish from it. | 面朝大海。坐着，不用钓鱼。
+Ware | Flower boxes | 花箱 | Fen waters them by the table of tides. | 芬按潮汐表给它们浇水。
+Ware | A pine in a tub | 盆里的松树 | It came with a bend. We asked for that. | 来的时候就是弯的，特意选的。
+Ware | Bunting | 彩旗 | For a feast that has not been named yet. | 庆祝一个还没起名字的节日。
+Ware | Harbour clock | 港口大钟 | Now everybody is late by the same amount. | 从此大家迟到得一样多。
+Ware | Gull house | 海鸥之家 | They sit on the roof of it. | 它们坐在屋顶上。
+Ware | A telescope | 公共望远镜 | Free of charge. Somebody is looking back. | 免费使用。那边也有人在看你。
+Ware | The boot | 靴子纪念碑 | The left one. It was the first to come. | 左脚那只。它是最早来的。
+Ware | The 7.40 ferry | 七点四十分的渡轮 | It sails again. Look at the sea in the morning. | 重新开航了。早晨请看海面。
 
 Word | Wind from the west. Or from the east. | 今天是西风，也可能是东风。
 Word | I repaired nothing today. It was lovely. | 今天什么也没修，真好。

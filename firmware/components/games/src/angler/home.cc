@@ -3,6 +3,7 @@
 
 #include "app.h"
 #include "label.h"
+#include "works.h"
 #include "text.h"
 #include "model.h"
 #include "piece.h"
@@ -45,7 +46,7 @@ public:
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; const int cam = R(cam_), sky = w.SkyNow(); if (min_ != w.s.minute || sky_ != sky) min_ = w.s.minute, sky_ = sky, air_ = AirAt(min_, sky, w.s.base); const Air& a = air_; auto X = [&](int x) { return x - cam; }; auto c = [&](uint32_t v) { return Tint(v, a.back, 0.18f + 0.2f * a.dark); }; const bool dark = a.dark > 0.3f;
-        Heaven(p, a, 50, t, w.Moon(), w.s.minute, cam); const bool deck = w.Abroad(); const int far = 50 + (deck ? R(std::sin(t * 0.9f) * 1.2f) : 0); Backdrop(p, a, w.s.base, cam / 2, far, t); p.Rect(0, far, 160, 86 - far, a.sea); for (int i = 0; i < 24; ++i) p.Rect((i * 53 + R(std::sin(t * 0.8f + i) * 3) - cam / 2 + 640) % 172 - 6, 51 + i * 7 % 15, 4 + i % 4, 1, Tint(a.sea, a.foam, 0.4f));
+        Heaven(p, a, 50, t, w.Moon(), w.s.minute, cam); const bool deck = w.Abroad(); const int far = 50 + (deck ? R(std::sin(t * 0.9f) * 1.2f) : 0); Backdrop(p, a, w.s.base, cam / 2, far, t); p.Rect(0, far, 160, 86 - far, a.sea); if (!deck) DrawFerry(p, w, cam, far, t, dark, a.back, 0.18f + 0.2f * a.dark); for (int i = 0; i < 24; ++i) p.Rect((i * 53 + R(std::sin(t * 0.8f + i) * 3) - cam / 2 + 640) % 172 - 6, 51 + i * 7 % 15, 4 + i % 4, 1, Tint(a.sea, a.foam, 0.4f));
         if (deck) Rail(p, cam); Tower_big(p, X(38), dark); if (deck) Cabin(p, X(92), dark); else Cottage(p, X(92), dark); Box(p, X(138), dark); Shop(p, X(198), dark); if (models_) Case(p, X(238), dark); Stall(p, X(262), dark); if (w.s.boat >= kShip) Stand(p, X(302), dark);
         if (deck) Deck(p, cam, t); else {
         // the quay
@@ -53,12 +54,14 @@ public:
         p.Rect(join, kGround, X(kQuayEnd) - join, 4, wood); p.Rect(join, kGround, X(kQuayEnd) - join, 1, top); p.Rect(join, kGround + 4, X(kQuayEnd) - join, 1, dk); for (int u = 292; u < kQuayEnd; u += 9) p.Rect(X(u), kGround + 1, 1, 3, dk); for (int u : {296, 322, 347}) { p.Rect(X(u), kGround + 4, 4, 16, wood); p.Rect(X(u) + 3, kGround + 4, 1, 16, dk); p.Rect(X(u) - 1, kGround + 11, 6, 1, Tint(0x55664c, a.sea, 0.3f)); }
         if (w.s.boat) Boat(p, w.s.boat, X(kQuayEnd + 36), 74 + R(std::sin(t * 1.2f) * 0.8f), t, a, dark); else { p.Rect(X(kQuayEnd - 5), kGround - 18, 1, 18, dk); p.Rect(X(kQuayEnd - 7), kGround - 22, 5, 5, dark ? kWarm : c(0xcfc4b0)); }
         }
+        if (!deck && w.s.works) DrawWorksBehind(p, w, cam, kGround, t, dark, a.back, 0.18f + 0.2f * a.dark);
         // who is about
         Somebody(p, kBo, X(222), kGround + 1, t, x_ > 222 ? 1 : -1); Somebody(p, kInkCat, X(268), kGround - 14, t, x_ > 268 ? 1 : -1); const int who = Pick_who(1); if (who >= 0) { const fl walk = pip_ + std::sin(t * 0.13f) * 26; Somebody(p, who, X(R(who == kPip ? walk : 160)), kGround + 1, t, who == kPip ? (std::cos(t * 0.13f) > 0 ? 1 : -1) : x_ > 160 ? 1 : -1, who == kPip ? static_cast<int>(t * 5) & 3 : -1); }
         Face f; f.face = face_; f.frame = moving_ ? static_cast<int>(x_ / 5) & 3 : -1; f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (w.s.hold_n && !moving_ && t_ < 2 && g.before == pgSea) f.mouth = Mouth::kOpen; Smiley(p, R(x_) - cam, kGround + 1, f);
         Weather(p, a, t, 2, kGround + 3);
         // in front: the day, the money, what A does
-        char b[24]; const int m = w.s.minute % 1440; std::snprintf(b, sizeof b, "%d:%02d", m / 60, m % 60 / 10 * 10); SkySign(p, sky, w.Moon(), a.dark > 0.5f, 3, 2); int bx = Tiny(p, b, 17, 4, kCardWhite, kCardInk); if (Whole(w.s, psGlass)) { bx = 17 + TinyWidth(b) + 5; p.Rect(bx, 5, 1, 1, kPale); p.Rect(bx + 2, 5, 1, 1, kPale); p.Rect(bx + 1, 6, 1, 1, kPale); SkySign(p, w.SkyAt(w.s.day + 1, 720, w.Now()), w.Moon(), false, bx + 5, 2); }      // the barometer: tomorrow Money(p, w.s.stamps, 157, 4, kCardWhite, kCardInk);
+        char b[24]; const int m = w.s.minute % 1440; std::snprintf(b, sizeof b, "%d:%02d", m / 60, m % 60 / 10 * 10); SkySign(p, sky, w.Moon(), a.dark > 0.5f, 3, 2); int bx = Tiny(p, b, 17, 4, kCardWhite, kCardInk); if (Whole(w.s, psGlass)) { bx = 17 + TinyWidth(b) + 5; p.Rect(bx, 5, 1, 1, kPale); p.Rect(bx + 2, 5, 1, 1, kPale); p.Rect(bx + 1, 6, 1, 1, kPale); SkySign(p, w.SkyAt(w.s.day + 1, 720, w.Now()), w.Moon(), false, bx + 5, 2); }      // the barometer: tomorrow
+        Money(p, w.s.stamps, 157, 4, kCardWhite, kCardInk);
         if (near_ >= 0 && !moving_) { const Stop& s = kStops[near_]; const char* what = Name(s); const int wide = LettersWidth(what) + 19, x = std::clamp(R(x_) - cam - wide / 2, 2, 158 - wide); p.Rect(x, 71, wide, 14, kGlass); Tag(p, Mark::kA, what, x + 2, 73, false, false, kCardWhite, 0); }
         if (said_ >= 0 && talk_t_ > 0 && X(talk_x_) > -6 && X(talk_x_) < 166) { const char* s = g.zh ? kWords[said_].zh : kWords[said_].en; int l[4][2]; const int n = std::min(2, LettersWrap(s, 118, 1, l, 4)); int wide = 0; for (int i = 0; i < n; ++i) { char q[80]; const int c2 = std::min<int>(79, l[i][1] - l[i][0]); std::memcpy(q, s + l[i][0], c2); q[c2] = 0; wide = std::max(wide, LettersWidth(q)); } const int x = std::clamp(X(talk_x_) - wide / 2 - 5, 2, 158 - wide - 10), y = 14; Sheet(p, x, y, wide + 10, n * 12 + 5); SayWrap(p, s, x + 5, y + 12, 118, 2, kPaperInk, 0, 12); const int tip = std::clamp(X(talk_x_), x + 4, x + wide + 4); for (int i = 0; i < 4; ++i) p.Rect(tip - 3 + i, y + n * 12 + 4 + i, 7 - 2 * i, 1, kPaper); }
     }
@@ -181,12 +184,12 @@ private:
 class ShopPage final : public Page {
 public:
     explicit ShopPage(App& a) : Page(a) {}
-    enum What : uint8_t { sBoat, sRod, sLine, sReel, sCrate, sLantern, sBait1, sBait2, sBait3, sBait4, sBait5, sAll };
+    enum What : uint8_t { sBoat, sRod, sLine, sReel, sCrate, sLantern, sBait1, sBait2, sBait3, sBait4, sBait5, sWorks, sAll };
     void Enter() override { t_ = 0; bought_ = 0; for (int i = 0; i < sAll && Done(at_); ++i) at_ = (at_ + 1) % sAll; g.Tune(1); no_ = 0; }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; bought_ = std::max(0.0f, bought_ - kDt); no_ = std::max(0.0f, no_ - kDt); const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % sAll; if (k.left || k.up || k.wheel < 0) at_ = (at_ + sAll - 1) % sAll; if (at_ != was) g.Sound("tick"), slide_ = at_ == (was + 1) % sAll ? 1 : -1;
         slide_ *= 0.8f; if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
-        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); if (at_ == sRod) g.Reel(fiNewrod, 0, pgShop); }
+        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; if (at_ == sWorks) g.Toast(g.T("On the quay from today", "今天起就在码头上"), g.zh ? q.zh : q.en); g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); if (at_ == sRod) g.Reel(fiNewrod, 0, pgShop); }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; const fl t = g.t; char b[40]; p.Rect(0, 0, 160, 86, 0x3a2e2c); for (int j = 0; j < 48; j += 8) { p.Rect(0, j, 160, 1, 0x2e2422); p.Rect((j * 13) % 40, j, 1, 8, 0x2e2422); p.Rect(80 + (j * 7) % 40, j, 1, 8, 0x2e2422); }
@@ -202,16 +205,16 @@ public:
         Sheet(p, 3, 51, 153, 33); Say(p, zh ? q.zh : q.en, 8, 63, kPaperInk); if (done) { const char* s = g.T("Yours", "已有"); Say(p, s, 151, 63, kFaint, Align::kRight); } else { DrawSign(p, Mark::kA, 141, 53, 0); std::snprintf(b, sizeof b, "%d", q.price); Money(p, q.price, 138, 55, w.s.stamps >= q.price ? kPaperInk : 0xb0a08c); }
         const char* say = zh ? q.say_zh : q.say_en; const int n = LettersWidth(say); if (n <= 145) Say(p, say, 8, 78, kFaint); else { static Pen s(145, 16); s.Clear(); const fl u = std::fmod(t, 8.0f); Say(s, say, -R((n - 145) * Sat((u - 1.2f) / ((n - 145) / 24.0f + 0.5f))), 12, kFaint); p.Lay(s, 8, 66); }
     }
-    Keys Play() override { Keys k; if (t_ > 0.45f) { t_ = 0.3f; static constexpr uint8_t order[] = {sRod, sBoat, sReel, sLine, sBait1, sCrate, sLantern, sBait2, sBait3, sBait4, sBait5}; int want = -1; uint32_t least = 1u << 30; for (int i : order) if (!Done(i) && Next(i).price < least) least = Next(i).price, want = i; if (g.w.s.boat < 5 && g.w.s.rod >= std::min<int>(3, g.w.s.boat)) { want = sBoat; least = Next(sBoat).price; } if (want >= 0 && g.w.s.stamps >= least) { if (at_ == want) k.a = true; else k.right = true; } else k.b = true; } return k; }
+    Keys Play() override { Keys k; if (t_ > 0.45f) { t_ = 0.3f; static constexpr uint8_t order[] = {sRod, sBoat, sReel, sLine, sBait1, sCrate, sLantern, sBait2, sBait3, sBait4, sBait5, sWorks}; int want = -1; uint32_t least = 1u << 30; for (int i : order) if (!Done(i) && Next(i).price < least) least = Next(i).price, want = i; if (g.w.s.boat < 5 && g.w.s.rod >= std::min<int>(3, g.w.s.boat)) { want = sBoat; least = Next(sBoat).price; } if (want >= 0 && g.w.s.stamps >= least) { if (at_ == want) k.a = true; else k.right = true; } else k.b = true; } return k; }
 
 private:
     static int Steps(int i) { return i == sCrate ? 4 : kLevels; }
-    int Level(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat : i == sRod ? s.rod : i == sLine ? s.line : i == sReel ? s.reel : i == sCrate ? s.crate : 0; }
-    bool Done(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat >= 5 : i == sCrate ? s.crate >= 3 : i <= sReel ? Level(i) >= kLevels - 1 : i == sLantern ? s.lantern : s.baits >> (i - sBait1 + 1) & 1; }
+    int Level(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat : i == sRod ? s.rod : i == sLine ? s.line : i == sReel ? s.reel : i == sCrate ? s.crate : i == sWorks ? s.works : 0; }
+    bool Done(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat >= 5 : i == sCrate ? s.crate >= 3 : i <= sReel ? Level(i) >= kLevels - 1 : i == sLantern ? s.lantern : i == sWorks ? s.works >= kWorkCount : s.baits >> (i - sBait1 + 1) & 1; }
     Ware At(int i, int l) const { return i == sBoat ? kBoats[l] : i == sRod ? kRods[l] : i == sLine ? kLines[l] : i == sReel ? kReels[l] : i == sCrate ? kCrates[l] : i == sLantern ? kLanternWare[0] : kBaitWares[i - sBait1 + 1]; }
-    Ware Next(int i) const { return At(i, i < sLantern ? Level(i) + 1 : 0); }
-    Ware Have(int i) const { return At(i, Level(i)); }
-    void Take(int i) { Saved& s = g.w.s; switch (i) { case sBoat: ++s.boat; break; case sRod: ++s.rod; break; case sLine: ++s.line; break; case sReel: ++s.reel; break; case sCrate: ++s.crate; break; case sLantern: s.lantern = 1; break; default: s.baits |= 1 << (i - sBait1 + 1); s.bait = static_cast<uint8_t>(i - sBait1 + 1); break; } }
+    Ware Next(int i) const { if (i == sWorks) return kWorks[g.w.s.works]; return At(i, i < sLantern ? Level(i) + 1 : 0); }
+    Ware Have(int i) const { if (i == sWorks) return kWorks[std::max(0, g.w.s.works - 1)]; return At(i, Level(i)); }
+    void Take(int i) { Saved& s = g.w.s; switch (i) { case sBoat: ++s.boat; break; case sRod: ++s.rod; break; case sLine: ++s.line; break; case sReel: ++s.reel; break; case sCrate: ++s.crate; break; case sLantern: s.lantern = 1; break; case sWorks: ++s.works; break; default: s.baits |= 1 << (i - sBait1 + 1); s.bait = static_cast<uint8_t>(i - sBait1 + 1); break; } }
     void Thing(Pen& p, int x, int y, bool have) const {      // y: the bench it stands on
         const int l = std::min(4, Level(at_) + (have ? 0 : 1));
         switch (at_) {
@@ -219,6 +222,7 @@ private:
             case sLine: { static constexpr uint32_t c[kLevels] = {0xe0d6c0, 0x9fc0c4, 0x7c9559, 0xa7adb8, 0xe2c893}; p.Rect(x - 10, y - 18, 21, 3, 0x8a6248); p.Rect(x - 10, y - 2, 21, 2, 0x8a6248); p.Rect(x - 7, y - 15, 15, 13, c[l]); for (int j = 0; j < 13; j += 2) p.Rect(x - 7, y - 15 + j, 15, 1, Tint(c[l], 0x17151d, 0.22f)); p.Line(x + 8, y - 6, x + 20, y - 1, c[l]); break; }
             case sReel: { static constexpr uint32_t c[kLevels] = {0xb98a66, 0xdda54c, 0x3a3642, 0x97a0ae, 0x8d3751}; Blob(p, x, y - 13, 11, c[l]); Blob(p, x, y - 13, 8, Tint(c[l], 0x17151d, 0.35f)); const fl t = g.t * 1.5f; for (int i = 0; i < 5; ++i) Blob(p, x + std::cos(t + i * 1.257f) * 5, y - 13 + std::sin(t + i * 1.257f) * 5, 1.4, c[l]); Blob(p, x, y - 13, 2, 0xe8e4de); const fl hx = x + std::cos(t) * 8, hy = y - 13 + std::sin(t) * 8; p.Line(x, y - 13, hx, hy, 0xe8e4de); p.Rect(R(hx) - 1, R(hy) - 1, 4, 4, 0x6b4c3a); p.Rect(x - 6, y - 2, 13, 2, 0x5a5560); break; }
             case sCrate: { const int c = std::min(3, l); if (c == 0) { for (int j = 0; j < 14; ++j) p.Rect(x - 8 + j / 5, y - 14 + j, 17 - j / 5 * 2, 1, 0x97a0ae); } else if (c == 1) { p.Rect(x - 13, y - 15, 27, 15, 0xb98a66); for (int j : {0, 5, 10}) p.Rect(x - 13, y - 11 + j, 27, 1, 0x7c5a42); p.Rect(x - 13, y - 15, 2, 15, 0x8a6248); p.Rect(x + 12, y - 15, 2, 15, 0x8a6248); } else if (c == 2) { p.Rect(x - 15, y - 18, 31, 18, 0xd8dee2); p.Rect(x - 16, y - 20, 33, 4, 0x5f757a); p.Rect(x - 3, y - 17, 7, 3, 0x97a0ae); } else { p.Rect(x - 18, y - 28, 37, 28, 0xbcc4cc); p.Rect(x - 12, y - 24, 19, 24, 0xe2e8ec); p.Rect(x + 3, y - 14, 2, 6, 0x4d4654); for (int i = 0; i < 3; ++i) p.Rect(x + 11, y - 23 + i * 5, 5, 2, 0x8b929c); } break; }
+            case sWorks: { const int n = std::clamp(Level(at_) - (have ? 1 : 0), 0, kWorkCount - 1); DrawWork(p, n, n == woFlags ? x - 23 : x, n == woFlags ? y - 22 : n == woClock || n == woGulls ? y + 8 : y, g.t, g.w.s.minute, n == woLamps, 0x2b232a, 0); if (n == woClock || n == woGulls) p.Rect(6, y, 72, 8, 0x8a6a50), p.Rect(6, y, 72, 1, 0xb98a66); break; }      // the tall ones stand behind the bench
             case sLantern: p.Rect(x - 7, y - 3, 15, 3, 0x5a3f36); p.Rect(x - 5, y - 17, 11, 14, kWarm); p.Rect(x - 2, y - 13, 5, 9, 0xfffbe8); p.Rect(x - 7, y - 19, 15, 2, 0x5a3f36); p.Rect(x - 3, y - 22, 7, 3, 0x5a3f36); Hoop(p, x, y - 24, 3, 0x8a6248); for (int r = 9; r < 20; r += 4) Hoop(p, x, y - 10, r + std::sin(g.t * 3) * 0.6f, Tint(0x2b232a, kWarm, 0.16f - r * 0.006f)); break;
             default: { static Pen one(9, 9); one.Clear(); BaitSign(one, at_ - sBait1 + 1, 0, 0); p.Rect(x - 17, y - 2, 35, 2, 0xd9cdb8); for (int j = 0; j < 9; ++j) for (int i = 0; i < 9; ++i) if (one.data[j * 9 + i]) p.Rect(x - 13 + i * 3, y - 29 + j * 3, 3, 3, one.data[j * 9 + i]); break; }
         }

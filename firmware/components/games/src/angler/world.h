@@ -41,6 +41,7 @@ struct Saved {
     Model models[kMostModels] = {};
     uint8_t pieces[10] = {}; uint16_t piece_dry = 0;                    // what has been found of the ferry, the instruments and the charts (bits, piece.h); catches since the last piece
     uint16_t craft[8] = {}, craft_day = 0; uint8_t crafts = 0, craft_next = 0;                    // how often each technique has been done well; the day of the last lesson; which have been told of (bits)
+    uint8_t works = 0;                                                  // how many of the public works stand (works.h)
     uint8_t labels[kWaterMost / 2] = {}, gilts[kWaterMost / 2] = {};      // the matchbox labels one has, and those with a gilt edge (bits, label.h)
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
 };
@@ -76,7 +77,7 @@ constexpr int kRoutes = 5, kShip = 4;                                    // the 
 extern const Route kRouteCharts[kRoutes];
 
 // ---- things to have ----
-struct Ware { const char *en, *zh; uint16_t price; const char *say_en, *say_zh; };
+struct Ware { const char *en, *zh; int32_t price; const char *say_en, *say_zh; };
 constexpr int kLevels = 5;
 struct Wares { int first; Ware operator[](int i) const; };              // their names and sentences are read from the packed file (content/tidings/words.txt)
 extern const Wares kBoats, kRods, kLines, kReels, kCrates, kBaitWares, kLanternWare, kTankWare;
