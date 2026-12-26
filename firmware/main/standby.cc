@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <ctime>
 
+#include "config.h"
 #include <driver/gpio.h>
 #include <driver/rtc_io.h>
 #include <esp_attr.h>
@@ -37,7 +38,7 @@ constexpr int64_t kCheckLimitUs = 90 * 1000000LL;    // the longest a message ch
 constexpr uint32_t kCheckPeriodS = 30 * 60;
 constexpr uint32_t kAlarmLeadS = 90;      // woken this early for an alarm (start, clock, then the minute)
 constexpr uint32_t kAlarmGuardS = 150;    // an alarm this close keeps the card up in light sleep
-constexpr gpio_num_t kWakeKey = GPIO_NUM_5;   // key B, the only key on a low-power pin
+constexpr uint64_t kWakeKeys = YAKA_WAKE_KEYS;   // the keys on low-power pins
 constexpr char kNamespace[] = "standby";
 
 // What the last deep sleep planned to wake for (a Boot value).
@@ -108,9 +109,12 @@ void Enter(uint32_t due, uint32_t now_s) {
     // sleep for the key only must disarm it, or the card wakes at once.
     if (sleep_s) esp_sleep_enable_timer_wakeup(sleep_s * 1000000ULL);
     else esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
-    esp_sleep_enable_ext1_wakeup_io(1ULL << kWakeKey, ESP_EXT1_WAKEUP_ANY_LOW);
-    rtc_gpio_pullup_en(kWakeKey);
-    rtc_gpio_pulldown_dis(kWakeKey);
+    esp_sleep_enable_ext1_wakeup_io(kWakeKeys, ESP_EXT1_WAKEUP_ANY_LOW);
+    for (int i = 0; i < 22; ++i) {
+        if (!(kWakeKeys >> i & 1)) continue;
+        rtc_gpio_pullup_en(static_cast<gpio_num_t>(i));
+        rtc_gpio_pulldown_dis(static_cast<gpio_num_t>(i));
+    }
     esp_deep_sleep_start();
 }
 
@@ -130,7 +134,7 @@ void Init() {
     // Pins held through deep sleep return to the drivers; the wake key is a
     // digital input again.
     hw::ReleaseDeepSleepHolds();
-    if (boot != Boot::kPowerOn) rtc_gpio_deinit(kWakeKey);
+    if (boot != Boot::kPowerOn) for (int i = 0; i < 22; ++i) if (kWakeKeys >> i & 1) rtc_gpio_deinit(static_cast<gpio_num_t>(i));
     std::printf("HC standby boot=%s dark=%d sleeps=%lu\n", BootName(boot), dark.load(), static_cast<unsigned long>(sleeps));
 }
 

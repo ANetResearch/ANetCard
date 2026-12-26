@@ -1,0 +1,3 @@
+CONFIG_ANETCARD_BOARD_R30=y
+# GPIO19 and GPIO20 are the wheel and the motion sensor: the USB of the chip is not used
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

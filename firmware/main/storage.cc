@@ -13,6 +13,10 @@
 #include <unistd.h>
 
 #include <driver/sdspi_host.h>
+#include <soc/soc_caps.h>
+#if SOC_SDMMC_HOST_SUPPORTED
+#include <driver/sdmmc_host.h>
+#endif
 #include <esp_check.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
@@ -110,6 +114,11 @@ struct MountGuard {
     ~MountGuard() { xSemaphoreGive(mount_lock); }
 };
 std::atomic<CardState> card_state{CardState::kUnknown};
+void FreeBus() {
+#ifndef YAKA_TF_SDMMC
+    spi_bus_free(YAKA_TF_SPI_HOST);
+#endif
+}
 }  // namespace
 
 esp_err_t StorageMount() {
@@ -118,6 +127,20 @@ esp_err_t StorageMount() {
         ++mount_users;
         return ESP_OK;
     }
+    esp_vfs_fat_sdmmc_mount_config_t mount{};
+    mount.format_if_mount_failed = false;
+    mount.max_files = 4;   // the archive (WAV, index), the reply spool (two handles) or a download
+    mount.allocation_unit_size = 16 * 1024;
+#ifdef YAKA_TF_SDMMC
+    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
+    slot.width = 1;
+    slot.clk = YAKA_TF_CLK_GPIO;
+    slot.cmd = YAKA_TF_CMD_GPIO;
+    slot.d0 = YAKA_TF_D0_GPIO;
+    slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+    const esp_err_t result = esp_vfs_fat_sdmmc_mount(kMount, &host, &slot, &mount, &mounted_card);
+#else
     spi_bus_config_t bus{};
     bus.mosi_io_num = YAKA_TF_MOSI_GPIO;
     bus.miso_io_num = YAKA_TF_MISO_GPIO;
@@ -125,27 +148,24 @@ esp_err_t StorageMount() {
     bus.quadwp_io_num = -1;
     bus.quadhd_io_num = -1;
     bus.max_transfer_sz = 4096;
-    const esp_err_t bus_result = spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO);
+    const esp_err_t bus_result = spi_bus_initialize(YAKA_TF_SPI_HOST, &bus, SPI_DMA_CH_AUTO);
     if (bus_result != ESP_OK) {
         ESP_LOGW(kTag, "SPI2: %s", esp_err_to_name(bus_result));
         return bus_result;
     }
 
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
-    host.slot = SPI2_HOST;
+    host.slot = YAKA_TF_SPI_HOST;
     host.max_freq_khz = 20000;
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
-    slot.host_id = SPI2_HOST;
+    slot.host_id = YAKA_TF_SPI_HOST;
     slot.gpio_cs = static_cast<gpio_num_t>(YAKA_TF_CS_GPIO);
-    esp_vfs_fat_sdmmc_mount_config_t mount{};
-    mount.format_if_mount_failed = false;
-    mount.max_files = 4;   // the archive (WAV, index), the reply spool (two handles) or a download
-    mount.allocation_unit_size = 16 * 1024;
     const esp_err_t result = esp_vfs_fat_sdspi_mount(kMount, &host, &slot, &mount, &mounted_card);
+#endif
     if (result != ESP_OK) {
         ESP_LOGW(kTag, "mount: %s", esp_err_to_name(result));
         mounted_card = nullptr;
-        spi_bus_free(SPI2_HOST);
+        FreeBus();
         if (result != ESP_ERR_NO_MEM) card_state = CardState::kAbsent;
         return result;
     }
@@ -162,7 +182,7 @@ void StorageUnmount() {
     if (--mount_users > 0) return;
     esp_vfs_fat_sdcard_unmount(kMount, mounted_card);
     mounted_card = nullptr;
-    spi_bus_free(SPI2_HOST);
+    FreeBus();
 }
 
 // Console "storage probe": what is on the card when it will not mount
@@ -174,6 +194,7 @@ void StorageProbe() {
         std::printf("HC storage probe mounted=1\n");
         return;
     }
+#ifndef YAKA_TF_SDMMC
     spi_bus_config_t bus{};
     bus.mosi_io_num = YAKA_TF_MOSI_GPIO;
     bus.miso_io_num = YAKA_TF_MISO_GPIO;
@@ -181,12 +202,12 @@ void StorageProbe() {
     bus.quadwp_io_num = -1;
     bus.quadhd_io_num = -1;
     bus.max_transfer_sz = 4096;
-    if (spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK) return;
+    if (spi_bus_initialize(YAKA_TF_SPI_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK) return;
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
-    host.slot = SPI2_HOST;
+    host.slot = YAKA_TF_SPI_HOST;
     host.max_freq_khz = 20000;
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
-    slot.host_id = SPI2_HOST;
+    slot.host_id = YAKA_TF_SPI_HOST;
     slot.gpio_cs = static_cast<gpio_num_t>(YAKA_TF_CS_GPIO);
     sdspi_dev_handle_t dev = 0;
     auto* card = static_cast<sdmmc_card_t*>(calloc(1, sizeof(sdmmc_card_t)));
@@ -211,7 +232,8 @@ void StorageProbe() {
     }
     free(card);
     heap_caps_free(sector);
-    spi_bus_free(SPI2_HOST);
+    spi_bus_free(YAKA_TF_SPI_HOST);
+#endif
 }
 
 esp_err_t StorageCheck(StorageReport* report) {

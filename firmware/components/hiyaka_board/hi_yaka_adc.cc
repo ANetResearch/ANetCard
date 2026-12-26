@@ -23,7 +23,7 @@ HiYaKaAdc::~HiYaKaAdc() {
 
 esp_err_t HiYaKaAdc::Initialize() {
     adc_oneshot_unit_init_cfg_t unit_config = {};
-    unit_config.unit_id = YAKA_DPAD_ADC_UNIT;
+    unit_config.unit_id = ADC_UNIT_1;
     esp_err_t result = adc_oneshot_new_unit(&unit_config, &unit_);
     if (result != ESP_OK) {
         return result;
@@ -32,16 +32,19 @@ esp_err_t HiYaKaAdc::Initialize() {
     adc_oneshot_chan_cfg_t channel_config = {};
     channel_config.atten = kAttenuation;
     channel_config.bitwidth = ADC_BITWIDTH_DEFAULT;
+#ifdef YAKA_HAS_DPAD_LADDER
     result = adc_oneshot_config_channel(unit_, YAKA_DPAD_ADC_CHANNEL, &channel_config);
-    if (result == ESP_OK) {
-        result = adc_oneshot_config_channel(unit_, YAKA_BATTERY_ADC_CHANNEL, &channel_config);
-    }
+    if (result != ESP_OK) return result;
+#endif
+#ifdef YAKA_HAS_BATTERY
+    result = adc_oneshot_config_channel(unit_, YAKA_BATTERY_ADC_CHANNEL, &channel_config);
+#endif
     if (result != ESP_OK) {
         return result;
     }
 
     adc_cali_curve_fitting_config_t calibration_config = {};
-    calibration_config.unit_id = YAKA_DPAD_ADC_UNIT;
+    calibration_config.unit_id = ADC_UNIT_1;
     calibration_config.atten = kAttenuation;
     calibration_config.bitwidth = ADC_BITWIDTH_DEFAULT;
     const esp_err_t calibration_result =

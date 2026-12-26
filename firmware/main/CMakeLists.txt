@@ -1,7 +1,12 @@
+if(IDF_TARGET STREQUAL "esp32c6")
+    set(board_requires esp_driver_parlio)
+else()
+    set(board_requires esp_driver_pcnt esp_driver_sdmmc esp_psram)
+endif()
 idf_component_register(
     SRCS "anet_card_main.cc" "app.cc" "bootanim.cc" "ui.cc" "gfx.cc" "console.cc" "haptic.cc" "stress.cc"
          "card.cc" "power.cc" "island.cc" "uianim.cc" "tasks.cc" "voice.cc" "fx.cc" "readfont.cc" "pair.cc" "hlink.cc" "anet.cc" "macpair.cc" "json.cc" "mm.cc" "battlog.cc"
-         "board.cc" "display.cc" "leds.cc" "audio.cc" "imu.cc" "nfc.cc" "storage.cc" "net.cc" "nfc_pn532.cc" "store.cc" "social.cc" "turn.cc" "anode.cc" "cardsync.cc" "ota.cc"
+         "board.cc" "board_c6.cc" "board_r30.cc" "board_szpi.cc" "devpad.cc" "display.cc" "display_spi.cc" "leds.cc" "audio.cc" "imu.cc" "nfc.cc" "storage.cc" "net.cc" "nfc_pn532.cc" "store.cc" "social.cc" "turn.cc" "anode.cc" "cardsync.cc" "ota.cc"
          "qr.cc" "portal.cc" "rec.cc" "setup_page.cc" "pager.cc" "rec_page.cc" "alarm.cc" "avatar.cc" "avatar_page.cc" "celebrate.cc" "diag.cc" "i18n.cc" "standby.cc" "nearby.cc" "wake.cc" "nothrow_new.cc" "memmode.cc" "ultra.cc" "pairlab.cc" "melody.cc" "morph.cc" "look.cc"
          "assets/fonts.c" "assets/icons.c"
     INCLUDE_DIRS "."
@@ -12,7 +17,10 @@ idf_component_register(
                   esp_driver_spi esp_driver_sdspi sdmmc fatfs
                   esp_timer esp_app_format spi_flash esp_adc esp_lcd esp_hw_support esp_system
                   freertos log heap esp_rom espcoredump esp_driver_tsens esp_partition esp_pm
-                  esp_driver_parlio lwip app_update esp_http_server
+                  ${board_requires} lwip app_update esp_http_server
     EMBED_FILES "assets/boot_320x172.rgb565" "assets/splash_320x172.rgb565"
                 "www/index.html.gz" "www/qr.js.gz")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-format-truncation)
+if(NOT IDF_TARGET STREQUAL "esp32c6")
+    target_compile_options(${COMPONENT_LIB} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/s3_compat.h)
+endif()

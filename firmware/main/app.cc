@@ -22,6 +22,7 @@
 #include <esp_chip_info.h>
 #include <esp_core_dump.h>
 #include <esp_flash.h>
+#include "config.h"
 #include <esp_heap_caps.h>
 #include <esp_mac.h>
 #include <esp_system.h>
@@ -155,8 +156,13 @@ void LoadCrashSummary() {
     }
     esp_core_dump_summary_t summary{};
     if (esp_core_dump_get_summary(&summary) == ESP_OK) {
+#if __XTENSA__
+        const uint32_t cause = summary.ex_info.exc_cause, address = summary.ex_info.exc_vaddr;
+#else
+        const uint32_t cause = summary.ex_info.mcause, address = summary.ex_info.mtval;
+#endif
         std::snprintf(crash_summary, sizeof(crash_summary), "task %.15s pc 0x%08" PRIx32 " cause %" PRIu32 " tval 0x%08" PRIx32,
-                      summary.exc_task, summary.exc_pc, summary.ex_info.mcause, summary.ex_info.mtval);
+                      summary.exc_task, summary.exc_pc, cause, address);
     } else {
         std::snprintf(crash_summary, sizeof(crash_summary), "Crash record present (unreadable)");
     }
@@ -1891,7 +1897,7 @@ protected:
         esp_flash_get_size(nullptr, &flash);
         char a[40];
         char b[40];
-        std::snprintf(a, sizeof(a), "ESP32-C6 v%d.%d", chip.revision / 100, chip.revision % 100);
+        std::snprintf(a, sizeof(a), YAKA_CHIP_NAME " v%d.%d", chip.revision / 100, chip.revision % 100);
         std::snprintf(b, sizeof(b), "%" PRIu32 " MB flash, no PSRAM", flash >> 20);
         Tile({8, kBodyTop, 148, 43}, "Chip", a, b);
         std::snprintf(a, sizeof(a), "%u KB free", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024);

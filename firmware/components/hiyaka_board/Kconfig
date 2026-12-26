@@ -1,3 +1,18 @@
+choice ANETCARD_BOARD
+    prompt "Board"
+    default ANETCARD_BOARD_C6 if IDF_TARGET_ESP32C6
+    default ANETCARD_BOARD_R30
+    config ANETCARD_BOARD_C6
+        bool "HiYaKa ESP32-C6 (YaKa v3)"
+        depends on IDF_TARGET_ESP32C6
+    config ANETCARD_BOARD_R30
+        bool "YaKa v4.0, revision R30 (ESP32-S3)"
+        depends on IDF_TARGET_ESP32S3
+    config ANETCARD_BOARD_SZPI
+        bool "LCKFB SZPI ESP32-S3 (development board)"
+        depends on IDF_TARGET_ESP32S3
+endchoice
+
 menu "HiYaKa board"
 
 config HI_YAKA_FIRST_ARTICLE

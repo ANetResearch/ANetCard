@@ -1,6 +1,7 @@
 // WS2812 (GRB) LEDs through RMT: one status LED on GPIO8, a five-LED chain on
 // GPIO21. Channel values are capped at kLedChannelLimit, the HiYaKa current limit.
 #include "hw.h"
+#include "hw_internal.h"
 
 #include <algorithm>
 
@@ -8,6 +9,27 @@
 #include <esp_check.h>
 
 #include "config.h"
+
+#ifndef YAKA_HAS_LEDS
+// The development board: the lamps are on the strip below the picture.
+namespace hw {
+esp_err_t LedsInit() { return LedsOff(); }
+esp_err_t LedStatus(uint8_t r, uint8_t g, uint8_t b) {
+    const uint8_t rgb[3] = {r, g, b};
+    internal::PadLamps(rgb, 0, 1);
+    return ESP_OK;
+}
+esp_err_t LedArray(const uint8_t* rgb) {
+    internal::PadLamps(rgb, 1, YAKA_LED_ARRAY_COUNT);
+    return ESP_OK;
+}
+esp_err_t LedsOff() {
+    const uint8_t off[3 * YAKA_LED_ARRAY_COUNT] = {};
+    LedStatus(0, 0, 0);
+    return LedArray(off);
+}
+}  // namespace hw
+#else
 
 namespace hw {
 namespace {
@@ -79,3 +101,4 @@ esp_err_t LedsOff() {
 }
 
 }  // namespace hw
+#endif

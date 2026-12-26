@@ -3,6 +3,8 @@
 # and capture the boot log.
 #   ANETCARD_HOST   ssh host of the Mac            (default 100.114.12.111)
 #   ANETCARD_PORT   serial port on the Mac         (default: first /dev/cu.wchusbserial*)
+#   ANETCARD_BOARD  c6 (default), r30 or szpi, as in tools/build.sh
+#   ANETCARD_ERASE  1 = erase the whole flash first (a board that held another program)
 #   ANETCARD_LOG_S  seconds of boot log to capture (default 20)
 #   ANETCARD_REUSE  1 = flash the package already uploaded (second card)
 #   ANETCARD_VARIANT  app (default, build/firmware) or health (build/health)
@@ -18,16 +20,24 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 host=${ANETCARD_HOST:-100.114.12.111}
 port=${ANETCARD_PORT:-}
 seconds=${ANETCARD_LOG_S:-20}
-case "${ANETCARD_VARIANT:-app}" in
-    app) build="$root/build/firmware" ;;
-    health) build="$root/build/health" ;;
-    *) echo "unknown ANETCARD_VARIANT (app or health)" >&2; exit 1 ;;
+board=${ANETCARD_BOARD:-c6}
+chip=esp32s3
+[ "$board" = c6 ] && chip=esp32c6
+case "$board:${ANETCARD_VARIANT:-app}" in
+    c6:app) build="$root/build/firmware" ;;
+    c6:health) build="$root/build/health" ;;
+    r30:app|szpi:app) build="$root/build/$board" ;;
+    r30:health|szpi:health) build="$root/build/$board-health" ;;
+    *) echo "unknown ANETCARD_BOARD (c6, r30, szpi) or ANETCARD_VARIANT (app, health)" >&2; exit 1 ;;
 esac
 if [ -z "$port" ]; then
     port=$(ssh -o BatchMode=yes "$host" 'ls /dev/cu.wchusbserial* 2>/dev/null | head -n 1')
     [ -n "$port" ] || { echo "no /dev/cu.wchusbserial* port on $host" >&2; exit 1; }
 fi
 echo "flashing via $host:$port"
+if [ "${ANETCARD_ERASE:-0}" = 1 ]; then
+    ssh -o BatchMode=yes "$host" "~/yaka-tools/bin/esptool --chip $chip --port '$port' erase-flash | tail -2; rm -f ~/yaka-setup/flashed-\$(basename '$port').txt"
+fi
 # Data packs: uploaded only when the checksum differs from the Mac copy.
 pack() {  # local file, name on the Mac, flash offset
     [ -n "$1" ] && [ -f "$1" ] || return 0
@@ -63,7 +73,7 @@ anim_args="$anim_args$(pack "${ANETCARD_FONTS-"$root/build/readfont.bin"}" readf
 anim_args="$anim_args$(pack "${ANETCARD_PAGER-"$root/build/pagerfont.bin"}" pagerfont.bin 0x870000)"
 if [ "${ANETCARD_REUSE:-0}" = 1 ]; then
     ssh -o BatchMode=yes "$host" "set -e; set -o pipefail; cd ~/yaka-setup/anet-card && shasum -a 256 -c SHA256SUMS.txt \
-      && ~/yaka-tools/bin/esptool --chip esp32c6 --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \
+      && ~/yaka-tools/bin/esptool --chip $chip --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \
       && ~/yaka-tools/bin/python yaka_bootlog.py '$port' '$seconds' boot.log | sed -E 's/\x1b\[[0-9;]*m//g'"
     status=$?
     [ "$status" -ne 0 ] || remember
@@ -82,7 +92,7 @@ tar -C "$stage" -czf "$stage/anet-card.tgz" anet-card
 scp -q "$stage/anet-card.tgz" "$host:yaka-setup/"
 ssh -o BatchMode=yes "$host" "set -e; set -o pipefail; cd ~/yaka-setup && rm -rf anet-card && tar -xzf anet-card.tgz && cd anet-card \
   && shasum -a 256 -c SHA256SUMS.txt \
-  && ~/yaka-tools/bin/esptool --chip esp32c6 --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \
+  && ~/yaka-tools/bin/esptool --chip $chip --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \
   && ~/yaka-tools/bin/python yaka_bootlog.py '$port' '$seconds' boot.log | sed -E 's/\x1b\[[0-9;]*m//g'"
 status=$?
 [ "$status" -ne 0 ] || remember

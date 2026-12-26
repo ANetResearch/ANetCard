@@ -16,6 +16,7 @@
 #include <freertos/task.h>
 
 #include "sdkconfig.h"
+#include "config.h"
 #include "ui.h"
 
 namespace power {
@@ -231,7 +232,7 @@ void Init(const Callbacks& cb) {
     esp_pm_lock_acquire(cpu_lock);
     esp_pm_lock_acquire(awake_lock);
     esp_pm_config_t config{};
-    config.max_freq_mhz = 160;
+    config.max_freq_mhz = YAKA_CPU_MHZ;
     config.min_freq_mhz = 40;
     config.light_sleep_enable = true;
     const esp_err_t pm = esp_pm_configure(&config);
@@ -242,10 +243,15 @@ void Init(const Callbacks& cb) {
     esp_sleep_enable_uart_wakeup(port);
     // Keep the console pins and the power keys connected in light sleep
     // (CONFIG_PM_SLP_DISABLE_GPIO parks every other pin).
-    gpio_sleep_sel_dis(GPIO_NUM_16);   // U0TXD
-    gpio_sleep_sel_dis(GPIO_NUM_17);   // U0RXD
-    gpio_sleep_sel_dis(GPIO_NUM_22);   // PWR A
-    gpio_sleep_sel_dis(GPIO_NUM_5);    // PWR B
+    gpio_sleep_sel_dis(YAKA_UART_TX_GPIO);
+    gpio_sleep_sel_dis(YAKA_UART_RX_GPIO);
+#ifdef YAKA_KEY_A_GPIO
+    gpio_sleep_sel_dis(YAKA_KEY_A_GPIO);
+    gpio_sleep_sel_dis(YAKA_KEY_B_GPIO);
+#endif
+#ifdef YAKA_PWR_HOLD_GPIO
+    gpio_sleep_sel_dis(YAKA_PWR_HOLD_GPIO);
+#endif
     esp_pm_sleep_cbs_register_config_t sleep_cbs{};
     sleep_cbs.exit_cb = OnLightSleepExit;
     esp_pm_light_sleep_register_cbs(&sleep_cbs);

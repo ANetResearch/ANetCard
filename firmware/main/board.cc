@@ -18,7 +18,6 @@
 #include <freertos/task.h>
 
 #include "config.h"
-#include "hi_yaka_adc.h"
 #include "hi_yaka_pca9557.h"
 
 namespace hw {
@@ -29,13 +28,7 @@ constexpr uint32_t kMotorPulseLimitMs = 120;
 
 i2c_master_bus_handle_t bus = nullptr;
 HiYaKaPca9557* expander = nullptr;
-HiYaKaAdc adc;
-bool adc_ready = false;
 esp_timer_handle_t motor_timer = nullptr;
-
-// D-pad resistor ladder on ADC1_CH4, thresholds validated by HiYaKa mGBA v0.2.0.
-constexpr std::array<int, 6> kAdcUpperMv = {41, 133, 255, 402, 599, 1100};
-constexpr std::array<uint32_t, 6> kAdcKeys = {kKeyUp, kKeyLeft, kKeyDown, kKeyRight, kKeyActA, kKeyActB};
 
 QueueHandle_t key_queue = nullptr;
 esp_timer_handle_t key_timer = nullptr;
@@ -69,16 +62,7 @@ void PostEvent(uint32_t key, bool pressed, uint32_t held_ms, bool injected = fal
 
 void PollKeys(void*) {
     int millivolts = -1;
-    uint32_t keys = (gpio_get_level(YAKA_KEY_A_GPIO) == 0 ? static_cast<uint32_t>(kKeyPwrA) : 0u) |
-                    (gpio_get_level(YAKA_KEY_B_GPIO) == 0 ? static_cast<uint32_t>(kKeyPwrB) : 0u);
-    if (adc_ready && adc.ReadMillivolts(YAKA_DPAD_ADC_CHANNEL, &millivolts) == ESP_OK && millivolts >= 0) {
-        for (size_t i = 0; i < kAdcUpperMv.size(); ++i) {
-            if (millivolts <= kAdcUpperMv[i]) {
-                keys |= kAdcKeys[i];
-                break;
-            }
-        }
-    }
+    uint32_t keys = internal::KeysRead(&millivolts);
     dpad_mv.store(millivolts, std::memory_order_relaxed);
     if (swap_keys.load(std::memory_order_relaxed)) keys = Swap(keys);
     if (keys != candidate) {
@@ -154,11 +138,6 @@ void I2cResult(esp_err_t result) {
 uint32_t I2cRecoveries() { return i2c_recoveries.load(); }
 bool I2cNfcActive() { return nfc_holds_bus.load(); }
 
-// Pins that float in deep sleep and would wake something: the LED data
-// lines (a WS2812 latches noise) and the amplifier enable.
-constexpr gpio_num_t kHeldInSleep[] = {YAKA_STATUS_RGB_GPIO, YAKA_LED_ARRAY_GPIO,
-                                       static_cast<gpio_num_t>(YAKA_AUDIO_PA_ENABLE_GPIO)};
-
 void PrepareDeepSleep() {
     LedsOff();
     vTaskDelay(pdMS_TO_TICKS(5));
@@ -166,22 +145,13 @@ void PrepareDeepSleep() {
     ImuSuspend();
     DisplayBacklight(false);
     DisplaySleep(true);
-    for (gpio_num_t pin : kHeldInSleep) {
-        gpio_reset_pin(pin);
-        gpio_set_direction(pin, GPIO_MODE_OUTPUT);
-        gpio_set_level(pin, 0);
-        gpio_hold_en(pin);
-    }
+    internal::HoldForSleep();
 }
 
-void ReleaseDeepSleepHolds() {
-    for (gpio_num_t pin : kHeldInSleep) gpio_hold_dis(pin);
-}
+void ReleaseDeepSleepHolds() { internal::ReleaseHolds(); }
 
 esp_err_t BoardInit() {
-    // The amplifier enable is active high; keep it off until audio is stable.
-    gpio_set_level(static_cast<gpio_num_t>(YAKA_AUDIO_PA_ENABLE_GPIO), 0);
-    gpio_set_direction(static_cast<gpio_num_t>(YAKA_AUDIO_PA_ENABLE_GPIO), GPIO_MODE_OUTPUT);
+    internal::PinsSafe();
 
     if (!i2c_lock) i2c_lock = xSemaphoreCreateRecursiveMutex();
     // A bus already held low at boot is the PN532 (see the bus lock above).
@@ -195,6 +165,9 @@ esp_err_t BoardInit() {
     config.scl_io_num = YAKA_I2C_SCL_GPIO;
     config.clk_source = I2C_CLK_SRC_DEFAULT;
     config.glitch_ignore_cnt = 7;
+#ifdef YAKA_I2C_INTERNAL_PULLUP
+    config.flags.enable_internal_pullup = 1;
+#endif
     esp_err_t result = i2c_new_master_bus(&config, &bus);
     if (result != ESP_OK) return result;
 
@@ -206,16 +179,13 @@ esp_err_t BoardInit() {
     }
 
     esp_timer_create_args_t timer{};
-    timer.callback = [](void*) {
-        if (expander) expander->SetOutputBit(YAKA_PCA9557_MOTOR_BIT, false);
-    };
+    timer.callback = [](void*) { internal::Motor(false); };
     timer.dispatch_method = ESP_TIMER_TASK;
     timer.name = "motor_off";
     result = esp_timer_create(&timer, &motor_timer);
     if (result != ESP_OK) return result;
 
-    adc_ready = adc.Initialize() == ESP_OK;
-    return ESP_OK;
+    return internal::PortsInit(bus);
 }
 
 i2c_master_bus_handle_t I2cBus() { return bus; }
@@ -271,25 +241,24 @@ bool InputSwapped() { return swap_keys.load(std::memory_order_relaxed); }
 esp_err_t MotorDrive(bool on) {
     if (expander == nullptr) return ESP_ERR_INVALID_STATE;
     if (!on && motor_timer) esp_timer_stop(motor_timer);   // a pending pulse end is moot
-    return expander->SetOutputBit(YAKA_PCA9557_MOTOR_BIT, on);
+    return internal::Motor(on);
 }
 
 esp_err_t MotorPulse(uint32_t milliseconds) {
     if (expander == nullptr || motor_timer == nullptr) return ESP_ERR_INVALID_STATE;
     milliseconds = std::min(milliseconds, kMotorPulseLimitMs);
     esp_timer_stop(motor_timer);
-    esp_err_t result = expander->SetOutputBit(YAKA_PCA9557_MOTOR_BIT, true);
+    esp_err_t result = internal::Motor(true);
     if (result != ESP_OK) return result;
     return esp_timer_start_once(motor_timer, milliseconds * 1000u);
 }
 
 esp_err_t BatteryRead(int* adc_mv, int* battery_mv) {
-    if (!adc_ready) return ESP_ERR_INVALID_STATE;
     int total = 0;
     constexpr int kSamples = 16;
     for (int i = 0; i < kSamples; ++i) {
         int mv = 0;
-        esp_err_t result = adc.ReadMillivolts(YAKA_BATTERY_ADC_CHANNEL, &mv);
+        esp_err_t result = internal::BatteryPinMillivolts(&mv);
         if (result != ESP_OK) return result;
         total += mv;
     }
@@ -321,11 +290,7 @@ int BatteryPercentEstimate(int battery_mv) {
 esp_err_t InputInit() {
     key_queue = xQueueCreate(32, sizeof(KeyEvent));
     if (key_queue == nullptr) return ESP_ERR_NO_MEM;
-    gpio_config_t config{};
-    config.pin_bit_mask = (1ULL << YAKA_KEY_A_GPIO) | (1ULL << YAKA_KEY_B_GPIO);
-    config.mode = GPIO_MODE_INPUT;
-    config.pull_up_en = GPIO_PULLUP_ENABLE;
-    esp_err_t result = gpio_config(&config);
+    esp_err_t result = internal::KeysInit();
     if (result != ESP_OK) return result;
     esp_timer_create_args_t timer{};
     timer.callback = PollKeys;
@@ -334,11 +299,6 @@ esp_err_t InputInit() {
     timer.skip_unhandled_events = true;
     result = esp_timer_create(&timer, &key_timer);
     if (result != ESP_OK) return result;
-    // The side keys are direct GPIOs and wake the chip from light sleep at once;
-    // the ladder keys are seen at the next scan.
-    gpio_wakeup_enable(YAKA_KEY_A_GPIO, GPIO_INTR_LOW_LEVEL);
-    gpio_wakeup_enable(YAKA_KEY_B_GPIO, GPIO_INTR_LOW_LEVEL);
-    esp_sleep_enable_gpio_wakeup();
     return esp_timer_start_periodic(key_timer, poll_period_us);
 }
 
@@ -396,7 +356,7 @@ const char* KeyName(uint32_t key) {
     }
 }
 
-bool UartRxHigh() { return gpio_get_level(GPIO_NUM_17) != 0; }
+bool UartRxHigh() { return gpio_get_level(YAKA_UART_RX_GPIO) != 0; }
 
 }  // namespace hw
 

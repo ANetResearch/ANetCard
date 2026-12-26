@@ -1,10 +1,14 @@
 # HiYaKa first-article board support, imported from ChatChatTech/yaka (mGBA branch).
 # See NOTICE.md for the source commit and the list of imported files.
+if(IDF_TARGET STREQUAL "esp32c6")
+    set(lcd_srcs "hi_yaka_expander_lcd_io.cc")
+    set(lcd_requires esp_driver_parlio)
+endif()
 idf_component_register(
-    SRCS "hi_yaka_pca9557.cc" "hi_yaka_expander_lcd_io.cc" "hi_yaka_adc.cc"
+    SRCS "hi_yaka_pca9557.cc" "hi_yaka_adc.cc" ${lcd_srcs}
     INCLUDE_DIRS "."
     REQUIRES esp_driver_i2c esp_driver_gpio esp_lcd esp_adc
-    PRIV_REQUIRES esp_driver_parlio heap freertos log)
+    PRIV_REQUIRES ${lcd_requires} heap freertos log)
 
 # The first-article board drives the ST7789 through PARLIO with a synthesized
 # two-output SCLK/MOSI encoding at 40 MHz, as validated by HiYaKa mGBA v0.2.0.

@@ -1,6 +1,8 @@
 // ST7789 172x320 panel, landscape, driven through PARLIO with CS/DC/RST/BL on
 // the PCA9557 expander. Initialization order follows HiYaKa mGBA v0.2.0:
 // safe state -> transport -> reset release -> panel init -> first frame -> backlight.
+#include "config.h"
+#if CONFIG_ANETCARD_BOARD_C6
 #include "hw.h"
 #include "hw_internal.h"
 
@@ -142,9 +144,8 @@ esp_err_t DisplaySleep(bool sleep) {
 }
 
 esp_err_t DisplayBacklight(bool on) {
-    HiYaKaPca9557* expander = internal::Expander();
-    if (!expander) return ESP_ERR_INVALID_STATE;
-    return expander->SetOutputBit(YAKA_PCA9557_LCD_BL_BIT, on);
+    return internal::Backlight(on);
 }
 
 }  // namespace hw
+#endif

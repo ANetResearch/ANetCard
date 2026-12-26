@@ -151,6 +151,7 @@ esp_err_t HiYaKaPca9557::SetOutputBit(uint8_t bit, bool high) {
     return WriteOutputLocked(next);
 }
 
+#ifdef YAKA_HAS_PARLIO_LCD
 esp_err_t HiYaKaPca9557::SetLcdControl(bool selected, bool data_mode) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!ready_) {
@@ -168,6 +169,8 @@ esp_err_t HiYaKaPca9557::SetLcdControl(bool selected, bool data_mode) {
     }
     return WriteOutputLocked(next);
 }
+
+#endif
 
 esp_err_t HiYaKaPca9557::ReadBack(uint8_t* output, uint8_t* configuration) {
     if (output == nullptr || configuration == nullptr) {

@@ -3,6 +3,7 @@
 //   RX <- ES7210 ADC (MIC1 = left slot, MIC2 = right slot, SDOUT1 on GPIO13)
 // The amplifier is enabled only after the codec is running and disabled first.
 #include "hw.h"
+#include "hw_internal.h"
 
 #include <algorithm>
 #include <atomic>
@@ -63,7 +64,7 @@ bool OnReceiveOverflow(i2s_chan_handle_t, i2s_event_data_t*, void*) {
     return false;
 }
 
-void Amplifier(bool on) { gpio_set_level(static_cast<gpio_num_t>(YAKA_AUDIO_PA_ENABLE_GPIO), on); }
+using internal::Amplifier;
 
 float PeakDbfs(int peak) {
     if (peak <= 0) return -96.0f;

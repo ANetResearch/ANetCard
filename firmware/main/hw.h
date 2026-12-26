@@ -1,4 +1,4 @@
-// ANet Card hardware layer for the HiYaKa ESP32-C6 board.
+// ANet Card hardware layer: HiYaKa ESP32-C6, YaKa v4.0 (ESP32-S3) and the ESP32-S3 development board (board_*.cc).
 //
 // Every driver returns esp_err_t and degrades independently: a missing or
 // failing module never blocks the others, so the hardware check can report it.
@@ -92,6 +92,10 @@ esp_err_t InputSetPollPeriod(uint32_t period_us);
 // (the product shell); the hardware check reads the keys as labelled.
 void InputSetSwap(bool swap);
 bool InputSwapped();
+
+// The volume wheel (YaKa v4.0): notches since the last call, and whether it is pressed.
+int WheelTake();
+bool WheelPressed();
 
 // -------------------------------------------------------------- display ----
 constexpr int kScreenWidth = 320;

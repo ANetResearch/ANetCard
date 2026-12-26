@@ -155,6 +155,9 @@ Rect Intersect(const Rect& a, const Rect& b) {
 esp_err_t Init() {
     frame = static_cast<Color*>(
         heap_caps_malloc(kWidth * kHeight * sizeof(Color), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+#if CONFIG_SPIRAM
+    if (!frame) frame = static_cast<Color*>(heap_caps_aligned_alloc(64, kWidth * kHeight * sizeof(Color), MALLOC_CAP_SPIRAM));
+#endif
     return frame ? ESP_OK : ESP_ERR_NO_MEM;
 }
 

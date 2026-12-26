@@ -2,6 +2,7 @@
 
 #include <sdkconfig.h>
 
+#include <freertos/FreeRTOS.h>   // first: esp_freertos_hooks.h reaches portmacro.h without it
 #include <esp_crt_bundle.h>
 #include <esp_freertos_hooks.h>
 #include <esp_http_client.h>
