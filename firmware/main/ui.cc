@@ -341,10 +341,27 @@ void DumpFrame() {
     static const char kB64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     const gfx::Color* fb = gfx::Framebuffer();
     std::printf("HC shot begin w=%d h=%d format=rgb565le\n", gfx::kWidth, gfx::kHeight);
-    char line[900];
+    char line[1300];
+    static uint8_t runs[3 * gfx::kWidth];
     for (int y = 0; y < gfx::kHeight; ++y) {
-        const auto* bytes = reinterpret_cast<const uint8_t*>(fb + y * gfx::kWidth);
-        const int n = gfx::kWidth * 2;
+        const gfx::Color* row = fb + y * gfx::kWidth;
+        // A row like the one above is "=", a row of long runs is "~" and triples (count, colour); so a game's picture takes two seconds.
+        if (y && std::memcmp(row, row - gfx::kWidth, gfx::kWidth * 2) == 0) {
+            std::printf("HC shot r=%d =\n", y);
+            continue;
+        }
+        int m = 0;
+        for (int x = 0; x < gfx::kWidth;) {
+            int k = 1;
+            while (k < 255 && x + k < gfx::kWidth && row[x + k] == row[x]) ++k;
+            runs[m++] = static_cast<uint8_t>(k);
+            runs[m++] = static_cast<uint8_t>(row[x]);
+            runs[m++] = static_cast<uint8_t>(row[x] >> 8);
+            x += k;
+        }
+        const bool packed = m < gfx::kWidth * 2;
+        const uint8_t* bytes = packed ? runs : reinterpret_cast<const uint8_t*>(row);
+        const int n = packed ? m : gfx::kWidth * 2;
         int o = 0;
         for (int i = 0; i < n; i += 3) {
             const uint32_t v = (bytes[i] << 16) | ((i + 1 < n ? bytes[i + 1] : 0) << 8) | (i + 2 < n ? bytes[i + 2] : 0);
@@ -354,7 +371,7 @@ void DumpFrame() {
             line[o++] = i + 2 < n ? kB64[v & 63] : '=';
         }
         line[o] = '\0';
-        std::printf("HC shot r=%d %s\n", y, line);
+        std::printf("HC shot r=%d %s%s\n", y, packed ? "~" : "", line);
     }
     std::printf("HC shot end\n");
 }
@@ -880,6 +897,7 @@ void Run(Page* root, Page* first) {
         }
 
         // ---- render ----
+        gfx::NextFrame();
         gfx::ResetView();
         Page* darkening = fade_t >= 0.0f && fade_t < kFadeOut ? (fade_pop ? leaving : fade_from) : nullptr;
         if (fade_t >= 0.0f && fade_t < kFadeOut && !darkening) darkening = top;   // nothing below: hold the new page dark

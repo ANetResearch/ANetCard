@@ -1,0 +1,55 @@
+ESP32-S3 主板
+=============
+
+:状态: 开发中（2026-12-26）；在开发板上实测，YaKa v4.0（R30）仅完成编译，尚无实物
+
+ANet Card 的下一块主板 YaKa v4.0 使用 ESP32-S3R8（16 MB Flash，8 MB PSRAM）。固件 0.6.x 的功能已移植到该芯片，C6 卡片的固件不受影响。
+R30 主板到货之前，开发在一块第三方开发板上进行。两块板共用同一套程序，差别只在引脚表与少数驱动。
+
+1. 三种主板
+-----------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 16 34 50
+
+   * - ``ANETCARD_BOARD``
+     - 主板
+     - 引脚表
+   * - ``c6``\ （默认）
+     - HiYaKa ESP32-C6，现有卡片
+     - ``components/hiyaka_board/boards/hiyaka_c6.h``
+   * - ``r30``
+     - YaKa v4.0，修订 R30
+     - ``boards/yaka_r30.h``\ ，依据
+       `ANetCardPCB <https://github.com/ANetResearch/ANetCardPCB>`_ 的引脚说明
+   * - ``szpi``
+     - 立创·实战派 ESP32-S3 开发板
+     - ``boards/szpi_s3.h``\ ，依据
+       `xiaozhi-esp32 <https://github.com/78/xiaozhi-esp32/blob/main/main/boards/lckfb/szpi-esp32s3/config.h>`_ 中该板的定义
+
+.. code-block:: sh
+
+   ANETCARD_BOARD=szpi tools/build.sh                          # 产品固件
+   ANETCARD_BOARD=r30 ANETCARD_VARIANT=health tools/build.sh   # 硬件检测固件
+
+2. 开发板与卡片的差别
+---------------------
+
+开发板的屏幕为 320 × 240。上方 172 行与卡片的屏幕相同；其下 68 行显示一条触摸区，代替卡片上的十字键、A、B、START、SELECT，
+并画出五颗灯、状态灯与震动。
+
+开发板没有 NFC、电池、充电、灯带、震动马达、滚轮与三段开关，这些部件须在 R30 主板上验证。
+
+3. 内存与分区
+-------------
+
+* 程序启动时复制到 PSRAM 中运行，写 Flash 时不必停顿。
+* 固件自身的静态数据、帧缓冲与游戏位于 PSRAM；片内内存留给无线、DMA 与任务栈。
+* ``partitions-s3.csv`` 提供两个 4.5 MB 的应用分区（C6 为 3.75 MB），并保留 2 MB 的用户数据分区。
+
+4. 更新与签名
+-------------
+
+ESP32-S3 的映像使用 RSA-3072 签名，密钥与 C6 卡片的不同。正式密钥与 ``ota-s3.json`` 清单尚未建立；在此之前，S3 固件只通过串口写入，
+开发板的固件不检查更新。

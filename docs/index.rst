@@ -20,6 +20,7 @@ ANet Card 是基于 HiYaKa ESP32-C6 开发板的随身 ANet 入口。卡片负�
    hardware-check
    ota
    benchmark
+   s3
 
 .. toctree::
    :maxdepth: 2
@@ -27,6 +28,7 @@ ANet Card 是基于 HiYaKa ESP32-C6 开发板的随身 ANet 入口。卡片负�
 
    interaction
    nearby
+   games
    standby
    memory
    services

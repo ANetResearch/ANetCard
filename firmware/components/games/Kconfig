@@ -1,0 +1,7 @@
+menu "Games"
+    config GAMES_WEB
+        bool "The four games of the landing page"
+        default y
+        help
+            Small things, Run, Quiet and Memory palace, the same as on the page, next to those that exist only on the card.
+endmenu

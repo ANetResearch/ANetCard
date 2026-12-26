@@ -12,6 +12,7 @@
 #include <ctime>
 #include <new>
 
+#include <esp_attr.h>
 #include <esp_heap_caps.h>
 #ifdef CONFIG_HEAP_TRACING_STANDALONE
 #include <esp_heap_trace.h>
@@ -57,7 +58,7 @@ std::atomic<int64_t> kick_at{0};   // a kicked cycle waits for this (the voice s
 std::atomic<bool> reset_request{false};
 std::atomic<bool> allow_dirty{true};
 std::atomic<bool> cycle_done{false};
-StaticTask_t cycle_tcb;
+DRAM_ATTR StaticTask_t cycle_tcb;
 TaskHandle_t cycle_task = nullptr;
 bool borrowed = false;
 int64_t next_cycle = 15 * 1000000LL;   // the first cycle after Wi-Fi and the clock settle

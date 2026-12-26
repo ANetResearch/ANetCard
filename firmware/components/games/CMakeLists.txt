@@ -1,0 +1,12 @@
+# The games of the card (YaKa v4.0 and the development board). Nothing in here knows the hardware: host/ builds the same files on a computer.
+if(IDF_TARGET STREQUAL "esp32c6")
+    idf_component_register(INCLUDE_DIRS "include")
+    return()
+endif()
+file(GLOB_RECURSE sources "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc")
+if(NOT CONFIG_GAMES_WEB)
+    list(FILTER sources EXCLUDE REGEX "/src/(small|run|quiet|palace)/")
+endif()
+idf_component_register(SRCS ${sources} INCLUDE_DIRS "include" PRIV_INCLUDE_DIRS "src" PRIV_REQUIRES heap)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE GAMES_WITH_EXTRA=1 $<$<BOOL:${CONFIG_GAMES_WEB}>:GAMES_WITH_WEB=1>)
+target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -Wno-misleading-indentation -Wno-format-truncation)

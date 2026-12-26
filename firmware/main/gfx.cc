@@ -1,5 +1,10 @@
 #include "gfx.h"
 
+#include <esp_attr.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
+#include <utility>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -16,7 +21,7 @@ namespace {
 
 Color* frame = nullptr;
 constexpr int kBandRows = 5;   // two LCD chunks (320 x 5 x 2 = 3200 bytes)
-uint16_t band[kWidth * kBandRows];
+DRAM_ATTR uint16_t band[kWidth * kBandRows];      // read by the core that feeds the panel: inside, not in the slower memory
 int origin_x = 0;
 int origin_y = 0;
 int shear_q8 = 0;   // SetShear
@@ -153,10 +158,10 @@ Rect Intersect(const Rect& a, const Rect& b) {
 }
 
 esp_err_t Init() {
-    frame = static_cast<Color*>(
-        heap_caps_malloc(kWidth * kHeight * sizeof(Color), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-#if CONFIG_SPIRAM
-    if (!frame) frame = static_cast<Color*>(heap_caps_aligned_alloc(64, kWidth * kHeight * sizeof(Color), MALLOC_CAP_SPIRAM));
+#if CONFIG_SPIRAM      // outside: the 110 KB inside are needed by the radio, by DMA and by the stacks
+    frame = static_cast<Color*>(heap_caps_aligned_alloc(64, kWidth * kHeight * sizeof(Color), MALLOC_CAP_SPIRAM));
+#else
+    frame = static_cast<Color*>(heap_caps_malloc(kWidth * kHeight * sizeof(Color), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 #endif
     return frame ? ESP_OK : ESP_ERR_NO_MEM;
 }
@@ -754,16 +759,15 @@ void Dim(uint8_t amount) {
     }
 }
 
-esp_err_t FlushRect(const Rect& rect) {
-    const Rect r = Intersect(rect, {0, 0, kWidth, kHeight});
-    if (r.Empty()) return ESP_OK;
+namespace {
+esp_err_t Send(const Color* from, const Rect& r) {
     esp_err_t result = hw::DisplayBegin(r.x, r.y, r.w, r.h);
     if (result != ESP_OK) return result;
     const int rows_per_band = std::max(1, std::min(kBandRows, (kWidth * kBandRows) / r.w));
     for (int top = r.y; top < r.Bottom() && result == ESP_OK; top += rows_per_band) {
         const int rows = std::min(rows_per_band, r.Bottom() - top);
         for (int row = 0; row < rows; ++row) {
-            const Color* src = frame + (top + row) * kWidth + r.x;
+            const Color* src = from + (top + row) * kWidth + r.x;
             uint16_t* dst = band + row * r.w;
             for (int col = 0; col < r.w; ++col) dst[col] = __builtin_bswap16(src[col]);
         }
@@ -771,6 +775,59 @@ esp_err_t FlushRect(const Rect& rect) {
     }
     const esp_err_t end = hw::DisplayEnd();
     return result != ESP_OK ? result : end;
+}
+
+#if CONFIG_SPIRAM
+// Two pictures: while one is on its way to the panel, the other core draws the next one into the other.
+Color* spare = nullptr;
+bool overlap = false, turn = false;
+TaskHandle_t sender = nullptr;
+SemaphoreHandle_t idle = nullptr;      // nothing is on its way
+struct { const Color* from; Rect rect; esp_err_t result; } job{};
+void SendTask(void*) {
+    while (true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        job.result = Send(job.from, job.rect);
+        xSemaphoreGive(idle);
+    }
+}
+#endif
+}  // namespace
+
+#if CONFIG_SPIRAM
+void Overlap(bool on) {
+    if (on && !sender) {
+        if (!spare) spare = static_cast<Color*>(heap_caps_aligned_alloc(64, kWidth * kHeight * sizeof(Color), MALLOC_CAP_SPIRAM));
+        if (!idle && (idle = xSemaphoreCreateBinary())) xSemaphoreGive(idle);
+        if (!spare || !idle || xTaskCreatePinnedToCore(SendTask, "gfx_send", 3072, nullptr, 6, &sender, 0) != pdPASS) return;
+    }
+    if (overlap && !on) { xSemaphoreTake(idle, portMAX_DELAY); xSemaphoreGive(idle); }
+    overlap = on;
+    turn = false;
+}
+void NextFrame() {
+    if (overlap && turn) std::swap(frame, spare);      // the other one has arrived: FlushRect waited for it
+    turn = false;
+}
+#else
+void Overlap(bool) {}
+void NextFrame() {}
+#endif
+
+esp_err_t FlushRect(const Rect& rect) {
+    const Rect r = Intersect(rect, {0, 0, kWidth, kHeight});
+    if (r.Empty()) return ESP_OK;
+#if CONFIG_SPIRAM
+    if (overlap) {
+        xSemaphoreTake(idle, portMAX_DELAY);
+        const esp_err_t before = job.result;      // a failure is told one picture later; the caller then sends everything again
+        job = {frame, r, ESP_OK};
+        turn = true;
+        xTaskNotifyGive(sender);
+        return before;
+    }
+#endif
+    return Send(frame, r);
 }
 
 esp_err_t Flush() { return FlushRect({0, 0, kWidth, kHeight}); }

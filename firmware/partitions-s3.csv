@@ -1,0 +1,14 @@
+# ANet Card layout for the ESP32-S3 boards (16 MiB flash). As partitions.csv of the C6 card, with app slots of 4.5 MiB: the program of the S3
+# holds the games as well. The packs lie closer together, and store (FAT with wear levelling) keeps 2 MiB.
+# Name,   Type, SubType, Offset,   Size,
+nvs,      data, nvs,     0x9000,   0x6000,
+phy_init, data, phy,     0xf000,   0x1000,
+otadata,  data, ota,     0x10000,  0x2000,
+ota_0,    app,  ota_0,   0x20000,  0x480000,
+ota_1,    app,  ota_1,   0x4A0000, 0x480000,
+coredump, data, coredump,0x920000, 0x10000,
+bootanim, data, 0x40,    0x930000, 0x90000,
+pagerfont,data, 0x43,    0x9C0000, 0x2E0000,
+uianim,   data, 0x41,    0xCA0000, 0x70000,
+fonts,    data, 0x42,    0xD10000, 0xE0000,
+store,    data, fat,     0xDF0000, 0x210000,

@@ -56,6 +56,7 @@ extern const uint8_t kIconAdd[484];
 extern const uint8_t kIconTap[484];
 extern const uint8_t kIconCode[484];
 extern const uint8_t kIconAlarm[484];
+extern const uint8_t kIconGames[484];
 extern const uint8_t kIconMessageBig[1936];
 extern const anet_outline_t kOutlineMessage;
 extern const uint8_t kIconRecBig[1936];
@@ -88,6 +89,8 @@ extern const uint8_t kIconCodeBig[1936];
 extern const anet_outline_t kOutlineCode;
 extern const uint8_t kIconAlarmBig[1936];
 extern const anet_outline_t kOutlineAlarm;
+extern const uint8_t kIconGamesBig[1936];
+extern const anet_outline_t kOutlineGames;
 #define ANET_SMILEY40_W 39
 extern const uint16_t kSmiley40Rgb[1560];
 extern const uint8_t kSmiley40Alpha[1560];

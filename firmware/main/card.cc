@@ -56,6 +56,7 @@
 #include "pair.h"
 #include "power.h"
 #include "alarm.h"
+#include "arcade_page.h"
 #include "standby.h"
 #include "avatar_page.h"
 #include "celebrate.h"
@@ -1999,8 +2000,19 @@ void OnPing(const char* from) {
 // The home screens: the first holds the four most used functions (chosen for
 // the user; editable in ANet Local), the second the rest.
 // kAlarm (0.6) follows the eight of the Mac's layout (home_screens), which
-// ANet Local arranges; it is always last.
-enum Action : uint8_t { kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kAlarm, kActions };
+// ANet Local arranges, and so do the games (YaKa v4.0 and later).
+enum Action : uint8_t {
+    kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kAlarm,
+#if !CONFIG_IDF_TARGET_ESP32C6
+    kGames,
+#endif
+    kActions
+};
+#if CONFIG_IDF_TARGET_ESP32C6
+#define WITH_GAMES(...)
+#else
+#define WITH_GAMES(...) __VA_ARGS__
+#endif
 Action home_screens[2][4] = {{kMessages, kRecord, kContacts, kTodo}, {kAsk, kToday, kNetwork, kSettings}};
 uint16_t use_counts[kActions] = {};   // opens per function, shown in ANet Local; never uploaded elsewhere
 
@@ -2025,13 +2037,16 @@ void SetFirstScreen(const Action first[4]) {
 // Functions in the order of the Mac's layout (first screen, then the rest),
 // shown one at a time in large type; the icon morphs from one to the next.
 const uint8_t* const kActionIconsSmall[kActions] = {kIconMessage, kIconRec,     kIconFriends, kIconTodo, kIconAsk,
-                                                    kIconToday,   kIconNetwork, kIconGear,    kIconAlarm};
+                                                    kIconToday,   kIconNetwork, kIconGear,    kIconAlarm,
+                                                    WITH_GAMES(kIconGames)};
 const uint8_t* const kActionIconsBig[kActions] = {kIconMessageBig, kIconRecBig,     kIconFriendsBig,
                                                   kIconTodoBig,    kIconAskBig,     kIconTodayBig,
-                                                  kIconNetworkBig, kIconGearBig,    kIconAlarmBig};
+                                                  kIconNetworkBig, kIconGearBig,    kIconAlarmBig,
+                                                  WITH_GAMES(kIconGamesBig)};
 const anet_outline_t* const kActionOutlines[kActions] = {&kOutlineMessage, &kOutlineRec,     &kOutlineFriends,
                                                          &kOutlineTodo,    &kOutlineAsk,     &kOutlineToday,
-                                                         &kOutlineNetwork, &kOutlineGear,    &kOutlineAlarm};
+                                                         &kOutlineNetwork, &kOutlineGear,    &kOutlineAlarm,
+                                                         WITH_GAMES(&kOutlineGames)};
 
 class HomePage : public ui::Page {
 public:
@@ -2123,6 +2138,7 @@ public:
             case kNetwork: ui::Push(social::NetworkPage()); break;
             case kSettings: ui::Push(&settings_page); break;
             case kAlarm: ui::Push(alarms::ListPage()); break;
+            WITH_GAMES(case kGames: ui::Push(arcade_page::Page()); break;)
             case kActions: break;
         }
     }
@@ -2236,7 +2252,7 @@ bool IsProductPage(const ui::Page* page) {
     return page == &home_page || page == &lock_page || page == &peek_page || page == &voice_page || page == &capture_page ||
            page == &inbox_page || page == &task_page || page == &settings_page || page == &pair_page ||
            social::IsSocialPage(page) || setup_page::IsSetupPage(page) || rec_page::IsRecPage(page) ||
-           alarms::IsAlarmPage(page) || avatar_page::IsAvatarPage(page) || celebrate::IsCelebratePage(page);
+           alarms::IsAlarmPage(page) || arcade_page::IsArcadePage(page) || avatar_page::IsAvatarPage(page) || celebrate::IsCelebratePage(page);
 }
 
 // ------------------------------------------------------------ social env ----
@@ -2332,7 +2348,7 @@ void OnPaired(const char* card, const char* aid, const char* name) {
 // --------------------------------------------------------- state sync ----
 
 constexpr const char* kActionKeys[kActions] = {"messages", "records", "contacts", "todos", "ask",
-                                                "today",    "anet",    "settings", "alarm"};
+                                                "today",    "anet",    "settings", "alarm", WITH_GAMES("games")};
 char network_setting[8] = "ask";   // Mac offline: use ANet network services (ask, allow, deny)
 
 void SaveSyncedPrefs() {
@@ -2981,7 +2997,22 @@ const char* PortalName() {
     return name;
 }
 
+// The volume wheel (YaKa v4.0): the volume everywhere, except in the game that is played with it.
+void WheelTick() {
+    const int notches = hw::WheelTake();
+    if (!notches) return;
+    if (arcade_page::WantsWheel()) { arcade_page::Turn(notches); return; }
+    if (!power::ScreenOn()) return;
+    power::Touch();
+    voice::SetVolume(std::clamp(voice::Volume() + notches, voice::kVolumeMin, voice::kVolumeMax));
+    fx::Play(fx::Cue::kVolume, voice::Volume());
+    char text[24];
+    std::snprintf(text, sizeof(text), T("Volume %d", "音量 %d"), voice::Volume());
+    ui::Toast(text);
+}
+
 void OnTick(int64_t now) {
+    WheelTick();
     GestureTick(now);
     pair::Poll(now);
     {
@@ -3010,6 +3041,7 @@ void OnTick(int64_t now) {
 
 bool OnKey(const hw::KeyEvent& event, bool screen_on) {
     if (event.injected) return false;
+    if (screen_on && arcade_page::WantsKeys()) return false;   // a game needs its keys at once
     const bool a = event.key == hw::kKeyActA;
     const bool b = event.key == hw::kKeyActB;
     if (event.pressed && (a || b || screen_on)) fx::Play(fx::Cue::kKey);
@@ -3136,6 +3168,10 @@ void UiCommand(const char* line) {
     char page[24] = "";
     char action[24] = "";
     std::sscanf(line, "%23s %23s", page, action);
+    if (strcasecmp(page, "games") == 0) {
+        arcade_page::Command(line + 5);
+        return;
+    }
     if (strcasecmp(page, "shot") == 0) {
         ui::DumpFrame();   // about 13 s at 115200 baud
         power::Touch();
@@ -3912,6 +3948,11 @@ bool HandleConsole(const char* line) {
         else if (strcasecmp(sub, "cue") == 0) fx::Play(CueNamed(value), arg);
         std::printf("HC fx lights=%d haptics=%d breathing=%d swapped=%d\n", fx::Lights(), fx::Haptics(),
                     fx::Breathing(), hw::InputSwapped());
+    } else if (strcasecmp(word, "games") == 0) {
+        char command[64];
+        std::snprintf(command, sizeof(command), "games %s", rest);
+        power::RequestWake(power::Reason::kConsole);
+        ui::PostCommand(command);
     } else if (strcasecmp(word, "shot") == 0 || strcasecmp(word, "unlock") == 0) {
         power::RequestWake(power::Reason::kConsole);
         ui::PostCommand(word);

@@ -840,6 +840,7 @@ PRODUCT_LUCIDE = [
     ("Ask", "sparkles"), ("Today", "calendar"), ("Network", "network"), ("Gear", "settings"),
     ("Update", "download"), ("Cloud", "cloud"), ("Bell", "bell"), ("WifiOff", "wifi-off"),
     ("Add", "user-plus"), ("Tap", "nfc"), ("Code", "rectangle-ellipsis"), ("Alarm", "alarm-clock"),
+    ("Games", "gamepad-2"),
 ]
 MORPH_POINTS = 32
 

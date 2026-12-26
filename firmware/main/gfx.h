@@ -138,5 +138,9 @@ void Dim(uint8_t amount);
 
 esp_err_t Flush();
 esp_err_t FlushRect(const Rect& rect);
+// Drawing and sending at the same time, on the boards with memory for two pictures (elsewhere without effect). While it is on, every picture is
+// drawn whole after NextFrame(), and FlushRect() returns as soon as the picture before has arrived.
+void Overlap(bool on);
+void NextFrame();
 
 }  // namespace gfx
