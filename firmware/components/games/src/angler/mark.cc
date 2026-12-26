@@ -41,9 +41,9 @@ void Cat(Shaper& s, const Near& f) {      // the harbour cat, in units of a nine
 }  // namespace
 
 void DrawNear(Pen& p, fl X, fl Y, fl size, const Near& f) {
-    // The measures of the mark: its outline is 1114 wide and its middle lies at 596.5 | 544. A display pixel is half a pixel of the picture.
-    const bool cat = f.who == kInkCat; const fl k = 2 * size / (cat ? 19.0f : 1114.0f), wide = k * (1 + 0.5f * f.squash), high = k * (1 - 0.5f * f.squash), ca = std::cos(f.tilt), sa = std::sin(f.tilt); constexpr fl MX = 596.5f, MY = 544;
-    Shaper s{p}; s.xx = wide * ca; s.xy = -high * sa; s.yx = wide * sa; s.yy = high * ca; s.ox = 2 * X; s.oy = 2 * Y; const fl half = size * 0.96f; s.light = {2 * Y - half, 2 * Y + half, 1 - 0.55f * f.below, f.side > 0 ? 2 * X - half : 2 * X + half, f.side > 0 ? 2 * X + half : 2 * X - half, 1 - 0.75f * std::fabs(f.side)}; if (f.side < 0) s.light.x1 = 2 * X - half;
+    // The measures of the mark: its outline is 1114 wide and its middle lies at 596.5 | 544. From here on in pixels of the display.
+    const fl U = p.fine ? p.fine->unit : 2; const bool cat = f.who == kInkCat; const fl k = U * size / (cat ? 19.0f : 1114.0f), wide = k * (1 + 0.5f * f.squash), high = k * (1 - 0.5f * f.squash), ca = std::cos(f.tilt), sa = std::sin(f.tilt); constexpr fl MX = 596.5f, MY = 544;
+    Shaper s{p}; s.xx = wide * ca; s.xy = -high * sa; s.yx = wide * sa; s.yy = high * ca; X *= U; Y *= U; s.ox = X; s.oy = Y; const fl half = size * 0.48f * U; s.light = {Y - half, Y + half, 1 - 0.55f * f.below, f.side > 0 ? X - half : X + half, f.side > 0 ? X + half : X - half, 1 - 0.75f * std::fabs(f.side)}; if (f.side < 0) s.light.x1 = X - half;
     if (cat) { Cat(s, f); return; }
     s.ox -= MX * s.xx + MY * s.xy; s.oy -= MX * s.yx + MY * s.yy;
     const uint32_t own = f.who < kWhos ? kPeople[f.who].line : f.who >= 16 && f.who < 200 ? 0x6f8a86 : kSignal, line = Dark(own, f.line), white = Dark(0xffffff, std::max(f.body, 0.94f));

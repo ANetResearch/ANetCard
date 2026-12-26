@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "cert.h"
 #include "tale.h"
 #include "globe.h"
 
@@ -160,17 +161,21 @@ public:
     void Enter() override { t_ = 0; done_ = 0; back_ = g.arg ? pgCatch : g.before; drawn_ = false; g.Sound("paper"); }
     void Step(const Keys& k) override {
         t_ += kDt; if (k.b || (k.a && done_ == 2)) { g.Sound("page"); g.Go(back_ == pgCatch ? pgSea : back_, back_ == pgBook ? -1 : 0); return; }
-        if (k.a && !done_ && t_ > 0.3f) { done_ = 1; t_ = 0; World& w = g.w; ++w.s.sent; char name[24]; std::snprintf(name, sizeof name, "TIDE%04d", w.s.sent % 10000); if (!drawn_) DrawPostcard(print_, g), drawn_ = true; g.out->KeepPicture(name, print_); g.Sound("stamp"); g.Feel(fThud); g.Shake(0.15f, 1.5f); w.Check(); g.Dirty(); }
+        if (k.a && !done_ && t_ > 0.3f && g.card.tank < 0 && IsAnimal(g.card.fish)) {      // first the code for a telephone; from there, with A, a picture on the memory card
+            char b[200]; const auto& c = g.card; CardAddress(g.w, c.fish, c.mm10, c.form, c.place, c.minute, c.sky, g.zh, b, sizeof b); if (MakeCode(b, &code_)) { done_ = 3; t_ = 0; g.Sound("stamp"); g.Feel(fThud); return; }
+        }
+        if (k.a && (!done_ || done_ == 3) && t_ > 0.3f) { done_ = 1; t_ = 0; World& w = g.w; ++w.s.sent; char name[24]; std::snprintf(name, sizeof name, "TIDE%04d", w.s.sent % 10000); if (!drawn_) DrawPostcard(print_, g), drawn_ = true; g.out->KeepPicture(name, print_); g.Sound("stamp"); g.Feel(fThud); g.Shake(0.15f, 1.5f); w.Check(); g.Dirty(); }
         if (done_ == 1 && t_ > 0.8f && g.out->PictureState() != Sink::Picture::kBusy) done_ = 2;
     }
     void Draw(Pen& p) override {
+        if (done_ == 3) { DrawCodePage(p, g, code_, g.T("Keep", "存卡")); return; }
         if (!drawn_) DrawPostcard(print_, g), drawn_ = true; const int in = R((1 - EaseOut(t_ / 0.3f)) * 86) * (done_ ? 0 : 1); p.Rect(0, 0, 160, 86, 0x201c26); for (int y = in; y < 86; ++y) std::memcpy(p.data + y * 160, print_.data + (y - in) * 160, 640);
-        if (in) return; const char* s = done_ == 0 ? g.T("Print", "印一张") : done_ == 1 ? "..." : g.out->PictureState() == Sink::Picture::kKept ? g.T("Kept on the memory card", "已存入存储卡") : g.T("No memory card", "没有存储卡");
+        if (in) return; const char* s = done_ == 0 ? g.T("Send", "寄出") : done_ == 1 ? "..." : g.out->PictureState() == Sink::Picture::kKept ? g.T("Kept on the memory card", "已存入存储卡") : g.T("No memory card", "没有存储卡");
         const int w = LettersWidth(s); if (done_ || t_ < 4) { p.Rect(154 - w - 16, 6, w + 16, 14, kGlass); Tag(p, Mark::kA, s, 142, 8, false, true, kCardWhite, 0); }
     }
-    Keys Play() override { Keys k; k.a = t_ > 0.6f && (done_ == 0 || done_ == 2); return k; }
+    Keys Play() override { Keys k; k.a = t_ > 0.6f && done_ != 1; return k; }
 private:
-    Pen& print_; fl t_ = 0; int done_ = 0; bool drawn_ = false; PageId back_ = pgBook;
+    Pen& print_; Code code_; fl t_ = 0; int done_ = 0; bool drawn_ = false; PageId back_ = pgBook;
 };
 
 // ---- the end of a day, and the next morning ----

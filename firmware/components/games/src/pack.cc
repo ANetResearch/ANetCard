@@ -29,7 +29,10 @@ Pack::Block Pack::Get(const char* name) const {
     if (!all_) return {}; PackHead h; std::memcpy(&h, all_, sizeof h); for (uint32_t i = 0; i < h.blocks; ++i) { Row e; std::memcpy(&e, all_ + sizeof h + i * sizeof e, sizeof e); if (!std::strncmp(e.name, name, sizeof e.name)) return {all_ + e.at, e.size}; }
     return {};
 }
-#if ESP_PLATFORM
+#if GAMES_PACK_GIVEN      // a page: whoever loads it has put the file into the memory
+extern "C" { extern const uint8_t* games_pack; extern uint32_t games_pack_size; }
+bool Pack::Open(const char*) { return all_ || Good(games_pack, games_pack_size); }
+#elif ESP_PLATFORM
 bool Pack::Open(const char* name) {
     if (all_) return true; constexpr auto kKind = static_cast<esp_partition_subtype_t>(0x44); const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, kKind, name); if (!p) return false;
     PackHead h; if (esp_partition_read(p, 0, &h, sizeof h) != ESP_OK || std::memcmp(h.magic, "PACK", 4) || h.size > p->size || h.size < sizeof h) return false;      // no need to map an empty one

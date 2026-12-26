@@ -361,7 +361,13 @@ ids_ += "constexpr uint16_t kTrail[12][3] = {" + ", ".join("{" + ", ".join(str(s
 ids_ += "enum FilmTitle : int {" + ", ".join(f" fi{n[0].capitalize()}{n[1:]} = {i + 2}" for i, n in enumerate(f[0] for f in films)) + " };\n"
 key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text() + fh + th + ch).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")
+target = here / "content" / "tidings.pak"
+if "--page" in sys.argv:      # for the page of the certificates (web/): the same numbers, but no letter, no event and no film, which nobody shall read before the sea brings them
+    target = pathlib.Path(sys.argv[sys.argv.index("--page") + 1]); mute = {i for k, b, n in ids if k in ("Tale", "Film", "LineEn", "LineZh", "WaterSayEn", "WaterSayZh") for i in range(b, b + n)}
+    short = [b"\0" if i in mute else t for i, t in enumerate(texts)]; at = 0; places = []
+    for t in short: places.append(at); at += len(t)
+    blocks |= {"text": b"".join(short), "where": struct.pack(f"<{len(places)}I", *places), "tales": bytes(8), "films": bytes(8)}
 body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
 for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)
 rest = table_.ljust(begin - 16, b"\0") + body
-put(here / "content" / "tidings.pak", struct.pack("<4sIII", b"PACK", len(blocks), 16 + len(rest), zlib.crc32(rest)) + rest); print("content/tidings.pak", 16 + len(rest), "bytes")
+put(target, struct.pack("<4sIII", b"PACK", len(blocks), 16 + len(rest), zlib.crc32(rest)) + rest); print(target.name, 16 + len(rest), "bytes")

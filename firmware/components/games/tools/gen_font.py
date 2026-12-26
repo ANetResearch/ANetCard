@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 here = pathlib.Path(__file__).resolve().parent.parent
 font = ImageFont.truetype(sys.argv[1], 12)
 chars = {chr(c) for c in range(33, 127)} | set("—…·“”’，。！？、：")
-for f in sorted((here / "src").rglob("*.cc")) + sorted((here / "src").rglob("*.h")) + sorted((here / "include").rglob("*.h")):
+for f in sorted((here / "src").rglob("*.cc")) + sorted((here / "web").rglob("*.cc")) + sorted((here / "src").rglob("*.h")) + sorted((here / "include").rglob("*.h")):
     for s in re.findall(r'"((?:[^"\\\n]|\\.)*)"', f.read_text()):
         chars |= {c for c in s if ord(c) > 0x2E7F}
 for f in sorted((here / "content").rglob("*.txt")):

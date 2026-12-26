@@ -74,15 +74,17 @@ int Address(const World& w, Bytes& q, char* out, int size) {      // the date, t
     static constexpr char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; int n = std::snprintf(out, size, "%s", kCertBase); uint32_t v = 0; int bits = 0;
     for (int i = 0; i < q.n; ++i) { v = v << 8 | q.b[i]; bits += 8; while (bits >= 6 && n < size - 2) bits -= 6, out[n++] = k[v >> bits & 63]; } if (bits && n < size - 1) out[n++] = k[v << (6 - bits) & 63]; out[n] = 0; return n;
 }
+// An animal that stands in no book: the name it has been given, and the rest of the seed, from which it can be drawn again.
+void Strange(const World& w, int fish, Bytes* q) { const uint8_t* k = w.s.names[fish - kFirstUnknown]; q->Put(k[0]); q->Put(k[1]); q->Put(static_cast<int>(w.s.seed >> 16 & 255)); q->Put(static_cast<int>(w.s.seed >> 24)); }
 }  // namespace
 int CertAddress(const World& w, const Cert& c, bool zh, char* out, int size) {
     Bytes q; q.Put(1 << 4 | zh << 3 | 0); q.Put(w.s.pen[0]); q.Put(w.s.pen[1]); q.Put(c.row); q.Num(static_cast<uint32_t>(c.what + 1)); q.Num(static_cast<uint32_t>(World1000(w, c))); q.Num(static_cast<uint32_t>(c.mm10)); q.Num(static_cast<uint32_t>(w.Kinds())); q.Num(w.s.landed);
-    if (IsUnknown(c.what)) { const uint8_t* k = w.s.names[c.what - kFirstUnknown]; q.Put(k[0]); q.Put(k[1]); }      // the name it has been given
+    if (IsUnknown(c.what)) Strange(w, c.what, &q);
     return Address(w, q, out, size);
 }
 int CardAddress(const World& w, int fish, int mm10, int form, int water, int minute, int sky, bool zh, char* out, int size) {
     Bytes q; q.Put(1 << 4 | zh << 3 | 1); q.Put(w.s.pen[0]); q.Put(w.s.pen[1]); q.Num(static_cast<uint32_t>(fish + 1)); q.Num(static_cast<uint32_t>(mm10)); q.Put(form << 4 | w.Rank(fish, mm10)); q.Put(water); q.Put((minute / 60 % 24) << 3 | sky);
-    if (IsUnknown(fish)) { const uint8_t* k = w.s.names[fish - kFirstUnknown]; q.Put(k[0]); q.Put(k[1]); }
+    if (IsUnknown(fish)) Strange(w, fish, &q);
     return Address(w, q, out, size);
 }
 
@@ -135,6 +137,13 @@ void DrawCert(Pen& p, App& g, const Cert& c, fl t) {
     DrawNear(p, 138, 60, 22, Near{}); if (const int f = CertAt(c.row).key == ckFamily || CertAt(c.row).key == ckWater ? -1 : c.what; IsAnimal(f)) { Dress d; d.plate = true; d.edge = false; DrawFish(p, f, 138, 40, 17, d); }
 }
 
+// The page with the code: what to do with it, and what is in it, before anybody scans it.
+void DrawCodePage(Pen& p, App& g, const Code& code, const char* keep) {
+    const bool zh = g.zh;
+    p.Rect(0, 0, 160, 86, 0xffffff); const int x = 6; DrawCode(p, code, x, (86 - code.n * 2) / 2); const int X = x + code.n * 2 + 8, W = 158 - X; SayWrap(p, keep ? g.T("Scan it to send it.", "用手机扫一扫，寄出去。") : g.T("Scan it to keep the picture.", "用手机扫一扫，保存图片。"), X, 13, W, 3, kPaperInk, 0, 12); int y = keep ? 40 : zh ? 50 : 52; p.Rect(X, y - 11, W - 4, 1, kPaper2);
+    Say(p, g.T("In it:", "里面有："), X, y, kFaint); SayWrap(p, g.T("pen name, date, numbers", "笔名、日期和这些数字"), X, y + 12, W, 2, kFaint, 0, 11);
+    if (keep) Tag(p, Mark::kA, keep, 146, 73, false, true, kPaperInk, 0);
+}
 // ---- its page: the paper, then the code, then the name on it ----
 namespace {
 class CertPage final : public Page {
@@ -150,8 +159,7 @@ public:
     void Draw(Pen& p) override {
         if (!n_) return; const bool zh = g.zh; char b[80];
         if (phase_ == 1) {
-            p.Rect(0, 0, 160, 86, 0xffffff); const int x = 6; DrawCode(p, code_, x, (86 - code_.n * 2) / 2); const int X = x + code_.n * 2 + 8, W = 158 - X; SayWrap(p, g.T("Scan it to keep the picture.", "用手机扫一扫，保存图片。"), X, 13, W, 3, kPaperInk, 0, 12); int y = zh ? 50 : 52; p.Rect(X, y - 11, W - 4, 1, kPaper2);
-            Say(p, g.T("In it:", "里面有："), X, y, kFaint); SayWrap(p, g.T("pen name, date, numbers", "笔名、日期和这些数字"), X, y + 12, W, 2, kFaint, 0, 11); return;
+            DrawCodePage(p, g, code_, nullptr); return;
         }
         if (phase_ == 2) {
             p.Rect(0, 0, 160, 86, kPaper); Say(p, g.T("The name on your certificates", "证书上的笔名"), 80, 16, kFaint, Align::kCenter); const Saved& s = g.w.s; const char* a = PenWord(0, s.pen[0], zh); const char* c = PenWord(1, s.pen[1], zh); const int gap = zh ? 0 : 6, w1 = LettersWidth(a), w2 = LettersWidth(c), x = 80 - (w1 + gap + w2) / 2;

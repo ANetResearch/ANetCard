@@ -18,6 +18,7 @@ public:
     // Light on a shape: from `dim` at the first place to 1 at the second, downwards and sideways. The colour only gets darker, its hue stays.
     struct Light { float y0 = 0, y1 = 0, dim_y = 1, x0 = 0, x1 = 0, dim_x = 1; };
 
+    int unit = 2;                                                        // so many pixels of the display to one of the picture; the page of the certificates has more of them
     void Clear() { shapes_ = points_ = 0; }
     bool Any() const { return shapes_ > 0; }
     // A convex shape; its corners in pixels of the display, either way round. tag: it is not hidden inside one that has been added before. rim: the next ones hide all of it
@@ -37,6 +38,6 @@ private:
     bool Flanks(const Shape& s, float y, float* left, float* right) const;
     Shape shape_[kShapes]; Point point_[kPoints]; int shapes_ = 0, points_ = 0; mutable int last_ = 1 << 20;
 };
-// Row y of the display (0 .. 2h - 1) of a picture, each pixel two by two, with the fine shapes on it. to: 2w pixels.
+// Row y of the display of a picture, each pixel two by two (Fine::unit), with the fine shapes on it. to: 2w pixels.
 void DisplayRow(const Pen& p, int y, uint32_t* to);
 }  // namespace games

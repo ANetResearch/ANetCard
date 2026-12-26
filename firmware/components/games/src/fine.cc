@@ -5,6 +5,11 @@
 
 namespace games {
 namespace {
+#ifdef GAMES_WIDEST
+constexpr int kWidest = GAMES_WIDEST;                                    // a page can be wider than the display
+#else
+constexpr int kWidest = 320;
+#endif
 constexpr int kSub = 4;                                                  // so many lines are looked at in each row; sideways the edge is exact
 inline uint32_t Toward(uint32_t a, uint32_t b, int k) { return (((a & 0xff00ff) * (256 - k) + (b & 0xff00ff) * k) >> 8 & 0xff00ff) | (((a & 0xff00) * (256 - k) + (b & 0xff00) * k) >> 8 & 0xff00); }      // k of 256
 inline uint32_t Times(uint32_t c, int k) { return ((c & 0xff00ff) * k >> 8 & 0xff00ff) | ((c & 0xff00) * k >> 8 & 0xff00); }
@@ -18,10 +23,10 @@ void Fine::Add(Pen& p, const float* xy, int n, uint32_t c, const Light& l, bool 
         const int k = area > 0 ? i : n - 1 - i; point_[points_ + i] = {xy[2 * k], xy[2 * k + 1]}; const float y = xy[2 * k + 1]; if (y < s.top) s.top = y, s.first = static_cast<uint16_t>(i); s.bottom = std::max(s.bottom, y);
     }
     s.y0 = static_cast<int16_t>(std::floor(s.top)); s.y1 = static_cast<int16_t>(std::ceil(s.bottom));
-    if (s.bottom <= 0 || s.top >= 2 * p.h) return; points_ += n; ++shapes_; last_ = 1 << 20; if (!tag) return;
-    for (int y = std::max(0, static_cast<int>(s.top) / 2); y < p.h && y * 2 < s.bottom; ++y) {
-        float a = 1e9f, b = -1e9f, l1, r1; for (int k = 0; k < 2 * kSub; ++k) if (Flanks(s, y * 2 + (k + 0.5f) / kSub, &l1, &r1)) a = std::min(a, l1), b = std::max(b, r1); if (b < a) continue;
-        const int x0 = std::max(0, static_cast<int>(std::floor(a * 0.5f))), x1 = std::min(p.w, static_cast<int>(std::floor(b * 0.5f)) + 1); for (int x = x0; x < x1; ++x) { uint32_t& v = p.data[y * p.w + x]; v = (v & 0xffffff) | kFineTag; }
+    if (s.bottom <= 0 || s.top >= unit * p.h) return; points_ += n; ++shapes_; last_ = 1 << 20; if (!tag) return;
+    for (int y = std::max(0, static_cast<int>(s.top) / unit); y < p.h && y * unit < s.bottom; ++y) {
+        float a = 1e9f, b = -1e9f, l1, r1; for (int k = 0; k < unit * kSub; ++k) if (Flanks(s, y * unit + (k + 0.5f) / kSub, &l1, &r1)) a = std::min(a, l1), b = std::max(b, r1); if (b < a) continue;
+        const int x0 = std::max(0, static_cast<int>(std::floor(a / unit))), x1 = std::min(p.w, static_cast<int>(std::floor(b / unit)) + 1); for (int x = x0; x < x1; ++x) { uint32_t& v = p.data[y * p.w + x]; v = (v & 0xffffff) | kFineTag; }
     }
     s.l = s.r = Flank{};
 }
@@ -41,7 +46,7 @@ void Fine::Shift(int dx, int dy) {
     for (int i = 0; i < points_; ++i) point_[i].x += dx, point_[i].y += dy; for (int i = 0; i < shapes_; ++i) { Shape& s = shape_[i]; s.top += dy; s.bottom += dy; s.y0 += dy; s.y1 += dy; s.light.y0 += dy; s.light.y1 += dy; s.light.x0 += dx; s.light.x1 += dx; } last_ = 1 << 20;
 }
 void Fine::Row(int y, uint32_t* row, int w, int dx) const {
-    if (y < last_) for (int i = 0; i < shapes_; ++i) shape_[i].l = shape_[i].r = Flank{}; last_ = y; constexpr int kWide = 640; static int16_t step[kWide + 2]; w = std::min(w, kWide);
+    if (y < last_) for (int i = 0; i < shapes_; ++i) shape_[i].l = shape_[i].r = Flank{}; last_ = y; constexpr int kWide = kWidest; static int16_t step[kWide + 2]; w = std::min(w, kWide);
     for (int i = 0; i < shapes_; ++i) {
         const Shape& s = shape_[i]; if (y >= s.y1 || y < s.y0) continue;
         // where both edges run steeply through the whole row, one line in its middle says as much as four
@@ -59,7 +64,8 @@ void Fine::Row(int y, uint32_t* row, int w, int dx) const {
     }
 }
 void DisplayRow(const Pen& p, int y, uint32_t* to) {
-    const uint32_t* s = p.data + (y >> 1) * p.w; bool fine = false; for (int x = 0; x < p.w; ++x) to[2 * x] = to[2 * x + 1] = s[x] & 0xffffff, fine |= IsFine(s[x]); if (!fine || !p.fine) return;
-    p.fine->Row(y - p.fine_y, to, 2 * p.w, p.fine_x); for (int x = 0; x < p.w; ++x) if (!IsFine(s[x])) to[2 * x] = to[2 * x + 1] = s[x] & 0xffffff;
+    const int u = p.fine ? p.fine->unit : 2; const uint32_t* s = p.data + y / u * p.w; bool fine = false; auto plain = [&](int x) { for (int k = 0; k < u; ++k) to[u * x + k] = s[x] & 0xffffff; };
+    for (int x = 0; x < p.w; ++x) plain(x), fine |= IsFine(s[x]); if (!fine || !p.fine) return;
+    p.fine->Row(y - p.fine_y, to, u * p.w, p.fine_x); for (int x = 0; x < p.w; ++x) if (!IsFine(s[x])) plain(x);
 }
 }  // namespace games
