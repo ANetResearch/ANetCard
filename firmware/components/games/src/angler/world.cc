@@ -37,7 +37,7 @@ const Route kRouteCharts[kRoutes] = {{"The home coast", "家乡海岸", "", "", 
     {"The west wind", "西风航线图", "Forty degrees south there is nobody to ask.", "过了南纬四十度，就没有人可以问路了。", 6500}, {"The two poles", "极地航线图", "White on both ends. Somebody forgot to fill it in.", "两头都是白的，画图的人忘了填。", 14000}};
 
 // ---- things to have ----
-namespace { constexpr int32_t kPrices[] = {0, 90, 420, 1000, 2400, 7600, 0, 60, 380, 1500, 5000, 0, 70, 420, 1700, 5600, 0, 80, 450, 1800, 6000, 0, 50, 320, 1400, 0, 12, 40, 110, 180, 900, 70, 0, 2500, 4000, 6000, 9000, 14000, 20000, 28000, 40000, 60000, 90000}; }
+namespace { constexpr int kPrices[] = {0, 90, 420, 1000, 2400, 7600, 0, 60, 380, 1500, 5000, 0, 70, 420, 1700, 5600, 0, 80, 450, 1800, 6000, 0, 50, 320, 1400, 0, 12, 40, 110, 180, 900, 70, 0, 2500, 4000, 6000, 9000, 14000, 20000, 28000, 40000, 60000, 90000}; }
 Ware Wares::operator[](int i) const { const int k = xWare + (first + i) * 4; return {Text(k), Text(k + 1), kPrices[first + i], Text(k + 2), Text(k + 3)}; }
 const Wares kBoats{0}, kRods{6}, kLines{11}, kReels{16}, kCrates{21}, kBaitWares{25}, kLanternWare{31}, kTankWare{32}, kWorks{33};
 int TankPrice(int have) { static constexpr int k[] = {0, 0, 60, 140, 300, 620, 1200, 2200, 3600, 5400}; return k[std::clamp(have, 0, kMostTanks - 1)]; }

@@ -77,7 +77,7 @@ constexpr int kRoutes = 5, kShip = 4;                                    // the 
 extern const Route kRouteCharts[kRoutes];
 
 // ---- things to have ----
-struct Ware { const char *en, *zh; int32_t price; const char *say_en, *say_zh; };
+struct Ware { const char *en, *zh; int price; const char *say_en, *say_zh; };
 constexpr int kLevels = 5;
 struct Wares { int first; Ware operator[](int i) const; };              // their names and sentences are read from the packed file (content/tidings/words.txt)
 extern const Wares kBoats, kRods, kLines, kReels, kCrates, kBaitWares, kLanternWare, kTankWare;
