@@ -85,6 +85,7 @@ protected:
 class App {
 public:
     explicit App(uint32_t seed);
+    char letter[1500] = {};      // the text of the letter that is being drawn: too large for a stack
     World w; Random r; Sink* out = nullptr; num* lamps = nullptr; bool zh = false; fl t = 0; bool automatic = false; int clumsy = 0;      // clumsy, for tests: 1 only ever holds A, 2 is slow, 3 answers one sign in two, and late
     int tally[8] = {};                                                   // for tests: fights, signs, answered, eaten, and won, sharks, and taken, leaps that hurt
    
@@ -126,6 +127,7 @@ public:
     struct { int id = 0, about = 0, arg = 0; PageId then = pgHarbour; } film;      // what the reel shows, and where it leads
     void Show(int id, int about, PageId then, int a = 0) { film.id = id; film.about = about; film.then = then; film.arg = a; Go(pgFilm); }
     int sign_test = -1;                                                  // for tests: this sign is shown now
+    bool stay_test = false, deep_test = false;                            // for tests (jump.cc): it stays on this page; the hook goes down as far as it can
     int fight_test = -1;                                                 // for pictures: a fight begins with this
     int trial_test = -1;                                                 // for pictures: this technique is asked for at once (Sea)
     bool Reel(int id, int about, PageId then, int a = 0, fl chance = 1);      // a film in between, if it may come now; false: nothing happens
@@ -145,6 +147,7 @@ public:
     bool Ready() const { return loaded_; }
     void Turning() { if (dirty_ && saved_ > 45) Save(); }               // between two pages, while it is dark: writing may hold everything up for a moment
     void Save();
+    bool Jump(const char* word);                                         // jump.cc, in test builds only
     void Clock(fl minutes);                                             // the day goes on
     fl part = 0;                                                        // of a minute
     Swing swing;

@@ -83,6 +83,7 @@ public:
     virtual Player* Auto() { return nullptr; }                       // the same one each time; the game keeps it
     // A last page of its own instead of the score in figures (Meta::page_of_its_own). t: ms since the end. Returns whether everything stands.
     virtual bool LastPage(Pen& p, num t, Sink& out, bool chinese) { (void)p; (void)t; (void)out; (void)chinese; return true; }
+    virtual bool Jump(const char* word, Sink& out) { (void)word; (void)out; return false; }      // for tests: straight to a place in it
     int shake_x = 0, shake_y = 0;                                    // the whole picture stands this many pixels aside (a door that falls shut)
     num lamps[6] = {};                                               // 0..4 the row, 5 the one that stands apart; 0..1
 };

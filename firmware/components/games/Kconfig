@@ -4,4 +4,10 @@ menu "Games"
         default y
         help
             Small things, Run, Quiet and Memory palace, the same as on the page, next to those that exist only on the card.
+    config GAMES_JUMP
+        bool "Console: go straight to any place of Tidings (tests only)"
+        default n
+        help
+            "games watch tidings", then "games jump <word>": storm, hole, film <n>, model, tanks, book, letter, globe, evening, harbour, play, save.
+            Only the game that the card plays by itself obeys; what the owner has saved is neither read nor written.
 endmenu

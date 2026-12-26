@@ -60,6 +60,7 @@ public:
     void Close();                                                     // memory back; a game that waits is lost
     // for tests: the card plays this game by itself
     bool Watch(const char* id, num now);
+    bool Jump(const char* word) { return own_ && game_ && mode_ == Mode::kRun && game_->Jump(word, *this); }      // only after Watch: what the owner has saved stays untouched
     bool Running() const { return mode_ == Mode::kRun; }
     bool Playing() const { return game_ && mode_ != Mode::kPause && mode_ != Mode::kOver; }
     const char* Id() const { return game_ ? kShelf[at_]->entry.meta.id : ""; }
@@ -74,7 +75,7 @@ private:
     Hands Next() override;
     // A game that the card plays by itself neither reads nor writes what the owner has saved.
     int Load(const char* name, void* data, int most) override { return own_ ? 0 : host_.Load(name, data, most); }
-    bool Save(const char* name, const void* data, int n) override { return !own_ && host_.Save(name, data, n); }
+    bool Save(const char* name, const void* data, int n) override { return (!own_ || !std::strcmp(name, "tidtest.0") || !std::strcmp(name, "tidtest.1")) && host_.Save(name, data, n); }      // tidtest: Jump("save"), a record of its own
     bool Chinese() override { return host_.Chinese(); }
     Clock Outside() override { return host_.Outside(); }
     void KeepPicture(const char* name, const Pen& p) override { if (!own_) host_.KeepPicture(name, p); }

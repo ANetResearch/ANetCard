@@ -469,6 +469,12 @@ void Command(const char* a) {
         if (!ui::Contains(&page)) ui::Push(&page, false);
     }
     if (!std::strncmp(a, "watch ", 6)) { std::printf("HC games watch %s ok=%d\n", a + 6, page.arcade() && page.arcade()->Watch(a + 6, Now())); return; }
+    if (!std::strncmp(a, "jump ", 5)) {      // in builds with CONFIG_GAMES_JUMP, after "games watch tidings"
+        const int64_t t = esp_timer_get_time();
+        const bool ok = page.arcade() && page.arcade()->Jump(a + 5);
+        std::printf("HC games jump %s ok=%d ms=%.2f\n", a + 5, ok, (esp_timer_get_time() - t) / 1000.0);
+        return;
+    }
     if (!std::strncmp(a, "key ", 4)) {
         static constexpr struct { const char* name; games::Button b; } kKeys[] = {{"left", games::Button::kLeft}, {"right", games::Button::kRight}, {"up", games::Button::kUp}, {"down", games::Button::kDown}, {"a", games::Button::kA}, {"b", games::Button::kB}, {"start", games::Button::kStart}, {"select", games::Button::kSelect}};
         for (const auto& k : kKeys) if (!std::strcmp(a + 4, k.name) && WantsKeys()) { page.Press(k.b, true); if (WantsKeys()) page.Press(k.b, false); }

@@ -6,6 +6,9 @@
 #include <cstring>
 #if ESP_PLATFORM
 #include <esp_heap_caps.h>
+#include <esp_timer.h>
+#else
+#include <chrono>
 #endif
 
 namespace games {
@@ -154,6 +157,25 @@ Pcm Make(const Entry& e, int step) {
 constexpr int kAll = kLouds + TideCount();
 Pcm made[kAll][kTakes];
 uint8_t takes[kAll];
+// What has been made stays, up to this much: a long evening with "Tidings" would otherwise gather 1.5 MB. Beyond it the sound goes that has not been asked for the longest, but
+// never one of the last kResting seconds: the mixer may still be playing it (none lasts longer than five).
+constexpr int kRoomBytes = 640 * 1024; constexpr uint32_t kResting = 12;
+int bytes = 0;
+uint32_t asked[kAll];
+uint32_t Seconds() {
+#if ESP_PLATFORM
+    return static_cast<uint32_t>(esp_timer_get_time() / 1000000);
+#else
+    return static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+#endif
+}
+void MakeRoom(int keep) {
+    const uint32_t now = Seconds();
+    while (bytes > kRoomBytes) {
+        int old = -1; for (int i = 0; i < kAll; ++i) if (takes[i] && i != keep && now - asked[i] > kResting && (old < 0 || asked[i] < asked[old])) old = i;
+        if (old < 0) return; for (Pcm& p : made[old]) { bytes -= p.n * 2; std::free(p.data); p = {}; } takes[old] = 0;
+    }
+}
 bool Often(const char* n) { return !std::strncmp(n, "step", 4) || !std::strcmp(n, "wheel") || !std::strcmp(n, "type"); }
 int Find(const char* name, size_t len) { for (int i = 0; i < kCount; ++i) if (std::strlen(Of(i).name) == len && !std::strncmp(Of(i).name, name, len)) return i; return -1; }
 int Find(const char* name) { return Find(name, std::strlen(name)); }
@@ -183,9 +205,9 @@ int Resolve(const char* what, int n, float soft, Tone out[2]) {
 }
 bool Made(const Tone& t) { return takes[Of(t.sound).loud + t.step] > 0; }
 const Pcm* Take(const Tone& t) {
-    const Entry& e = Of(t.sound); const int at = e.loud + t.step; uint8_t& n = takes[at];
+    const Entry& e = Of(t.sound); const int at = e.loud + t.step; uint8_t& n = takes[at]; asked[at] = Seconds();
     const int most = Often(e.name) ? kTakes : 1;
-    if (n < most) { made[at][n] = Make(e, t.step); if (!made[at][n].data) return nullptr; return &made[at][n++]; }
+    if (n < most) { made[at][n] = Make(e, t.step); if (!made[at][n].data) return nullptr; bytes += made[at][n].n * 2; ++n; MakeRoom(at); return &made[at][n - 1]; }
     return &made[at][most > 1 ? static_cast<int>(Rnd() * most) % most : 0];
 }
 bool PrepareOne(const char* names) {
@@ -202,7 +224,7 @@ bool PrepareOne(const char* names) {
     }
     return false;
 }
-void ForgetSounds() { for (int i = 0; i < kAll; ++i) { for (Pcm& p : made[i]) { std::free(p.data); p = {}; } takes[i] = 0; } }
+void ForgetSounds() { for (int i = 0; i < kAll; ++i) { for (Pcm& p : made[i]) { std::free(p.data); p = {}; } takes[i] = 0; } bytes = 0; }
 
 void Mixer::Start(const Pcm* pcm, float gain, float rate) {
     if (!pcm || !pcm->data) return;
