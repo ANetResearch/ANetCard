@@ -6,7 +6,7 @@
 namespace games::tide {
 
 // ---- what is saved ----
-constexpr uint16_t kSaveVersion = 1;
+constexpr uint16_t kSaveVersion = 2;                                     // 1: the home coast alone, 288 species (Take1 in world.cc reads it)
 constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 24, kMostMail = 12;
 constexpr uint16_t kNoFish = 0xffff;
 struct Caught { uint16_t fish = kNoFish, mm10 = 0; };                   // a tenth of a centimetre
@@ -17,7 +17,8 @@ struct Saved {
     uint16_t day = 0, minute = 5 * 60 + 30;                             // the first day is 0; minutes since midnight, up to 26 hours
     uint8_t place = 0, boat = 0, rod = 0, line = 0, reel = 0, crate = 0, lantern = 0, tanks = 2, baits = 1, bait = 0;
     uint8_t opened = 0, luck = 0, hold_n = 0, mail_n = 0, told = 0, spare = 0;      // opened: the evening of this day is over; told: hints already given (bits 0..7); spare: letters that have been read
-    uint16_t lights = 0, seen_day = 0; uint32_t story = 0;               // lights: places whose lamp burns; story: letters that have come (bits)
+    uint64_t lights = 0, visited = 0; uint8_t base = 0, routes = 0; uint16_t seen_day = 0; uint32_t story = 0, sailed = 0;      // base: where the ship lies, 0: at home; sailed: kilometres
+                  // lights: places whose lamp burns; story: letters that have come (bits)
     uint16_t count[kMostFish] = {}, best[kMostFish] = {}, first[kMostFish] = {};      // how many, the longest (mm10), the day of the first + 1
     uint8_t finds[kMostFinds] = {};
     Caught hold[kMostHold] = {}; Pet pets[kMostPets] = {}; uint8_t decor[kMostTanks][2] = {}; uint8_t sand[kMostTanks] = {};
@@ -27,6 +28,7 @@ struct Saved {
     uint16_t farthest = 0, sent = 0, streak = 0, guided = 0, night = 0, rainy = 0, storms = 0, clean = 0;      // farthest: tenths of a metre
     uint16_t day_catch = 0, day_new = 0; uint32_t day_pay = 0;           // for the page at the end of a day
     int32_t date = 0;                                                   // the day outside whose postcard has been read
+    uint8_t seen_film[64] = {};                                         // how often each short film has been shown
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
 };
 
@@ -42,14 +44,23 @@ const char* SeasonName(int season, bool zh);
 
 // ---- the waters ----
 struct Water {
-    const char *en, *zh, *say_en, *say_zh;
+    fl lat, lon; uint16_t homes;                                         // where on earth; which kinds of water there are: P(kKelp) | ...
+    uint8_t scene, route, layers; uint16_t metres;                       // how it looks (a Place); the chart it takes to get there; how deep: layers, and metres of each
+};
+extern const Water kWaters[];
+extern const int kWaterCount;
+const char* WaterName(int i, bool zh);
+const char* WaterSay(int i, bool zh);
+struct Home {                                                            // the twelve of the home coast
     uint8_t boat, kinds;                                                 // what it takes to get there: a boat, and so many species in the log
-    uint8_t layers; uint16_t metres;                                              // how deep: layers, and metres of each
     uint16_t trip;                                                       // minutes there and back
     int16_t x, y;                                                        // on the chart
     uint8_t shore;                                                       // 1: fished from the shore
 };
-extern const Water kWaters[kPlaces];
+extern const Home kHomes[kPlaces];
+struct Route { const char *en, *zh, *say_en, *say_zh; uint16_t price; };
+constexpr int kRoutes = 5, kShip = 4;                                    // the charts of the world; the boat that crosses oceans
+extern const Route kRouteCharts[kRoutes];
 
 // ---- things to have ----
 struct Ware { const char *en, *zh; uint16_t price; const char *say_en, *say_zh; };
@@ -81,20 +92,27 @@ public:
     Saved s;
     Random r;
     void Fresh(uint32_t seed);
+    bool Take1(const void* data, int n);                                 // a saved game of version 1; false: it is none
     void Mend();                                                         // after loading: nothing out of range
 
-    int SeasonNow() const { return s.day / kSeasonDays % 4; }
-    int SkyAt(int day, int minute) const;
+    int SeasonAt(int water) const { return (s.day / kSeasonDays + (kWaters[water].lat < 0 ? 2 : 0)) % 4; }      // the other half of the earth has the other half of the year
+    int SeasonNow() const { return SeasonAt(Now()); }
+    int Now() const { return s.place ? s.place : s.base; }               // the water one is at
+    int SkyAt(int day, int minute, int water) const;
     int sky_test = -1;                                                   // for tests: this weather
-    int SkyNow() const { return sky_test >= 0 ? sky_test : SkyAt(s.day, s.minute); }
+    int SkyNow() const { return sky_test >= 0 ? sky_test : SkyAt(s.day, s.minute, Now()); }
     int Moon() const { return (s.day + 3) % 8; }                         // 4: full
     int HourNow() const { return HourBit(s.minute); }
 
     int Kinds() const;                                                   // in the log
     int Known(int place, int* of) const;                                 // of those that live there; the one that is in no book is not counted
     int LightAt(int place) const;                                        // so many species light the lamp there
-    bool Open(int place) const;
-    bool Lives(int fish, int place) const { return kFish[fish].places >> place & 1; }
+    bool Open(int place) const;                                          // can one fish there today: from the quay, or from where the ship lies
+    bool Abroad() const { return s.base != 0; }
+    struct Voyage { int km = 0, days = 0, fare = 0; bool chart = false, ship = false; };      // chart, ship: one has them
+    Voyage To(int water) const;
+    void Sail(int water);                                                // pays, and lets the days go by
+    bool Lives(int fish, int water) const { return kFish[fish].where >> water & 1; }
     bool Bites(int fish, int place, int minute, int sky) const;          // now, there
     int Choose(int place, int layer, fl far, int bait);                  // the species of the next shadow, -1: a find
     int LegendOf(int place) const;

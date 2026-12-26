@@ -1,41 +1,12 @@
 // The twelve waters of "Tidings", the sky and the weather over them, the boats, and the tower at home. All of it is drawn from rules, in the tones of the
 // day (parts.h, Light), a little of the colour of each place in it, warm light only in windows and lamps.
-#include "app.h"
+#include "land.h"
 
 namespace games::tide {
 namespace {
-uint32_t H(int a, int b = 0) { return Dice(static_cast<uint32_t>(a + 1000), static_cast<uint32_t>(b)); }
-fl S(fl a) { return std::sin(a); }
 // the water of each place, and the haze that lies over what is far
 constexpr uint32_t kSea[kPlaces] = {0x2b4a5e, 0x3a4c3c, 0x3c5e64, 0x4a4a38, 0x25504e, 0x2a3850, 0x2f6c74, 0x4c4430, 0x3e5a70, 0x20406c, 0x1a1a2c, 0x2c3656};
 constexpr uint32_t kHaze[kPlaces] = {0x8b8794, 0x7f8a72, 0x8a94a0, 0x8a8468, 0x7c8a8c, 0x7a7488, 0xa0a89a, 0x76806a, 0xa8b6c4, 0x8490a8, 0x5a5474, 0x7e7894};
-
-struct Tool {      // what the painters of the places need
-    Pen& p; const Air& a; int cam, surf; fl t;
-    int X(fl x, fl depth) const { return R(x - cam * depth); }
-    uint32_t C(uint32_t c, fl far) const { return Tint(Tint(c, a.back, 0.42f + 0.2f * a.warm), a.low, far); }      // a colour in this light; far: into the haze
-    bool Lit(int i) const { return a.dark > 0.45f && (H(i, 3) & 7) < 5; }
-    // ground with an edge that goes up and down; height in rows, one wave of `wide`
-    void Ridge(fl depth, int high, int wide, uint32_t c, int seed, uint32_t edge = 0, int rough = 0) {
-        for (int x = 0; x < 160; ++x) {
-            const fl u = (x + cam * depth) / wide; const int k = static_cast<int>(std::floor(u)); const fl f = u - k, a0 = (H(k, seed) & 255) / 255.0f, a1 = (H(k + 1, seed) & 255) / 255.0f, g = f * f * (3 - 2 * f);
-            const int h = R((0.35f + 0.65f * Lerp(a0, a1, g)) * high) + (rough ? static_cast<int>(H(static_cast<int>(x + cam * depth), seed + 1) % (rough + 1)) : 0); p.Rect(x, surf - h, 1, h, c); if (edge) p.Dot(x, surf - h, edge);
-        }
-    }
-    // a pointed row: mountains
-    void Peaks(fl depth, int high, int wide, uint32_t c, uint32_t light, uint32_t snow, int seed) {
-        const int from = static_cast<int>(std::floor(cam * depth / wide)) - 1;
-        for (int k = from; k < from + 160 / wide + 3; ++k) { const int h = high * (60 + static_cast<int>(H(k, seed) % 41)) / 100, cx = X(k * wide + static_cast<int>(H(k, seed + 1) % static_cast<uint32_t>(wide / 2 + 1)), depth); const fl m = 0.8f + (H(k, seed + 2) & 3) * 0.12f; for (int j = 0; j < h; ++j) { const int l = R(j * m) + (static_cast<int>(H(j, k)) & 1), r = R(j * m * 0.9f) + (static_cast<int>(H(j, k + 9)) & 1); p.Rect(cx - l, surf - h + j, l + r + 1, 1, c); p.Rect(cx - l, surf - h + j, std::max(1, l - j / 5), 1, light); if (snow && j < h / 3 - (static_cast<int>(H(j, k)) & 1)) p.Rect(cx - l, surf - h + j, l + r + 1 - j / 4, 1, snow); } }
-    }
-    void House(int x, int w, int h, int roof, uint32_t wall, uint32_t top, int seed) {      // on the shore
-        p.Rect(x, surf - h, w, h, wall); if (roof) for (int j = 0; j < roof; ++j) p.Rect(x - 1 + j, surf - h - 1 - j, w + 2 - 2 * j, 1, top); else p.Rect(x - 1, surf - h - 1, w + 2, 1, top);
-        for (int v = 0; v * 6 + 5 < h; ++v) for (int u = 0; u * 5 + 5 < w; ++u) p.Rect(x + 2 + u * 5, surf - h + 3 + v * 6, 2, 3, Lit(seed * 37 + u * 5 + v) ? 0xf6c98a : Tint(wall, 0x17151d, 0.3f));
-        if (seed & 1) p.Rect(x + w - 4, surf - h - roof - 3, 2, 4, top);
-    }
-    void Fir(int x, int y, int h, uint32_t c) { for (int j = 0; j < h; ++j) { const int w = j * 5 / 12 - (j % 4 == 3 ? 1 : 0); p.Rect(x - w, y - h + j, 2 * w + 1, 1, c); } p.Rect(x, y - 2, 1, 2, Tint(c, 0x17151d, 0.4f)); }
-    void Tree(int x, int y, int h, uint32_t c, uint32_t light) { p.Rect(x, y - h / 2, 2, h / 2, Tint(c, 0x17151d, 0.35f)); const fl r = h * 0.32f; Blob(p, x, y - h + r, r, c); Blob(p, x + r * 0.7f, y - h + r * 1.5f, r * 0.8f, c); Blob(p, x - r * 0.7f, y - h + r * 1.5f, r * 0.75f, c); p.Rect(x - r * 0.4f, y - h + 1, r * 0.8f, 1, light); p.Rect(x - r * 1.1f, y - h + r, r * 0.6f, 1, light); }
-    void Gull(fl x, fl y, fl f) { const int k = S(f * 6) > 0; p.Dot(R(x) - 2, R(y) - k, a.near2); p.Dot(R(x) - 1, R(y), a.near2); p.Dot(R(x), R(y) + 1 - k, a.near2); p.Dot(R(x) + 1, R(y), a.near2); p.Dot(R(x) + 2, R(y) - k, a.near2); }
-};
 
 void Town(Tool& g) {
     Pen& p = g.p; g.Ridge(0.1f, 9, 60, g.C(0x7a6f80, 0.5f), 4);
@@ -119,12 +90,13 @@ void FarRock(Tool& g) {
 }
 }  // namespace
 
-Air AirAt(int minute, int sky, int place) {
+Air AirAt(int minute, int sky, int water) {
+    const int place = kWaters[water].scene; const uint32_t sea = water < kPlaces ? kSea[place] : ShoreOf(water).sea, haze = water < kPlaces ? kHaze[place] : ShoreOf(water).haze;
     const fl day = LightOf(minute); const Tones L = Light(day); Air a; static_cast<Tones&>(a) = L; a.day = day; a.sky = sky; a.dark = Sat((day - 0.78f) / 0.16f) + Sat((0.07f - day) / 0.07f) * 0.6f;
     const fl grey = sky == kCloud ? 0.3f : sky == kRainy ? 0.62f : sky == kFoggy ? 0.55f : sky == kStormy ? 0.82f : sky == kSnowy ? 0.5f : 0, bright = Sat(1 - a.dark * 0.8f);
     const uint32_t g = Tint(0x26242f, sky == kStormy ? 0x55525e : sky == kSnowy ? 0xa9abb4 : sky == kFoggy ? 0xa8a5a8 : 0x7d7a82, bright);
-    auto c = [&](uint32_t v, fl k) { return Tint(v, g, grey * k); }; a.top = c(a.top, 1); a.mid = c(a.mid, 1); a.low = Tint(c(a.low, 0.8f), kHaze[place], 0.12f * bright); a.back = Tint(c(a.back, 0.45f), kHaze[place], 0.1f); a.far = c(a.far, 0.7f); a.edge = c(a.edge, 0.7f); a.shine = c(a.shine, 0.5f);
-    a.haze = Tint(a.low, kHaze[place], 0.3f); a.sea = Tint(Tint(a.back, kSea[place], 0.68f), 0x10131f, a.dark * 0.24f + (sky == kStormy ? 0.15f : 0)); a.deep = Tint(a.sea, 0x080a12, place == kTrench ? 0.92f : place == kBlueWater ? 0.72f : 0.58f); a.foam = Tint(a.sea, a.shine, 0.62f);
+    auto c = [&](uint32_t v, fl k) { return Tint(v, g, grey * k); }; a.top = c(a.top, 1); a.mid = c(a.mid, 1); a.low = Tint(c(a.low, 0.8f), haze, 0.12f * bright); a.back = Tint(c(a.back, 0.45f), haze, 0.1f); a.far = c(a.far, 0.7f); a.edge = c(a.edge, 0.7f); a.shine = c(a.shine, 0.5f);
+    a.haze = Tint(a.low, haze, 0.3f); a.sea = Tint(Tint(a.back, sea, 0.68f), 0x10131f, a.dark * 0.24f + (sky == kStormy ? 0.15f : 0)); a.deep = Tint(a.sea, 0x080a12, place == kTrench ? 0.92f : place == kBlueWater ? 0.72f : 0.58f); a.foam = Tint(a.sea, a.shine, 0.62f);
     if (sky == kFoggy) a.sea = Tint(a.sea, a.low, 0.25f);
     return a;
 }
@@ -141,14 +113,15 @@ void Heaven(Pen& p, const Air& a, int to, fl t, int moon, int minute, int shift)
 void Backdrop(Pen& p, const Air& a, int place, int cam, int surf, fl t) {
     if (surf < 2) return;
     Tool g{p, a, cam, surf, t};
-    switch (place) {
+    if (place >= kPlaces) ShoreOf(place).draw(g); else switch (place) {
         case kPier: Town(g); break; case kReed: Lake(g); break; case kBrook: Brook(g); break; case kMangrove: Mangrove(g); break; case kKelp: Kelp(g); break; case kFerry: Wreck(g); break;
         case kReef: Atoll(g); break; case kRain: Jungle(g); break; case kIceEdge: Ice(g); break; case kBlueWater: HighSea(g, false); break; case kTrench: HighSea(g, true); break; default: FarRock(g); break;
     }
     if (a.sky == kFoggy || a.sky == kRainy || a.sky == kStormy) for (int y = 0; y < surf; ++y) { const int k = y * 4 / std::max(1, surf); for (int x = (y * 3) & 3; x < 160; x += a.sky == kFoggy ? 2 : 4 - k / 2) if (a.sky == kFoggy || (y & 1)) p.Dot(x, y, Tint(a.low, a.mid, 0.5f)); }
 }
 namespace { fl Swell(const Air& a, int place) { return a.sky == kStormy ? 2.2f : a.sky == kRainy ? 1.1f : place == kBlueWater || place == kFarLight ? 1.2f : place == kReed || place == kMangrove || place == kRain ? 0.5f : 0.8f; } }
-void UnderWater(Pen& p, const Air& a, int place, int cam, int surf, int layers, fl t) {
+void UnderWater(Pen& p, const Air& a, int water, int cam, int surf, int layers, fl t) {
+    const int place = kWaters[water].scene;
     const int bed = surf + layers * kLayer + 2, H0 = 86;
     for (int y = std::max(0, surf); y < std::min(H0, bed + 14); ++y) p.Rect(0, y, 160, 1, Tint(a.sea, a.deep, Sat((y - surf) / static_cast<fl>(place == kTrench ? 70 : std::max(48, bed - surf)))));
     // light falls in from above by day
@@ -178,7 +151,8 @@ void UnderWater(Pen& p, const Air& a, int place, int cam, int surf, int layers, 
     // small lights and drifting things
     const int specks = place == kTrench ? 26 : 12; for (int i = 0; i < specks; ++i) { const fl vy = place == kTrench ? -1.6f : 1.2f; const int x = (static_cast<int>(H(i, 121) % 400) - cam + R(S(t * 0.3f + i) * 5) + 800) % 200 - 20; const int span = layers * kLayer; const int y = surf + 5 + static_cast<int>(std::fmod(H(i, 122) % 997 + t * vy + 5000, static_cast<fl>(std::max(10, span - 6)))); if (x < 0 || x >= 160 || y < std::max(0, surf + 2) || y >= H0) continue; const uint32_t v = p.data[y * 160 + x] & 0xffffff; if (place == kTrench && y - surf > 44) p.Dot(x, y, Tint(v, i & 1 ? 0x9be0d0 : kWarm, 0.3f + 0.3f * S(t * 1.3f + i))); else p.Dot(x, y, Tint(v, a.shine, 0.16f)); }
 }
-void Skin(Pen& p, const Air& a, int place, int cam, int surf, fl t) {
+void Skin(Pen& p, const Air& a, int water, int cam, int surf, fl t) {
+    const int place = kWaters[water].scene;
     if (surf < -2) return; const fl amp = Swell(a, place);
     for (int x = 0; x < 160; ++x) { const fl w = S((x + cam) * 0.13f + t * 1.7f) + 0.6f * S((x + cam) * 0.29f - t * 1.1f); const int h = R(w * amp * 0.6f); if (h > 0) p.Rect(x, surf - h, 1, h, a.sea); else if (h < 0 && surf > 0) p.Rect(x, surf, 1, -h, Tint(a.sea, a.haze, 0.35f)); const int y = surf - h; if (y >= 0 && y < 86) p.Dot(x, y, w > 0.4f ? a.foam : Tint(a.sea, a.foam, 0.55f)); if (amp > 1.5f && w > 1.1f && y > 0) p.Dot(x, y - 1, 0xe8ecee); }
 }
@@ -191,15 +165,14 @@ void Weather(Pen& p, const Air& a, fl t, int wind, int floor) {
 // ---- boats, and where one stands ----
 void Boat(Pen& p, int boat, int x, int y, fl t, const Air& a, bool lit) {      // x: the middle; the deck is 7 rows above the water
     auto c = [&](uint32_t v) { return Tint(v, a.back, 0.18f + 0.14f * a.dark); };
-    struct Kind { int len, high; uint32_t hull, band, deck; }; static constexpr Kind k[6] = {{0, 0, 0, 0, 0}, {44, 7, 0x8a6248, 0xb98a66, 0xd0a47c}, {52, 8, 0xd8cfc0, 0x5f757a, 0xb98a66}, {66, 9, 0x55656e, 0xd8cfc0, 0xb98a66}, {74, 10, 0x6c6474, 0x3a3642, 0x9a8f8c}, {80, 10, 0x8d3751, 0xf1e8d8, 0xb9a898}};
+    struct Kind { int len, high; uint32_t hull, band, deck; }; static constexpr Kind k[6] = {{0, 0, 0, 0, 0}, {44, 7, 0x8a6248, 0xb98a66, 0xd0a47c}, {52, 8, 0xd8cfc0, 0x5f757a, 0xb98a66}, {66, 9, 0x55656e, 0xd8cfc0, 0xb98a66}, {80, 10, 0x8d3751, 0xf1e8d8, 0xb9a898}, {84, 11, 0x7a3148, 0x3a3642, 0xb9a898}};
     const Kind& b = k[std::clamp(boat, 1, 5)]; const int l = x - b.len / 2;
     auto win = [&](int u, int v, int w, int h) { p.Rect(u, v, w, h, lit ? 0xf6c98a : c(0x3a3a48)); if (lit) p.Rect(u, v, w, 1, 0xffe2b0); };
     if (boat == 2) { const int m = x - 8; p.Rect(m, y - 40, 2, 34, c(0x8a6248)); for (int j = 0; j < 27; ++j) { const int w = 2 + j * 15 / 27 + R(S(t * 1.2f + j * 0.12f)); p.Rect(m - w, y - 38 + j, w, 1, c(j > 12 && j < 16 ? 0x8d5a6a : 0xf1e8d8)); } p.Rect(m - 18, y - 11, 20, 1, c(0x8a6248)); p.Line(m + 1, y - 40, l + b.len - 2, y - b.high, c(0x6b5a50)); }
     if (boat == 3) { p.Rect(l + 8, y - 22, 21, 14, c(0xe4dccc)); p.Rect(l + 6, y - 24, 25, 2, c(0x5f757a)); win(l + 11, y - 19, 6, 5); win(l + 20, y - 19, 6, 5); p.Rect(l + 12, y - 33, 4, 9, c(0x4d4654)); p.Rect(l + 12, y - 33, 4, 2, c(0x8d5a6a)); for (int i = 0; i < 4; ++i) { const fl f = std::fmod(t * 0.5f + i * 0.25f, 1.0f); Blob(p, l + 12 - f * 14, y - 36 - f * 9, 1 + f * 2, Tint(a.mid, 0xb8b2b8, 0.5f * (1 - f))); } p.Rect(l + 34, y - 28, 1, 20, c(0x6b5a50)); }
-    if (boat == 4) { p.Rect(l + 8, y - 26, 26, 17, c(0xd8d4d0)); p.Rect(l + 12, y - 33, 18, 7, c(0xe8e4de)); p.Rect(l + 10, y - 34, 22, 1, c(0x3a3642)); win(l + 14, y - 31, 4, 4); win(l + 20, y - 31, 4, 4); win(l + 26, y - 31, 3, 4); win(l + 12, y - 22, 4, 4); win(l + 20, y - 22, 4, 4); p.Rect(l + 3, y - 30, 5, 20, c(0x4d4654)); p.Rect(l + 3, y - 27, 5, 3, c(0xb98238)); for (int i = 0; i < 4; ++i) { const fl f = std::fmod(t * 0.4f + i * 0.25f, 1.0f); Blob(p, l + 5 - f * 10, y - 33 - f * 8, 1.4f + f * 2, Tint(a.mid, 0xa8a2a8, 0.5f * (1 - f))); } }
-    if (boat == 5) { p.Rect(l + 6, y - 20, 30, 11, c(0xf1e8d8)); p.Rect(l + 5, y - 21, 32, 1, c(0x4d4654)); win(l + 9, y - 17, 4, 4); win(l + 16, y - 17, 4, 4); win(l + 29, y - 17, 4, 4); const int m = l + 23; for (int j = 0; j < 22; ++j) { const int w = 2 + j / 8; p.Rect(m - w, y - 43 + j, 2 * w + 1, 1, c(j / 5 & 1 ? 0xf1e8d8 : 0x8d3751)); } p.Rect(m - 4, y - 44, 9, 1, c(0x3a3642)); p.Rect(m - 2, y - 50, 5, 6, kWarm); p.Rect(m - 1, y - 49, 3, 4, 0xfffbe8); p.Rect(m - 3, y - 51, 7, 1, c(0x3a3642)); p.Rect(m - 1, y - 53, 3, 2, c(0x3a3642)); if (a.dark > 0.3f) Hoop(p, m, y - 47, 8 + S(t * 2), Tint(a.top, kWarm, 0.3f)); }
+    if (boat >= 4) { p.Rect(l + 6, y - 20, 30, 11, c(0xf1e8d8)); p.Rect(l + 5, y - 21, 32, 1, c(0x4d4654)); win(l + 9, y - 17, 4, 4); win(l + 16, y - 17, 4, 4); win(l + 29, y - 17, 4, 4); const int m = l + 23; for (int j = 0; j < 22; ++j) { const int w = 2 + j / 8; p.Rect(m - w, y - 43 + j, 2 * w + 1, 1, c(j / 5 & 1 ? 0xf1e8d8 : 0x8d3751)); } p.Rect(m - 4, y - 44, 9, 1, c(0x3a3642)); p.Rect(m - 2, y - 50, 5, 6, kWarm); p.Rect(m - 1, y - 49, 3, 4, 0xfffbe8); p.Rect(m - 3, y - 51, 7, 1, c(0x3a3642)); p.Rect(m - 1, y - 53, 3, 2, c(0x3a3642)); if (a.dark > 0.3f) Hoop(p, m, y - 47, 8 + S(t * 2), Tint(a.top, kWarm, 0.3f)); }
     for (int j = 0; j < b.high + 2; ++j) {      // the hull: a raised bow on the right, water at y
-        const int in = j < 2 ? 0 : (j - 1) * (j - 1) / (boat == 1 ? 7 : 11), bow = boat == 4 ? (b.high - j) / 3 : 0; const int y1 = y - b.high + j; const uint32_t v = j == 0 ? b.deck : j == 2 || (boat > 2 && j == 3) ? b.band : b.hull;
+        const int in = j < 2 ? 0 : (j - 1) * (j - 1) / (boat == 1 ? 7 : 11), bow = boat == 5 ? (b.high - j) * 2 / 3 : 0; const int y1 = y - b.high + j; const uint32_t v = j == 0 ? b.deck : j == 2 || (boat > 2 && j == 3) ? b.band : b.hull;
         p.Rect(l + in, y1, b.len - 2 * in + bow, 1, y1 > y ? Tint(c(v), a.sea, 0.6f) : c(v)); if (j < 3) p.Rect(l + b.len - 6 + bow, y1 - 2, 6 + (2 - j), 1, c(v)); if (j == b.high - 1) p.Rect(l + in, y1, b.len - 2 * in, 1, Tint(c(b.hull), 0x17151d, 0.3f));
     }
     if (boat == 1) { p.Rect(l + 8, y - 6, 6, 1, c(0x6b4c3a)); p.Line(l + 4, y - 8, l - 6, y + 1, c(0xb98a66)); }
@@ -207,7 +180,8 @@ void Boat(Pen& p, int boat, int x, int y, fl t, const Air& a, bool lit) {      /
     if (lit && boat <= 2) { p.Rect(l + 3, y - 13, 1, 6, c(0x4a3630)); p.Rect(l + 1, y - 17, 5, 5, kWarm); p.Rect(l + 2, y - 16, 3, 3, 0xfffbe8); p.Rect(l + 1, y - 18, 5, 1, c(0x4a3630)); }
     if (lit) for (int j = 1; j < 9; j += 2) p.Rect(x - b.len / 3 + R(S(t * 2 + j)), y + j, b.len * 2 / 3 - j * 3, 1, Tint(a.sea, kWarm, 0.3f - j * 0.03f));
 }
-void Bank(Pen& p, const Air& a, int place, int cam, int surf) {
+void Bank(Pen& p, const Air& a, int water, int cam, int surf) {
+    const int place = kWaters[water].scene;
     auto c = [&](uint32_t v) { return Tint(v, a.back, 0.22f + 0.16f * a.dark); }; const int o = -cam;
     if (place == kPier) {
         const uint32_t wood = c(0x8a6248), top = Tint(c(0xb98a66), a.low, 0.15f), dark = c(0x4a342c); for (int x : {-6, 14, 36}) { p.Rect(o + x, surf - 7, 4, 86, wood); p.Rect(o + x, surf - 7, 1, 86, top); p.Rect(o + x + 3, surf - 7, 1, 86, dark); for (int j = 4; j < 60; j += 9) p.Rect(o + x - 1, surf + j, 6, 2, Tint(0x55664c, a.deep, 0.3f)); }

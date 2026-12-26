@@ -1,0 +1,54 @@
+# The waters of the world. The first twelve are the home coast (a saved game counts by row: new rows go to the END, at most 64).
+# key | name | 名称 | latitude | longitude | the box in which records count: south..north west..east | habitats (the places of fish.txt) | scene | route (0 home, 1 the near seas, 2 the warm current, 3 the west wind, 4 the poles) |
+#   layers | metres of a layer | line | 一句话
+pier | The old pier | 老码头 | 30.2 | 122.3 | 24..39 117..132 | Pier | Pier | 0 | 3 | 3 | Your own planks. Everything starts here, slowly. | 自己的木板，一切从这里慢慢开始。
+reed | Reed lake | 芦苇湖 | 30.9 | 119.8 | 24..36 105..122 | Reed | Reed | 0 | 3 | 3 | Behind the hill. Dragonflies, and something large. | 在山后面，有蜻蜓，也有个大家伙。
+brook | Stone brook | 石溪 | 32.6 | 118.4 | 28..46 104..143 | Brook | Brook | 0 | 3 | 1 | Cold, quick and full of opinions. | 又冷又急，很有主见。
+mangrove | Mangrove mouth | 红树河口 | 21.6 | 109.8 | 8..25 104..123 | Mangrove | Mangrove | 0 | 3 | 3 | Half river, half sea, half mud. | 一半是河，一半是海，一半是泥。
+kelp | Kelp bay | 海藻湾 | 37.9 | 122.9 | 33..42 119..143 | Kelp | Kelp | 0 | 3 | 6 | A forest that sways. Mind the oars. | 一片会摇的森林，小心桨。
+ferry | The sunken ferry | 沉船滩 | 33.4 | 127.6 | 24..38 119..142 | Ferry | Ferry | 0 | 3 | 9 | The 7.40 from the mainland. Still not here. | 七点四十分的渡轮，还没到。
+reef | Coral shelf | 珊瑚礁 | 16.8 | 112.3 | 4..27 108..131 | Reef | Reef | 0 | 3 | 6 | The town of the sea, at rush hour. | 海里的城市，正是高峰时间。
+rain | Rain river | 雨林河 | 11.6 | 104.9 | -4..20 96..118 | Rain | Rain | 0 | 3 | 4 | Three days upstream. The cutter does it in one morning. | 逆流而上要三天，机帆船一个上午就到。
+ice | The edge of the ice | 冰缘 | 46.4 | 145.6 | 43..60 138..170 | IceEdge | IceEdge | 0 | 3 | 40 | Quiet. The ice does the talking. | 很安静，只有冰在说话。
+blue | Blue water | 蓝水 | 26.2 | 136.4 | 10..38 124..160 | BlueWater | BlueWater | 0 | 5 | 25 | No land on any side. Big things pass. | 四面都没有陆地，大家伙从这里经过。
+trench | The trench | 海沟 | 31.4 | 142.2 | 8..45 125..156 | Trench | Trench | 0 | 7 | 400 | The sea goes on downwards for a very long time. | 海在这里一直往下，很久很久。
+light | The far light | 远灯 | 27.1 | 142.2 | 20..36 126..146 | FarLight+Kelp | FarLight | 0 | 3 | 20 | A rock, a lamp, and whoever has been answering. | 一块礁石，一盏灯，还有一直在回信的人。
+lofoten | Lofoten, Norway | 罗弗敦，挪威 | 68.1 | 13.9 | 62..72 4..24 | Kelp+Pier+IceEdge | Kelp | 1 | 5 | 30 | Red huts on stilts. The cod come in January, and so does everyone. | 木桩上的红屋子。鳕鱼一月来，人也都一月来。
+ness | A loch in Scotland | 苏格兰的一座湖 | 57.3 | -4.4 | 55.5..59 -6.5..-2 | Reed+Brook | Reed | 1 | 5 | 40 | The locals have a story about it. They tell it for the price of a coffee. | 当地人有个关于它的故事，一杯咖啡就讲给你听。
+scapa | Scapa Flow, Orkney | 斯卡帕湾，奥克尼 | 58.9 | -3.1 | 55..61 -8..0 | Ferry+Kelp+Pier | Ferry | 1 | 3 | 12 | Seven large ships lie here, and all the lobsters have moved in. | 七艘大船躺在湾底，龙虾早就搬进去了。
+brittany | The coast of Brittany | 布列塔尼海岸 | 48.4 | -4.8 | 46..51 -7..0 | Pier+Kelp | FarLight | 1 | 3 | 8 | The tide leaves for the afternoon and comes back running. | 潮水下午出门，回来的时候是用跑的。
+danube | The Danube delta | 多瑙河三角洲 | 45.1 | 29.4 | 43..49 13..30 | Reed+Brook | Reed | 1 | 3 | 4 | Ten countries upstream. All of them arrive here, rather slowly. | 上游有十个国家，最后都慢慢流到这里。
+cyclades | The Cyclades, Greece | 基克拉泽斯，希腊 | 37.0 | 25.4 | 34..45 6..29 | Ferry+Kelp+Pier | Pier | 1 | 3 | 14 | A cat on every wall. Ink asked for the address. | 每堵墙上都有一只猫，阿墨来要过地址。
+nile | The upper Nile | 尼罗河上游 | 2.3 | 31.7 | -4..15 28..37 | Rain+Reed | Rain | 2 | 3 | 5 | That log has eyes. | 那根木头有眼睛。
+congo | The Congo river | 刚果河 | -2.5 | 16.2 | -8..5 10..28 | Rain | Rain | 2 | 5 | 20 | The deepest river there is. Nobody has seen the floor. | 世界上最深的河，没人见过河底。
+redsea | The Red Sea | 红海 | 27.6 | 34.3 | 12..30 32..43 | Reef | Reef | 2 | 3 | 8 | Desert to the waterline, and then, without warning, everything. | 沙漠一直铺到水边，然后毫无预兆，什么都有了。
+comoros | The Comoros | 科摩罗群岛 | -11.9 | 43.4 | -28..-6 32..52 | Trench+Reef | Trench | 2 | 6 | 120 | A fish came up here in 1952 that should have been a fossil. | 一九五二年，这里钓上来一条本该是化石的鱼。
+falsebay | False Bay, South Africa | 福尔斯湾，南非 | -34.2 | 18.6 | -36..-30 15..32 | Kelp+FarLight+Pier | FarLight | 2 | 3 | 12 | Sailors took it for another bay. The sharks did not. | 水手把它错当成另一个海湾，鲨鱼从来没认错。
+maldives | The Maldives | 马尔代夫 | 4.2 | 73.4 | -1..9 71..75 | Reef+BlueWater | Reef | 2 | 5 | 15 | More sky than land. More fish than sky. | 天比地多，鱼比天多。
+baikal | Lake Baikal | 贝加尔湖 | 53.5 | 108.2 | 50..57 102..112 | Brook+Reed | IceEdge | 1 | 6 | 200 | A fifth of all the fresh water there is. It would like you to know that. | 全世界五分之一的淡水都在这，它希望你知道。
+kamchatka | Kamchatka | 堪察加 | 53.0 | 159.4 | 50..61 154..170 | IceEdge+Brook | Brook | 1 | 3 | 5 | Volcanoes behind, salmon in front, bears on both sides. | 背后是火山，面前是鲑鱼，两边是熊。
+shiretoko | Shiretoko, Hokkaido | 知床，北海道 | 44.1 | 145.2 | 41..46 139..148 | Kelp+IceEdge+Pier+Brook | Pier | 1 | 3 | 15 | The drift ice arrives in February, like a relative, with luggage. | 流冰二月到，像一位亲戚，还带着行李。
+barrier | The Great Barrier Reef | 大堡礁 | -16.7 | 146.1 | -24..-10 142..154 | Reef | Reef | 2 | 3 | 9 | Built by animals the size of a rice grain. They are not finished. | 由米粒大小的动物建成，还没有完工。
+tasmania | Tasmania | 塔斯马尼亚 | -43.1 | 147.9 | -44..-32 135..152 | Kelp+Ferry+Trench | Kelp | 3 | 6 | 60 | The seaweed here looks back at you. Look twice. | 这里的海藻会回头看你，请多看一眼。
+daly | The Daly river, Australia | 戴利河，澳大利亚 | -13.5 | 130.5 | -20..-9 122..146 | Mangrove+Rain | Mangrove | 2 | 3 | 3 | The sign says not to swim. The sign has tooth marks. | 牌子上写着禁止游泳，牌子上有牙印。
+kona | Kona, Hawaii | 科纳，夏威夷 | 19.6 | -156.1 | 17..30 -178..-154 | BlueWater+Reef+Trench | BlueWater | 2 | 6 | 60 | The island is a mountain. You are fishing off its shoulder. | 这座岛其实是一座山，你正在它的肩膀上钓鱼。
+monterey | Monterey Bay, California | 蒙特雷湾，加利福尼亚 | 36.7 | -122.0 | 32..39 -125..-116 | Kelp+Trench+Pier | Kelp | 2 | 6 | 80 | The canyon starts where the pier ends. | 码头的尽头，就是海底峡谷的开头。
+salish | The Inside Passage, Canada | 内湾水道，加拿大 | 50.6 | -126.8 | 47..56 -134..-121 | Kelp+Brook+IceEdge | Brook | 2 | 3 | 12 | Trees down to the water. When it rains, up from it as well. | 树一直长到水边，下雨的时候，分不清哪边是水。
+bering | Bristol Bay, Alaska | 布里斯托尔湾，阿拉斯加 | 57.6 | -159.8 | 52..66 -178..-150 | IceEdge+Brook | IceEdge | 1 | 4 | 25 | Forty million salmon in six weeks. Then nobody. | 六个星期来四千万条鲑鱼，然后一条也没有。
+huron | The Great Lakes | 北美五大湖 | 45.2 | -82.0 | 41..49 -93..-76 | Reed+Brook | Reed | 2 | 4 | 15 | Has waves, ships and wrecks. Insists on being a lake. | 有浪，有船，有沉船，但坚持说自己是湖。
+bayou | A bayou in Louisiana | 路易斯安那的河湾 | 30.0 | -91.2 | 28.5..36 -97..-86 | Reed+Mangrove | Mangrove | 2 | 3 | 2 | The water moves when it feels like it. | 这里的水，想动的时候才动。
+banks | The Grand Banks | 纽芬兰大浅滩 | 46.3 | -51.2 | 42..52 -68..-46 | IceEdge+Pier+Ferry | IceEdge | 2 | 4 | 25 | Once you could walk across on the backs of the cod. They are coming back, slowly. | 从前鳕鱼多得能踩着过海，它们正在慢慢回来。
+hatteras | The Gulf Stream off Hatteras | 哈特拉斯角的湾流 | 35.0 | -75.2 | 31..38 -80..-70 | BlueWater+Ferry+Pier | BlueWater | 2 | 5 | 30 | A warm river in the sea, with a lighthouse to say where. | 海里有一条暖和的河，由一座灯塔指给你看。
+keys | The Florida Keys | 佛罗里达礁岛群 | 24.7 | -81.0 | 22..28 -84..-76 | Reef+Mangrove+Pier | Reef | 2 | 3 | 5 | One road, forty-two bridges, and a pelican on each. | 一条公路，四十二座桥，每座桥上一只鹈鹕。
+galapagos | The Galápagos | 加拉帕戈斯 | -0.6 | -90.6 | -6..4 -93..-79 | Reef+FarLight+BlueWater | FarLight | 3 | 5 | 15 | Nothing here has learnt to be afraid of you. Try to deserve it. | 这里谁都没学会怕你，请对得起它们。
+manaus | The Amazon at Manaus | 亚马孙河，玛瑙斯 | -3.1 | -60.0 | -10..2 -74..-50 | Rain | Rain | 3 | 3 | 12 | Black water and brown water, side by side for six kilometres, not speaking. | 黑水和黄水并排流了六公里，谁也不理谁。
+pantanal | The Pantanal | 潘塔纳尔湿地 | -17.3 | -57.2 | -30..-14 -65..-46 | Rain+Reed | Reed | 3 | 3 | 2 | For half of the year it is land. This is the other half. | 一年里有半年是陆地，现在是另外半年。
+beagle | The Beagle Channel, Patagonia | 比格尔海峡，巴塔哥尼亚 | -54.9 | -67.9 | -58..-40 -78..-55 | Kelp+IceEdge | Kelp | 3 | 4 | 20 | The post box at the end of the world is emptied on Fridays. | 世界尽头有一只邮筒，每星期五开箱。
+peninsula | The Antarctic Peninsula | 南极半岛 | -64.8 | -62.9 | -78..-58 -75..-40 | IceEdge | IceEdge | 4 | 5 | 80 | The penguins hold a meeting about you. You are on the agenda again. | 企鹅们正在开会讨论你，你又被列入了议程。
+kerguelen | Kerguelen | 凯尔盖朗群岛 | -49.4 | 69.8 | -55..-42 55..85 | IceEdge+FarLight+Kelp | FarLight | 4 | 4 | 30 | Wind from the west. Yesterday too. The letters take four months. | 刮西风，昨天也是。信要走四个月。
+azores | The Azores | 亚速尔群岛 | 38.5 | -28.4 | 35..41 -33..-23 | BlueWater+Trench+Ferry | BlueWater | 3 | 6 | 60 | Nine hills in the middle of an ocean, all with a view. | 大洋正中的九座小山，每座都有海景。
+sargasso | The Sargasso Sea | 马尾藻海 | 31.5 | -64.2 | 24..36 -72..-50 | BlueWater+Trench | BlueWater | 3 | 6 | 90 | A sea without a coast. Eels come here to be born. | 没有海岸的海，鳗鱼都来这里出生。
+svalbard | Spitsbergen | 斯匹次卑尔根 | 78.2 | 14.6 | 74..82 5..35 | IceEdge | IceEdge | 4 | 5 | 50 | In summer the day lasts four months. Bring a hat. | 夏天的一天有四个月长，请带帽子。
+sundarbans | The Sundarbans | 孙德尔本斯 | 21.8 | 89.3 | 15..25 80..95 | Mangrove+Pier | Mangrove | 2 | 3 | 3 | The land is rewritten at every tide. The tiger keeps a copy. | 每次涨潮，陆地都要重写一遍，底稿在老虎那里。
+dakar | Off Dakar, Senegal | 达喀尔外海，塞内加尔 | 14.7 | -17.6 | 8..22 -26..-14 | Pier+BlueWater | Pier | 2 | 5 | 20 | The boats are painted like birthday presents. | 渔船都画得像生日礼物。
+xochimilco | Xochimilco, Mexico | 霍奇米尔科，墨西哥 | 19.3 | -99.1 | 18.2..21 -102..-97.5 | Reed | Reed | 3 | 3 | 2 | Gardens that float, and under them somebody who refuses to grow up. | 会漂的花园，下面住着一位拒绝长大的。

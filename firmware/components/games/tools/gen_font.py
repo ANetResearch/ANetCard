@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Cuts the pixel typeface of the games down to what they write: ASCII and every Chinese character in a string literal of this component.
+"""Cuts the pixel typeface of the games down to what they write: ASCII and every Chinese character in a string literal of this component
+or in the packed texts of a game (content/*/*.txt).
 
     gen_font.py fusion-pixel-12px-proportional-zh_hans.ms.bitmap.ttf
 
@@ -14,6 +15,12 @@ chars = {chr(c) for c in range(33, 127)} | set("…·“”’，。！？、：
 for f in sorted((here / "src").rglob("*.cc")) + sorted((here / "src").rglob("*.h")) + sorted((here / "include").rglob("*.h")):
     for s in re.findall(r'"((?:[^"\\\n]|\\.)*)"', f.read_text()):
         chars |= {c for c in s if ord(c) > 0x2E7F}
+for f in sorted((here / "content").rglob("*.txt")):
+    for l in f.read_text().split("\n"):
+        if l[:1] != "#": chars |= {c for c in l if ord(c) > 0x2E7F}
+none = lambda c: bytes(font.getmask(c, mode="1"))      # how the typeface shows what it does not have
+missing = [c for c in sorted(chars) if none(c) == none("\U000F1234")]
+if missing: sys.exit("not in the typeface: " + " ".join(missing))
 rows, bits, base = [], [], 11
 for c in sorted(chars):
     im = Image.new("1", (24, 24)); d = ImageDraw.Draw(im); d.fontmode = "1"; d.text((4, 4 + base), c, font=font, fill=1, anchor="ls")

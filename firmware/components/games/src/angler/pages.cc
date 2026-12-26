@@ -33,7 +33,7 @@ public:
         if (giant_) { if (k.a || k.b) { w.Earn(w.Price(fish_, g.got.mm10)); w.Free(fish_); g.Sound("splash", 0); g.Feel(fPull); Done(); } return; }
         if (k.b) { w.Free(fish_); g.Sound("splash", 0); g.Feel(fPeck); Done(); }
         else if (k.a) {
-            if (!w.Store(fish_, g.got.mm10)) { int low = 0; for (int i = 1; i < w.s.hold_n; ++i) if (w.Price(w.s.hold[i].fish, w.s.hold[i].mm10) < w.Price(w.s.hold[low].fish, w.s.hold[low].mm10)) low = i; const int f = w.s.hold[low].fish; w.Drop(low); w.Free(f); w.Store(fish_, g.got.mm10); char b[60]; std::snprintf(b, sizeof b, g.zh ? "%s回海里了" : "%s went back", g.zh ? kFish[f].zh : kFish[f].en); g.Toast(g.T("The crate is full", "箱子满了"), b); }
+            if (!w.Store(fish_, g.got.mm10)) { int low = 0; for (int i = 1; i < w.s.hold_n; ++i) if (w.Price(w.s.hold[i].fish, w.s.hold[i].mm10) < w.Price(w.s.hold[low].fish, w.s.hold[low].mm10)) low = i; const int f = w.s.hold[low].fish; w.Drop(low); w.Free(f); w.Store(fish_, g.got.mm10); char b[60]; std::snprintf(b, sizeof b, g.zh ? "%s回海里了" : "%s went back", FishName(f, g.zh)); g.Toast(g.T("The crate is full", "箱子满了"), b); }
             g.Sound("drop"); g.Feel(fPeck); Done();
         }
     }
@@ -42,16 +42,16 @@ public:
         p.Rect(0, 0, 160, 86, kPaper); for (int x = 0; x < 160; x += 4) { p.Rect(x, 0, 2, 1, 0xd9cbb4); p.Rect(x, 85, 2, 1, 0xd9cbb4); }
         const int in = t_ < 0.14f && phase_ == 0 ? To((1 - t_ / 0.14f) * 40) : 0;
         if (find_ >= 0) { const Find& f = kFinds[find_]; Say(p, g.T("Not a fish", "不是鱼"), 6, 13, kFaint); DrawFind(p, find_, 80, 30); Say(p, zh ? f.zh : f.en, 80, 51, kPaperInk, Align::kCenter); int lines[4][2]; (void)lines; Lines(p, zh ? f.line_zh : f.line_en, 63, 2); if (fresh_) Postmark(p, 143, 15, 10, kBerryC), StampSign(p, 140, 12); return; }
-        const Species& s = kFish[fish_]; std::snprintf(b, sizeof b, "%s", zh ? kWaters[w.s.place].zh : kWaters[w.s.place].en); Say(p, b, 6, 13, kFaint);
+        std::snprintf(b, sizeof b, "%s", WaterName(w.s.place, zh)); Say(p, b, 6, 13, kFaint);
         Dress d; d.plate = true; d.t = 0.4f + (phase_ == 0 && t_ < 0.3f ? t_ * 3 : 0); d.swim = 0.35f; const int fy = phase_ == 2 ? 31 : 34; DrawFish(p, fish_, 80 + in, fy, n_, d);
         if (phase_ < 2) {
             const fl q = phase_ ? 1 : Sat((t_ - 0.25f) / 0.95f); const int x0 = 80 - n_ / 2, len = To(q * n_), y = 56; if (q > 0) { p.Rect(x0, y, len, 4, 0xe0c27c); p.Rect(x0, y + 3, len, 1, 0xb98238); for (int i = 0; i < len; i += 5) p.Rect(x0 + i, y, 1, i % 25 == 0 ? 3 : 2, kPaperInk); p.Rect(x0 + len - 1, y - 1, 2, 6, 0x8b7355); }
             if (phase_ == 0 && q > 0) { Centi(b, sizeof b, To(g.got.mm10 * q * (2 - q)), zh); Say(p, b, 80, 75, kPaperInk, Align::kCenter); }
         }
         if (!phase_) return;
-        const char* name = zh ? s.zh : s.en; const int wide = LettersWidth(name); Centi(b, sizeof b, g.got.mm10, zh);
+        const char* name = FishName(fish_, zh); const int wide = LettersWidth(name); Centi(b, sizeof b, g.got.mm10, zh);
         if (phase_ == 1) { const bool two = wide + LettersWidth(b) + 22 > 150; Say(p, name, two ? 80 : 6, 71, kPaperInk, two ? Align::kCenter : Align::kLeft); if (!two) { Say(p, b, 143, 71, kPaperInk, Align::kRight); Medal(p, entry_.rank, 147, 63); } if (fresh_) { if (two) Say(p, b, 80, 83, kPaperInk, Align::kCenter); DrawSign(p, Mark::kA, 145, 74, static_cast<int>(t_ * 2) & 1 && t_ > 1.2f); } else { if (two) Say(p, b, 80, 13, kPaperInk, Align::kCenter), Medal(p, entry_.rank, 146, 5); Foot(p); } if (!fresh_ && (entry_.record || entry_.date) && !two) Say(p, entry_.record ? g.T("Longest so far", "目前最长") : g.T("Fish of the day", "今日之鱼"), 154, 13, kBerryC, Align::kRight); }
-        else { Say(p, name, 80, 13 > 0 && LettersWidth(kWaters[w.s.place].en) + wide < 140 ? 59 : 59, kPaperInk, Align::kCenter); Foot(p); int lines[6][2]; const char* line = zh ? s.line_zh : s.line_en; const int n = LettersWrap(line, 150, 1, lines, 6); (void)n; line_ = line; }
+        else { Say(p, name, 80, 13 > 0 && LettersWidth(WaterName(w.s.place, false)) + wide < 140 ? 59 : 59, kPaperInk, Align::kCenter); Foot(p); int lines[6][2]; const char* line = FishLine(fish_, zh); const int n = LettersWrap(line, 150, 1, lines, 6); (void)n; }
         if (fresh_ && stamped_) { const int x = 138, y = 17; Postmark(p, x, y, 13, kBerryC, 3); p.Rect(x - 14, y - 6, 29, 13, kPaper); p.Rect(x - 13, y - 6, 27, 1, kBerryC); p.Rect(x - 13, y + 6, 27, 1, kBerryC); Say(p, g.T("New", "新种"), x + 1, y + 5, kBerryC, Align::kCenter); }
     }
     Keys Play() override { Keys k; if (t_ > 0.8f) { const bool sell = find_ >= 0 || phase_ < 2; k.a = sell || !(g.w.s.freed < g.w.s.landed / 6); k.b = !k.a; if (phase_ == 1 && !fresh_ && g.w.s.freed < g.w.s.landed / 6 && find_ < 0) k.a = false, k.b = true; } return k; }
@@ -60,13 +60,13 @@ private:
     static int To(fl v) { return R(v); }
     void Lines(Pen& p, const char* text, int y, int most) { int l[5][2]; const int n = std::min(most, LettersWrap(text, 148, 1, l, 5)); for (int i = 0; i < n; ++i) { char b[120]; const int c = std::min<int>(sizeof b - 1, l[i][1] - l[i][0]); std::memcpy(b, text + l[i][0], c); b[c] = 0; Say(p, b, 80, y + i * 13, kFaint, Align::kCenter); } }
     void Foot(Pen& p) {
-        const bool zh = g.zh; if (phase_ == 2) { const char* line = zh ? kFish[fish_].line_zh : kFish[fish_].line_en; int l[5][2]; const int n = LettersWrap(line, 150, 1, l, 5); (void)n; Lines(p, line, 71, 1); if (n > 1) { p.Rect(1, 61, 158, 24, kPaper); Lines(p, line, 71, 2); } }
+        const bool zh = g.zh; if (phase_ == 2) { const char* line = FishLine(fish_, zh); int l[5][2]; const int n = LettersWrap(line, 150, 1, l, 5); (void)n; Lines(p, line, 71, 1); if (n > 1) { p.Rect(1, 61, 158, 24, kPaper); Lines(p, line, 71, 2); } }
         const int y = 75; if (phase_ == 2) { const int ky = fresh_ ? 34 : 18; DrawSign(p, Mark::kA, 145, ky, 0); if (!giant_) { DrawSign(p, Mark::kB, 5, ky, 0); Say(p, g.T("Let go", "放走"), 5, ky + 22, kFaint); Say(p, g.T("Keep", "留下"), 156, ky + 22, kFaint, Align::kRight); } else Say(p, g.T("Thanks", "谢谢"), 156, ky + 22, kFaint, Align::kRight); return; }
         if (giant_) { Tag(p, Mark::kA, g.T("Thank it, let it go", "道谢，放它走"), 146, y, false, true, kPaperInk, 0); return; }
         Tag(p, Mark::kB, g.T("Let go", "放走"), 5, y, false, false, kPaperInk, 0); Tag(p, Mark::kA, g.T("Keep", "留下"), 146, y, false, true, kPaperInk, 0);
     }
     void Done() { g.Dirty(); if (g.LampDue() >= 0) g.Go(pgLamp, 1); else g.Go(pgSea); }
-    fl t_ = 0; int phase_ = 0, ticks_ = 0, fish_ = 0, find_ = -1, n_ = 60; bool fresh_ = false, stamped_ = false, giant_ = false; World::Entry entry_; Air air_; const char* line_ = nullptr;
+    fl t_ = 0; int phase_ = 0, ticks_ = 0, fish_ = 0, find_ = -1, n_ = 60; bool fresh_ = false, stamped_ = false, giant_ = false; World::Entry entry_; Air air_;
 };
 
 // ---- the chart ----
@@ -82,14 +82,14 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % kPlaces; if (k.left || k.up || k.wheel < 0) at_ = (at_ + kPlaces - 1) % kPlaces; if (at_ != was) { g.Sound("tick"); t_ = 0.2f; }
         if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; } if (k.select) { g.Go(pgBook, 2 + at_ * 4); return; }
-        if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kWaters[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kWaters[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); g.Go(pgSea); }
+        if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kHomes[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kHomes[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); g.Go(pgSea); }
         no_ = std::max(0.0f, no_ - kDt);
     }
     void Draw(Pen& p) override {
-        const World& w = g.w; const bool zh = g.zh; char b[72]; Map(p, w, g.t, true); const Water& a = kWaters[at_]; const bool open = w.Open(at_);
+        const World& w = g.w; const bool zh = g.zh; char b[72]; Map(p, w, g.t, true); const Home& a = kHomes[at_]; const bool open = w.Open(at_);
         { const int x = a.x + (no_ > 0 ? R(std::sin(no_ * 60) * 2) : 0), y = a.y; const int o = 5 + (std::fmod(g.t, 0.8f) < 0.4f); for (int s : {-1, 1}) for (int q : {-1, 1}) { p.Rect(x + s * o - (s > 0 ? 2 : 0), y + q * o, 3, 1, kBerryC); p.Rect(x + s * o, y + q * o - (q > 0 ? 2 : 0), 1, 3, kBerryC); } }
-        const int top = a.y > 44 ? 1 : 51; Sheet(p, 2, top, 155, 33); Say(p, zh ? a.zh : a.en, 7, top + 13, open ? kPaperInk : kFaint);
-        if (open) { int of; const int n = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", n, of); const int x = 152 - TinyWidth(b); Tiny(p, b, x, top + 6, kPaperInk); if (w.LegendOf(at_) >= 0 && w.s.count[w.LegendOf(at_)]) Medal(p, 3, x - 11, top + 5); const int sky = w.SkyAt(w.s.day, std::min<int>(kDayEnd, w.s.minute + a.trip / 2)); SkySign(p, sky, w.Moon(), w.s.minute > kNightFall, 126 - TinyWidth(b), top + 4); Fine(p, zh ? a.say_zh : a.say_en, top + 26); }
+        const int top = a.y > 44 ? 1 : 51; Sheet(p, 2, top, 155, 33); Say(p, WaterName(at_, zh), 7, top + 13, open ? kPaperInk : kFaint);
+        if (open) { int of; const int n = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", n, of); const int x = 152 - TinyWidth(b); Tiny(p, b, x, top + 6, kPaperInk); if (w.LegendOf(at_) >= 0 && w.s.count[w.LegendOf(at_)]) Medal(p, 3, x - 11, top + 5); const int sky = w.SkyAt(w.s.day, std::min<int>(kDayEnd, w.s.minute + a.trip / 2), at_); SkySign(p, sky, w.Moon(), w.s.minute > kNightFall, 126 - TinyWidth(b), top + 4); Fine(p, WaterSay(at_, zh), top + 26); }
         else { if (at_ == kFarLight && w.s.boat >= a.boat) std::snprintf(b, sizeof b, "%s", zh ? "先点亮九盏灯" : "Nine lamps must burn first"); else if (w.s.boat < a.boat) std::snprintf(b, sizeof b, zh ? "需要%s" : "Needs a %s", zh ? kBoats[a.boat].zh : Low(kBoats[a.boat].en)); else std::snprintf(b, sizeof b, zh ? "图鉴满 %d 种后开放" : "When the log has %d kinds", a.kinds); Say(p, b, 7, top + 27, kFaint); p.Box(146, top + 9, 6, 5, kFaint); p.Rect(147, top + 6, 4, 3, kFaint); p.Rect(148, top + 7, 2, 2, kPaper); }
     }
     Keys Play() override { Keys k; if (t_ > 0.5f) { if (want_ < 0) { int open[kPlaces], n = 0; for (int i = 0; i < kPlaces; ++i) if (g.w.Open(i)) open[n++] = i; want_ = open[std::max(g.Pick(n), g.Pick(n))]; for (int t = 0; t < 4; ++t) { const int o = open[g.Pick(n)]; int of = 1, of2 = 1; const int a = g.w.Known(want_, &of), b = g.w.Known(o, &of2); if (b * of < a * of2) want_ = o; } } if (at_ == want_) k.a = true, want_ = -1; else k.right = true; t_ = 0.3f; } return k; }
@@ -97,8 +97,8 @@ public:
     static void Map(Pen& p, const World& w, fl t, bool day) {
         const uint32_t sea = day ? 0xd4d3c4 : 0x1b1c2a, land = day ? 0xe6d9be : 0x2a2632, edge = day ? 0xb5a68c : 0x3c3744, ink = day ? 0x9b8f80 : 0x34344a; p.Rect(0, 0, 160, 86, sea); for (int y = 6; y < 86; y += 9) for (int x = (y * 7) % 23; x < 160; x += 23) { p.Rect(x, y, 3, 1, ink); p.Rect(x + 3, y - 1, 2, 1, ink); } Land(p, land, edge);
         for (int i = 0; i < 3; ++i) { p.Rect(7 + i * 5, 26 + (i & 1) * 2, 1, 1, edge); p.Line(4 + i * 6, 30, 7 + i * 6, 24, edge); p.Line(7 + i * 6, 24, 10 + i * 6, 30, edge); }
-        int from = -1; for (int i = 0; i < kPlaces; ++i) if (w.s.lights >> i & 1) { if (from >= 0) { const Water &a = kWaters[from], &b = kWaters[i]; const int n = std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); for (int k = 0; k < n; k += 3) p.Dot(Lerp(a.x, b.x, k / static_cast<fl>(n)), Lerp(a.y, b.y, k / static_cast<fl>(n)), day ? 0xc98a4c : Tint(0x6b5a4c, kWarm, 0.35f + 0.4f * std::max(0.0f, std::sin(t * 3 - k * 0.12f - i)))); } from = i; }      // from lamp to lamp
-        for (int i = 0; i < kPlaces; ++i) { const Water& a = kWaters[i]; const bool lit = w.s.lights >> i & 1, open = w.Open(i); if (lit) { if (!day) { Blob(p, a.x, a.y, 5, Tint(sea, kWarm, 0.22f + 0.06f * std::sin(t * 2 + i))); Blob(p, a.x, a.y, 3, Tint(sea, kWarm, 0.5f)); } p.Rect(a.x - 1, a.y - 1, 3, 3, day ? 0xdda54c : 0xfffbe8); if (day) p.Box(a.x - 2, a.y - 2, 5, 5, 0x6b4c3a); } else { p.Rect(a.x - 1, a.y - 1, 3, 3, open ? (day ? 0x4a3f45 : 0x6a6474) : (day ? 0xb0a592 : 0x3c3a4a)); } }
+        int from = -1; for (int i = 0; i < kPlaces; ++i) if (w.s.lights >> i & 1) { if (from >= 0) { const Home &a = kHomes[from], &b = kHomes[i]; const int n = std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); for (int k = 0; k < n; k += 3) p.Dot(Lerp(a.x, b.x, k / static_cast<fl>(n)), Lerp(a.y, b.y, k / static_cast<fl>(n)), day ? 0xc98a4c : Tint(0x6b5a4c, kWarm, 0.35f + 0.4f * std::max(0.0f, std::sin(t * 3 - k * 0.12f - i)))); } from = i; }      // from lamp to lamp
+        for (int i = 0; i < kPlaces; ++i) { const Home& a = kHomes[i]; const bool lit = w.s.lights >> i & 1, open = w.Open(i); if (lit) { if (!day) { Blob(p, a.x, a.y, 5, Tint(sea, kWarm, 0.22f + 0.06f * std::sin(t * 2 + i))); Blob(p, a.x, a.y, 3, Tint(sea, kWarm, 0.5f)); } p.Rect(a.x - 1, a.y - 1, 3, 3, day ? 0xdda54c : 0xfffbe8); if (day) p.Box(a.x - 2, a.y - 2, 5, 5, 0x6b4c3a); } else { p.Rect(a.x - 1, a.y - 1, 3, 3, open ? (day ? 0x4a3f45 : 0x6a6474) : (day ? 0xb0a592 : 0x3c3a4a)); } }
     }
     static const char* Low(const char* s) { static char b[40]; std::snprintf(b, sizeof b, "%s", s); b[0] = static_cast<char>(b[0] | 32); return b; }
 
@@ -120,9 +120,9 @@ public:
         if (k.a && t_ > 2) { if (g.LampDue() >= 0) Enter(); else g.Go(back_); }
     }
     void Draw(Pen& p) override {
-        World& w = g.w; const uint16_t all = w.s.lights; const bool on = t_ > 1.2f; if (!on) w.s.lights &= ~(1 << lamp_); ChartPage::Map(p, w, g.t, false); w.s.lights = all; const Water& a = kWaters[lamp_];
+        World& w = g.w; const uint64_t all = w.s.lights; const bool on = t_ > 1.2f; if (!on) w.s.lights &= ~(1ull << lamp_); ChartPage::Map(p, w, g.t, false); w.s.lights = all; const Home& a = kHomes[lamp_];
         if (on) { const fl q = t_ - 1.2f; if (q < 0.9f) for (int i = 0; i < 2; ++i) Hoop(p, a.x, a.y, q * 60 - i * 8 > 1 ? q * 60 - i * 8 : 1, Tint(0x1b1c2a, kWarm, 0.7f * (1 - q / 0.9f))); if (q < 0.12f) Blob(p, a.x, a.y, 12, 0xfffbe8); }
-        const int y = a.y > 44 ? 14 : 66; if (on) { Say(p, g.zh ? a.zh : a.en, 80, y, kWarm, Align::kCenter, 1, 0x14131c); int n = 0; for (int i = 0; i < kPlaces; ++i) n += w.s.lights >> i & 1; char b[48]; std::snprintf(b, sizeof b, g.zh ? "这里的灯亮了，共 %d 盏" : n == 1 ? "The first lamp burns again" : "The lamp burns. %d of 12", n); Say(p, b, 80, y + 14, kPale, Align::kCenter, 1, 0x14131c); }
+        const int y = a.y > 44 ? 14 : 66; if (on) { Say(p, WaterName(lamp_, g.zh), 80, y, kWarm, Align::kCenter, 1, 0x14131c); int n = 0; for (int i = 0; i < kPlaces; ++i) n += w.s.lights >> i & 1; char b[48]; std::snprintf(b, sizeof b, g.zh ? "这里的灯亮了，共 %d 盏" : n == 1 ? "The first lamp burns again" : "The lamp burns. %d of 12", n); Say(p, b, 80, y + 14, kPale, Align::kCenter, 1, 0x14131c); }
     }
     Keys Play() override { Keys k; k.a = t_ > 2.4f; return k; }
 private:
@@ -165,9 +165,9 @@ public:
             Sheet(p, 18, 8, 124, 70); std::snprintf(b, sizeof b, zh ? "%s，第 %d 天" : "%s, day %d", SeasonName(day_ / kSeasonDays % 4, zh), day_ + 1); Say(p, b, 80, 22, kPaperInk, Align::kCenter); p.Rect(28, 26, 104, 1, kPaper2);
             const char* what[3] = {g.T("Caught", "钓上"), g.T("New kinds", "新种类"), g.T("Stamps", "邮票")}; const int n[3] = {catch_, new_, pay_}; for (int i = 0; i < shown_; ++i) { Say(p, what[i], 28, 40 + i * 13, kFaint); std::snprintf(b, sizeof b, "%d", n[i]); Say(p, b, 132, 40 + i * 13, kPaperInk, Align::kRight); } LittleMark(p, 121, 13); if (t_ > 1.8f) DrawSign(p, Mark::kA, 146, 74); return;
         }
-        const Air a = AirAt(6 * 60, w.SkyAt(w.s.day, 360), kPier); Heaven(p, a, 86, g.t, w.Moon(), 6 * 60); Sheet(p, 8, 5, 144, 76); std::snprintf(b, sizeof b, zh ? "%s，第 %d 天" : "%s, day %d", SeasonName(w.SeasonNow(), zh), w.s.day + 1); Say(p, b, 14, 18, kPaperInk);
-        static constexpr int at[4] = {7 * 60, 12 * 60, 16 * 60, 21 * 60}; for (int i = 0; i < 4; ++i) { const int x = 16 + i * 34; p.Rect(x - 2, 22, 30, 20, 0x3a3546); SkySign(p, w.SkyAt(w.s.day, at[i]), w.Moon(), i == 3, x + 7, 25); std::snprintf(b, sizeof b, "%d:00", at[i] / 60); Tiny(p, b, x + (i ? 2 : 4), 35, kPale); }
-        const int f = w.DateFish(); if (f >= 0) { Say(p, g.T("Fish of the day", "今日之鱼"), 14, 54, kBerryC); Dress d; d.plate = true; d.shade = false; d.t = g.t; const bool known = w.s.count[f]; if (!known) d.shade = true, d.veil = 0xc9bba6, d.edge = false; DrawFish(p, f, 124, 58, Fit(f, 42, 26), d); Say(p, zh ? kFish[f].zh : kFish[f].en, 14, 67, kPaperInk); if (LettersWidth(kFish[f].en) < 80 || zh) Say(p, known ? "" : g.T("not met yet", "还没见过"), 14, 79, kFaint); }
+        const Air a = AirAt(6 * 60, w.SkyAt(w.s.day, 360, w.s.base), kPier); Heaven(p, a, 86, g.t, w.Moon(), 6 * 60); Sheet(p, 8, 5, 144, 76); std::snprintf(b, sizeof b, zh ? "%s，第 %d 天" : "%s, day %d", SeasonName(w.SeasonNow(), zh), w.s.day + 1); Say(p, b, 14, 18, kPaperInk);
+        static constexpr int at[4] = {7 * 60, 12 * 60, 16 * 60, 21 * 60}; for (int i = 0; i < 4; ++i) { const int x = 16 + i * 34; p.Rect(x - 2, 22, 30, 20, 0x3a3546); SkySign(p, w.SkyAt(w.s.day, at[i], w.s.base), w.Moon(), i == 3, x + 7, 25); std::snprintf(b, sizeof b, "%d:00", at[i] / 60); Tiny(p, b, x + (i ? 2 : 4), 35, kPale); }
+        const int f = w.DateFish(); if (f >= 0) { Say(p, g.T("Fish of the day", "今日之鱼"), 14, 54, kBerryC); Dress d; d.plate = true; d.shade = false; d.t = g.t; const bool known = w.s.count[f]; if (!known) d.shade = true, d.veil = 0xc9bba6, d.edge = false; DrawFish(p, f, 124, 58, Fit(f, 42, 26), d); Say(p, FishName(f, zh), 14, 67, kPaperInk); if (LettersWidth(FishName(f, false)) < 80 || zh) Say(p, known ? "" : g.T("not met yet", "还没见过"), 14, 79, kFaint); }
         if (t_ > 0.8f) DrawSign(p, Mark::kA, 146, 74);
     }
     Keys Play() override { Keys k; k.a = t_ > (phase_ ? 1.0f : 1.6f); return k; }
@@ -187,7 +187,7 @@ void DrawPostcard(Pen& p, App& g) {
     p.Box(5, 5, 150, 54, 0xd2c4ac);
     // below: what it was; the stamp and the postmark stand over the corner of the picture
     if (c.tank >= 0) { int n = 0; for (const Pet& q : w.s.pets) n += q.fish != kNoFish && q.tank == c.tank; std::snprintf(b, sizeof b, zh ? "%d 位住客" : n == 1 ? "%d resident" : "%d residents", n); Say(p, zh ? "塔里的水缸" : "A tank in the tower", 8, 71, kPaperInk); Say(p, b, 8, 83, kFaint); }
-    else { const Species& s = kFish[c.fish]; char l[24]; Centi(l, sizeof l, c.mm10, zh); Say(p, zh ? s.zh : s.en, 8, 71, kPaperInk); const char* place = zh ? kWaters[c.place].zh : kWaters[c.place].en; std::snprintf(b, sizeof b, "%s, %s", l, place); if (zh) std::snprintf(b, sizeof b, "%s，%s", l, place); if (LettersWidth(b) > 118) std::snprintf(b, sizeof b, "%s", l); Say(p, b, 8, 83, kFaint); }
+    else { char l[24]; Centi(l, sizeof l, c.mm10, zh); Say(p, FishName(c.fish, zh), 8, 71, kPaperInk); const char* place = WaterName(c.place, zh); std::snprintf(b, sizeof b, "%s, %s", l, place); if (zh) std::snprintf(b, sizeof b, "%s，%s", l, place); if (LettersWidth(b) > 118) std::snprintf(b, sizeof b, "%s", l); Say(p, b, 8, 83, kFaint); }
     Sheet(p, 132, 63, 21, 19, true); LittleMark(p, 137, 67); for (int i = 0; i < 3; ++i) for (int x = 0; x < 13; ++x) p.Dot(122 + x, 67 + i * 4 + R(std::sin(x * 0.8f)), 0xb98a96); std::snprintf(b, sizeof b, "%d", w.s.day + 1);
 }
 Page* NewCatch(App& a) { return new CatchPage(a); }

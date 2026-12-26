@@ -48,7 +48,7 @@ void App::After() {
         if (rest_ > 0) rest_ -= kDt;
         else if ((beat_t_ -= kDt) <= 0) { const Tune_& q = kTunes[tune_]; beat_t_ += q.beat; const int a = Digit(q.high[beat_]), b = Digit(q.low[beat_]); if (a >= 0) Sound("pluck", a + 5); if (b >= 0) Sound(tune_ == 6 ? "pulse-low" : "pluck-low", b); if (!q.high[++beat_]) beat_ = 0, rest_ = tune_ == 6 ? 0 : tune_ == 4 ? 1.5f : Rnd(9, 20); }
     }
-    const bool hush = news_t_ == 0 && (busy || going_ || page == pgCatch || page == pgCard || page == pgLamp || page == pgNight || page == pgEvening);      // news waits while something else is being told
+    const bool hush = news_t_ == 0 && (busy || going_ || page == pgCatch || page == pgCard || page == pgLamp || page == pgNight || page == pgFilm || page == pgEvening);      // news waits while something else is being told
     if (news_n_ && !hush) { if (news_t_ == 0) { static constexpr const char* s[] = {"page", "letter", "postmark", "coin", "lamp-on"}; Sound(s[news_[0].icon]); if (news_[0].icon == 2) Feel(fHeart); } news_t_ += kDt; if (news_t_ > 2.7f) { for (int i = 1; i < news_n_; ++i) news_[i - 1] = news_[i]; --news_n_; news_t_ = 0; } }
     Told n; while (news_n_ < 5 && w.News(&n)) switch (n.what) {
         case Told::kMark: Toast(T("Postmark", "新邮戳"), zh ? kMarks[n.n].zh : kMarks[n.n].en, 2); break;
@@ -68,9 +68,10 @@ void App::DrawToast(Pen& p) {
 }
 void App::Clock(fl minutes) { part += minutes; const int m = static_cast<int>(part); part -= m; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + m)); }
 void App::Load() {
-    loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; Saved s; const int n = keep_.Read(*out, &s, sizeof s, &version);
+    loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; static Saved s; const int n = keep_.Read(*out, &s, sizeof s, &version);
     if (n < 0) { loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
-    if (n > 0 && version == kSaveVersion && n == sizeof s) { w.s = s; w.Mend(); }      // a later version reads the older one here
+    if (n > 0 && version == kSaveVersion && n == sizeof s) { w.s = s; w.Mend(); }
+    else if (n > 0 && version == 1 && w.Take1(&s, n)) {}
     else if (w.s.day == 0) w.FillOrders();
 }
 void App::Save() { dirty_ = false; saved_ = 0; if (!automatic && loaded_ && !lost_) keep_.Write(*out, &w.s, sizeof w.s, kSaveVersion); }

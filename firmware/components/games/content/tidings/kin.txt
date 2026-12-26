@@ -1,0 +1,47 @@
+# The families of the log book, in the order of its pages. key | name | 名称
+herring | Herrings and their kin | 鲱与鳀
+carp | Carps and loaches | 鲤与鳅
+catfish | Catfish | 鲇
+salmon | Salmon and trout | 鲑与鳟
+pike | Pikes | 狗鱼
+eel | Eels | 鳗与鳚
+cod | Cods | 鳕
+perch | Perches and basses | 鲈
+bream | Breams and drums | 鲷与石首鱼
+wrasse | Wrasses | 隆头鱼
+grouper | Groupers | 石斑鱼
+butterfly | Butterflies of the reef | 蝶鱼与刺尾鱼
+goby | Gobies and blennies | 虾虎与鳚
+scorpion | Scorpionfish | 鲉
+puffer | Puffers and triggers | 鲀
+jack | Jacks | 鲹
+mackerel | Mackerels and tunas | 鲭与金枪鱼
+billfish | Billfish | 旗鱼
+flat | Flatfish | 比目鱼
+needle | Needles and sticklebacks | 颌针鱼与刺鱼
+horse | Sea horses and pipes | 海马与海龙
+river | Of the rain river | 雨林之鱼
+ancient | The old families | 古老的家族
+odd | Of no fixed family | 另成一派
+shark | Sharks | 鲨
+ray | Rays and skates | 鳐
+deep | Of the deep | 深海之鱼
+shrimp | Shrimps and prawns | 虾
+lobster | Lobsters and crayfish | 龙虾与螯虾
+crab | Crabs | 蟹
+hermit | Hermit crabs | 寄居蟹
+mantis | Mantis shrimps and others | 虾蛄与同类
+squid | Squid and cuttlefish | 鱿与乌贼
+octopus | Octopuses | 章鱼与鹦鹉螺
+shell | Bivalves | 双壳
+snail | Snails | 螺
+slug | Sea slugs | 海蛞蝓
+star | Sea stars | 海星
+urchin | Urchins | 海胆
+cucumber | Sea cucumbers | 海参
+jelly | Jellies | 水母
+anemone | Anemones | 海葵
+worm | Worms | 海里的虫
+turtle | Turtles | 龟
+newt | Newts, frogs and a snake | 蝾螈、蛙与海蛇
+insect | Insects of the lake | 水中昆虫

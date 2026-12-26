@@ -67,7 +67,7 @@ public:
         if (all || (pan ? !(drawn_ & 1) : drawn_ % 4 == 2)) UnderWater(s, air_, place_, cam, surf, kWaters[place_].layers, t);
         std::memcpy(p.data, s.data, 160 * 86 * 4); Skin(p, air_, place_, cam, surf, t); made_ = 0; turn_ = drawn_ & 1 ? (turn_ + 1) % kMany : turn_; for (int i = 0; i < kMany && !Seen(turn_, cam, surf); ++i) turn_ = (turn_ + 1) % kMany;
         for (int i = 0; i < kMany; ++i) if (i != on_ || do_ == dWait || do_ == dBite) Shadow(p, i, cam, surf);
-        const fl rock = surf > -30 ? std::sin(t * 1.3f) * (sky_ == kStormy ? 1.9f : 0.7f) : 0; const bool shore = kWaters[place_].shore; const int hy = surf - (shore ? place_ == kPier ? 10 : 9 : w.s.boat >= 4 ? 9 : w.s.boat == 3 ? 8 : 7) + (shore ? 0 : To(rock));
+        const fl rock = surf > -30 ? std::sin(t * 1.3f) * (sky_ == kStormy ? 1.9f : 0.7f) : 0; const bool shore = kHomes[place_].shore; const int hy = surf - (shore ? place_ == kPier ? 10 : 9 : w.s.boat >= 4 ? 9 : w.s.boat == 3 ? 8 : 7) + (shore ? 0 : To(rock));
         if (cam < 80) { if (shore) Bank(p, air_, place_, cam, surf); else Boat(p, w.s.boat, 26 - cam, surf + 1 + To(rock), t, air_, air_.dark > 0.3f); Hero(p, kHeroX - cam, hy); }
         Line(p, cam, surf, hy);
         for (const Drop& d : drops_) if (d.life > 0) p.Rect(To(d.x) - cam, To(d.y) + surf, 1 + (d.life > 0.35f), 1, d.c);
@@ -97,7 +97,7 @@ private:
     void Set(Do d) { do_ = d; do_t_ = 0; if (d == dReady) { cam_to_ = cam_y_to_ = 0; on_ = -1; g.swing.Reset(); g.swing.Settle(true); Mood(); } }
     void Mood() { const int m = g.w.s.minute; g.Tune(place_ == kTrench ? 5 : m < 8 * 60 ? 0 : m < 16 * 60 ? 1 : m < kNightFall + 30 ? 2 : 3); }
     void Spray(fl x, fl y, int n, fl hard, uint32_t c = 0) { for (int i = 0; i < n; ++i) { Drop& d = drops_[drop_++ % 36]; const fl a = g.Rnd(-2.6f, -0.5f); d = {x + g.Rnd(-2, 2), y, std::cos(a) * hard * g.Rnd(0.4f, 1), std::sin(a) * hard * g.Rnd(0.5f, 1.1f), g.Rnd(0.35f, 0.8f), c ? c : i % 3 ? air_.foam : 0xf1f4f4}; } }
-    void Leave() { World& w = g.w; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kWaters[place_].trip / 2)); w.s.place = 0; g.Save(); g.Go(pgHarbour); }
+    void Leave() { World& w = g.w; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kHomes[place_].trip / 2)); w.s.place = 0; g.Save(); g.Go(pgHarbour); }
 
     // what the sea sounds like: it breathes; wind and rain lie over it; under tension the line sings
     void Sounds() {

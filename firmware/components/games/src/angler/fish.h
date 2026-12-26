@@ -18,7 +18,8 @@ enum FormId : uint8_t {
     fPerch, fBass, fTuna, fMackerel, fHerring, fMinnow, fSalmon, fPike, fBarracuda, fBream, fDisc, fMoon, fCarp, fCatfish, fEel, fMoray, fGoby, fWrasse, fParrot, fGrouper, fScorpion, fPuffer, fBox,
     fShark, fHammer, fWhaleShark, fThresher, fMarlin, fMola, fFlat, fAngler, fHatchet, fGulper, fSturgeon, fCoelacanth, fNeedle, fArapaima, fKnife, fFlying, fCod, fLump, fTrigger, fSurgeon, fOar, fMahi, fPiranha,
     fIdol, fArcher, fBlob, fRat, fJack, fGurnard, fDragon, fHair, fTripod, fFrog, fFancy,
-    fRay, fManta, fSeahorse, fSquid, fCuttle, fOctopus, fNautilus, fCrab, fLobster, fIsopod, fJelly, fForms
+    fRay, fManta, fSeahorse, fSquid, fCuttle, fOctopus, fNautilus, fCrab, fLobster, fIsopod, fJelly,
+    fShrimp, fMantis, fSpider, fHermit, fFiddler, fHorseshoe, fClam, fScallop, fWhelk, fCone, fLimpet, fSlug, fStar, fUrchin, fCucumber, fTurtle, fNewt, fGlass, fSitter, fBeetle, fForms
 };
 enum Pat : uint8_t { pNone, pBars, pThin, pStripes, pSpots, pFreckles, pNet, pMask, pSaddle, pTailSpot, pEyeSpot, pLine, pBand, pRear, pHead, pMarble, pWaves, pScales, pOblique, pBelly, pRings };
 enum FinId : uint8_t { dForm, dSpiny, dSingle, dLong, dTwo, dFin, dSail, dRear, dHigh, dSpikes, dThree, dCrest, dStream, dMane, dSoft, dNone };
@@ -31,28 +32,33 @@ enum More : uint32_t {
 struct Look { uint8_t form, h, back, body, belly, fin, mark, pat = 0, n = 0, pat2 = 0, n2 = 0, mark2 = 0, dorsal = 0, tail = 0; uint32_t more = 0; };
 
 enum Place : uint8_t { kPier, kReed, kBrook, kMangrove, kKelp, kFerry, kReef, kRain, kIceEdge, kBlueWater, kTrench, kFarLight, kPlaces };
+constexpr int kWaterMost = 64;         // the waters of the world; the first kPlaces of them are the home coast, one of each kind
 constexpr uint16_t P(int place) { return static_cast<uint16_t>(1 << place); }
 enum Hours : uint8_t { hDawn = 1, hDay = 2, hDusk = 4, hNight = 8, hAny = 15, hLow = hDawn | hDusk, hDark = hDusk | hNight, hLight = hDawn | hDay | hDusk };
 enum Seasons : uint8_t { sSpring = 1, sSummer = 2, sAutumn = 4, sWinter = 8, sAny = 15 };
 enum Skies : uint8_t { wClear = 1, wCloud = 2, wRain = 4, wFog = 8, wStorm = 16, wSnow = 32, wAny = 63, wWet = wRain | wStorm };
 enum Bait : uint8_t { bWorm, bBread, bShrimp, bSpoon, bFly, bGlow, kBaits };
 enum BiteWay : uint8_t { iNibble, iTake, iLift, iSide, iSlow };                                   // what the float does before
-enum FightWay : uint8_t { gSteady, gRun, gDive, gJump, gShake, gSulk, gSpin, gDrift };             // what the fish does on the line
+enum FightWay : uint8_t { gSteady, gRun, gDive, gJump, gShake, gSulk, gSpin, gDrift, gFlick, gCling, gJet, gSuck, gDead, gSoft };             // what the fish does on the line
 enum Rare : uint8_t { kCommon, kUncommon, kRare, kPrized, kLegend };
 
-struct Species {
-    const char *en, *zh;
+struct Species {                     // names and sentences: FishName, FishLine
+    uint64_t where;                    // the waters of the world in which it really lives (content/tidings/where.txt), bits
     uint16_t from, to;                 // cm
-    uint16_t places;                   // P(kPier) | ...
+    uint16_t places;                   // the kinds of water it likes: P(kPier) | ...
     uint8_t hours, seasons, skies;
     uint8_t layers;                    // bit 0: just under the surface ... bit 6: the floor of the trench
     uint8_t rare, bait, bite, fight, force;      // force 1..20
+    uint8_t kin, guard;                // its family (KinName); guard: protected, it is let go after a photograph
     Look look;
-    const char *line_en, *line_zh;     // the log book
 };
 extern const Species kFish[];
 extern const int kFishCount;
-constexpr int kMostFish = 288;         // room in a saved game: rows may be added at the end, never moved
+constexpr int kMostFish = 768;         // room in a saved game: rows may be added at the end, never moved
+const char* FishName(int i, bool zh);
+const char* FishLine(int i, bool zh);  // for the log book
+const char* KinName(int kin, bool zh);
+extern const int kKins;
 int FishIndex(const char* en);         // -1: none
 
 // The brush for one animal. It draws into its own small picture first, so that the outline can go round fins and body, and lays that on the page.

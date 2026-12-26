@@ -1,0 +1,23 @@
+# What the records cannot say: where an animal lives although nobody has reported it there with a position, or should not be met although it was reported.
+# name | +water -water ... | reason
+Green moray | +keys +sargasso | Common from Florida to Bermuda; the records stand under another spelling of the name.
+Blobfish | +tasmania | Lives off south-eastern Australia at 600 to 1200 m; fewer than ten records carry a position.
+Orange roughy | +tasmania +azores | The fisheries of both are described by FAO; too deep for casual records.
+Dumbo octopus | +azores +sargasso | Of the Atlantic abyss; records are given to the genus only.
+Giant isopod | +sargasso | Western Atlantic, 300 to 2100 m.
+Striped bass | +hatteras +banks | The winter grounds off Cape Hatteras, and summers up to Nova Scotia.
+Yeti crab | +peninsula | Hot springs of the East Scotia Ridge, the nearest deep to the Peninsula.
+Bellybutton nautilus | +barrier | New Caledonia and the Coral Sea.
+Scaly-foot snail | +comoros | Hot springs of the south-west Indian Ridge, the only deep ones on this ocean's side.
+Immortal jellyfish | +cyclades +light | Described from the Mediterranean, carried by ships to Japan.
+Deepstaria | +monterey | Filmed off California by the dives of the Monterey institute.
+Beroe comb jelly | +lofoten +scapa +svalbard +banks | North Atlantic and Arctic; the register of names has no single key for the species.
+Chain of salps | +peninsula +kerguelen +beagle | Salpa thompsoni swarms round the whole Southern Ocean.
+Axolotl | +xochimilco | Its last wild home.
+Chinese noodlefish | +reed | Lake Tai, from which it has its name.
+Black oreo | +tasmania | Southern Australia and New Zealand, 600 to 1300 m.
+Antarctic krill | +peninsula +kerguelen | The centre of its range.
+Golomyanka | +baikal | Lives in Lake Baikal and nowhere else.
+Baikal spiny amphipod | +baikal | Lives in Lake Baikal and nowhere else.
+Giant freshwater stingray | +rain | Mekong, Chao Phraya and Borneo.
+Mekong giant catfish | +rain | The Mekong, by its name.

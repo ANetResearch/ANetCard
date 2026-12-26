@@ -15,7 +15,7 @@ public:
 private:
     struct Nobody final : Player { Hands Step() override { return {}; } } nobody_;
     Page& At(PageId i) {
-        static constexpr Page* (*make[pgPages])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, NewCard, NewLamp, NewNight};
+        static constexpr Page* (*make[pgPages])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, NewCard, NewLamp, NewNight, NewFilm, NewGlobe};
         if (!pages_[i]) pages_[i].reset(make[i](app_)); return *pages_[i];
     }
     void Step(const Hands& h, Sink& out) override {

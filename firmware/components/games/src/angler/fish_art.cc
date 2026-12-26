@@ -176,6 +176,7 @@ int Outline(const Brush& b, Pen& s, bool plate) {      // a clear pixel beside a
     return 0;
 }
 
+fl Dome(fl v) { return std::sqrt(std::max(0.0f, 1 - v * v)); }
 struct Ink5 { uint32_t back, mid, body, soft, belly, fin, fin2, mark, markd, mark2, mark2d; };
 
 // An eye by its size in whole pixels: the pupil looks to the front (left).
@@ -318,19 +319,21 @@ void Ray(Brush& b, const Look& k, int X, int Y, fl n, fl t) {      // from above
     const int e = R(L * 0.2f), s = R(std::max(1.0f, W * 0.13f)); for (int y : {-s - 1, s}) { b.Rect(X + e, Y + y, n > 60 ? 3 : 2, n > 60 ? 2 : 1, kHue[kInkH]); b.Dot(X + e, Y + y - 1, kHue[kCream]); }
     if (manta) for (int y : {-R(W * 0.2f), R(W * 0.12f)}) b.Rect(X - R(L * 0.12f), Y + y, R(L * 0.14f), 2, edge);
 }
+// h: how round the belly; pat: what is on it; fin dCrest: a crown, dSpikes: thorns; tail tFan: leaves all over, tVeil: large fins behind (the ghost pipefish); mTips: knobs like those of the coral.
 void Horse(Brush& b, const Look& k, int X, int Y, fl n, fl t) {      // upright: n is its height
-    const bool weed = k.tail == tFan; const fl H = n; const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark]; const int top = Y - R(H * 0.48f);
+    const bool weed = k.tail == tFan, ghost = k.tail == tVeil; const fl H = n, fat = k.h * 0.01f; const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark], f = kHue[k.fin]; const int top = Y - R(H * 0.48f), step = k.dorsal == dSpikes ? 3 : 5;
     for (int i = 0; i <= R(H * 0.94f); ++i) {
         const fl q = i / (H * 0.94f), sway = Sine(t * 1.5f + q * 3) * 0.6f; fl cx, w;
-        if (q < 0.2f) cx = -H * 0.02f, w = H * 0.07f; else if (q < 0.7f) { const fl s = (q - 0.2f) * 2; cx = H * (-0.02f + 0.09f * Sine(s * 3.1f) * -1), w = H * (0.045f + 0.08f * Sine(s * 2.9f + 0.1f)); } else { const fl s = (q - 0.7f) / 0.3f; cx = H * 0.1f * Sine(s * 3.6f) + H * 0.01f, w = H * 0.04f * (1 - s * 0.75f); }
-        const int a = R(cx - w + sway), z = R(cx + w + sway); for (int x = a; x <= z; ++x) b.Dot(X + x, top + i, x == a && q > 0.2f ? l : x == z ? d : i % 4 == 3 ? Tint(c, m, 0.6f) : c);
-        if (i % 4 == 1) b.Dot(X + z + 1, top + i, d);
-        if (weed && i % 7 == 3) for (int j = 0; j < R(H * 0.15f); ++j) { b.Rect(X + z + j, top + i - j / 2 + R(Sine(t * 2 + i) * 1), 1, 1 + (j > 2), m); if (i > H * 0.3f) b.Dot(X + a - j, top + i + j / 2, m); }
+        if (ghost) cx = H * 0.02f, w = H * (q < 0.24f ? 0.05f : q < 0.62f ? 0.035f + 0.045f * fat * Sine((q - 0.24f) * 8) : 0.028f); else if (q < 0.2f) cx = -H * 0.02f, w = H * 0.07f; else if (q < 0.7f) { const fl s = (q - 0.2f) * 2; cx = H * (-0.02f - 0.09f * fat * Sine(s * 3.1f)), w = H * (0.045f + 0.08f * fat * Sine(s * 2.9f + 0.1f)); } else { const fl s = (q - 0.7f) / 0.3f; cx = H * 0.1f * Sine(s * 3.6f) + H * 0.01f, w = H * 0.04f * (1 - s * 0.75f); }
+        const int a = R(cx - w + sway), z = R(cx + w + sway); for (int x = a; x <= z; ++x) { uint32_t u = x == a && q > 0.2f ? l : x == z ? d : i % 4 == 3 ? Tint(c, d, 0.5f) : c; if (k.pat && Hit(k.pat, k.n, q, (x - a) / (z - a + 0.01f), i, x + 40, H, 0)) u = m; b.Dot(X + x, top + i, u); }
+        if (i % 4 == 1) b.Dot(X + z + 1, top + i, d); if (k.dorsal == dSpikes && i % step == 1) { b.Dot(X + z + 2, top + i - 1, f); b.Dot(X + a - 1, top + i, f); b.Dot(X + z + 1, top + i, f); } if (k.more & mTips && i % 5 == 2 && q > 0.12f && q < 0.8f) b.Rect(X + z, top + i, 2, 2, f), b.Rect(X + a - 1, top + i, 2, 2, f);
+        if (weed && i % (k.dorsal == dSpikes ? 5 : 8) == 3) for (int j = 0; j < R(H * (k.dorsal == dSpikes ? 0.21f : 0.13f)); ++j) { const int o = R(Sine(t * 2 + i) * 1), g = 1 + (j > 2) + (k.dorsal == dSpikes && j > 5); b.Rect(X + z + j, top + i - j / 2 + o, 1, g, j > 5 ? m : f); if (i > H * 0.3f) b.Rect(X + a - j, top + i + j / 2 - o, 1, k.dorsal == dSpikes ? g : 1, j > 5 ? m : f); }
+        if (ghost && (std::fabs(q - 0.55f) < 0.12f || q > 0.84f)) { const int e = R(H * (q > 0.84f ? (q - 0.84f) * 0.9f + 0.04f : 0.17f * (1 - std::fabs(q - 0.55f) * 6))); for (int j = 1; j < e; ++j) { b.Dot(X + z + j, top + i + j / 3, (i + j) % 4 ? f : m); if (q > 0.84f) b.Dot(X + a - j, top + i + j / 3, (i + j) % 4 ? f : m); } } if (ghost && i % 6 == 0) b.Dot(X + z + 1, top + i, f), b.Dot(X + z + 2, top + i - 1, m), b.Dot(X + a - 1, top + i, f);
     }
-    const int sn = R(H * 0.17f); b.Rect(X - R(H * 0.09f) - sn, top + R(H * 0.1f), sn + 1, H > 30 ? 2 : 1, c); b.Rect(X - R(H * 0.09f) - sn, top + R(H * 0.1f) - 1, 1, H > 30 ? 4 : 2, d);
-    for (int j = 0; j < 3; ++j) b.Rect(X - 1 + j * 2, top - 1 - (j == 1), 1, 2, d);
+    const int sn = R(H * (k.more & mTips ? 0.08f : ghost ? 0.2f : 0.17f)); b.Rect(X - R(H * 0.09f) - sn, top + R(H * 0.1f), sn + 1, H > 30 ? 2 : 1, c); b.Rect(X - R(H * 0.09f) - sn, top + R(H * 0.1f) - 1, 1, H > 30 ? 4 : 2, d);
+    if (k.dorsal == dCrest) { for (int j = 0; j < 5; ++j) b.Rect(X - 2 + j, top - 2 - (j == 2 ? 2 : j & 1), 1, 3 + (j == 2), j & 1 ? d : f); } else for (int j = 0; j < 3; ++j) b.Rect(X - 1 + j * 2, top - 1 - (j == 1), 1, 2, d);
     Eye(b, X - R(H * 0.035f), top + R(H * 0.075f), H * 0.032f, kHue[kCream], false);
-    for (int j = 0; j < R(H * 0.13f); ++j) b.Rect(X + R(H * 0.06f), top + R(H * 0.38f) + j, 2 + R(1 + Sine(t * 12 + j)), 1, m);
+    if (!ghost) for (int j = 0; j < R(H * 0.13f); ++j) b.Rect(X + R(H * 0.06f), top + R(H * 0.38f) + j, 2 + R(1 + Sine(t * 12 + j)), 1, f);
 }
 void Squid(Brush& b, const Look& k, int X, int Y, fl n, fl t) {      // arms in front (left), the mantle behind
     const bool wide = k.form == fCuttle; const fl arms = n * (wide ? 0.26f : 0.36f), L = n - arms, W = L * (wide ? 0.27f : 0.17f) * k.h * 0.01f; const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark], f = kHue[k.fin]; const int H = X + R(arms);
@@ -353,7 +356,7 @@ void Octo(Brush& b, const Look& k, int X, int Y, fl n, fl t) {
 void Nautilus(Brush& b, const Look& k, int X, int Y, fl n, fl t) {
     const fl r = n * 0.36f; const int cx = X + R(n * 0.6f), cy = Y - R(n * 0.03f);
     for (int a = 0; a < 7; ++a) for (int i = 0; i < R(n * 0.27f); ++i) b.Dot(cx - R(r * 0.72f) - i, cy + R((a - 2) * r * 0.17f + Sine(t * 3 + a - i * 0.3f) * i * 0.12f), kHue[a & 1 ? k.fin : k.belly]);
-    for (int j = -R(r); j <= R(r); ++j) { const int w = R(std::sqrt(std::max(0.0f, r * r - j * j))); for (int i = -w; i <= w; ++i) { const fl an = std::atan2(static_cast<fl>(j), static_cast<fl>(i)), d = std::sqrt(static_cast<fl>(i * i + j * j)) / r; uint32_t c = kHue[k.body]; if (an < 1.0f && an > -3.1f && Fr(an * 2.1f + d * 1.3f) < 0.46f && d > 0.25f) c = kHue[k.mark]; if (d < 0.2f) c = kHue[k.back]; if (i < -r * 0.45f && j > -r * 0.2f) c = kHue[k.belly]; b.Dot(cx + i, cy + j, c); } }
+    for (int j = -R(r); j <= R(r); ++j) { const int w = R(std::sqrt(std::max(0.0f, r * r - j * j))); for (int i = -w; i <= w; ++i) { const fl an = std::atan2(static_cast<fl>(j), static_cast<fl>(i)), d = std::sqrt(static_cast<fl>(i * i + j * j)) / r; uint32_t c = kHue[k.body]; if (k.tail == tFan) { if (Fr(an * 2.6f - d * 0.8f) < 0.3f && d > 0.2f) c = kHue[k.back]; if (d > 0.92f && (i + j) & 1) c = kHue[k.mark]; } else if (an < 1.0f && an > -3.1f && Fr(an * (k.h > 104 ? 1.5f : 2.1f) + d * 1.3f) < 0.46f && d > 0.25f) c = kHue[k.mark]; if (d < 0.2f) c = kHue[k.back]; if (i < -r * 0.45f && j > -r * 0.2f) c = kHue[k.belly]; b.Dot(cx + i, cy + j, c); } }
     Eye(b, cx - R(r * 0.72f), cy + R(r * 0.2f), std::max(0.9f, r * 0.17f), kHue[kWhiteH], false);
 }
 void Crab(Brush& b, const Look& k, int X, int Y, fl n, fl t) {
@@ -373,18 +376,31 @@ void Crab(Brush& b, const Look& k, int X, int Y, fl n, fl t) {
     b.Rect(cx - R(w * 0.2f), Y + R(h * 0.2f), R(w * 0.4f) + 1, 1, d);
 }
 void Lobster(Brush& b, const Look& k, int X, int Y, fl n, fl t) {
-    const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark]; const int H = X + R(n * 0.34f); const fl h = n * 0.085f;
+    const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark]; const int H = X + R(n * 0.34f); const fl h = n * 0.085f * k.h * 0.01f, claw = k.more & mSmallFin ? 0.55f : k.more & mHorns ? 1.35f : 1;
     for (int s = 0; s < 2; ++s) { b.Line(H + 2, Y - h * 0.3f, X + n * 0.02f, Y - n * (0.2f + 0.12f * s) + Sine(t * 2 + s) * 2, m); }
     for (int g = 0; g < 4; ++g) b.Line(H + n * (0.08f + g * 0.055f), Y + h * 0.6f, H + n * (0.02f + g * 0.06f) + Sine(t * 6 + g) * 1, Y + n * 0.17f, d);
-    for (int i = 0; i <= R(n * 0.66f); ++i) { const fl q = i / (n * 0.66f); const fl w = q < 0.4f ? h * (0.7f + q) : h * (1.12f - (q - 0.4f) * 0.7f); const int drop = q > 0.55f ? R((q - 0.55f) * (q - 0.55f) * n * 0.55f) : 0; if (q > 0.88f) { for (int y = -R(h * 0.4f); y <= R(h * 1.7f); ++y) b.Dot(H + i, Y + drop + y, (y + i) % 3 ? d : c); continue; } for (int y = -R(w); y <= R(w); ++y) b.Dot(H + i, Y + drop + y, q > 0.42f && i % std::max(3, R(n * 0.05f)) == 0 ? d : y < -w * 0.35f ? Tint(c, 0xffffff, 0.12f) : y > w * 0.5f ? l : c); }
-    for (int s = 0; s < 2; ++s) { const fl ax = X + n * (0.16f + s * 0.05f), ay = Y + (s ? h * 1.1f : -h * 0.6f) + Sine(t * 2.3f + s * 2); b.Line(H, Y, ax + n * 0.05f, ay, d, 2); for (int i = 0; i < R(n * 0.17f); ++i) { const int w = R(Sine(i / (n * 0.17f) * 2.7f + 0.3f) * n * 0.042f); for (int y = -w; y <= w; ++y) if (!(i > n * 0.08f && y == 0)) b.Dot(R(ax) + R(n * 0.05f) - i, R(ay) + y, s ? c : Tint(c, d, 0.35f)); } }
+    for (int i = 0; i <= R(n * 0.66f); ++i) { const fl q = i / (n * 0.66f); const fl w = q < 0.4f ? h * (0.7f + q) : h * (1.12f - (q - 0.4f) * 0.7f); const int drop = q > 0.55f ? R((q - 0.55f) * (q - 0.55f) * n * 0.55f) : 0; if (q > 0.88f) { for (int y = -R(h * 0.4f); y <= R(h * 1.7f); ++y) b.Dot(H + i, Y + drop + y, (y + i) % 3 ? d : c); continue; } for (int y = -R(w); y <= R(w); ++y) b.Dot(H + i, Y + drop + y, q > 0.42f && i % std::max(3, R(n * 0.05f)) == 0 ? d : k.pat && Hit(k.pat, k.n, q, (y + w) / (2 * w + 0.01f), i, y, n * 0.66f, 0.04f) ? m : y < -w * 0.35f ? Tint(c, 0xffffff, 0.12f) : y > w * 0.5f ? l : c); }
+    for (int s = 0; s < 2; ++s) { const fl ax = X + n * (0.16f + s * 0.05f), ay = Y + (s ? h * 1.1f : -h * 0.6f) + Sine(t * 2.3f + s * 2); b.Line(H, Y, ax + n * 0.05f, ay, d, 2); for (int i = 0; i < R(n * 0.17f * (claw > 1 ? 1.15f : 1)); ++i) { const int w = R(Sine(i / (n * 0.17f) * (claw > 1 ? 2.3f : 2.7f) + 0.3f) * n * 0.042f * claw); for (int y = -w; y <= w; ++y) if (!(i > n * 0.08f && y == 0)) b.Dot(R(ax) + R(n * 0.05f) - i, R(ay) + y, s ? c : Tint(c, d, 0.35f)); } }
     b.Rect(H + 1, Y - R(h) - 1, 2, 2, kHue[kInkH]);
 }
+// tail: what hangs below: tFan thick frilled arms, tWhip a few long threads, tSquare four bundles under a square bell, tNone a short fringe, tLobes both, tVeil a beard. fin dCrest: a yolk on top. h: how wide.
 void Jelly(Brush& b, const Look& k, int X, int Y, fl n, fl t) {      // n: from the bell to the last thread
-    const fl pulse = Sine(t * 2.6f), r = n * 0.26f * (1 + pulse * 0.08f), h = n * 0.24f * (1 - pulse * 0.08f); const int cx = X + R(n * 0.5f), cy = Y - R(n * 0.22f); const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark];
-    for (int a = 0; a < 9; ++a) { const fl s = (a - 4) / 4.0f; const fl len = n * (0.42f + 0.18f * Sine(a * 2.3f)); for (int i = 0; i < R(len); ++i) { if (i % 4 == 3 && a % 2) continue; b.Dot(cx + R(s * r * 0.85f + Sine(t * 1.8f + a - i * 0.16f) * i * 0.07f), cy + i, a % 3 == 1 ? m : a & 1 ? l : d); } }
-    for (int j = -R(h); j <= 1; ++j) { const fl v = -j / h; const int w = R(r * std::sqrt(std::max(0.0f, 1 - v * v))); for (int i = -w; i <= w; ++i) b.Dot(cx + i, cy + j, j == 1 && (i & 1) ? d : i < -w * 0.4f && v > 0.2f ? l : i > w * 0.65f ? d : (i % 5 == 0 && v < 0.75f) ? m : c); }
+    const fl pulse = Sine(t * 2.6f), r = n * 0.26f * k.h * 0.01f * (1 + pulse * 0.08f), h = n * (k.tail == tSquare ? 0.32f : 0.24f) * (1 - pulse * 0.08f); const int cx = X + R(n * 0.5f), cy = Y - R(n * 0.22f); const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark];
+    auto thread = [&](fl x, fl len, uint32_t a, uint32_t z, int w, fl swing) { for (int i = 0; i < R(len); ++i) { const int q = cx + R(x + Sine(t * 1.8f + x * 0.4f - i * 0.16f) * i * swing); if (w > 1) b.Rect(q - w / 2 + (i % 4 == 0 ? -1 : 0), cy + i, w + (i % 4 == 0 ? 2 : i % 4 == 2 ? 1 : 0), 1, i % 3 ? a : z); else if (i % 7 != 6) b.Dot(q, cy + i, i % 5 ? a : z); } };
+    switch (k.tail) {
+        case tFan: for (int a = 0; a < 5; ++a) thread((a - 2) * r * 0.36f, n * (0.4f + 0.1f * (a & 1)), a & 1 ? l : k.fin ? kHue[k.fin] : c, m, std::max(2, R(n * 0.05f)), 0.03f); break;
+        case tWhip: for (int a = 0; a < 4; ++a) thread((a - 1.5f) * r * 0.6f, n * (0.66f - 0.05f * (a & 1)), m, l, 1, 0.1f); for (int a = 0; a < 3; ++a) thread((a - 1) * r * 0.24f, n * 0.34f, l, c, 2, 0.05f); break;
+        case tSquare: for (int s : {-1, 1}) for (int a = 0; a < 4; ++a) thread(s * (r * 0.92f - a * 1.6f), n * (0.42f + 0.07f * a), a & 1 ? m : l, d, 1, 0.05f); break;
+        case tNone: for (int i = -R(r); i <= R(r); i += 2) b.Rect(cx + i, cy, 1, 2 + (i & 2) + R(n * 0.06f), l); for (int a = 0; a < 4; ++a) thread((a - 1.5f) * r * 0.24f, n * 0.24f, m, c, 2, 0.04f); break;
+        case tVeil: for (int a = 0; a < 16; ++a) thread((a - 7.5f) * r * 0.12f, n * (0.44f + 0.2f * Sine(a * 1.7f)), a % 3 == 0 ? m : a % 3 == 1 ? d : c, l, 1, 0.05f); break;
+        case tLobes: for (int a = 0; a < 7; ++a) thread((a - 3) * r * 0.3f, n * 0.2f, a & 1 ? m : l, d, 2, 0.02f); for (int s : {-1, 1}) thread(s * r * 0.7f, n * 0.5f, m, l, 1, 0.08f); break;
+        default: for (int a = 0; a < 9; ++a) thread((a - 4) / 4.0f * r * 0.85f, n * (0.42f + 0.18f * Sine(a * 2.3f)), a % 3 == 1 ? m : a & 1 ? l : d, c, 1, 0.07f); break;
+    }
+    for (int j = -R(h); j <= 1; ++j) { const fl v = -j / h; const int w = R(r * (k.tail == tSquare ? (v > 0.8f ? 0.75f : 0.95f) : std::sqrt(std::max(0.0f, 1 - v * v)))); for (int i = -w; i <= w; ++i) { uint32_t u = j == 1 && (i & 1) ? d : i < -w * 0.4f && v > 0.2f ? l : i > w * 0.65f ? d : c; const fl q = w ? (i / static_cast<fl>(w) + 1) * 0.5f : 0.5f;
+        if (k.pat == pStripes) { if (Fr(q * k.n + 0.5f) < 0.3f && v < 0.86f) u = m; } else if (k.pat == pRings) { const fl e = std::fabs(q - 0.5f); if (v > 0.35f && v < 0.8f && Fr(e * k.n) < 0.45f && e < 0.36f) u = m; } else if (k.pat == pBand) { if (v < 0.24f) u = m; } else if (k.pat && Hit(k.pat, k.n, q, v * 0.5f, i + 50, j + 50, 2 * r, 0)) u = m; b.Dot(cx + i, cy + j, u); } }
+    if (k.dorsal == dCrest) for (int j = -R(h * 0.35f); j <= 0; ++j) { const int w = R(r * 0.52f * Dome(j / (h * 0.36f))); for (int i = -w; i <= w; ++i) b.Dot(cx + i, cy - R(h * 0.72f) + j, i < 0 && j < -h * 0.12f ? kHue[k.fin] : m); }
 }
+#include "beasts.inc"
 }  // namespace
 
 int PixelsFor(fl cm, int most) { return std::clamp(R(5.2f * std::pow(cm, 0.52f) - 2), 9, most); }
@@ -406,6 +422,11 @@ int DrawLook(Pen& p, const Look& k, fl x, fl y, int n, const Dress& d, int legen
         case fNautilus: Nautilus(b, k, X, Y, std::min(n, 96), d.t); break;
         case fCrab: case fIsopod: Crab(b, k, X, Y, n, d.t); break;
         case fLobster: Lobster(b, k, X, Y, n, d.t); break;
+        case fShrimp: Shrimp(b, k, X, Y, n, d.t); break; case fMantis: Mantis(b, k, X, Y, n, d.t); break; case fSpider: Spider(b, k, X, Y, n, d.t); break; case fHermit: Hermit(b, k, X, Y, n, d.t); break;
+        case fFiddler: Fiddler(b, k, X, Y, n, d.t); break; case fHorseshoe: Horseshoe(b, k, X, Y, n, d.t); break; case fClam: Clam(b, k, X, Y, n, d.t); break; case fScallop: Scallop(b, k, X, Y, std::min(n, 96), d.t); break;
+        case fWhelk: Whelk(b, k, X, Y, n, d.t); break; case fCone: Cone(b, k, X, Y, n, d.t); break; case fLimpet: Limpet(b, k, X, Y, n, d.t); break; case fSlug: Slug(b, k, X, Y, n, d.t); break;
+        case fStar: Star(b, k, X, Y, std::min(n, 100), d.t); break; case fUrchin: Urchin(b, k, X, Y, std::min(n, 96), d.t); break; case fCucumber: Cucumber(b, k, X, Y, n, d.t); break; case fTurtle: Turtle(b, k, X, Y, n, d.t); break;
+        case fNewt: Newt(b, k, X, Y, n, d.t); break; case fGlass: Glass(b, k, X, Y, std::min(n, 96), d.t); break; case fSitter: Sitter(b, k, X, Y, std::min(n, 96), d.t); break; case fBeetle: Beetle(b, k, X, Y, n, d.t); break;
         default: Jelly(b, k, X, Y - 4, std::min(n, 90), d.t); break;
     }
     if (b.x1 < 0) return 0;
@@ -427,5 +448,4 @@ int DrawFish(Pen& p, int i, fl x, fl y, int n, const Dress& d) {
     const Species& s = kFish[i]; int legend = -1; if (s.rare == kLegend) for (int k = 0; k < kPlaces; ++k) if (s.places == P(k)) legend = k;
     return DrawLook(p, s.look, x, y, n, d, legend);
 }
-int FishIndex(const char* en) { for (int i = 0; i < kFishCount; ++i) if (!std::strcmp(kFish[i].en, en)) return i; return -1; }
 }  // namespace games::tide

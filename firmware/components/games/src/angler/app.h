@@ -14,7 +14,7 @@ struct Keys {
     bool hleft = false, hright = false, hup = false, hdown = false, ha = false, hb = false;                // held
     bool a_up = false; int wheel = 0; const Motion* motion = nullptr; int motions = 0; fl tilt_x = 0, tilt_y = 0;
 };
-enum PageId : uint8_t { pgHarbour, pgChart, pgSea, pgCatch, pgStall, pgShop, pgMail, pgBook, pgTanks, pgEvening, pgCard, pgLamp, pgNight, pgPages };
+enum PageId : uint8_t { pgHarbour, pgChart, pgSea, pgCatch, pgStall, pgShop, pgMail, pgBook, pgTanks, pgEvening, pgCard, pgLamp, pgNight, pgFilm, pgGlobe, pgPages };
 
 // ---- colours of the house ----
 constexpr uint32_t kPaper = 0xf1e8d8, kPaper2 = 0xe2d6c2, kPaperInk = 0x2b2430, kFaint = 0x9b8d86, kBerryC = 0x8d3751, kGlass = 0x16141b, kGlass2 = 0x2a2630, kWarm = 0xffe2a0, kHoneyC = 0xdda54c, kSignal = 0xe93024, kPale = 0xd8d2d5, kDim = 0x8a8388;
@@ -115,6 +115,10 @@ public:
     struct { int fish = -1, find = -1, mm10 = 0, legend = 0; bool far = false; World::Entry entry; fl metres = 0; } got;      // what has just been landed
     struct { int fish = -1, mm10 = 0, tank = -1, minute = 0, sky = 0, place = 0; bool ready = false; } card;      // what the postcard shows
 
+    struct { int id = 0, about = 0, arg = 0; PageId then = pgHarbour; } film;      // what the reel shows, and where it leads
+    void Show(int id, int about, PageId then, int a = 0) { film.id = id; film.about = about; film.then = then; film.arg = a; Go(pgFilm); }
+    bool watch = false;                                                 // for tests: the one who plays by himself looks at films to their end
+
     int TakeLamp() { const int l = lamp_; lamp_ = -1; return l; }      // a place whose lamp has just been lit, or -1
     int LampDue() const { return lamp_; }
     void Feed(int tank) { fed_tank_ = tank; fed_t_ = 3; }                // flakes fall into this tank for three seconds
@@ -153,6 +157,8 @@ Page* NewEvening(App& a);
 Page* NewCard(App& a);
 Page* NewLamp(App& a);
 Page* NewNight(App& a);
+Page* NewFilm(App& a);
+Page* NewGlobe(App& a);
 void DrawTank(Pen& p, App& a, int tank, int x, int y, int w, int h, fl t, bool plain = false);      // a tank with all that swims in it
 void DrawPostcard(Pen& p, App& a);                                      // 160 x 86, as it is printed
 }  // namespace games::tide

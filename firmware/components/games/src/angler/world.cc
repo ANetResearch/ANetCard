@@ -2,6 +2,9 @@
 
 #include <cstdio>
 
+#include "globe.h"
+#include "text.h"
+
 namespace games::tide {
 uint32_t Dice(uint32_t a, uint32_t b) { uint32_t h = a * 2654435761u ^ (b + 0x9e3779b9u) * 2246822519u; h ^= h >> 15; h *= 2654435761u; return h ^ h >> 13; }
 
@@ -16,28 +19,24 @@ const char* SkyName(int k, bool zh) { static constexpr const char* n[2][kSkies] 
 const char* SeasonName(int k, bool zh) { static constexpr const char* n[2][4] = {{"Spring", "Summer", "Autumn", "Winter"}, {"春", "夏", "秋", "冬"}}; return n[zh][k]; }
 
 // ---- the waters ----
-const Water kWaters[kPlaces] = {
-    {"The old pier", "老码头", "Your own planks. Everything starts here, slowly.", "自己的木板，一切从这里慢慢开始。", 0, 0, 3, 3, 0, 40, 47, 1},
-    {"Reed lake", "芦苇湖", "Behind the hill. Dragonflies, and something large.", "在山后面，有蜻蜓，也有个大家伙。", 0, 4, 3, 3, 40, 19, 38, 1},
-    {"Stone brook", "石溪", "Cold, quick and full of opinions.", "又冷又急，很有主见。", 0, 14, 3, 1, 70, 24, 20, 1},
-    {"Mangrove mouth", "红树河口", "Half river, half sea, half mud.", "一半是河，一半是海，一半是泥。", 1, 16, 3, 3, 60, 56, 61, 0},
-    {"Kelp bay", "海藻湾", "A forest that sways. Mind the oars.", "一片会摇的森林，小心桨。", 1, 24, 3, 6, 60, 62, 29, 0},
-    {"The sunken ferry", "沉船滩", "The 7.40 from the mainland. Still not here.", "七点四十分的渡轮，还没到。", 2, 40, 3, 9, 80, 83, 45, 0},
-    {"Coral shelf", "珊瑚礁", "The town of the sea, at rush hour.", "海里的城市，正是高峰时间。", 2, 52, 3, 6, 110, 92, 68, 0},
-    {"Rain river", "雨林河", "Three days upstream. The cutter does it in one morning.", "逆流而上要三天，机帆船一个上午就到。", 3, 78, 3, 4, 130, 121, 63, 0},
-    {"The edge of the ice", "冰缘", "Quiet. The ice does the talking.", "很安静，只有冰在说话。", 4, 100, 3, 40, 150, 78, 12, 0},
-    {"Blue water", "蓝水", "No land on any side. Big things pass.", "四面都没有陆地，大家伙从这里经过。", 3, 90, 5, 25, 120, 112, 36, 0},
-    {"The trench", "海沟", "The sea goes on downwards for a very long time.", "海在这里一直往下，很久很久。", 4, 120, 7, 400, 150, 133, 45, 0},
-    {"The far light", "远灯", "A rock, a lamp, and whoever has been answering.", "一块礁石，一盏灯，还有一直在回信的人。", 5, 140, 3, 20, 170, 145, 18, 0},
+const Water kWaters[] = {
+#include "water_rows.inc"
 };
+const int kWaterCount = sizeof kWaters / sizeof *kWaters;
+static_assert(sizeof kWaters / sizeof *kWaters <= kWaterMost);
+const char* WaterName(int i, bool zh) { return Text((zh ? xWaterZh : xWaterEn) + i); }
+const char* WaterSay(int i, bool zh) { return Text((zh ? xWaterSayZh : xWaterSayEn) + i); }
+const Home kHomes[kPlaces] = {{0, 0, 0, 40, 47, 1}, {0, 4, 40, 19, 38, 1}, {0, 14, 70, 24, 20, 1}, {1, 16, 60, 56, 61, 0}, {1, 24, 60, 62, 29, 0}, {2, 40, 80, 83, 45, 0}, {2, 52, 110, 92, 68, 0}, {3, 70, 130, 121, 63, 0}, {3, 95, 150, 78, 12, 0}, {3, 80, 120, 112, 36, 0}, {4, 110, 150, 133, 45, 0}, {4, 120, 170, 145, 18, 0}};
+const Route kRouteCharts[kRoutes] = {{"The home coast", "家乡海岸", "", "", 0}, {"The near seas", "近海航线图", "Comes with the ship. Bo had it in a drawer.", "随船附送，老波一直放在抽屉里。", 0}, {"The warm current", "暖流航线图", "Go with it, and it carries you half the way.", "顺着它走，一半的路它替你走。", 2400},
+    {"The west wind", "西风航线图", "Forty degrees south there is nobody to ask.", "过了南纬四十度，就没有人可以问路了。", 6500}, {"The two poles", "极地航线图", "White on both ends. Somebody forgot to fill it in.", "两头都是白的，画图的人忘了填。", 14000}};
 
 // ---- things to have ----
 const Ware kBoats[6] = {{"No boat", "没有船", 0, "", ""},
     {"Rowing boat", "划艇", 90, "To the mangroves and the kelp. Leaks a little.", "能到红树河口和海藻湾，有点漏水。"},
     {"Sailing dinghy", "小帆船", 420, "To the wreck and the reef, if the wind agrees.", "风同意的话，能到沉船和珊瑚礁。"},
-    {"Cutter", "机帆船", 1300, "An engine. Up the river and out to blue water.", "有引擎，能进雨林河，也能到蓝水。"},
-    {"Ice boat", "破冰船", 3400, "A bow like a stubborn forehead.", "船头像一个固执的额头。"},
-    {"Lightship", "灯船", 7600, "A boat that is also a lamp. For the last mile.", "既是船，也是灯，为最后一程准备。"}};
+    {"Cutter", "机帆船", 1000, "An engine. Up the river and out to blue water.", "有引擎，能进雨林河，也能到蓝水。"},
+    {"Lightship", "灯船", 2400, "A boat that is also a lamp. Crosses oceans.", "既是船，也是灯，能过大洋。"},
+    {"Ice bow", "破冰船头", 7600, "A bow like a stubborn forehead. For both poles.", "像一个固执的额头，南北两极都能去。"}};
 const Ware kRods[kLevels] = {{"Bamboo pole", "竹竿", 0, "It was behind the door.", "一直放在门后面。"}, {"Ash rod", "白蜡竿", 60, "Casts to 36 metres.", "能抛到三十六米。"}, {"Split cane", "六角竹竿", 380, "Casts to 48 metres.", "能抛到四十八米。"},
     {"Carbon rod", "碳素竿", 1500, "Casts to 62 metres.", "能抛到六十二米。"}, {"The keeper's rod", "守灯人的竿", 5000, "Casts to 80 metres. It knows the way.", "能抛到八十米，它认得路。"}};
 const Ware kLines[kLevels] = {{"Cotton line", "棉线", 0, "For small fish and kites.", "钓小鱼，也能放风筝。"}, {"Nylon line", "尼龙线", 70, "Holds a sea bass.", "拉得住一条花鲈。"}, {"Braided line", "编织线", 420, "Holds a grouper with an attitude.", "拉得住有脾气的石斑。"},
@@ -142,32 +141,53 @@ static_assert(sizeof kMarks / sizeof *kMarks == mkMarkCount && mkMarkCount <= 64
 
 // ---- the state ----
 void World::Fresh(uint32_t seed) { s = Saved{}; s.seed = seed | 1; r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; Post(0); news_n_ = 0; }
+namespace {
+constexpr int kFish1 = 288;
+struct Saved1 {      // as version 1 wrote it
+    uint32_t seed, stamps, earned; uint16_t day, minute; uint8_t place, boat, rod, line, reel, crate, lantern, tanks, baits, bait, opened, luck, hold_n, mail_n, told, spare; uint16_t lights, seen_day; uint32_t story; uint16_t count[kFish1], best[kFish1], first[kFish1]; uint8_t finds[kMostFinds];
+    Caught hold[kMostHold]; Pet pets[kMostPets]; uint8_t decor[kMostTanks][2], sand[kMostTanks]; Order orders[kOrders]; uint8_t mail[kMostMail]; uint32_t marks[2]; uint32_t casts, swings, perfect, landed, lost, snapped, freed, visitors, hearts, delivered; uint16_t farthest, sent, streak, guided, night, rainy, storms, clean, day_catch, day_new; uint32_t day_pay; int32_t date; uint16_t free_fish[kFish1 / 16];
+};
+}  // namespace
+bool World::Take1(const void* data, int n) {
+    if (n != static_cast<int>(sizeof(Saved1))) return false; static Saved1 a; std::memcpy(&a, data, sizeof a); s = Saved{};
+    s.seed = a.seed; s.stamps = a.stamps; s.earned = a.earned; s.day = a.day; s.minute = a.minute; s.boat = a.boat; s.rod = a.rod; s.line = a.line; s.reel = a.reel; s.crate = a.crate; s.lantern = a.lantern; s.tanks = a.tanks; s.baits = a.baits; s.bait = a.bait; s.opened = a.opened; s.luck = a.luck; s.hold_n = a.hold_n; s.mail_n = a.mail_n; s.told = a.told; s.spare = a.spare;
+    s.lights = a.lights; s.seen_day = a.seen_day; s.story = a.story; std::memcpy(s.finds, a.finds, sizeof a.finds); std::memcpy(s.hold, a.hold, sizeof a.hold); std::memcpy(s.pets, a.pets, sizeof a.pets); std::memcpy(s.decor, a.decor, sizeof a.decor); std::memcpy(s.sand, a.sand, sizeof a.sand); std::memcpy(s.orders, a.orders, sizeof a.orders); std::memcpy(s.mail, a.mail, sizeof a.mail); std::memcpy(s.marks, a.marks, sizeof a.marks);
+    for (int i = 0; i < kFish1; ++i) s.count[i] = a.count[i], s.best[i] = a.best[i], s.first[i] = a.first[i]; std::memcpy(s.free_fish, a.free_fish, sizeof a.free_fish);
+    s.casts = a.casts; s.swings = a.swings; s.perfect = a.perfect; s.landed = a.landed; s.lost = a.lost; s.snapped = a.snapped; s.freed = a.freed; s.visitors = a.visitors; s.hearts = a.hearts; s.delivered = a.delivered; s.farthest = a.farthest; s.sent = a.sent; s.streak = a.streak; s.guided = a.guided; s.night = a.night; s.rainy = a.rainy; s.storms = a.storms; s.clean = a.clean; s.day_catch = a.day_catch; s.day_new = a.day_new; s.day_pay = a.day_pay; s.date = a.date;
+    Mend(); return true;
+}
 void World::Mend() {
     auto top = [](auto& v, int most) { if (v > static_cast<std::remove_reference_t<decltype(v)>>(most)) v = static_cast<std::remove_reference_t<decltype(v)>>(most); };
-    top(s.place, kPlaces - 1); top(s.boat, 5); top(s.rod, kLevels - 1); top(s.line, kLevels - 1); top(s.reel, kLevels - 1); top(s.crate, 3); top(s.tanks, kMostTanks); s.tanks = std::max<uint8_t>(s.tanks, 2); top(s.bait, kBaits - 1); s.baits |= 1; if (!(s.baits >> s.bait & 1)) s.bait = 0;
+    top(s.base, kWaterCount - 1); if (s.base < kPlaces) s.base = 0; top(s.place, kWaterCount - 1); top(s.routes, kRoutes - 1); if (s.boat >= kShip) s.routes = std::max<uint8_t>(s.routes, 1); top(s.boat, 5); top(s.rod, kLevels - 1); top(s.line, kLevels - 1); top(s.reel, kLevels - 1); top(s.crate, 3); top(s.tanks, kMostTanks); s.tanks = std::max<uint8_t>(s.tanks, 2); top(s.bait, kBaits - 1); s.baits |= 1; if (!(s.baits >> s.bait & 1)) s.bait = 0;
     top(s.hold_n, kMostHold); top(s.mail_n, kMostMail); top(s.minute, kDayEnd); top(s.stamps, 999999); top(s.luck, 5); r = Random(s.seed ^ s.day * 7919u ^ s.casts * 31u);
     int n = 0; for (int i = 0; i < s.hold_n; ++i) if (s.hold[i].fish < kFishCount) s.hold[n++] = s.hold[i]; s.hold_n = static_cast<uint8_t>(n);
     for (Pet& p : s.pets) if (p.fish >= kFishCount || p.tank >= s.tanks) p = Pet{};
-    for (Order& o : s.orders) if (o.who >= kWhos || o.kind > oFree || (o.kind == oFish && o.what >= kFishCount) || (o.kind == oPlace && o.what >= kPlaces) || (o.kind == oTrait && o.what >= kTraits)) o = Order{};
+    for (Order& o : s.orders) if (o.who >= kWhos || o.kind > oFree || (o.kind == oFish && o.what >= kFishCount) || (o.kind == oPlace && o.what >= kWaterCount) || (o.kind == oTrait && o.what >= kTraits)) o = Order{};
     n = 0; for (int i = 0; i < s.mail_n; ++i) if (s.mail[i] < kLetterCount) s.mail[n++] = s.mail[i]; s.mail_n = static_cast<uint8_t>(n);
     for (auto& d : s.decor) for (uint8_t& v : d) if (v > kMostFinds) v = 0;
-    if (!Open(s.place)) s.place = 0;
+    if (!Open(s.place)) s.place = s.base;
 }
-int World::SkyAt(int day, int minute) const {
+int World::SkyAt(int day, int minute, int at) const {
     static constexpr uint8_t k[4][kSkies] = {{40, 25, 20, 12, 3, 0}, {52, 20, 14, 4, 10, 0}, {32, 25, 20, 15, 8, 0}, {34, 22, 5, 10, 5, 24}};
+    const int season = (day / kSeasonDays + (kWaters[at].lat < 0 ? 2 : 0)) % 4; const fl lat = std::fabs(kWaters[at].lat);      // no snow near the equator, no rain where it freezes
     const int part = minute < 9 * 60 ? 0 : minute < 14 * 60 ? 1 : minute < 18 * 60 ? 2 : 3; if (!day && part < 3) return part == 2 ? kCloud : kClear;
-    int now = kClear; for (int i = 0; i <= part; ++i) { const uint32_t d = Dice(s.seed + day * 4 + i, 77); if (i && d % 100 < 45) continue; int v = d >> 8 & 0xffff; v %= 100; int w = 0; while (w < kSkies - 1 && v >= k[day / kSeasonDays % 4][w]) v -= k[day / kSeasonDays % 4][w++]; now = w; }
-    return now;
+    int now = kClear; for (int i = 0; i <= part; ++i) { const uint32_t d = Dice(s.seed + day * 4 + i, 77 + at / kPlaces * at); if (i && d % 100 < 45) continue; int v = d >> 8 & 0xffff; v %= 100; int w = 0; while (w < kSkies - 1 && v >= k[season][w]) v -= k[season][w++]; now = w; }
+    if (now == kSnowy && lat < 32) now = kRainy; if (now == kRainy && lat > 60 && season != 1) now = kSnowy; if (now == kFoggy && lat < 20) now = kCloud; return now;
 }
 int World::Kinds() const { int n = 0; for (int i = 0; i < kFishCount; ++i) n += s.count[i] > 0; return n; }
 int World::Known(int place, int* of) const { int n = 0, all = 0; for (int i = 0; i < kFishCount; ++i) if (Lives(i, place) && kFish[i].rare != kLegend) ++all, n += s.count[i] > 0; if (of) *of = all; return n; }
-int World::LightAt(int place) const { int all; Known(place, &all); return std::max(4, all * (place == kPier ? 45 : 50) / 100); }
+int World::LightAt(int place) const { int all; Known(place, &all); return std::clamp(all * 45 / 100, 4, place == kPier ? 10 : place < kPlaces ? 18 : 24); }
 bool World::Open(int p) const {
-    const Water& w = kWaters[p]; if (s.boat < w.boat) return false; if (p == kFarLight) { int n = 0; for (int i = 0; i < kFarLight; ++i) n += s.lights >> i & 1; return n >= 9; }
+    if (s.base) return p == s.base; if (p >= kPlaces) return false; const Home& w = kHomes[p]; if (s.boat < w.boat) return false; if (p == kFarLight) { int n = 0; for (int i = 0; i < kFarLight; ++i) n += s.lights >> i & 1; return n >= 9; }
     return Kinds() >= w.kinds;
 }
-bool World::Bites(int i, int place, int minute, int sky) const { const Species& f = kFish[i]; return Lives(i, place) && f.hours & HourBit(minute) && f.seasons >> SeasonNow() & 1 && f.skies >> sky & 1; }
-int World::LegendOf(int place) const { for (int i = kFishCount - 1; i >= 0; --i) if (kFish[i].rare == kLegend && kFish[i].places == P(place)) return i; return -1; }
+World::Voyage World::To(int to) const {
+    Voyage v; const Water &a = kWaters[s.base], &b = kWaters[to]; v.km = R(Between(a.lat, a.lon, b.lat, b.lon)); v.days = std::clamp((v.km + 1200) / 2400, 1, 6); v.fare = to == 0 ? 0 : 30 + v.km / 60;      // the way home is free: nobody is left standing at the end of the world
+    v.ship = s.boat >= kShip + (b.route >= 4); v.chart = b.route <= s.routes; return v;
+}
+void World::Sail(int to) { const Voyage v = To(to); if (!Pay(v.fare)) return; s.sailed += v.km; for (int i = 0; i < v.days; ++i) NextDay(); s.base = static_cast<uint8_t>(to >= kPlaces ? to : 0); s.place = s.base; s.visited |= 1ull << s.base; for (Order& o : s.orders) if (o.kind == oFish || o.kind == oPlace) o = Order{}; FillOrders(); Check(); }
+bool World::Bites(int i, int place, int minute, int sky) const { const Species& f = kFish[i]; return Lives(i, place) && f.hours & HourBit(minute) && f.seasons >> SeasonAt(place) & 1 && f.skies >> sky & 1; }
+int World::LegendOf(int place) const { for (int i = kFishCount - 1; i >= 0; --i) if (kFish[i].rare == kLegend && kFish[i].where == 1ull << place) return i; return -1; }
 bool World::LegendReady(int place) const { const int i = LegendOf(place); return i >= 0 && s.lights >> place & 1 && Bites(i, place, s.minute, SkyNow()) && (place != kMangrove || (Moon() >= 3 && Moon() <= 5)); }
 int World::Choose(int place, int layer, fl far, int bait) {
     if (Rnd() < 0.035f) return -1;
@@ -175,7 +195,7 @@ int World::Choose(int place, int layer, fl far, int bait) {
     auto weight = [&](int i) {
         const Species& f = kFish[i]; if (!(f.layers >> layer & 1) || !Bites(i, place, s.minute, sky)) return 0.0f;
         fl w = kOften[f.rare]; w *= f.rare == kCommon ? 1 - 0.35f * far : 1 + (f.rare - 0.5f) * 0.55f * far; if (f.rare >= kRare) w *= 1 + 0.16f * s.luck;
-        if (!s.count[i]) w *= 1.35f; if (i == date) w *= 2.5f; if (f.bait == bait) w *= 1.5f; int homes = 0; for (int p = 0; p < kPlaces; ++p) homes += f.places >> p & 1; if (homes > 1 && f.places >> place & 1) w *= 0.8f;
+        if (!s.count[i]) w *= 1.35f; if (i == date) w *= 2.5f; if (f.bait == bait) w *= 1.5f; int homes = 0; for (int p = 0; p < kPlaces; ++p) homes += f.where >> p & 1; if (homes > 1 && place < kPlaces) w *= 0.8f; if (homes == 0) w *= 1.6f;      // abroad, first of all what lives only abroad
         return w;
     };
     for (int i = 0; i < kFishCount; ++i) sum += weight(i);
@@ -221,18 +241,18 @@ void World::Feed(int t) { for (Pet& p : s.pets) if (p.fish != kNoFish && p.tank 
 int World::TankCharm(int t) const { int n = 0, all = 0; for (const Pet& p : s.pets) if (p.fish != kNoFish && p.tank == t) n += Charm(p.fish, p.mm10) * (p.fed ? 3 : 2), ++all; for (uint8_t d : s.decor[t]) if (d) n += 3; return all ? (n + 1) / 2 : 0; }
 
 void World::NextDay() {
-    ++s.day; s.minute = 5 * 60 + 30; s.opened = 0; s.place = 0; s.day_catch = s.day_new = 0; s.day_pay = 0;
+    ++s.day; s.minute = 5 * 60 + 30; s.opened = 0; s.place = s.base; s.day_catch = s.day_new = 0; s.day_pay = 0;
     for (Pet& p : s.pets) if (p.fish != kNoFish) { if (p.fed > 1) p.mm10 = static_cast<uint16_t>(std::min<int>(kFish[p.fish].to * 10, p.mm10 + 1 + p.mm10 / 120)); if (p.fed) --p.fed; }      // who was fed grows a little
     for (Order& o : s.orders) if (o.kind && s.day - o.day > 5) o = Order{};      // nobody minds
     FillOrders(); Check();
 }
 Order World::Make(int who) {
-    Order o; o.who = static_cast<uint8_t>(who); o.day = s.day; const int known = Kinds(); int places[kPlaces], n = 0; for (int p = 0; p < kPlaces; ++p) if (Open(p)) places[n++] = p;
+    Order o; o.who = static_cast<uint8_t>(who); o.day = s.day; const int known = Kinds(); int places[kPlaces], n = 0; if (s.base) places[n++] = s.base; else for (int p = 0; p < kPlaces; ++p) if (Open(p)) places[n++] = p;
     const fl pick = Rnd(); const int place = places[std::max(Pick(n), Pick(n))];
     if (pick < 0.42f) {      // a species one can catch in this season, seen before or common enough
-        for (int k = 0; k < 60; ++k) { const int i = Pick(kFishCount); const Species& f = kFish[i]; if (!Lives(i, place) || !(f.seasons >> SeasonNow() & 1) || f.rare >= kPrized || f.force > Strength() * 1.1f || (!s.count[i] && f.rare > (known > 40 ? kUncommon : kCommon)) || (f.hours == hNight && !s.lantern) || !(s.baits >> f.bait & 1) || (f.skies != wAny && f.rare)) continue; o.kind = oFish; o.what = static_cast<uint16_t>(i); o.need = static_cast<uint8_t>(f.rare == kCommon ? 1 + Pick(3) : 1); o.pay = static_cast<uint16_t>(o.need * Price(i, f.to * 6) * 2 + 8); return o; }
+        for (int k = 0; k < 60; ++k) { const int i = Pick(kFishCount); const Species& f = kFish[i]; if (!Lives(i, place) || !(f.seasons >> SeasonAt(place) & 1) || f.guard || f.rare >= kPrized || f.force > Strength() * 1.1f || (!s.count[i] && f.rare > (known > 40 ? kUncommon : kCommon)) || (f.hours == hNight && !s.lantern) || !(s.baits >> f.bait & 1) || (f.skies != wAny && f.rare)) continue; o.kind = oFish; o.what = static_cast<uint16_t>(i); o.need = static_cast<uint8_t>(f.rare == kCommon ? 1 + Pick(3) : 1); o.pay = static_cast<uint16_t>(o.need * Price(i, f.to * 6) * 2 + 8); return o; }
     }
-    if (pick < 0.6f) { o.kind = oPlace; o.what = static_cast<uint16_t>(place); o.need = static_cast<uint8_t>(3 + Pick(3)); o.pay = static_cast<uint16_t>(o.need * (6 + kWaters[place].kinds / 4) + 10); return o; }
+    if (pick < 0.6f) { o.kind = oPlace; o.what = static_cast<uint16_t>(place); o.need = static_cast<uint8_t>(3 + Pick(3)); o.pay = static_cast<uint16_t>(o.need * (place < kPlaces ? 6 + kHomes[place].kinds / 4 : 26) + 10); return o; }
     if (pick < 0.76f) { static constexpr uint16_t k[5] = {40, 60, 80, 100, 130}; o.kind = oSize; o.need = 1; o.size = k[std::min(4, static_cast<int>(s.line + (Rnd() < 0.5f)))]; o.pay = static_cast<uint16_t>(o.size / 3 + 6); return o; }
     if (pick < 0.9f) { for (int k = 0; k < 20; ++k) { const int q = Pick(kTraits); int c = 0; for (int i = 0; i < kFishCount; ++i) if (Has(i, q) && s.count[i]) ++c; if (c < 2) continue; o.kind = oTrait; o.what = static_cast<uint16_t>(q); o.need = static_cast<uint8_t>(1 + Pick(2)); o.pay = static_cast<uint16_t>(o.need * 14 + known / 3); return o; } }
     o.kind = oFree; o.need = static_cast<uint8_t>(3 + Pick(3)); o.pay = static_cast<uint16_t>(o.need * 5 + known / 4 + 6); return o;
@@ -250,8 +270,8 @@ int World::Give(int k) {
 void World::OrderText(const Order& o, bool zh, char* out, int size) const {
     const char* why = kWhy[o.who][Dice(o.day * 8 + o.who, o.what) % 5][zh]; const int n = o.need;
     switch (o.kind) {
-        case oFish: if (zh) std::snprintf(out, size, "%s，%d 条。%s", kFish[o.what].zh, n, why); else std::snprintf(out, size, "%s, %d. %s", kFish[o.what].en, n, why); break;
-        case oPlace: if (zh) std::snprintf(out, size, "%s的鱼，%d 条。%s", kWaters[o.what].zh, n, why); else std::snprintf(out, size, "%d fish from %c%s. %s", n, kWaters[o.what].en[0] | 32, kWaters[o.what].en + 1, why); break;
+        case oFish: if (zh) std::snprintf(out, size, "%s，%d 条。%s", FishName(o.what, true), n, why); else std::snprintf(out, size, "%s, %d. %s", FishName(o.what, false), n, why); break;
+        case oPlace: if (zh) std::snprintf(out, size, "%s的鱼，%d 条。%s", WaterName(o.what, true), n, why); else std::snprintf(out, size, o.what < kPlaces ? "%d fish from %c%s. %s" : "%d fish from here, %c%s. %s", n, WaterName(o.what, false)[0] | (o.what < kPlaces ? 32 : 0), WaterName(o.what, false) + 1, why); break;
         case oSize: if (zh) std::snprintf(out, size, "一条 %d 厘米以上的鱼。%s", o.size, why); else std::snprintf(out, size, "A fish of %d cm or more. %s", o.size, why); break;
         case oTrait: if (zh) std::snprintf(out, size, "%s，%d 条。%s", TraitName(o.what, true), n, why); else std::snprintf(out, size, "Something %s, %d. %s", TraitName(o.what, false), n, why); break;
         case oFree: if (zh) std::snprintf(out, size, "请放走 %d 条鱼。%s", n, "不用带来，放了就好。"); else std::snprintf(out, size, "Let %d fish go. %s", n, "No need to bring them."); break;
@@ -260,26 +280,26 @@ void World::OrderText(const Order& o, bool zh, char* out, int size) const {
 }
 int World::DateFish() const {
     const uint32_t day = outside ? static_cast<uint32_t>(outside) : s.day + 4000u; int n = 0, got = -1;
-    for (int i = 0; i < kFishCount; ++i) { const Species& f = kFish[i]; if (f.rare > kRare || !(f.seasons >> SeasonNow() & 1)) continue; bool open = false; for (int p = 0; p < kPlaces && !open; ++p) open = Lives(i, p) && (s.lights >> p & 1 || p == 0) && Open(p); if (!open || (f.hours == hNight && !s.lantern)) continue; if (Dice(day, 5) % static_cast<uint32_t>(++n) == 0) got = i; }
+    for (int i = 0; i < kFishCount; ++i) { const Species& f = kFish[i]; if (f.rare > kRare || f.guard || !(f.seasons >> SeasonNow() & 1)) continue; bool open = s.base && Lives(i, s.base); for (int p = 0; p < kPlaces && !open; ++p) open = Lives(i, p) && (s.lights >> p & 1 || p == 0) && Open(p); if (!open || (f.hours == hNight && !s.lantern)) continue; if (Dice(day, 5) % static_cast<uint32_t>(++n) == 0) got = i; }
     return got;
 }
 
 void World::Post(int l) { if (s.story >> l & 1) return; s.story |= 1u << l; if (s.mail_n >= kMostMail) { for (int i = 1; i < s.mail_n; ++i) s.mail[i - 1] = s.mail[i]; --s.mail_n; if (s.spare) --s.spare; } s.mail[s.mail_n++] = static_cast<uint8_t>(l); if (kLetters[l].gift) Earn(kLetters[l].gift); Tell(Told::kLetter, l); }
 void World::Check() {
     const int n = Kinds(); int lamps = 0, golds = 0, old = 0, finds = 0, tanks = 0; bool metre = false, three = false, nine = false, thumb = false, shark = false;
-    for (int p = 0; p < kPlaces; ++p) { if (!(s.lights >> p & 1) && Known(p, nullptr) >= LightAt(p)) { s.lights |= 1 << p; Earn(20 + 25 * p); Tell(Told::kLight, p); } lamps += s.lights >> p & 1; }
-    uint16_t where = 0; for (int i = 0; i < kFishCount; ++i) if (s.count[i]) { const int mm = s.best[i]; golds += Rank(i, mm) == 3; old += kFish[i].rare == kLegend; metre |= mm >= 1000; three |= mm >= 3000; nine |= mm >= 9000; thumb |= kFish[i].from < 5; shark |= Has(i, qShark); if (!(kFish[i].places & (kFish[i].places - 1))) where |= kFish[i].places; }
+    for (int p = 0; p < kWaterCount; ++p) { if (!(s.lights >> p & 1) && (p < kPlaces || s.visited >> p & 1) && Known(p, nullptr) >= LightAt(p)) { s.lights |= 1ull << p; Earn(p < kPlaces ? 20 + 25 * p : 400); Tell(Told::kLight, p); } lamps += s.lights >> p & 1; }
+    uint16_t where = 0; for (int i = 0; i < kFishCount; ++i) if (s.count[i]) { const int mm = s.best[i]; golds += Rank(i, mm) == 3; old += kFish[i].rare == kLegend; metre |= mm >= 1000; three |= mm >= 3000; nine |= mm >= 9000; thumb |= kFish[i].from < 5; shark |= Has(i, qShark); for (int p = 0; p < kPlaces; ++p) if (Lives(i, p)) where |= 1 << p; }
     for (int i = 0; i < kFindCount; ++i) finds += s.finds[i] > 0;
     for (int t = 0; t < s.tanks; ++t) { int g = 0; for (const Pet& p : s.pets) if (p.fish != kNoFish && p.tank == t && Has(p.fish, qGlow)) ++g; if (g >= 3) Win(mkGlowTank); tanks += TankCount(t) > 0; }
     static constexpr struct { int at, mark; } kSteps[] = {{1, mkFirst}, {10, mkTen}, {30, mkThirty}, {60, mkSixty}, {100, mkHundred}, {150, mkHundredFifty}, {200, mkTwoHundred}};
     for (const auto& k : kSteps) if (n >= k.at) Win(k.mark);
-    const struct { bool is; int mark; } all[] = {{n >= kFishCount, mkAll}, {lamps >= 1, mkLamp}, {lamps >= 6, mkSixLamps}, {lamps >= 12, mkTwelveLamps}, {s.swings >= 1, mkSwing}, {s.swings >= 100, mkSwing100}, {s.perfect >= 10, mkPerfect}, {s.perfect >= 50, mkPerfect50}, {s.farthest >= 400, mkForty}, {s.farthest >= 700, mkSeventy}, {s.clean >= 25, mkClean},
+    const struct { bool is; int mark; } all[] = {{n >= 600, mkAll}, {lamps >= 1, mkLamp}, {lamps >= 6, mkSixLamps}, {lamps >= 12, mkTwelveLamps}, {s.swings >= 1, mkSwing}, {s.swings >= 100, mkSwing100}, {s.perfect >= 10, mkPerfect}, {s.perfect >= 50, mkPerfect50}, {s.farthest >= 400, mkForty}, {s.farthest >= 700, mkSeventy}, {s.clean >= 25, mkClean},
         {metre, mkMetre}, {three, mkThree}, {nine, mkTen10}, {thumb, mkThumb}, {golds >= 1, mkGold}, {golds >= 25, mkGold25}, {s.freed >= 5, mkFree}, {s.freed >= 50, mkFree50}, {s.night >= 10, mkNight}, {s.rainy >= 10, mkRain}, {s.storms >= 1, mkStorm}, {old >= 1, mkOld}, {old >= 6, mkOldSix}, {old >= 12, mkOldAll}, {finds >= 1, mkFind}, {finds >= kFindCount, mkFindAll},
         {s.visitors >= 1, mkEvening}, {s.hearts >= 50, mkHearts}, {s.hearts >= 300, mkHearts300}, {tanks >= 6, mkTanks}, {s.guided >= 30, mkGuide}, {s.delivered >= 5, mkOrders}, {s.delivered >= 40, mkOrders40}, {s.boat >= 1, mkBoat}, {s.boat >= 5, mkFleet}, {s.rod == kLevels - 1 && s.line == kLevels - 1 && s.reel == kLevels - 1, mkTackle}, {s.earned >= 2000, mkStamps}, {s.earned >= 50000, mkStamps50k},
         {s.sent >= 1, mkCard}, {s.sent >= 10, mkCards10}, {s.snapped >= 10, mkSnap}, {SeasonNow() == kWinter && s.day_catch, mkWinter}, {s.day >= 4 * kSeasonDays, mkYear}, {s.day_new >= 5 && s.day > 0, mkBusy}, {shark, mkShark}, {where == (1 << kPlaces) - 1, mkEverywhere}, {s.baits == (1 << kBaits) - 1, mkBaits}};
     for (const auto& k : all) if (k.is) Win(k.mark);
     const struct { bool due; int letter; } mail[] = {{n >= 1, 1}, {n >= 3, 2}, {s.day >= 1, 3}, {s.visitors >= 1, 4}, {lamps >= 1, 5}, {s.boat >= 1, 6}, {lamps >= 3, 7}, {n >= 45, 8}, {n >= 28, 9}, {s.delivered >= 5, 10}, {s.tanks >= 4, 11}, {lamps >= 5, 12}, {s.boat >= 3, 13}, {n >= 85, 14}, {old >= 1, 15}, {lamps >= 7, 16}, {s.delivered >= 20, 17}, {s.day >= 3 * kSeasonDays, 18}, {s.boat >= 5, 19}, {n >= 150, 20}, {lamps >= 9, 21},
-        {[&] { for (int i = 0; i < kFishCount; ++i) if (s.count[i] && kFish[i].places == P(kFarLight)) return true; return false; }(), 22}, {LegendOf(kFarLight) >= 0 && s.count[LegendOf(kFarLight)], 23}, {lamps >= 12, 24}, {n >= 230, 25}};
+        {[&] { for (int i = 0; i < kFishCount; ++i) if (s.count[i] && s.lights >> kFarLight & 1) return true; return false; }(), 22}, {LegendOf(kFarLight) >= 0 && s.count[LegendOf(kFarLight)], 23}, {lamps >= 12, 24}, {n >= 230, 25}};
     for (const auto& k : mail) if (k.due) Post(k.letter);
 }
 }  // namespace games::tide
