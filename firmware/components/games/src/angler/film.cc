@@ -170,6 +170,7 @@ private:
 int FilmCount() { Open(); return fmOwn + films; }
 // A film comes in between only when it may: never two within a minute and a half, less and less often the better one knows it.
 bool App::Reel(int id, int about, PageId then, int a, fl chance) {
+    if (kPocket) return false;      // a film takes the small card four times as long as there is
     const int seen = w.FilmSeen(id); if (seen >= 3) chance *= seen >= 10 ? 0.25f : 0.5f; if ((reel_t_ > 0 && t - reel_t_ < 90) || Rnd() > chance) return false; reel_t_ = t + 0.001f; Show(id, about, then, a); return true;
 }
 Page* NewFilm(App& a) { return new Film(a); }

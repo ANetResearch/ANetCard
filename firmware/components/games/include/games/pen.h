@@ -46,6 +46,7 @@ public:
     uint32_t* data;      // kInk | 0xRRGGBB, or 0: clear
     Fine* fine = nullptr; int fine_x = 0, fine_y = 0;      // shapes at the fineness of the display (fine.h) and how far they stand aside; most pictures have none
     Pen(int w, int h);
+    Pen(int w, int h, uint32_t* room) : w(w), h(h), data(room), own_(false) {}      // on memory that belongs to somebody else
     ~Pen();
     Pen(const Pen&) = delete;
     Pen& operator=(const Pen&) = delete;
@@ -72,6 +73,7 @@ public:
 
 private:
     void RectInt(int x0, int y0, int x1, int y1, uint32_t v);
+    bool own_ = true;
 };
 
 }  // namespace games

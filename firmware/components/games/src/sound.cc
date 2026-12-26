@@ -203,6 +203,7 @@ int Resolve(const char* what, int n, float soft, Tone out[2]) {
     out[0] = {i, step, lean, soft * LoudOf(e, step)};
     return 1;
 }
+const char* NameOf(const Tone& t) { return Of(t.sound).name; }
 bool Made(const Tone& t) { return takes[Of(t.sound).loud + t.step] > 0; }
 const Pcm* Take(const Tone& t) {
     const Entry& e = Of(t.sound); const int at = e.loud + t.step; uint8_t& n = takes[at]; asked[at] = Seconds();

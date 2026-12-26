@@ -9,7 +9,10 @@
 namespace games::tide {
 namespace sea {
 namespace {
-constexpr int kCW = 100, kCH = 58;      // the picture of an animal in the air
+constexpr int kCW = kPocket ? 1 : 100, kCH = kPocket ? 1 : 58;      // the picture of an animal in the air; the pocket paints it anew each time
+// The sheet of the pocket: rows of the picture, kept with 16 bits.
+void KeepRows(const Pen& p, int from, int to) { const uint32_t* s = p.data + from * 160; uint16_t* d = pocket_room.sheet + from * 160; for (int i = (to - from) * 160; i > 0; --i) { const uint32_t v = *s++; *d++ = static_cast<uint16_t>((v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f)); } }
+void TakeRows(Pen& p, int from, int to) { const uint16_t* s = pocket_room.sheet + from * 160; uint32_t* d = p.data + from * 160; for (int i = (to - from) * 160; i > 0; --i) { const uint32_t v = *s++; *d++ = kInk | (v & 0xf800) << 8 | (v & 0x07e0) << 5 | (v & 0x001f) << 3; } }
 }  // namespace
 
 class Sea final : public SeaRules {
@@ -26,16 +29,15 @@ private:
     void Front(Pen& p, int cam, int surf);
     void Gauge(Pen& p);
 
+    void Behind(Pen& p, int cam, int surf, fl t);
+
+    fl passed_ = 0.016f, at_ = 0;      // seconds since the picture before (the full edition is steady enough to take them as given)
     Pen cut_; int drawn_ = 0, surf_ = -99, painted_ = -1, panned_ = 0;      // the animal in the air, painted for every second picture; what the sheet behind the picture shows
 };
 
 void Sea::Draw(Pen& p) {
     const int cam = To(cam_), surf = kSurf - To(cam_y_) - (do_ == dFight || do_ == dLand ? 4 : 0); const fl t = g.t; const World& w = g.w;
-    // What stands and what is under water is painted in turn on a sheet that stays: the whole at once would take the card longer than a picture has.
-    Pen& s = Scratch(0); ++drawn_; const bool all = surf != surf_ || minute_ != painted_ || g.Since() < 0.03f, pan = cam != panned_; surf_ = surf; painted_ = minute_; panned_ = cam;
-    if (all || (pan ? drawn_ & 1 : drawn_ % 4 == 0)) Heaven(s, air_, surf, t, w.Moon(), w.s.minute, cam), Backdrop(s, air_, place_, cam, surf, t);
-    if (all || (pan ? !(drawn_ & 1) : drawn_ % 4 == 2)) UnderWater(s, air_, place_, cam, surf, kWaters[place_].layers, t), Murk(s, surf), Ground(s, air_, place_, cam, surf, kWaters[place_].layers, t);
-    std::memcpy(p.data, s.data, 160 * 86 * 4); Skin(p, air_, place_, cam, surf, t); for (const Sign& q : signs_) if (q.life > 0) Show(p, q, cam, surf);
+    if (kPocket) passed_ = Sat(g.t - at_, 0.005f, 0.2f), at_ = g.t; Behind(p, cam, surf, t); Skin(p, air_, place_, cam, surf, t); for (const Sign& q : signs_) if (q.life > 0) Show(p, q, cam, surf);
     const int deep = DeepOf(place_); if (!deep) Hollow(p, surf, To(do_ == dFight ? FishX() : bx_ - cam), To(surf + (do_ == dFight ? FishY() : hook_)));
     if (on_ >= 0 && all_[on_].find < 0 && do_ == dWait && tell_ == 0 && clear_ > 0.6f && all_[on_].y < 40) Smudge(p, To(all_[on_].x) - cam, To(all_[on_].y) + surf, all_[on_].n, Shape(all_[on_].fish), all_[on_].face > 0, 0.16f * clear_, surf);      // in clear water one sees that something comes
     const fl rock = surf > -30 ? std::sin(t * 1.3f) * (sky_ == kStormy ? 1.9f : 0.7f) : 0; const bool shore = World::Shore(place_); const int hy = surf - (shore ? scene_ == kPier ? 10 : 9 : w.s.boat >= 4 ? 9 : w.s.boat == 3 ? 8 : 7) + (shore ? 0 : To(rock));
@@ -43,8 +45,17 @@ void Sea::Draw(Pen& p) {
     Line(p, cam, surf, hy);
     for (const Drop& d : drops_) if (d.life > 0) p.Rect(To(d.x) - cam, To(d.y) + surf, 1 + (d.life > 0.35f), 1, d.c);
     Weather(p, air_, t, sky_ == kStormy ? 4 : 1, surf);
-    if (flash_ > 0) { flash_ -= 0.016f; if (R(flash_ * 40) & 1) for (int i = 0; i < 160 * std::max(0, surf); ++i) p.data[i] = Tint(p.data[i] & 0xffffff, 0xf1eee6, 0.45f) | kInk; }
+    if (flash_ > 0) { flash_ -= passed_; if (R(flash_ * 40) & 1) for (int i = 0; i < 160 * std::max(0, surf); ++i) p.data[i] = Tint(p.data[i] & 0xffffff, 0xf1eee6, 0.45f) | kInk; }
     Front(p, cam, surf);
+}
+// What stands and what is under water is painted in turn on a sheet that stays: the whole at once would take the card longer than a picture has.
+void Sea::Behind(Pen& p, int cam, int surf, fl t) {
+    const World& w = g.w; ++drawn_; const bool all = surf != surf_ || (!kPocket && minute_ != painted_) || g.Since() < 0.03f || (kPocket && pocket_room.anew), pan = cam != panned_; surf_ = surf; painted_ = minute_; panned_ = cam;
+    const bool above = all || (pan ? drawn_ & 1 : drawn_ % 4 == 0), below = all || (pan ? !(drawn_ & 1) : drawn_ % 4 == 2); const auto sky = [&](Pen& s) { Heaven(s, air_, surf, t, w.Moon(), w.s.minute, cam); Backdrop(s, air_, place_, cam, surf, t); };
+    const auto water = [&](Pen& s) { UnderWater(s, air_, place_, cam, surf, kWaters[place_].layers, t); Murk(s, surf); Ground(s, air_, place_, cam, surf, kWaters[place_].layers, t); };
+    if constexpr (kPocket) {      // painted in the picture itself; what is new goes to the sheet, what is old comes from there
+        const int cut = std::clamp(surf, 0, 86); pocket_room.anew = false; if (above) sky(p), KeepRows(p, 0, cut); else TakeRows(p, 0, cut); if (below) water(p), KeepRows(p, cut, 86); else TakeRows(p, cut, 86);
+    } else { Pen& s = Scratch(0); if (above) sky(s); if (below) water(s); std::memcpy(p.data, s.data, 160 * 86 * 4); }
 }
 void Sea::Murk(Pen& p, int surf) {      // what one does not see: the water closes over the ground, the sooner the less clear it is
     const fl m = 1 - clear_; for (int y = std::max(0, surf + 1); y < 86; ++y) { const fl d = static_cast<fl>(y - surf), k = Sat(m * (0.18f + d / 34) * 1.15f - 0.08f, 0, 0.94f); if (k < 0.03f) continue; const uint32_t c = Tint(air_.sea, air_.deep, Sat(d / (kWaters[place_].layers * kLayer))); const int a = R(k * 256), b = 256 - a; const uint32_t rb = (c & 0xff00ff) * a, gg = (c & 0xff00) * a; uint32_t* o = p.data + y * 160; for (int x = 0; x < 160; ++x) o[x] = kInk | (((o[x] & 0xff00ff) * b + rb) >> 8 & 0xff00ff) | (((o[x] & 0xff00) * b + gg) >> 8 & 0xff00); }
@@ -93,11 +104,11 @@ void Sea::Line(Pen& p, int cam, int surf, int hy) {      // rod, line, float and
     const fl mx = Lerp(hx, tx, 0.55f) - bend * 3, my = Lerp(h0, ty, 0.55f) - bend * 7 - 1; if (cam < 90) { p.Line(hx - 3, h0 + 2, mx, my, c[0], 1); p.Line(hx - 3, h0 + 3, Lerp(hx, mx, 0.4f), Lerp(h0, my, 0.4f) + 1, c[0]); p.Line(mx, my, tx, ty, c[1]); p.Rect(hx + 1, h0 + 1, 3, 3, g.w.s.reel ? 0xb98238 : 0x8f6b50); }
     if (do_ == dReady || do_ == dMeter || do_ == dHome || do_ == dLost) { p.Line(tx, ty, tx + 1, ty + 9, Tint(0xb0a9ae, air_.top, 0.2f)); if (do_ != dLost) { p.Rect(To(tx), To(ty) + 9, 3, 2, kSignal); p.Rect(To(tx), To(ty) + 11, 3, 1, kCardWhite); } return; }
     if (do_ == dLand && on_ < 0) return;      // it is on its way to the next page
-    if (do_ == dLand) { const fl q = Sat(do_t_ / 0.72f), x = Lerp(66, 38, q), y = Lerp(4, -22, q) - std::sin(q * kPiF) * 22 + surf; const Fishy& f = all_[on_]; p.Line(tx, ty, x, y - 8, 0xd8d2d5); if (f.find >= 0) DrawFind(p, f.find, To(x), To(y)); else { Dress d; d.form = f.form; d.t = t * 2.4f; d.turn = 1; d.face = 1; const bool big = f.n > 52; if (big) d.turn = 0, d.face = -1; DrawFish(p, f.fish, x + (big ? 16 : 0), y + (big ? 4 : 0), std::clamp(f.n, 6, 92), d); } return; }
+    if (do_ == dLand) { const fl q = Sat(do_t_ / 0.72f), x = Lerp(66, 38, q), y = Lerp(4, -22, q) - std::sin(q * kPiF) * 22 + surf; const Fishy& f = all_[on_]; p.Line(tx, ty, x, y - 8, 0xd8d2d5); if (f.find >= 0) DrawFind(p, f.find, To(x), To(y)); else { Dress d; d.form = f.form; d.t = t * 2.4f; d.turn = 1; d.face = 1; const bool big = f.n > 52; if (big) d.turn = 0, d.face = -1; int n = std::clamp(f.n, 6, 92); while (kPocket && n > 12 && FishHeight(f.fish, n) > kSmallH - 5) n -= 4; DrawFish(p, f.fish, x + (big ? 16 : 0), y + (big ? 4 : 0), n, d); } return; }
     if (do_ == dFight) {
         const Fishy& f = all_[on_]; const fl fx = FishX(), fy = FishY() + surf; const fl shake = way_ == wShake ? std::sin(t * 30) * 2 : pull_ > 0.9f ? std::sin(t * 60) * 0.7f : 0; const uint32_t burn = Tint(0xe8e5e2, kSignal, Sat(pull_ * 1.9f - 0.9f));
         const fl sag = (1 - Sat(pull_ * 1.3f)) * 9; fl ox = tx, oy = ty; for (int i = 1; i <= 9; ++i) { const fl q = i / 9.0f, x = Lerp(tx, fx, q), y = Lerp(ty, fy, q) + std::sin(q * kPiF) * sag + (i < 9 ? shake * std::sin(q * 9) : 0); p.Line(ox, oy, x, y, y > surf ? Tint(burn, air_.sea, 0.35f) : burn); ox = x; oy = y; }
-        if (fy < surf) { if (f.find >= 0) DrawFind(p, f.find, To(fx) + 4, To(fy)); else { Dress d; d.form = f.form; d.t = t * 2.2f; d.turn = f.n > 52 ? 0 : 1; d.face = -1; Pen& c = cut_; const int n = std::min(f.n, 92); if (look_ != 1 || (drawn_ & 1)) look_ = 1, c.Clear(), DrawFish(c, f.fish, kCW / 2, kCH / 2, n, d); p.Lay(c, To(fx + (d.turn ? 0 : -n * 0.42f) + shake) - kCW / 2, To(fy + (d.turn ? n * 0.4f : 0)) - kCH / 2); } }
+        if (fy < surf) { if (f.find >= 0) DrawFind(p, f.find, To(fx) + 4, To(fy)); else { Dress d; d.form = f.form; d.t = t * 2.2f; d.turn = f.n > 52 ? 0 : 1; d.face = -1; int n = std::min(f.n, 92); const int x = To(fx + (d.turn ? 0 : -n * 0.42f) + shake), y = To(fy + (d.turn ? n * 0.4f : 0)); if (kPocket) { while (n > 12 && FishHeight(f.fish, n) > kSmallH - 5) n -= 4; DrawFish(p, f.fish, static_cast<fl>(x), static_cast<fl>(y), n, d); } else { Pen& c = cut_; if (look_ != 1 || (drawn_ & 1)) look_ = 1, c.Clear(), DrawFish(c, f.fish, kCW / 2, kCH / 2, n, d); p.Lay(c, x - kCW / 2, y - kCH / 2); } } }
         else {      // below: a darker place, if at all, and air that rises
             if (FishY() < 10 + clear_ * 30 && clear_ > 0.12f) Smudge(p, To(fx + (way_ == wRun ? 1 : -1) * f.n * 0.4f + shake), To(fy) + 1, f.find >= 0 ? 9 : f.n, f.find >= 0 ? 1 : Shape(f.fish), way_ == wRun, 0.5f * clear_, surf); for (int i = 0; i < 4; ++i) { const fl k = std::fmod(t * 1.3f + i * 0.27f, 1.0f); const int b = To(fy - k * 13), a = To(fx + std::sin(t * 4 + i * 2) * 3) + i * 2 - 3; if (b > surf && b < 86) p.Dot(a, b, Tint(air_.foam, air_.sea, 0.3f + 0.4f * k)); }
         }
@@ -121,7 +132,7 @@ void Sea::Front(Pen& p, int cam, int surf) {
     }
     if (do_ == dBite && !calm_) { const int x = To(bx_) - cam, y = std::max(4, surf - 22 + (static_cast<int>(t * 12) & 1)); p.Rect(x - 2, y - 1, 5, 14, kCardInk); p.Rect(x - 1, y, 3, 7, kWarm); p.Rect(x - 1, y + 9, 3, 3, kWarm); if (w.s.landed < 8) DrawSign(p, Mark::kA, x + 8, y + 1, static_cast<int>(t * 10) & 1); }
     if (trial_.On()) trial_.Draw(p, g, To(do_ == dFight ? FishX() : bx_ - cam), std::max(8, surf)); else if (do_ == dFight) Gauge(p);
-    if (said_t_ > 0) { said_t_ -= 0.016f; Say(p, said_, std::max(80, 48 + LettersWidth(said_) / 2), 24, kCardWhite, Align::kCenter, 1); if (do_ == dLost && why_[0] && do_t_ > 0.35f) Say(p, why_, 80, 38, kHoneyC, Align::kCenter, 1); }
+    if (said_t_ > 0) { said_t_ -= passed_; Say(p, said_, std::max(80, 48 + LettersWidth(said_) / 2), 24, kCardWhite, Align::kCenter, 1); if (do_ == dLost && why_[0] && do_t_ > 0.35f) Say(p, why_, 80, 38, kHoneyC, Align::kCenter, 1); }
     if (do_ == dHome) { Panel(p, 22, 46, 116, 34); Say(p, g.T("Go home?", "回去吗？"), 80, 59, kCardWhite, Align::kCenter); Tag(p, Mark::kB, g.T("Stay", "再等等"), 27, 66, false, false, kPale, 0); Tag(p, Mark::kA, g.T("Home", "回去"), 123, 66, false, true, kCardWhite, 0); }
     const char* hint = nullptr; if (do_ == dReady && w.s.casts < 3 && do_t_ > 0.6f && bait_t_ <= 0) hint = w.s.casts == 1 ? g.T("Swing the card for more", "挥动卡片，能抛得更远") : g.T("Hold A, then let go", "按住 A，再松开"); else if (do_ == dWait && w.s.landed < 2 && on_ < 0 && do_t_ > 1.6f) hint = g.T("Up, down: how deep", "上下键：钩子深浅"); else if (do_ == dWait && w.s.landed < 2 && on_ >= 0) hint = g.T("Wait until it goes under", "等浮漂沉下去"); else if (do_ == dFight && w.s.landed < 3) hint = way_ == wRun || way_ == wDive || way_ == wSulk || way_ == wCling || way_ == wSuck ? g.T("It pulls. Let go of A", "它在拉，松开 A") : g.T("Hold A to reel in", "按住 A 收线");
     if (hint && !trial_.On() && !g.radio.On() && soon_t_ <= 0 && shark_ <= 0 && swallow_ <= 0) { const int w0 = LettersWidth(hint); p.Rect(158 - w0 - 6, 72, w0 + 7, 14, kGlass); Say(p, hint, 156, 83, kCardWhite, Align::kRight); }

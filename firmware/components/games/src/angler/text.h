@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "../pack.h"
+#include "edition.h"
 
 namespace games::tide {
 #include "pack_ids.inc"

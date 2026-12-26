@@ -14,6 +14,7 @@ bool Bit(const uint8_t* b, int i) { return b[i >> 3] >> (i & 7) & 1; }
 // Which season asks for which, differs from water to water. No animal is on two labels of the same water, unless so few live there.
 Label LabelAt(const World& w, int water, int season) {
     static constexpr struct { uint8_t from, to; fl size; } kAsk[4] = {{rCommon, rCommon, 0.68f}, {rUncommon, rUncommon, 0.55f}, {rUncommon, rRare, 0.42f}, {rRare, rVeryRare, 0}};
+    if (kPocket) return {};      // the first pocket edition has no album to put them in
     int had[4] = {-1, -1, -1, -1}; const uint32_t own = Dice(static_cast<uint32_t>(water) * 131 + 7, w.s.seed); Label l;
     for (int q = 0; q <= season; ++q) {
         const auto& a = kAsk[(own + q) & 3]; int best = -1; uint32_t top = 0; int near = 99;

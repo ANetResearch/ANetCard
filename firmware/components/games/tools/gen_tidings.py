@@ -393,7 +393,8 @@ ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k,
 ids_ += "enum Family : int {" + ", ".join(f"fam{k.capitalize()} = {v}" for k, v in kin.items()) + "};\n"
 ids_ += "constexpr uint16_t kTrail[12][3] = {" + ", ".join("{" + ", ".join(str(slots.get(f"old.{q}{k}", 0xffff)) for k in (1, 2, 3)) + "}" for q in ("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light")) + "};      // the letters that lead to the old one of each water of the home coast\n"
 ids_ += "enum FilmTitle : int {" + ", ".join(f" fi{n[0].capitalize()}{n[1:]} = {i + 2}" for i, n in enumerate(f[0] for f in films)) + " };\n"
-key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text() + fh + th + ch).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
+fish_h = re.sub(r"#if TIDE_POCKET\n.*?#else\n(.*?\n)#endif\n", r"\1", (here / "src/angler/fish.h").read_text(), flags=re.S)      # what only the pocket edition reads does not make a new file for the full one
+key = zlib.crc32((ids_ + str(len(table)) + fish_h + fh + th + ch).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")
 target = here / "content" / "tidings.pak"
 if "--page" in sys.argv:      # for the page of the certificates (web/): the same numbers, but no letter, no event and no film, which nobody shall read before the sea brings them
@@ -402,7 +403,22 @@ if "--page" in sys.argv:      # for the page of the certificates (web/): the sam
     for t in short: places.append(at); at += len(t)
     blocks |= {"text": b"".join(short), "where": struct.pack(f"<{len(places)}I", *places), "tales": bytes(8), "films": bytes(8), "radio": b""}
 if "--whole" in sys.argv: target = pathlib.Path(sys.argv[sys.argv.index("--whole") + 1])      # for the game in a browser (web/play): everything, elsewhere
-body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
-for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)
-rest = table_.ljust(begin - 16, b"\0") + body
-put(target, struct.pack("<4sIII", b"PACK", len(blocks), 16 + len(rest), zlib.crc32(rest)) + rest); print(target.name, 16 + len(rest), "bytes")
+def pack(target, blocks):
+    body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
+    for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)
+    rest = table_.ljust(begin - 16, b"\0") + body
+    put(target, struct.pack("<4sIII", b"PACK", len(blocks), 16 + len(rest), zlib.crc32(rest)) + rest); print(target.name, 16 + len(rest), "bytes")
+pack(target, blocks)
+
+# ---- the pocket edition (edition.h): what lives at the old pier, and the texts that are needed there. The file becomes a part of the program. ----
+if target == here / "content" / "tidings.pak":
+    WATERS = 1; first = {k: b for k, b, _ in ids}; have = [i for i, m in enumerate(masks) if m & (1 << WATERS) - 1]; row_of = {i: r + 1 for r, i in enumerate(have)}; size = len(table) // len(fish)
+    want = {first[k] + i for k in ("FishEn", "FishZh", "LineEn", "LineZh") for i in have} | {first[k] + i for k in ("WaterEn", "WaterZh") for i in range(WATERS)} | {i for k, b, n in ids if k in ("Radio", "RadioWho", "Find") for i in range(b, b + n)}
+    want |= {first["Mark"] + i for i in range(len(sections["Mark"])) if i % 4 < 2} | {first["Ware"] + i for i in range(100, 124)}      # the baits
+    want = sorted(want); at = 1; offs = []; text = b"\0"
+    for i in want: offs.append(len(text)); text += texts[i]
+    assert len(text) < 65536
+    sounds = here / "content" / "tidings" / "pocket.snd"      # made by host/pocket_sounds.cc
+    blocks = {"id": blocks["id"], "where": struct.pack(f"<{2 * len(want)}H", *want, *offs), "text": text, "of": struct.pack("<720H", *(row_of.get(i, 0) for i in range(720))), "fish": bytes(size) + b"".join(table[i * size:(i + 1) * size] for i in have),
+              "grade": b"".join(bytes([0]) + bytes(grade[w * len(fish_rows) + i] for i in have) for w in range(WATERS)), "finds": find_block, "radio": radio_block, "tales": bytes(16), "sounds": sounds.read_bytes() if sounds.exists() else b""}
+    print("pocket:", len(have), "animals,", len(want), "texts;", ", ".join(f"{k} {len(v)}" for k, v in blocks.items())); pack(here / "content" / "tidepock.pak", blocks)

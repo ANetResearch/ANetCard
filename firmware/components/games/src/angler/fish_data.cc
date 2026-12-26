@@ -18,7 +18,9 @@ uint32_t seed_ = 0; const uint8_t (*names_)[2] = nullptr;
 uint32_t Roll(int i, int k) { uint32_t h = seed_ * 2654435761u + static_cast<uint32_t>(i * 7919 + k * 104729); h = (h ^ (h >> 15)) * 2246822519u; h = (h ^ (h >> 13)) * 3266489917u; return h ^ (h >> 16); }
 }  // namespace
 void MakeUnknown(uint32_t seed, const uint8_t (*names)[2]) {
-    seed_ = seed; names_ = names; if (!kFish) return; auto* all = const_cast<Species*>(kFish);
+    seed_ = seed; names_ = names;
+#if !TIDE_POCKET      // the pocket has no room for a table that can be written
+    if (!kFish) return; auto* all = const_cast<Species*>(kFish);
     static constexpr uint8_t form[] = {fPerch, fBass, fMackerel, fHerring, fSalmon, fPike, fBream, fDisc, fMoon, fCarp, fCatfish, fEel, fGoby, fWrasse, fGrouper, fScorpion, fPuffer, fHatchet, fGulper, fNeedle, fKnife, fLump, fTrigger, fSurgeon, fIdol, fBlob, fJack, fGurnard, fDragon, fRay, fSeahorse, fSquid, fCuttle, fJelly, fShrimp, fSlug, fStar, fNautilus};
     static constexpr uint8_t dark[] = {kSoot, kSlate, kNavy, kPlum, kPine, kUmber, kDusk, kBark, kTeal, kWine}, mid[] = {kSteel, kFog, kMauve, kOchre, kLagoon, kOlive, kClay, kSkyH, kLilac, kTan}, pale[] = {kPearl, kCream, kIce, kStraw, kBlush, kMint, kPeach, kWhiteH}, odd[] = {kGlow, kLamp, kCoral, kHoney, kRose, kIce, kMint, kBerry};
     static constexpr uint8_t pat[] = {pNone, pSpots, pBars, pStripes, pBand, pLine, pMarble, pScales, pFreckles, pRings, pNet, pWaves};
@@ -29,6 +31,7 @@ void MakeUnknown(uint32_t seed, const uint8_t (*names)[2]) {
         static constexpr uint32_t more[] = {0, 0, mBarbels, mBigEye, mTeeth, mTips, mLure, mSnout}; k.more = k.form < fRay ? more[d(29, 8)] : 0;
         Pen p(100, 100); p.Clear(); Dress e; e.t = 0.5f; e.plate = true; DrawFish(p, kFirstUnknown + i, 50, 50, 60, e); int a = 99, b = 0; for (int q = 0; q < 10000; ++q) if (p.data[q]) a = std::min(a, q / 100), b = std::max(b, q / 100); s.high = static_cast<uint8_t>(std::max(6, (b - a + 1) * 100 / 60));      // drawn once, to see how high it is
     }
+#endif
 }
 const char* FormName(int f, bool zh) { static constexpr const char *en[kForms1] = {"", "Nearly white", "Golden", "Nearly black", "With an old scar", "With a tag", "The one that got away"}, *z[kForms1] = {"", "几乎全白", "金色", "几乎全黑", "带着旧伤", "带着标签", "跑掉过的那条"}; return f > 0 && f < kForms1 ? (zh ? z[f] : en[f]) : ""; }
 const char* FishName(int i, bool zh) {
