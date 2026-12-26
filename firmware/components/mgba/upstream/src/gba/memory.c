@@ -43,6 +43,7 @@ static int16_t  _agbPrintLoad(struct GBA* gba, uint32_t address);
 static uint8_t _deadbeef[4] = { 0x10, 0xB7, 0x10, 0xE7 }; // Illegal instruction on both ARM and Thumb
 static const uint32_t _agbPrintFunc = 0x4770DFFA; // swi 0xFA; bx lr
 
+#include "arm/translate.h"
 static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t region);
 static int32_t GBAMemoryStall(struct ARMCore* cpu, int32_t wait);
 static int32_t GBAMemoryStallVRAM(struct GBA* gba, int32_t wait, int extra);
@@ -107,11 +108,11 @@ void GBAMemoryInit(struct GBA* gba) {
 	gba->memory.agbPrintBuffer = NULL;
 	gba->memory.agbPrintBufferBackup = NULL;
 
-	gba->memory.wram = anonymousMemoryMap(GBA_SIZE_EWRAM + GBA_SIZE_IWRAM);
+	gba->memory.wram = anonymousMemoryMap(GBA_SIZE_EWRAM + GBA_SIZE_IWRAM + 2 * TRANSLATE_SLACK);
 #ifdef ESP_PLATFORM
-	gba->memory.iwram = anonymousMemoryMap(GBA_SIZE_IWRAM);      /* it lies in the memory inside, the rest does not fit there */
+	gba->memory.iwram = anonymousMemoryMap(GBA_SIZE_IWRAM + TRANSLATE_SLACK);      /* it lies in the memory inside, the rest does not fit there */
 #else
-	gba->memory.iwram = &gba->memory.wram[GBA_SIZE_EWRAM >> 2];
+	gba->memory.iwram = &gba->memory.wram[(GBA_SIZE_EWRAM + TRANSLATE_SLACK) >> 2];
 #endif
 
 	GBADMAInit(gba);
@@ -145,6 +146,7 @@ void GBAMemoryReset(struct GBA* gba) {
 	if (gba->memory.iwram) {
 		memset(gba->memory.iwram, 0, GBA_SIZE_IWRAM);
 	}
+	TranslateFlush();
 
 	memset(gba->memory.io, 0, sizeof(gba->memory.io));
 	GBAAdjustWaitstates(gba, 0);
@@ -800,10 +802,12 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 
 #define STORE_EWRAM \
 	STORE_32(value, address & (GBA_SIZE_EWRAM - 4), memory->wram); \
+	TRANSLATE_WROTE_OUTER(address); \
 	wait += waitstatesRegion[GBA_REGION_EWRAM];
 
 #define STORE_IWRAM \
-	STORE_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
+	STORE_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram); \
+	TRANSLATE_WROTE_INNER(address);
 
 #define STORE_IO \
 	GBAIOWrite32(gba, address & (OFFSET_MASK - 3), value);
@@ -925,10 +929,12 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
 	switch (address >> BASE_OFFSET) {
 	case GBA_REGION_EWRAM:
 		STORE_16(value, address & (GBA_SIZE_EWRAM - 2), memory->wram);
+		TRANSLATE_WROTE_OUTER(address);
 		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
 		break;
 	case GBA_REGION_IWRAM:
 		STORE_16(value, address & (GBA_SIZE_IWRAM - 2), memory->iwram);
+		TRANSLATE_WROTE_INNER(address);
 		break;
 	case GBA_REGION_IO:
 		GBAIOWrite(gba, address & (OFFSET_MASK - 1), value);
@@ -1073,10 +1079,12 @@ void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCo
 	switch (address >> BASE_OFFSET) {
 	case GBA_REGION_EWRAM:
 		((int8_t*) memory->wram)[address & (GBA_SIZE_EWRAM - 1)] = value;
+		TRANSLATE_WROTE_OUTER(address);
 		wait = memory->waitstatesNonseq16[GBA_REGION_EWRAM];
 		break;
 	case GBA_REGION_IWRAM:
 		((int8_t*) memory->iwram)[address & (GBA_SIZE_IWRAM - 1)] = value;
+		TRANSLATE_WROTE_INNER(address);
 		break;
 	case GBA_REGION_IO:
 		GBAIOWrite8(gba, address & OFFSET_MASK, value);
@@ -1349,6 +1357,7 @@ void GBAPatch16(struct ARMCore* cpu, uint32_t address, int16_t value, int16_t* o
 	case GBA_REGION_IWRAM:
 		LOAD_16(oldValue, address & (GBA_SIZE_IWRAM - 2), memory->iwram);
 		STORE_16(value, address & (GBA_SIZE_IWRAM - 2), memory->iwram);
+		TRANSLATE_WROTE_INNER(address);
 		break;
 	case GBA_REGION_IO:
 		mLOG(GBA_MEM, STUB, "Unimplemented memory Patch16: 0x%08X", address);
@@ -1431,6 +1440,7 @@ void GBAPatch8(struct ARMCore* cpu, uint32_t address, int8_t value, int8_t* old)
 	case GBA_REGION_IWRAM:
 		oldValue = ((int8_t*) memory->iwram)[address & (GBA_SIZE_IWRAM - 1)];
 		((int8_t*) memory->iwram)[address & (GBA_SIZE_IWRAM - 1)] = value;
+		TRANSLATE_WROTE_INNER(address);
 		break;
 	case GBA_REGION_IO:
 		mLOG(GBA_MEM, STUB, "Unimplemented memory Patch8: 0x%08X", address);
@@ -1795,6 +1805,7 @@ void GBAAdjustWaitstates(struct GBA* gba, uint16_t parameters) {
 	if (gba->performingDMA) {
 		GBADMARecalculateCycles(gba);
 	}
+	TranslateTimes(gba);
 }
 
 void GBAAdjustEWRAMWaitstates(struct GBA* gba, uint16_t parameters) {
@@ -1820,6 +1831,7 @@ void GBAAdjustEWRAMWaitstates(struct GBA* gba, uint16_t parameters) {
 			mLOG(GBA_MEM, FATAL, "Cannot set EWRAM to 0 waitstates");
 		}
 	}
+	TranslateTimes(gba);
 }
 
 int32_t GBAMemoryStall(struct ARMCore* cpu, int32_t wait) {
@@ -1940,6 +1952,7 @@ void GBAMemorySerialize(const struct GBAMemory* memory, struct GBASerializedStat
 void GBAMemoryDeserialize(struct GBAMemory* memory, const struct GBASerializedState* state) {
 	memcpy(memory->wram, state->wram, GBA_SIZE_EWRAM);
 	memcpy(memory->iwram, state->iwram, GBA_SIZE_IWRAM);
+	TranslateFlush();
 }
 
 void _pristineCow(struct GBA* gba) {

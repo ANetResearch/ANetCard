@@ -41,6 +41,7 @@ static int _mulWait(int32_t r) {
 	}
 }
 
+#include "arm/translate.h"
 static void _RegisterRamReset(struct GBA* gba) {
 	uint32_t registers = gba->cpu->gprs[0];
 	struct ARMCore* cpu = gba->cpu;
@@ -50,6 +51,9 @@ static void _RegisterRamReset(struct GBA* gba) {
 	}
 	if (registers & 0x02) {
 		memset(gba->memory.iwram, 0, GBA_SIZE_IWRAM - 0x200);
+	}
+	if (registers & 0x03) {
+		TranslateFlush();
 	}
 	if (registers & 0x04) {
 		DRAW_SETTLE; DRAW_ALL; memset(gba->video.palette, 0, GBA_SIZE_PALETTE_RAM);

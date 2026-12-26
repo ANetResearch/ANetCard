@@ -37,6 +37,7 @@
 #include "power.h"
 #include "readfont.h"
 
+void ProfStart(int); void ProfShow();
 namespace emu_page {
 namespace {
 
@@ -245,6 +246,23 @@ uint32_t RemoteSize() {
     char b;
     return Fetch(nullptr, 0, &b, 1) ? remote_size : 0;
 }
+// A moment beside the game (ruby.gba.sta), so that every measurement begins at the same place
+void RemoteMoment() {
+    char at[168];
+    char b;
+    std::snprintf(at, sizeof(at), "%s.sta", remote);
+    esp_http_client_set_url(client, at);
+    remote_size = 0;
+    if (Fetch(nullptr, 0, &b, 1) && remote_size > 1000) {
+        const uint32_t n = remote_size;
+        if (void* p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM)) {
+            resumed = Fetch(nullptr, 0, p, n) && CartGoBackTo(cart, p, n);
+            heap_caps_free(p);
+        }
+    }
+    esp_http_client_close(client);
+    esp_http_client_set_url(client, remote);
+}
 #endif
 
 // ---- the engine: opens, plays and closes ----
@@ -355,6 +373,9 @@ void Open() {
             if (!resumed) CartReset(cart);
         }
     }
+#if CONFIG_ANETCARD_BOARD_SZPI
+    else RemoteMoment();
+#endif
 }
 
 void Show(bool wait) {
@@ -848,12 +869,14 @@ void Report() {
     const double s = std::max<double>(1, now - count_at) / 1e6;
     const uint32_t n = std::max<uint32_t>(1, count.frames.exchange(0)), d = count.drawn.exchange(0), sent = count.sent.exchange(0);
     static const char* const names[] = {"off", "opening", "playing", "failed"};
-    std::printf("HC emu state=%s paused=%d speaking=%d fps=%.1f drawn=%.1f sent=%.1f emu_ms=%.2f worst_ms=%.1f wait_ms=%.2f send_ms=%.2f over=%d%d%d%d stack=%u,%u,%u late=%u gaps=%u sound=%u pages=%d view=%dx%d psram=%u internal=%u\n",
+    char ways[96];
+    CartTranslated(ways, sizeof(ways));
+    std::printf("HC emu state=%s paused=%d speaking=%d fps=%.1f drawn=%.1f sent=%.1f emu_ms=%.2f worst_ms=%.1f wait_ms=%.2f send_ms=%.2f over=%d%d%d%d stack=%u,%u,%u late=%u gaps=%u sound=%u pages=%d view=%dx%d psram=%u internal=%u ways=%s\n",
                 names[static_cast<int>(state.load())], paused.load(), speaking.load(), n / s, d / s, sent / s, count.emu_us.exchange(0) / 1000.0 / n, count.worst_us.exchange(0) / 1000.0, count.wait_us.exchange(0) / 1000.0 / n,
                 count.send_us.exchange(0) / 1000.0 / std::max<uint32_t>(1, sent), above.load(), ui::Above(), island::Expanded(), static_cast<int>(island::Current()),
                 engine ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(engine)) : 0, show ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(show)) : 0, speaker ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(speaker)) : 0, static_cast<unsigned>(count.late.exchange(0)), static_cast<unsigned>(count.gaps.exchange(0)),
                 static_cast<unsigned>(sound ? xStreamBufferBytesAvailable(sound) / 2 : 0), cart ? CartPagesRead(cart) : 0, view.dw, view.dh,
-                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), ways);
     count_at = now;
 }
 
@@ -885,6 +908,7 @@ void Command(const char* a) {
         return;
     }
 #endif
+    if (!std::strncmp(a, "prof", 4)) { if (std::isdigit(a[5])) ::ProfStart(a[5] - '0'); else ::ProfShow(); return; }
     if (!std::strncmp(a, "menu", 4)) { play.OpenMenu(); return; }
     if (!std::strncmp(a, "quit", 4)) { play.Quit(); return; }
     if (!std::strncmp(a, "keep", 4)) { play.Ask(Wish::kKeep); return; }

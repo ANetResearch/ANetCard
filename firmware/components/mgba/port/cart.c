@@ -22,6 +22,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
+#include "arm/translate.h"
 #include "gba/pages.h"
 #include "gba/renderers/draw.h"
 #include "unpack.h"
@@ -208,6 +209,9 @@ CartResult CartOpen(const char* path, const CartOptions* options, Cart** out) {
     const CartResult r = Load(c, path);
     if (r != kCartOk) { CartClose(c); return r; }
     if (c->advance) DrawStart(options->painter_core, options->painter_priority);
+#ifdef TRANSLATE
+    if (c->advance) TranslateStart((struct GBA*) c->core->board);      /* without the memory for it everything runs all the same, only slower */
+#endif
     *out = c;
     return kCartOk;
 }
@@ -216,6 +220,9 @@ void CartClose(Cart* c) {
     if (!c) return;
     DrawSettle();
     if (c->shaking && c->options.rumble) c->options.rumble(c->options.context, false);
+#ifdef TRANSLATE
+    TranslateStop();
+#endif
     if (c->core) { mCoreConfigDeinit(&c->core->config); c->core->deinit(c->core); }
     drawBefore = NULL;
     free(c->picture[0]); free(c->picture[1]); free(c->rom); free(c);
@@ -228,9 +235,21 @@ double CartPeriodUs(const Cart* c) { return 1e6 * c->core->frameCycles(c->core) 
 void CartReset(Cart* c) { DrawSettle(); c->core->reset(c->core); }
 int CartPagesRead(const Cart* c) { return c->advance ? PagesFetched(&((struct GBA*) c->core->board)->memory) : 0; }
 
+void CartTranslated(char* out, size_t room) {
+    *out = 0;
+#ifdef TRANSLATE
+    const struct TranslateCount* t = &translateCount;
+    snprintf(out, room, "%u/%u/%uK f%u,%u,%u d%u,%u,%u,%u,%u", (unsigned) t->ways, (unsigned) t->guest, (unsigned) t->bytes >> 10, (unsigned) t->flushes, (unsigned) t->forgotten, (unsigned) t->failed,
+             (unsigned) t->doors[0], (unsigned) t->doors[1], (unsigned) t->doors[2], (unsigned) t->doors[3], (unsigned) t->doors[4]);
+#endif
+}
+
 void CartFrame(Cart* c, unsigned keys, bool draw) {
     struct mCore* core = c->core;
     core->setKeys(core, keys);
+#ifdef TRANSLATE
+    if (c->advance) TranslateSearch((struct GBA*) core->board);
+#endif
     if (c->advance) ((struct GBA*) core->board)->video.frameskipCounter = draw ? 0 : 1;
     else ((struct GB*) core->board)->video.frameskipCounter = draw ? 0 : 1;
     if (!draw) { core->runFrame(core); return; }
@@ -299,14 +318,17 @@ bool CartKeep(Cart* c, const char* path) {
     v->close(v);
     return ok;
 }
-bool CartGoBack(Cart* c, const char* path) {
+bool CartGoBackTo(Cart* c, const void* moment, size_t n) {
     DrawSettle();
-    size_t n = 0;
-    void* p = ReadAll(path, &n, 2 << 20);
-    if (!p) return false;
-    struct VFile* v = VFileFromConstMemory(p, n);
+    struct VFile* v = VFileFromConstMemory(moment, n);
     const bool ok = v && mCoreLoadStateNamed(c->core, v, SAVESTATE_RTC);
     if (v) v->close(v);
+    return ok;
+}
+bool CartGoBack(Cart* c, const char* path) {
+    size_t n = 0;
+    void* p = ReadAll(path, &n, 2 << 20);
+    const bool ok = p && CartGoBackTo(c, p, n);
     free(p);
     return ok;
 }

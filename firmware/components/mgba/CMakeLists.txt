@@ -1,7 +1,7 @@
 # Cartridges of the Game Boy, Game Boy Color and Game Boy Advance on the ESP32-S3: mGBA (MPL 2.0) with a processor core, a painter and pages
 # made for this chip. README.md says what is changed. The card itself uses port/cart.h only.
 if(IDF_TARGET STREQUAL "esp32c6" OR NOT CONFIG_CARTRIDGES)
-    idf_component_register(INCLUDE_DIRS "port")
+    idf_component_register(INCLUDE_DIRS "port" PRIV_REQUIRES heap esp_rom esp_mm)      # the requirements are read before the settings are known
     return()
 endif()
 set(sources
@@ -12,6 +12,7 @@ set(sources
     "upstream/src/arm/isa-arm.c"
     "upstream/src/arm/isa-thumb.c"
     "upstream/src/arm/run.c"
+    "upstream/src/arm/translate.c"
     "upstream/src/core/bitmap-cache.c"
     "upstream/src/core/cache-set.c"
     "upstream/src/core/cheats.c"
@@ -106,6 +107,6 @@ set(sources
 )
 idf_component_register(SRCS port/cart.c port/unpack.c port/system.c ${sources}
     INCLUDE_DIRS port PRIV_INCLUDE_DIRS upstream/include upstream/src upstream/src/third-party/inih
-    PRIV_REQUIRES heap esp_rom)
+    PRIV_REQUIRES heap esp_rom esp_mm)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ANETCARD_RUN ANETCARD_DRAW ANETCARD_SOUND OUTSIDE_CODE MINIMAL_CORE=2 DISABLE_THREADING COLOR_16_BIT COLOR_5_6_5 M_CORE_GB M_CORE_GBA ENABLE_VFS HAVE_LOCALTIME_R HAVE_STRDUP HAVE_STRNDUP HAVE_STRLCPY HAVE_VASPRINTF HAVE_LOCALE HAVE_NEWLOCALE HAVE_FREELOCALE HAVE_USELOCALE HAVE_SETLOCALE _GNU_SOURCE)
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -fwrapv -w)

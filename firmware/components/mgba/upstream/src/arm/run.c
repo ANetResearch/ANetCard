@@ -17,6 +17,7 @@ void ARMStepSlowly(struct ARMCore* cpu);      /* arm.c: one step of the core of 
 #include <mgba/internal/arm/isa-thumb.h>
 #include <mgba/internal/gba/gba.h>
 #include "gba/pages.h"
+#include "translate.h"
 
 #ifdef ESP_PLATFORM
 #include <esp_attr.h>
@@ -226,9 +227,11 @@ static __attribute__((noinline)) int LongWait(struct ARMCore* cpu, uint32_t pc, 
 		uint32_t a_ = (A); \
 		if (OFTEN(a_ >> 24 == GBA_REGION_IWRAM)) { \
 			*(uint ## BITS ## _t*) (iwram + (a_ & (0x8000 - BITS / 8))) = (X); \
+			TRANSLATE_WROTE_INNER(a_); \
 			WAIT(1); \
 		} else if (a_ >> 24 == GBA_REGION_EWRAM) { \
 			*(uint ## BITS ## _t*) ((uint8_t*) memory->wram + (a_ & (0x40000 - BITS / 8))) = (X); \
+			TRANSLATE_WROTE_OUTER(a_); \
 			WAIT(1 + (BITS == 32 ? memory->waitstatesNonseq32 : memory->waitstatesNonseq16)[GBA_REGION_EWRAM]); \
 		} else { \
 			left = FarStore(cpu, a_, (X), pc, bias, left, BITS); \
@@ -239,6 +242,36 @@ static __attribute__((noinline)) int LongWait(struct ARMCore* cpu, uint32_t pc, 
 			} \
 		} \
 	} while (0)
+
+/* Has a store of several registers met a program that has been translated? */
+#ifdef TRANSLATE
+#define WROTE(A, N) do { \
+		uint32_t end_ = (A) + 4 * (N) - 4; \
+		if ((A) >> 24 == GBA_REGION_IWRAM) { \
+			TRANSLATE_WROTE_INNER(A); \
+			TRANSLATE_WROTE_INNER(end_); \
+		} else { \
+			TRANSLATE_WROTE_OUTER(A); \
+			TRANSLATE_WROTE_OUTER(end_); \
+		} \
+	} while (0)
+/* Is there, or could there be, a translation of the place a jump leads to? */
+#define ELSEWHERE(T) do { \
+		if (places) { \
+			const uint32_t key_ = (T) | THUMB; \
+			const struct TranslatePlace* p_ = &places[TRANSLATE_INDEX(key_)]; \
+			if ((p_->key != key_ && (++p_)->key != key_ && (++p_)->key != key_ && (++p_)->key != key_) \
+			    || (p_->code ? left > p_->need : p_->heat != TRANSLATE_NEVER)) { \
+				goto out; \
+			} \
+		} \
+	} while (0)
+#define PLACES struct TranslatePlace* const places = gba->idleOptimization < IDLE_LOOP_DETECT ? translatePlaces : NULL
+#else
+#define WROTE(A, N)
+#define ELSEWHERE(T)
+#define PLACES
+#endif
 
 /* Several registers from or to work memory. A is the lowest address. */
 #define WORK(A) ((A) >> 24 == GBA_REGION_IWRAM ? iwram + ((A) & 0x7FFC) : (uint8_t*) memory->wram + ((A) & 0x3FFFC))
@@ -295,6 +328,7 @@ static __attribute__((noinline)) int LongWait(struct ARMCore* cpu, uint32_t pc, 
 			memory->lastPrefetchedPc = 0; \
 			pc = t_ + 2; \
 			left -= b.jump; \
+			ELSEWHERE(t_); \
 			GO; \
 		} \
 		target = t_; \
@@ -327,6 +361,7 @@ static HOT CODE void RunThumb(struct ARMCore* cpu) {
 	};
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
+	PLACES;
 	struct Block b;
 	int32_t* const r = cpu->gprs;
 	if (RARE(!Enter(cpu, gba, &b, true) || cpu->cpsr.packed >> 30 == 3)) {      /* N and Z at once: only a program that writes the flags by hand */
@@ -573,6 +608,7 @@ push:
 		for (uint32_t l = list; l; l &= l - 1) {
 			*p++ = R(__builtin_ctz(l));
 		}
+		WROTE(a, n);
 		WAIT(n * EACH(a));
 		R(ARM_SP) = a;
 		left -= b.apart;
@@ -606,6 +642,7 @@ stmia:
 		for (; list; list &= list - 1) {
 			*p++ = R(__builtin_ctz(list));
 		}
+		WROTE(a, n);
 		WAIT(n * EACH(a));
 		R(R8) = a + 4 * n;
 		left -= b.apart;
@@ -670,6 +707,9 @@ far:                       /* a jump that leaves the block, or one the search fo
 		pc = r[ARM_PC];
 		bias = b.bias;
 	}
+	if (!inBios) {
+		ELSEWHERE(pc - 2);
+	}
 	GO;
 
 rare:
@@ -729,6 +769,7 @@ out:
 			memory->lastPrefetchedPc = 0; \
 			pc = t_ + 4; \
 			left -= b.jump; \
+			ELSEWHERE(t_); \
 			GO; \
 		} \
 		target = t_; \
@@ -932,6 +973,7 @@ static HOT CODE void RunArm(struct ARMCore* cpu) {
 	};
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
+	PLACES;
 	struct Block b;
 	int32_t* const r = cpu->gprs;
 	if (RARE(!Enter(cpu, gba, &b, false) || cpu->cpsr.packed >> 30 == 3 || (r[ARM_PC] & 3))) {
@@ -1163,6 +1205,7 @@ stm:
 		for (uint32_t l = list; l; l &= l - 1) {
 			*p++ = R(__builtin_ctz(l));
 		}
+		WROTE(a, n);
 		WAIT(n * EACH(a));
 		if (op & 1u << 21) {
 			r[RN] = end;
@@ -1193,6 +1236,9 @@ far:
 		pc = r[ARM_PC];
 		bias = b.bias;
 	}
+	if (!inBios) {
+		ELSEWHERE(pc - 4);
+	}
 	GO;
 
 rare:
@@ -1214,6 +1260,12 @@ out:
 #include <xtensa_perfmon_access.h>
 unsigned long long measured[6];
 #endif
+#ifdef TRANSLATE_DEBUG
+extern uint64_t translateSpent[8];
+#endif
+#ifdef TRANSLATE_STAYS
+struct Stay { uint32_t pc, n; uint64_t spent, guest; } stays[4096];
+#endif
 CODE void ARMRunLoop(struct ARMCore* cpu) {
 	while (cpu->cycles < cpu->nextEvent) {
 #ifdef MEASURE
@@ -1223,11 +1275,31 @@ CODE void ARMRunLoop(struct ARMCore* cpu) {
 		__asm__ volatile("rsr.ccount %0" : "=a"(c1)); i1 = xtensa_perfmon_value(1);
 		measured[k * 3] += c1 - c0; measured[k * 3 + 1] += i1 - i0; ++measured[k * 3 + 2];
 #else
-		if (cpu->executionMode == MODE_THUMB) {
-			RunThumb(cpu);
-		} else {
-			RunArm(cpu);
+#ifdef TRANSLATE_DEBUG
+#define TIMED(N, WHAT) do { uint32_t t0_, t1_; __asm__ volatile("rsr.ccount %0" : "=a"(t0_)); WHAT; __asm__ volatile("rsr.ccount %0" : "=a"(t1_)); translateSpent[N] += t1_ - t0_; ++translateSpent[N + 4]; } while (0)
+#else
+#define TIMED(N, WHAT) WHAT
+#endif
+#ifdef TRANSLATE
+		if (translatePlaces) {
+			bool on;
+			TIMED(1, on = TranslateRun(cpu));
+			if (on) {
+				continue;
+			}
 		}
+#endif
+#ifdef TRANSLATE_STAYS
+		const uint32_t pc0_ = cpu->gprs[ARM_PC]; const int32_t cy0_ = cpu->cycles; const uint64_t sp0_ = translateSpent[2] + translateSpent[3];
+#endif
+		if (cpu->executionMode == MODE_THUMB) {
+			TIMED(2, RunThumb(cpu));
+		} else {
+			TIMED(3, RunArm(cpu));
+		}
+#ifdef TRANSLATE_STAYS
+		{ int h_ = (pc0_ >> 1 ^ pc0_ >> 12) & 4095, i_ = 0; while (stays[h_].pc && stays[h_].pc != pc0_ && ++i_ < 4096) h_ = (h_ + 1) & 4095; stays[h_].pc = pc0_; ++stays[h_].n; stays[h_].spent += translateSpent[2] + translateSpent[3] - sp0_; stays[h_].guest += cpu->cycles - cy0_; }
+#endif
 #endif
 	}
 	cpu->irqh.processEvents(cpu);

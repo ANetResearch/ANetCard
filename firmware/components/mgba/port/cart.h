@@ -48,9 +48,11 @@ bool CartSaveDue(Cart* cart);
 size_t CartSaveCopy(Cart* cart, void** out);
 bool CartKeep(Cart* cart, const char* path);             /* the moment, to go on there later */
 bool CartGoBack(Cart* cart, const char* path);
+bool CartGoBackTo(Cart* cart, const void* moment, size_t size);
 void CartReset(Cart* cart);
 bool CartTilts(const Cart* cart);                        /* a cartridge with a motion sensor */
 int CartPagesRead(const Cart* cart);
+void CartTranslated(char* out, size_t room);             /* what has been translated into programs of this chip, for a report */
 
 /* Packed games: writes the first game inside to a file. */
 bool CartUnpack(const char* zip, const char* to, void (*progress)(void*, size_t done, size_t all), void* context);

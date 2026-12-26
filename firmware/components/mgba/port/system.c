@@ -10,6 +10,25 @@ void* anonymousMemoryMap(size_t n) {
     return p ? p : heap_caps_calloc(1, n, MALLOC_CAP_SPIRAM);
 }
 void mappedMemoryFree(void* p, size_t n) { free(p); }
+
+// Programs that are written while the card runs (upstream/src/arm/translate.c). They lie in the memory outside; the bus for data and the bus for
+// instructions see the same memory 96 MB apart, through a cache each.
+#ifdef __XTENSA__
+#include <esp_cache.h>
+#include <stddef.h>
+#define APART 0x06000000
+#define LINE 64
+void* TranslateMemory(size_t n) { return heap_caps_aligned_calloc(LINE, 1, (n + LINE - 1) & -LINE, MALLOC_CAP_SPIRAM); }
+void TranslateGive(void* p) { heap_caps_free(p); }
+ptrdiff_t TranslateReady(void* p, size_t n) {
+    const uintptr_t from = (uintptr_t) p & -LINE, to = ((uintptr_t) p + n + LINE - 1) & -LINE;
+    esp_cache_msync((void*) from, to - from, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_TYPE_DATA);
+    esp_cache_msync((void*) (from + APART), to - from, ESP_CACHE_MSYNC_FLAG_DIR_M2C | ESP_CACHE_MSYNC_FLAG_TYPE_INST);
+    __asm__ volatile("isync");
+    return APART;
+}
+#endif
+
 #define NONE(x) void* x(void) { return 0; }
 NONE(GBAVideoProxyRendererCreate) NONE(GBAVideoProxyRendererShim) NONE(GBAVideoProxyRendererUnshim) NONE(GBVideoProxyRendererCreate)
 NONE(GBVideoProxyRendererShim) NONE(GBVideoProxyRendererUnshim) NONE(mVideoLogContextCreate) NONE(mVideoLogContextDestroy) NONE(mVideoLogContextInitialState)
