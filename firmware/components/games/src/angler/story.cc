@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "piece.h"
 #include "tale.h"
 
 namespace games::tide {
@@ -71,6 +72,7 @@ private:
                 case eFind: find_ = q.a; if (s.finds[q.a] < 255) ++s.finds[q.a]; break;
                 case eFlag: s.flags[q.a >> 3] |= 1 << (q.a & 7); break;
                 case eClear: s.flags[q.a >> 3] &= ~(1 << (q.a & 7)); break;
+                case ePiece: if (const int n = NextPiece(s, q.a, Dice(s.seed, s.casts)); n >= 0) GivePiece(&s, n), find_ = kPieceFind + n, fish_ = -1, g.Feel(fNew), g.Sound("new"); break;
                 case eCraft: s.crafts |= static_cast<uint8_t>(1u << q.a); s.craft_day = s.day; break;
                 case eLuck: s.luck = static_cast<uint8_t>(std::min<int>(5, s.luck + q.a)); g.Feel(fHeart); break;
                 case eCount: s.counts[q.a & 15] = static_cast<uint8_t>(std::min<int>(255, s.counts[q.a & 15] + q.b)); break;

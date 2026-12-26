@@ -1,5 +1,6 @@
 // What bites and is no fish. Each may stand in a tank afterwards. New ones go to the end (at most kMostFinds in world.h).
 #include "fish.h"
+#include "piece.h"
 
 namespace games::tide {
 namespace {
@@ -56,7 +57,7 @@ const Find kFinds[] = {
 const int kFindCount = sizeof kFinds / sizeof *kFinds;
 
 void DrawFind(Pen& p, int i, int x, int y, uint32_t veil, fl dark, bool edge) {
-    const Art& a = kFinds[i].art; const int x0 = x - a.w / 2, y0 = y - a.h / 2; const Inks inks = dark > 0 ? kInksF.Faded(veil, dark) : kInksF; const uint32_t line = Tint(0x1c1b1f, veil, dark);
+    if (i >= kPieceFind) { DrawPiece(p, i - kPieceFind, x, y); return; } const Art& a = kFinds[i].art; const int x0 = x - a.w / 2, y0 = y - a.h / 2; const Inks inks = dark > 0 ? kInksF.Faded(veil, dark) : kInksF; const uint32_t line = Tint(0x1c1b1f, veil, dark);
     if (edge) for (int v = 0; v < a.h; ++v) for (int u = 0; u < a.w; ++u) if (kInksF.Has(a.rows[v][u])) for (const auto& [dx, dy] : {std::pair{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) { const int q = u + dx, z = v + dy; if (q < 0 || z < 0 || q >= a.w || z >= a.h || !kInksF.Has(a.rows[z][q])) p.Dot(x0 + q, y0 + z, line); }
     for (int v = 0; v < a.h; ++v) for (int u = 0; u < a.w; ++u) if (const uint32_t c = inks.Raw(a.rows[v][u])) p.Dot(x0 + u, y0 + v, c & 0xffffff);
 }

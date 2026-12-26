@@ -8,6 +8,7 @@
 
 #include "app.h"
 #include "craft.h"
+#include "piece.h"
 #include "tale.h"
 
 namespace games::tide {
@@ -55,7 +56,7 @@ public:
         g.swing.Read(k.motion, k.motions, do_ == dReady || do_ == dMeter, k.ha);
         g.busy = (do_ >= dBite && do_ <= dLand) || trial_.On(); if (g.Stopped()) return;
         do_t_ += kDt; for (Drop& d : drops_) if (d.life > 0) { d.x += d.vx * kDt; d.y += d.vy * kDt; d.vy += 130 * kDt; d.life -= kDt; }
-        if (do_ <= dWait) { g.Clock(K.minutes * kDt * (do_ == dWait ? 1 : 0.6f)); g.Dirty(); }
+        if (do_ <= dWait) { g.Clock(K.minutes * (Whole(w.s, psClock) ? 0.9f : 1) * kDt * (do_ == dWait ? 1 : 0.6f)); g.Dirty(); }
         Sounds();
         for (int i = 0; i < kMany; ++i) if (i != on_ || do_ == dWait) Swim(i);
         if (g.sign_test >= 0) { const int i = g.sign_test; g.sign_test = -1; const bool top = i == gsRings || i == gsSwirl || i == gsBirds || i == gsFin || i == gsSheen; Put(i, 112, top ? 0.0f : i == gsWeed ? 44.0f : 24, i == gsBirds ? 9 : i == gsFlash ? 0.34f : 2.6f, i == gsBubbles ? 4 : 9, i == gsShadow ? 22 : i == gsSwirl ? 26 : i == gsBirds ? 3 : i == gsFin ? 6 : i == gsRings ? 3 : i == gsFlash ? 6 : i == gsWeed ? 15 : i == gsBubbles ? 5 : 7); }
@@ -77,8 +78,9 @@ public:
         // What stands and what is under water is painted in turn on a sheet that stays: the whole at once would take the card longer than a picture has.
         Pen& s = Scratch(0); ++drawn_; const bool all = surf != surf_ || minute_ != painted_ || g.Since() < 0.03f, pan = cam != panned_; surf_ = surf; painted_ = minute_; panned_ = cam;
         if (all || (pan ? drawn_ & 1 : drawn_ % 4 == 0)) Heaven(s, air_, surf, t, w.Moon(), w.s.minute, cam), Backdrop(s, air_, place_, cam, surf, t);
-        if (all || (pan ? !(drawn_ & 1) : drawn_ % 4 == 2)) UnderWater(s, air_, place_, cam, surf, kWaters[place_].layers, t), Murk(s, surf);
+        if (all || (pan ? !(drawn_ & 1) : drawn_ % 4 == 2)) UnderWater(s, air_, place_, cam, surf, kWaters[place_].layers, t), Murk(s, surf), Ground(s, air_, place_, cam, surf, kWaters[place_].layers, t);
         std::memcpy(p.data, s.data, 160 * 86 * 4); Skin(p, air_, place_, cam, surf, t); for (const Sign& q : signs_) if (q.life > 0) Show(p, q, cam, surf);
+        const int deep = DeepOf(place_); calm_ = deep == 3; if (!deep) Hollow(p, surf, To(do_ == dFight ? FishX() : bx_ - cam), To(surf + (do_ == dFight ? FishY() : hook_)));
         if (on_ >= 0 && all_[on_].find < 0 && do_ == dWait && tell_ == 0 && clear_ > 0.6f && all_[on_].y < 40) Smudge(p, To(all_[on_].x) - cam, To(all_[on_].y) + surf, all_[on_].n, Shape(all_[on_].fish), all_[on_].face > 0, 0.16f * clear_, surf);      // in clear water one sees that something comes
         const fl rock = surf > -30 ? std::sin(t * 1.3f) * (sky_ == kStormy ? 1.9f : 0.7f) : 0; const bool shore = World::Shore(place_); const int hy = surf - (shore ? scene_ == kPier ? 10 : 9 : w.s.boat >= 4 ? 9 : w.s.boat == 3 ? 8 : 7) + (shore ? 0 : To(rock));
         if (cam < 80) { if (shore) Bank(p, air_, place_, cam, surf); else Boat(p, w.s.boat, 26 - cam, surf + 1 + To(rock), t, air_, air_.dark > 0.3f); Hero(p, kHeroX - cam, hy); }
@@ -94,7 +96,7 @@ public:
         switch (do_) {
             case dReady: if (do_t_ < 0.5f) { to_ = g.Rnd(0.4f, 0.97f); break; } if (g.w.s.hold_n >= g.w.HoldRoom() || (g.w.s.minute > kOpenFrom + 90 && g.w.s.minute < kNightFall + 60 && !g.w.s.opened) || trip_ > 13) { k.b = true; break; } if (const int old = g.w.LegendOf(place_); old >= 0 && g.w.Trail(place_) == 3 && !g.w.s.count[old] && g.w.LegendReady(place_)) { const int want = kFish[old].bait; if (g.w.s.bait != want && g.w.s.baits >> want & 1 && do_t_ < 3) { if (bait_t_ <= 1.4f) k.right = true; break; } } else if (do_t_ > 0.6f && g.Pick(3) == 0) { Best(&k); } if (do_t_ > 1.1f) k.a = k.ha = true; break;
             case dMeter: k.ha = !(power_ > to_ || do_t_ > 2.2f); k.a_up = !k.ha; break;
-            case dWait: { if (trial_.On()) { trial_.Play(&k, g); break; } const Fishy& o = all_[0]; const bool old = o.old && o.fish >= 0 && g.w.Trail(place_) == 3; if (on_ < 0 && old) { k.hup = depth_ > o.y - 1; k.hdown = depth_ < o.y - 5; } else if (on_ < 0) { if (sign_t_ < 6 && sign_y_ > 0) { k.hup = depth_ > sign_y_ + 3; k.hdown = depth_ < sign_y_ - 3; } else { if (depth_ > Deep() - 9) sweep_ = -1; if (depth_ < 9) sweep_ = 1; if (std::fmod(do_t_, 3) < 0.35f) (sweep_ > 0 ? k.hdown : k.hup) = true; } } if (do_t_ > 26 && on_ < 0 && !(old && do_t_ < 70)) k.b = true; break; }
+            case dWait: { if (trial_.On()) { trial_.Play(&k, g); break; } const Fishy& o = all_[0]; const bool old = o.old && o.fish >= 0 && g.w.Trail(place_) == 3; if (on_ < 0 && old) { k.hup = depth_ > o.y - 1; k.hdown = depth_ < o.y - 5; } else if (const Fishy& z = all_[kMany - 1]; on_ < 0 && z.fish == -1 && z.find >= kPieceFind) { k.hdown = depth_ < z.y - 5; k.hup = depth_ > z.y; const fl d = z.x - bx_; if (std::fmod(g.t, 0.2f) < kDt) k.right = d > 6, k.left = d < -6; } else if (on_ < 0) { if (sign_t_ < 6 && sign_y_ > 0) { k.hup = depth_ > sign_y_ + 3; k.hdown = depth_ < sign_y_ - 3; } else { if (depth_ > Deep() - 9) sweep_ = -1; if (depth_ < 9) sweep_ = 1; if (std::fmod(do_t_, 3) < 0.35f) (sweep_ > 0 ? k.hdown : k.hup) = true; } } if (do_t_ > 26 && on_ < 0 && !(old && do_t_ < 70)) k.b = true; break; }
             case dBite: if (do_t_ < 0.03f) hand_t_ = g.Rnd(0.14f, 0.62f); k.a = hand_t_ <= 0; break;
             case dFight: if (trial_.On() && !g.clumsy) { trial_.Play(&k, g); break; } if (g.clumsy == 1) { k.ha = true; break; } if (g.clumsy == 2 && way_t_ < 0.45f) { k.ha = held_a_; break; } { const bool hard = way_ == wRun || way_ == wDive || way_ == wShake || way_ == wSulk || way_ == wSpin || way_ == wCling || way_ == wSuck || way_ == wJet; k.ha = way_ == wJump ? false : pull_ < (high_at_ < 0.6f ? 0.42f : hard ? 0.62f : 0.78f); k.hleft = need_ == 1; k.hup = need_ == 2; k.hdown = way_ == wJump; held_a_ = k.ha; if (g.clumsy) k.hleft = k.hup = k.hdown = false; break; }
             case dHome: k.a = do_t_ > 0.4f; break;
@@ -140,11 +142,11 @@ private:
         const fl fast = f.shy > 2 ? 4.2f : 1; f.x += f.v * fast * kDt; f.y += std::sin(g.t * 0.9f + i * 2) * 1.6f * kDt; if (f.v) f.face = f.v > 0 ? 1 : -1;
         if (f.x < 58 && f.v < 0) f.v = -f.v; if (f.old && f.rounds > 0 && f.shy <= 0 && (f.x - bx_) * f.v > 0 && std::fabs(f.x - bx_) > 58) f.v = -f.v, --f.rounds;      // it goes round the bait: as often as one knows something about it
         if (f.old ? f.x > bx_ + 260 || f.x < bx_ - 200 : f.x > cam_ + 200 + f.n || f.x < cam_ - 60 - f.n || f.x > kWide + 40) { if (!f.old) Spawn(i, false); else f.fish = -2, f.shy = 4; }
-        if ((f.sign -= kDt) <= 0) { f.sign = g.Rnd(2.6f, 7.5f); if (i != on_ && f.x > cam_ - 6 && f.x < cam_ + 166) Emit(f); }
+        if ((f.sign -= kDt) <= 0) { f.sign = g.Rnd(2.6f, 7.5f); if (!calm_ && i != on_ && f.x > cam_ - 6 && f.x < cam_ + 166) Emit(f); }
     }
     // ---- the signs ----
     static int Shape(int fish) { return Has(fish, qLong) ? 2 : Has(fish, qFlat) ? 3 : Has(fish, qRound) ? 1 : 0; }      // slim, high, long, flat: a group, never a kind
-    void Put(int kind, fl x, fl y, fl life, fl v, int n, int shape = 0) { Sign& q = signs_[sign_++ % 12]; q = Sign{static_cast<uint8_t>(kind), static_cast<uint8_t>(shape), false, x, y, v, 0, life, n}; sign_x_ = x; sign_y_ = y; sign_t_ = 0; sign_kind_ = kind; }
+    void Put(int kind, fl x, fl y, fl life, fl v, int n, int shape = 0) { Sign& q = signs_[sign_++ % 12]; if (Whole(g.w.s, psSpyglass)) life *= 1.4f; q = Sign{static_cast<uint8_t>(kind), static_cast<uint8_t>(shape), false, x, y, v, 0, life, n}; sign_x_ = x; sign_y_ = y; sign_t_ = 0; sign_kind_ = kind; }
     void Emit(const Fishy& f) {
         if (clear_ < 0.12f || do_ > dWait) return; const Species& s = kFish[f.fish]; const fl cm = f.mm10 * 0.1f, floor = static_cast<fl>(kWaters[place_].layers * kLayer); const bool low = f.y > floor * 0.62f || s.fight == gCling || s.fight == gSuck || s.fight == gDead, top = f.y < 28, night = air_.dark > 0.5f, sea = scene_ != kReed && scene_ != kBrook && scene_ != kRain && scene_ != kMangrove, plants = scene_ == kKelp || scene_ == kReed || scene_ == kMangrove || scene_ == kBrook || scene_ == kFerry;
         const fl k[kSigns] = {top && clear_ > 0.5f && !night ? 4.0f : 0, top && cm < 60 ? 4.0f : 0, top && cm >= 60 ? 4.0f : 0, low ? 3.0f : 0, !night && !low && f.y < 80 && clear_ > 0.3f && cm < 110 ? 3.0f : 0, clear_ > 0.3f && f.y < 70 && cm > 45 && s.bait == bSpoon ? 2.5f : 0, !night && sea && run_ ? 5.0f : !night && sea && f.y < 60 && s.fight == gRun ? 1.2f : 0, f.y < 44 && Has(f.fish, qShark) && cm > 90 ? 1.5f : 0, plants && low && clear_ > 0.3f ? 2.5f : 0, (night || scene_ == kTrench) && (bloom_ || Has(f.fish, qGlow)) ? 6.0f : 0, 0};
@@ -214,10 +216,15 @@ private:
         const fl q = Sat(do_t_ / fly_), high = (low_ ? 5 : 13) + dist_ * (low_ ? 0.16f : 0.42f); bx_ = Lerp(54, kFirst + dist_ * kPx, q); by_ = Lerp(-27, 0, q) - std::sin(q * kPiF) * high; cam_to_ = Eye();
         for (int i = 0; i < 5; ++i) g.Light(i, Sat(1 - std::fabs(q * 5 - i) * 0.8f)); g.Hum(0.12f * (1 - q)); if (static_cast<int>(do_t_ * 60) % 3 == 0) g.Sound("wheel", 2 + static_cast<int>(12 * (1 - q)));
         if (perfect_ && (trail_ += kDt) > 0.03f) { trail_ = 0; Drop& d = drops_[drop_++ % 36]; d = {bx_, by_, g.Rnd(-6, 6), -14, 0.6f, kWarm}; }
-        if (q >= 1) { Set(dWait); by_ = 0; hook_ = 0; dip_ = low_ ? 2 : 4; tell_ = 0; nudge_ = 0; g.Sound(low_ ? "dip" : "splash", low_); g.Feel(fPeck); Spray(bx_, 0, low_ ? 5 : 10, low_ ? 24 : 42); if (!low_) for (Fishy& f : all_) if (std::fabs(f.x - bx_) < 22 && f.y < 22) f.shy = std::max(f.shy, 3.0f), f.v = f.x > bx_ ? 12.0f : -12.0f; Gather(); Old(); sea_at_ = trip_ > 0 && g.Rnd() < 0.09f ? g.Rnd(4, 9) : 0; }
+        if (q >= 1) { Set(dWait); by_ = 0; hook_ = 0; dip_ = low_ ? 2 : 4; tell_ = 0; nudge_ = 0; g.Sound(low_ ? "dip" : "splash", low_); g.Feel(fPeck); Spray(bx_, 0, low_ ? 5 : 10, low_ ? 24 : 42); if (!low_) for (Fishy& f : all_) if (std::fabs(f.x - bx_) < 22 && f.y < 22) f.shy = std::max(f.shy, 3.0f), f.v = f.x > bx_ ? 12.0f : -12.0f; Gather(); Old(); Scrap(); sea_at_ = trip_ > 0 && g.Rnd() < 0.09f ? g.Rnd(4, 9) : 0; }
     }
     // Those that swim somewhere else come to the edge of the picture: nobody waits for a fish that is sixty metres away.
     void Gather() { for (Fishy& f : all_) { const fl eye = Eye(); if (f.fish < 0 || f.old || (f.x > eye - 50 && f.x < eye + 210)) continue; const bool right = g.Rnd() < 0.5f; f.x = right ? eye - f.n * 0.6f - g.Rnd(0, 40) : eye + 160 + f.n * 0.6f + g.Rnd(0, 40); f.x = std::max<fl>(f.x, 60); f.v = std::fabs(f.v) * (right ? 1 : -1); f.face = right ? 1 : -1; } }
+    // A piece of something larger lies on the ground near the hook. It glints until it is taken or the boat goes home.
+    void Scrap() {
+        Saved& s = g.w.s; Fishy& f = all_[kMany - 1]; if (f.fish == -1 && f.find >= kPieceFind) { f.x = Sat(f.x, bx_ - 60, bx_ + 60); return; } if (g.Rnd() > PieceChance(s)) return;
+        const int n = PieceIn(s, place_, Dice(s.casts, s.seed)); if (n < 0) return; f = Fishy{}; f.fish = -1; f.find = kPieceFind + n; f.n = 14; f.y = std::min<fl>(kWaters[place_].layers * kLayer - 5, Deep() - 8); f.x = Sat(bx_ + g.Rnd(-26, 30), 70, kWide - 24); f.sign = 0.6f; Tell(g.T("Something glints below", "底下有东西在闪"), 2.2f); g.Sound("coin"); g.Feel(fLift);
+    }
     // the one that is in no book: it comes when the lamp of the place burns and the hour is right
     void Old() {
         World& w = g.w; if (met_ || !w.LegendReady(place_) || g.Rnd() > (w.s.count[w.LegendOf(place_)] ? 0.02f : w.Trail(place_) == 3 ? 0.16f : 0.003f) * (1 + 0.3f * w.s.luck)) return; met_ = true; const int i = w.LegendOf(place_); Fishy& f = all_[0]; f = Fishy{}; f.fish = i; f.old = true; f.rounds = static_cast<uint8_t>(1 + w.Trail(place_)); f.mm10 = w.SizeOf(i, 1); f.n = Scale(f.mm10); const int l = kFish[i].layers; int layer = 0; for (int k = 0; k < 7; ++k) if (l >> k & 1) layer = k;
@@ -229,7 +236,7 @@ private:
         World& w = g.w; const fl most = Deep() - 6.0f; if (k.hup) depth_ -= 30 * kDt; if (k.hdown) depth_ += 30 * kDt; if (k.wheel) depth_ += k.wheel * 3; depth_ = Sat(depth_, 6, most);
         hook_ += Sat(depth_ - hook_, -40 * kDt, 34 * kDt); dip_ *= 0.9f; nudge_ = std::max(0.0f, nudge_ - kDt); hush_ = std::max(0.0f, hush_ - kDt);
         if (k.left || k.right) { bx_ = Sat(bx_ + (k.right ? 2 : -3), 60, kWide - 20.0f); nudge_ = 1.2f; dip_ = 1.4f; g.Sound("dip-small"); }      // a small pull makes the bait look alive
-        cam_to_ = Eye(); const fl bottom = kWaters[place_].layers * kLayer + 8 - 46.0f; cam_y_to_ = Sat(hook_ - 30, 0, std::max(0.0f, bottom));
+        cam_to_ = Eye(); const fl bottom = kWaters[place_].layers * kLayer + (DeepOf(place_) == 1 || DeepOf(place_) == 2 ? 34 : 8) - 46.0f; cam_y_to_ = Sat(hook_ - 30, 0, std::max(0.0f, bottom));
         g.Light(2, 0.10f + 0.08f * std::sin(g.t * 2.2f));
         if (k.b) { Pull_in(); return; }
         if (sea_at_ > 0 && do_t_ > sea_at_ && on_ < 0 && !(all_[0].old && all_[0].fish >= 0)) { sea_at_ = 0; if (g.Tale(mSea, pgSea)) { stay_ = true; return; } }      // while nothing bites, something else happens
@@ -253,9 +260,9 @@ private:
         tell_ += kDt; f.x += dx * 0.12f; f.y += dy * 0.12f; if ((next_ -= kDt) > 0) { if (s.bite == iSide && tells_ == 0) bx_ += f.face * 7 * kDt; if (s.bite == iLift && tells_ == 0) lift_ = std::min(4.0f, lift_ + 6 * kDt); return; }
         if (tells_-- > 0) {      // what the float says before
             switch (s.bite) { case iNibble: dip_ = 2.4f; g.Feel(fPeck); g.Sound("bob"); break; case iLift: dip_ = -1.6f; g.Feel(fLift); g.Sound("bob", 1); break; case iSide: dip_ = 1; bx_ += f.face * 2; g.Feel(fLift); g.Sound("bob"); break; default: dip_ = 3.2f; g.Feel(fSlow); g.Sound("bob", 1); break; }
-            for (int i = 1; i < 4; ++i) g.Light(i, 0.45f); if (hook_ < 60) Spray(bx_, 0, 2, 14); next_ = s.bite == iSide || s.bite == iLift ? g.Rnd(0.5f, 0.9f) : g.Rnd(0.28f, 0.95f); return;
+            for (int i = 1; i < 4; ++i) g.Light(i, 0.45f); if (hook_ < 60 && !calm_) Spray(bx_, 0, 2, 14); next_ = s.bite == iSide || s.bite == iLift ? g.Rnd(0.5f, 0.9f) : g.Rnd(0.28f, 0.95f); return;
         }
-        static constexpr fl kOpen[] = {0.78f, 0.62f, 1.05f, 0.9f, 1.3f}; window_ = kOpen[s.bite] + (w.s.landed < 6 ? 0.45f : 0) + (f.old ? 0.25f : 0); Set(dBite); g.swing.Jerk(); g.Sound("gulp"); g.Feel(fBite); if (hook_ < 60) Spray(bx_, 0, 8, 36);
+        static constexpr fl kOpen[] = {0.78f, 0.62f, 1.05f, 0.9f, 1.3f}; window_ = kOpen[s.bite] + (w.s.landed < 6 ? 0.45f : 0) + (f.old ? 0.25f : 0); Set(dBite); g.swing.Jerk(); g.Sound("gulp"); g.Feel(fBite); if (hook_ < 60 && !calm_) Spray(bx_, 0, 8, 36);
     }
     void Notice(int i) { Wants(i); if (sign_kind_ >= 0 && sign_t_ < 9 && std::fabs(sign_x_ - bx_) < 46 && g.w.s.signs[sign_kind_] < 250) ++g.w.s.signs[sign_kind_], sign_kind_ = -1; on_ = i; tell_ = 0; lift_ = 0; all_[i].keen = true; g.Sound("notice"); }
     void Pull_in() { on_ = -1; g.Sound("reel-in"); Set(dReady); lift_ = 0; }
@@ -268,7 +275,7 @@ private:
     // ---- the techniques ----
     // What this one will ask for: what is being learned just now; else what its kind can ask for and the hand knows, two at the most, not every time.
     void Wants(int i) {
-        const World& w = g.w; const Fishy& f = all_[i]; wants_ = 0; asked_ = 0; lesson_ = -1; if (f.find >= 0 || !w.s.crafts) return; for (int c = 0; c < kCrafts; ++c) if (w.s.crafts >> c & 1 && !w.s.craft[c]) { lesson_ = c; wants_ = 1u << c; return; }
+        const World& w = g.w; const Fishy& f = all_[i]; wants_ = 0; asked_ = 0; lesson_ = -1; if (f.find >= kPieceFind) wants_ = w.s.crafts & (1u << cfPump | 1u << cfShake) & (w.s.craft[cfPump] ? ~0u : ~(1u << cfPump)) & (w.s.craft[cfShake] ? ~0u : ~(1u << cfShake)); if (f.find >= 0 || !w.s.crafts) return; for (int c = 0; c < kCrafts; ++c) if (w.s.crafts >> c & 1 && !w.s.craft[c]) { lesson_ = c; wants_ = 1u << c; return; }
         uint32_t can = CraftsOf(f.fish, f.mm10, place_) & w.s.crafts; int n = f.old ? 3 : 2; if (f.old) can |= w.s.crafts & (1u << cfTrace | 1u << cfRush); for (int c = kCrafts - 1; c >= 0 && n > 0; --c) if (can >> c & 1 && g.Rnd() < (c == cfTrace ? 0.9f : 0.55f)) wants_ |= 1u << c, --n;
     }
     void Ask(int c) { said_t_ = 0; const int level = CraftLevel(g.w.s.craft[c]); trial_.Begin(c, lesson_ == c, level, do_ == dFight ? force_ : kFish_(on_).force, Dice(static_cast<uint32_t>(g.w.s.casts), static_cast<uint32_t>(c + 97))); asked_ |= 1u << c; g.swing.Jerk(); g.swing.Nods(); fl x, y; g.swing.Aim(&x, &y); g.Sound("notice"); g.Feel(fPeck); }
@@ -292,7 +299,7 @@ private:
     // ---- the fight ----
     void Hooked(fl) {
         Fishy& f = all_[on_]; const Species& s = kFish_(on_); lift_ = 0; line_ = std::max(6.0f, (bx_ - kFirst) / kPx + 4); depth_px_ = f.y; pull_ = 0.4f; over_ = slack_ = 0; way_ = wSwim; way_t_ = 0; way_end_ = g.Rnd(0.3f, 0.7f); last_ = false; look_ = -99; jump_ = -1; good_ = 0;
-        if (f.find >= 0) { force_ = 2; tough_ = 2; } else { const fl q = Sat((f.mm10 * 0.1f - s.from) / std::max(1, s.to - s.from)); force_ = s.force * (0.72f + 0.5f * q); tough_ = 3.2f + force_ * 0.92f; if (f.old) tough_ *= 1.35f; }
+        if (f.find >= 0) { force_ = f.find >= kPieceFind ? 5 : 2; tough_ = f.find >= kPieceFind ? 3.2f : 2; } else { const fl q = Sat((f.mm10 * 0.1f - s.from) / std::max(1, s.to - s.from)); force_ = s.force * (0.72f + 0.5f * q); tough_ = 3.2f + force_ * 0.92f; if (f.old) tough_ *= 1.35f; }
         stam_ = clean_ ? 0.82f : 1; ratio_ = force_ / g.w.Strength(); Set(dFight); cam_to_ = 0; cam_y_to_ = 0; g.swing.Settle(false); g.Stop(0.085f); g.Shake(0.22f, 1.6f); g.Sound("strike"); g.Feel(fStrike); if (force_ > 5) g.Tune(6); else g.Tune(-1);
     }
     void Choose() {
@@ -334,7 +341,7 @@ private:
     void Land() {      // out of the water, slowly, into the arms
         const fl q = Sat(do_t_ / 0.72f); if (q > 0.5f && !slap_) { slap_ = true; g.Sound("drip"); g.Stop(0.07f); } if (static_cast<int>(do_t_ * 60) % 4 == 0) Spray(Lerp(66, 36, q), -std::sin(q * kPiF) * 26, 1, 12); for (int i = 0; i < 5; ++i) g.Light(i, q);
         if (q < 1) return;
-        const Fishy f = all_[on_]; g.got.fish = f.fish; g.got.find = f.find; g.got.mm10 = f.mm10; g.got.legend = f.old; g.got.form = f.form; g.got.metres = dist_; g.got.far = swing_ && perfect_; all_[on_] = Fishy{}; on_ = -1; ++trip_; fished_ = true; g.Dirty(); if (f.find == 0 && g.Reel(fiBoot, 0, pgCatch, 0, 0.9f)) return; if (f.find < 0 || g.Rnd() > 0.72f || !(g.Tale(g.Rnd() < 0.5f ? mBottle : mBite, pgSea) || g.Tale(mBite, pgSea))) g.Go(pgCatch);
+        const Fishy f = all_[on_]; if (g.w.s.piece_dry < 60000) ++g.w.s.piece_dry; g.got.fish = f.fish; g.got.find = f.find; g.got.mm10 = f.mm10; g.got.legend = f.old; g.got.form = f.form; g.got.metres = dist_; g.got.far = swing_ && perfect_; all_[on_] = Fishy{}; on_ = -1; ++trip_; fished_ = true; g.Dirty(); if (f.find == 0 && g.Reel(fiBoot, 0, pgCatch, 0, 0.9f)) return; if (f.find < 0 || f.find >= kPieceFind || g.Rnd() > 0.72f || !(g.Tale(g.Rnd() < 0.5f ? mBottle : mBite, pgSea) || g.Tale(mBite, pgSea))) g.Go(pgCatch);
     }
 
     // ---- what is seen in front ----
@@ -365,7 +372,7 @@ private:
             return;
         }
         // the float, and the line to it, that hangs a little
-        const fl fx = bx_ - cam, fy = do_ == dFly ? by_ + surf : surf + dip_ - lift_ + (surf > -2 ? std::sin(t * 1.7f + bx_ * 0.13f) * 0.7f : 0); const uint32_t c2 = Tint(0xcfc8cc, air_.top, 0.25f); const fl sag = do_ == dFly ? -6 : 13; fl ox = tx, oy = ty; const int parts = 12; for (int i = 1; i <= parts; ++i) { const fl q = i / static_cast<fl>(parts), x = Lerp(tx, fx, q), y = std::min(Lerp(ty, fy - 3, q) + std::sin(q * kPiF) * sag, do_ == dFly ? 200.0f : static_cast<fl>(surf)); if (x > -30 && ox < 190) p.Line(ox, oy, x, y, c2); ox = x; oy = y; }
+        const fl fx = bx_ - cam, fy = do_ == dFly ? by_ + surf : surf + (calm_ ? 0 : dip_ - lift_) + (surf > -2 ? std::sin(t * 1.7f + bx_ * 0.13f) * 0.7f : 0); const uint32_t c2 = Tint(0xcfc8cc, air_.top, 0.25f); const fl sag = do_ == dFly ? -6 : 13; fl ox = tx, oy = ty; const int parts = 12; for (int i = 1; i <= parts; ++i) { const fl q = i / static_cast<fl>(parts), x = Lerp(tx, fx, q), y = std::min(Lerp(ty, fy - 3, q) + std::sin(q * kPiF) * sag, do_ == dFly ? 200.0f : static_cast<fl>(surf)); if (x > -30 && ox < 190) p.Line(ox, oy, x, y, c2); ox = x; oy = y; }
         const int X = To(fx), Y = To(fy); if (Y > -6) { const bool lies = lift_ > 2.5f; if (lies) { p.Rect(X - 3, Y + 2, 3, 2, kCardWhite); p.Rect(X, Y + 2, 3, 2, kSignal); } else { p.Rect(X - 1, Y - 4, 3, 3, kSignal); p.Rect(X - 1, Y - 1, 3, 2, kCardWhite); p.Dot(X, Y - 5, kCardInk); } if (do_ != dFly && surf > 0) { const int w = 4 + static_cast<int>(std::fmod(t * (dip_ > 1 ? 12 : 3), 7)); p.Rect(X - w - 1, surf, 2, 1, air_.foam); p.Rect(X + w, surf, 2, 1, air_.foam); } }
         if (do_ != dFly) { const int hy2 = To(surf + hook_ + (do_ == dBite ? dip_ : dip_ * 0.4f)); const fl sway = std::sin(t * 1.1f) * 1.2f + (dip_ > 1.5f && surf < 0 ? std::sin(t * 40) * dip_ * 0.4f : 0); p.Line(X, std::max(0, surf + 1), X + sway, hy2, Tint(0xb0a9ae, air_.sea, 0.5f)); const int hx2 = X + To(sway); if (g.w.s.bait == bGlow) Blob(p, hx2, hy2 + 2, 2.6, Tint(air_.deep, 0x9be0d0, 0.35f + 0.1f * std::sin(t * 3))); static constexpr uint32_t b[kBaits] = {0xc48464, 0xf3e6cd, 0xecb68e, 0xdfe2e2, 0x8f6b50, 0x9be0d0}; p.Rect(hx2 - 1, hy2 + 1, 3, 2, b[g.w.s.bait]); p.Dot(hx2, hy2 + 3, 0xcfc8cc); p.Dot(hx2 - 1, hy2 + 3, 0xcfc8cc); }
     }
@@ -379,7 +386,7 @@ private:
         if ((do_ == dWait || do_ == dBite) && cam > 24 && !trial_.On()) {      // the hero looks out of a small window while the float is far away
             p.Rect(2, 61, 27, 25, kCardInk); p.Rect(3, 62, 25, 24, Tint(air_.mid, air_.top, 0.4f)); Face f; f.look[0] = 1; const bool up = tell_ > 0 || do_ == dBite; f.mouth = do_ == dBite ? Mouth::kO : up ? Mouth::kFlat : Mouth::kSmile; f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; f.look[1] = up ? 0 : 1; Smiley(p, 15, 92 + (do_ == dBite ? -2 : 0), f);
         }
-        if (do_ == dBite) { const int x = To(bx_) - cam, y = std::max(4, surf - 22 + (static_cast<int>(t * 12) & 1)); p.Rect(x - 2, y - 1, 5, 14, kCardInk); p.Rect(x - 1, y, 3, 7, kWarm); p.Rect(x - 1, y + 9, 3, 3, kWarm); if (w.s.landed < 8) DrawSign(p, Mark::kA, x + 8, y + 1, static_cast<int>(t * 10) & 1); }
+        if (do_ == dBite && !calm_) { const int x = To(bx_) - cam, y = std::max(4, surf - 22 + (static_cast<int>(t * 12) & 1)); p.Rect(x - 2, y - 1, 5, 14, kCardInk); p.Rect(x - 1, y, 3, 7, kWarm); p.Rect(x - 1, y + 9, 3, 3, kWarm); if (w.s.landed < 8) DrawSign(p, Mark::kA, x + 8, y + 1, static_cast<int>(t * 10) & 1); }
         if (trial_.On()) trial_.Draw(p, g, To(do_ == dFight ? FishX() : bx_ - cam), std::max(8, surf)); else if (do_ == dFight) Gauge(p);
         if (said_t_ > 0) { said_t_ -= 0.016f; Say(p, said_, 80, 24, kCardWhite, Align::kCenter, 1); }
         if (do_ == dHome) { Panel(p, 22, 46, 116, 34); Say(p, g.T("Go home?", "回去吗？"), 80, 59, kCardWhite, Align::kCenter); Tag(p, Mark::kB, g.T("Stay", "再等等"), 27, 66, false, false, kPale, 0); Tag(p, Mark::kA, g.T("Home", "回去"), 123, 66, false, true, kCardWhite, 0); }
@@ -393,6 +400,7 @@ private:
         if (need_) { const int cx = 12, cy = 58; const bool on = good_ > 0.3f, blink = std::fmod(t, 0.4f) < 0.26f; const uint32_t k = on ? kWarm : blink ? kCardWhite : kDim; for (int pass = 0; pass < 2; ++pass) for (int i = 0; i < 6; ++i) { const int w = i + (pass ? 0 : 1), o = pass ? 0 : 1; const uint32_t q = pass ? k : kCardInk; if (need_ == 1) { p.Rect(cx - 5 + i - o, cy - w, 1 + 2 * o, 2 * w + 1, q); if (i > 3) p.Rect(cx, cy - 2 - o, 7 + o, 5 + 2 * o, q); } else { const int s = need_ == 2 ? 1 : -1; p.Rect(cx - w, cy - s * (5 - i) - o, 2 * w + 1, 1 + 2 * o, q); if (i > 3) p.Rect(cx - 2 - o, need_ == 2 ? cy : cy - 6 - o, 5 + 2 * o, 7 + o, q); } } }      // hold against it
     }
 
+    bool calm_ = false;                                                  // in the calm nothing is to be seen: neither signs nor what the float does; one feels it
     Trial trial_; uint32_t wants_ = 0, asked_ = 0; int lesson_ = -1;
     int drawn_ = 0, made_ = 0, turn_ = 0, surf_ = -99, painted_ = -1, panned_ = 0, look_ = -99, place_ = 0, scene_ = 0, minute_ = -1, sky_ = 0, on_ = -1, tells_ = 0, need_ = 0, frame_ = 0, timing_ = 0, trip_ = 0, cast_ = 0; uint32_t drop_ = 0; Do do_ = dReady; Way way_ = wRest; Air air_; Fishy all_[kMany]; Drop drops_[36] = {}; Pen cut_; Sign signs_[12]; fl clear_ = 0.5f, sign_x_ = 0, sign_y_ = 0, sign_t_ = 99; int sign_ = 0, sign_kind_ = -1, sweep_ = 1; char said_[44] = "";
     fl sea_at_ = 0; bool broke_ = false, stay_ = false, fished_ = false, run_ = false, bloom_ = false; bool held_a_ = false, swung_ = false, perfect_ = false, swing_ = false, low_ = false, farther_ = false, clean_ = false, last_ = false, slap_ = false, top_ = false, met_ = false, first_ = false, told_dusk_ = false;

@@ -1,5 +1,6 @@
 #include "world.h"
 #include "craft.h"
+#include "piece.h"
 
 #include <cstdio>
 
@@ -160,10 +161,10 @@ int World::SkyAt(int day, int minute, int at) const {
     const int season = (day / kSeasonDays + (kWaters[at].lat < 0 ? 2 : 0)) % 4; const fl lat = std::fabs(kWaters[at].lat);      // no snow near the equator, no rain where it freezes
     const int part = minute < 9 * 60 ? 0 : minute < 14 * 60 ? 1 : minute < 18 * 60 ? 2 : 3; if (!day && part < 3) return part == 2 ? kCloud : kClear;
     int now = kClear; for (int i = 0; i <= part; ++i) { const uint32_t d = Dice(s.seed + day * 4 + i, 77 + at / kPlaces * at); if (i && d % 100 < 45) continue; int v = d >> 8 & 0xffff; v %= 100; int w = 0; while (w < kSkies - 1 && v >= k[season][w]) v -= k[season][w++]; now = w; }
-    if (now == kSnowy && lat < 32) now = kRainy; if (now == kRainy && lat > 60 && season != 1) now = kSnowy; if (now == kFoggy && lat < 20) now = kCloud; return now;
+    if (now == kSnowy && lat < 32) now = kRainy; if (now == kRainy && lat > 60 && season != 1) now = kSnowy; if (now == kFoggy && lat < 20) now = kCloud; if (DeepOf(at) == 3) now = now == kClear || now == kCloud ? now : kCloud; return now;
 }
 fl World::ClearAt(int water) const {
-    static constexpr fl k[kPlaces] = {0.52f, 0.42f, 0.86f, 0.16f, 0.58f, 0.46f, 0.95f, 0.07f, 0.8f, 0.9f, 0.34f, 0.62f}; const int sky = SkyNow(); if (k[kWaters[water].scene] < 0.1f) return k[kWaters[water].scene];      // a brown river stays brown
+    static constexpr fl k[kPlaces] = {0.52f, 0.42f, 0.86f, 0.16f, 0.58f, 0.46f, 0.95f, 0.07f, 0.8f, 0.9f, 0.34f, 0.62f}; const int sky = SkyNow(); if (k[kWaters[water].scene] < 0.1f) return k[kWaters[water].scene]; if (const int d = DeepOf(water); d >= 0) { static constexpr fl q[4] = {0.9f, 0.4f, 0.3f, 0.02f}; return q[d]; }      // a brown river stays brown
     const fl v = k[kWaters[water].scene] + (sky == kRainy ? -0.14f : sky == kStormy ? -0.34f : sky == kClear ? 0.05f : 0) + (SeasonAt(water) == kWinter ? 0.1f : 0) + ((Dice(s.day * 64u + water, s.seed) & 255) / 255.0f - 0.5f) * 0.3f; return Sat(v, 0.05f, 1);
 }
 int World::Kinds() const { int n = 0; for (int i = 0; i < kFishCount; ++i) n += s.count[i] > 0; return n; }
@@ -175,7 +176,7 @@ bool World::Open(int p) const {
 }
 World::Voyage World::To(int to) const {
     Voyage v; const Water &a = kWaters[s.base], &b = kWaters[to]; v.km = R(Between(a.lat, a.lon, b.lat, b.lon)); v.days = std::clamp((v.km + 1200) / 2400, 1, 6); v.fare = to == 0 ? 0 : 60 + v.km / 30;      // the way home is free: nobody is left standing at the end of the world
-    v.ship = s.boat >= kShip + (b.route >= 4); v.chart = b.route <= s.routes; return v;
+    if (Whole(s, psSextant)) v.fare = v.fare * 4 / 5; v.ship = s.boat >= kShip + (b.route == 4); v.chart = b.route < kDeepRoute ? b.route <= s.routes : Whole(s, psHole + DeepOf(to)); return v;
 }
 void World::Sail(int to) { const Voyage v = To(to); if (!Pay(v.fare)) return; s.sailed += v.km; for (int i = 0; i < v.days; ++i) NextDay(); s.base = static_cast<uint8_t>(to >= kPlaces ? to : 0); s.place = s.base; s.visited |= 1ull << s.base; for (Order& o : s.orders) if (o.kind == oFish || o.kind == oPlace) o = Order{}; FillOrders(); Check(); }
 bool World::Bites(int i, int place, int minute, int sky) const { const Species& f = kFish[i]; return Lives(i, place) && f.hours & HourBit(minute) && f.seasons >> SeasonAt(place) & 1 && f.skies >> sky & 1; }

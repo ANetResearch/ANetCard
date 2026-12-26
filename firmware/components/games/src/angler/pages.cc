@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "piece.h"
 #include "cert.h"
 #include "tale.h"
 #include "globe.h"
@@ -17,6 +18,7 @@ public:
     explicit CatchPage(App& a) : Page(a) {}
     void Enter() override {
         World& w = g.w; t_ = 0; phase_ = 0; ticks_ = 0; air_ = AirAt(w.s.minute, w.SkyNow(), w.s.place); fish_ = g.got.fish; find_ = g.got.find; form_ = g.got.form; grade_ = find_ < 0 ? w.GradeOf(fish_, w.s.place) : 0; word_ = 0; if (grade_ >= rVeryRare && find_ < 0) t_ = -0.55f;      // a rare one: for a moment nothing happens
+        if (find_ >= kPieceFind) { const int set = PieceSetOf(find_ - kPieceFind); fresh_ = GivePiece(&w.s, find_ - kPieceFind); whole_ = Whole(w.s, set); w.Earn(whole_ ? 200 : 20); w.Check(); g.Sound(whole_ ? "fanfare" : "new"); g.Feel(whole_ ? fRare : fNew); phase_ = 1; return; }
         if (find_ >= 0) { fresh_ = !w.s.finds[find_]; if (w.s.finds[find_] < 255) ++w.s.finds[find_]; if (fresh_) w.Earn(15); w.Check(); g.Sound(fresh_ ? "new" : "place"); g.Feel(fNew); phase_ = 1; return; }
         n_ = Fit(fish_, std::clamp(PixelsFor(g.got.mm10 * 0.1f, 200) * 6 / 5, 40, 118), 38); giant_ = g.got.mm10 >= 2500; guard_ = kFish[fish_].guard; flash_ = 0; fresh_ = false; g.Tune(-1); g.Sound("paper");
     }
@@ -48,6 +50,11 @@ public:
         const World& w = g.w; char b[64]; const bool zh = g.zh;
         p.Rect(0, 0, 160, 86, kPaper); for (int x = 0; x < 160; x += 4) { p.Rect(x, 0, 2, 1, 0xd9cbb4); p.Rect(x, 85, 2, 1, 0xd9cbb4); }
         const int in = t_ < 0.14f && phase_ == 0 ? To((1 - t_ / 0.14f) * 40) : 0;
+        if (find_ >= kPieceFind) {
+            const int set = PieceSetOf(find_ - kPieceFind), n = PiecesOf(w.s, set); const PieceRow& r = PieceAt(set); const bool wide = set == psFerry; const int wd = r.across * r.tile, h = r.parts / r.across * r.tile, x = wide ? 32 : 10, y = wide ? 19 : 19 + (51 - h) / 2, tx = wide ? 8 : 18 + wd, width = 154 - tx; char b[16];
+            Say(p, zh ? r.zh : r.en, 6, 13, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", n, static_cast<int>(r.parts)); Tiny(p, b, 154 - TinyWidth(b), 5, kFaint); DrawSet(p, set, w.s, x, y, find_ - kPieceFind, Sat(t_ / 0.7f)); if (whole_ && t_ > 0.7f) { const fl v = std::fmod(t_, 2.4f) / 2.4f; p.Rect(x + R(v * wd), y, 1, h, kWarm); }
+            SayWrap(p, whole_ ? (zh ? r.whole_zh : r.whole_en) : zh ? r.say_zh : r.say_en, tx, wide ? 67 : 32, width, wide ? 2 : 4, whole_ ? kBerryC : kFaint, 0, 12); return;
+        }
         if (find_ >= 0) { const Find& f = kFinds[find_]; Say(p, g.T("Not a fish", "不是鱼"), 6, 13, kFaint); DrawFind(p, find_, 80, 30); Say(p, zh ? f.zh : f.en, 80, 51, kPaperInk, Align::kCenter); int lines[4][2]; (void)lines; Lines(p, zh ? f.line_zh : f.line_en, 63, 2); if (fresh_) Postmark(p, 143, 15, 10, kBerryC), StampSign(p, 140, 12); return; }
         if (grade_ >= rRare) { const uint32_t c = grade_ >= rLegendary ? kBerryC : 0xb5a68c; if (grade_ == rUnknown) for (int i = 0; i < 158; i += 6) { p.Rect(1 + i, 0, 4, 1, c); p.Rect(1 + i, 85, 4, 1, c); if (i < 80) p.Rect(0, 2 + i, 1, 4, c), p.Rect(159, 2 + i, 1, 4, c); } else { p.Box(0, 0, 160, 86, c); if (grade_ >= rVeryRare) for (int i : {0, 1}) for (int j : {0, 1}) if (i || !j) { p.Rect(i ? 147 : 2, j ? 83 : 2, 11, 1, c); p.Rect(i ? 157 : 2, j ? 73 : 2, 1, 11, c); } } }
         std::snprintf(b, sizeof b, "%s", WaterName(w.s.place, zh)); Say(p, b, 6, 14, kFaint);
@@ -87,7 +94,7 @@ private:
         if (kFish[fish_].guard && show(fiFree, 0.4f)) return true; return entry_.rank == 3 && show(fiGolden, 0.3f);
     }
     void Done() { g.Dirty(); if (Reel_()) return; if (g.LampDue() >= 0) g.Go(pgLamp, 1); else if (find_ >= 0 || !(g.Rnd() < 0.1f ? g.Tale(mLand, pgSea, 0, fish_, g.got.mm10) : g.Rnd() < 0.08f && g.Tale(mSea, pgSea))) g.Go(pgSea); }
-    fl t_ = 0; int form_ = 0, grade_ = 0, word_ = 0; int phase_ = 0, ticks_ = 0, fish_ = 0, find_ = -1, n_ = 60; bool fresh_ = false, stamped_ = false, giant_ = false, guard_ = false; fl flash_ = 0; World::Entry entry_; Air air_;
+    fl t_ = 0; int form_ = 0, grade_ = 0, word_ = 0; int phase_ = 0, ticks_ = 0, fish_ = 0, find_ = -1, n_ = 60; bool whole_ = false, fresh_ = false, stamped_ = false, giant_ = false, guard_ = false; fl flash_ = 0; World::Entry entry_; Air air_;
 };
 
 // ---- the chart ----

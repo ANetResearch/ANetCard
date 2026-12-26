@@ -1,6 +1,7 @@
 // The twelve waters of "Tidings", the sky and the weather over them, the boats, and the tower at home. All of it is drawn from rules, in the tones of the
 // day (parts.h, Light), a little of the colour of each place in it, warm light only in windows and lamps.
 #include "land.h"
+#include "piece.h"
 
 namespace games::tide {
 namespace {
@@ -93,13 +94,13 @@ void FarRock(Tool& g) {
 int g_day_of_year = 0;
 void SetDay(int day) { g_day_of_year = day; }
 Air AirAt(int minute, int sky, int water) {
-    const int place = kWaters[water].scene; const uint32_t sea = water < kPlaces ? kSea[place] : ShoreOf(water).sea, haze = water < kPlaces ? kHaze[place] : ShoreOf(water).haze;
+    const int place = kWaters[water].scene; static constexpr uint32_t kDeep[4][2] = {{0x1f6f86, 0xa0a89a}, {0x1d3a52, 0x8490a8}, {0x27445c, 0x9a94a0}, {0x4c7f96, 0xc4bcb4}}; const int deep = DeepOf(water); const uint32_t sea = deep >= 0 ? kDeep[deep][0] : water < kPlaces ? kSea[place] : ShoreOf(water).sea, haze = deep >= 0 ? kDeep[deep][1] : water < kPlaces ? kHaze[place] : ShoreOf(water).haze;
     fl day = LightOf(minute); if (const fl lat = std::fabs(kWaters[water].lat); lat > 66) { const int q = (g_day_of_year / kSeasonDays + (kWaters[water].lat < 0 ? 2 : 0)) % 4; if (q == kSummer) day = day > 0.79f ? 0.79f : day < 0.1f ? 0.1f : day; else if (q == kWinter) day = day < 0.8f ? 0.86f + 0.06f * std::sin(day * 4) : day; }      // beyond the circle: a summer without night, a winter without day
     const Tones L = Light(day); Air a; static_cast<Tones&>(a) = L; a.day = day; a.sky = sky; a.dark = Sat((day - 0.78f) / 0.16f) + Sat((0.07f - day) / 0.07f) * 0.6f;
     const fl grey = sky == kCloud ? 0.3f : sky == kRainy ? 0.62f : sky == kFoggy ? 0.55f : sky == kStormy ? 0.82f : sky == kSnowy ? 0.5f : 0, bright = Sat(1 - a.dark * 0.8f);
     const uint32_t g = Tint(0x26242f, sky == kStormy ? 0x55525e : sky == kSnowy ? 0xa9abb4 : sky == kFoggy ? 0xa8a5a8 : 0x7d7a82, bright);
     auto c = [&](uint32_t v, fl k) { return Tint(v, g, grey * k); }; a.top = c(a.top, 1); a.mid = c(a.mid, 1); a.low = Tint(c(a.low, 0.8f), haze, 0.12f * bright); a.back = Tint(c(a.back, 0.45f), haze, 0.1f); a.far = c(a.far, 0.7f); a.edge = c(a.edge, 0.7f); a.shine = c(a.shine, 0.5f);
-    a.haze = Tint(a.low, haze, 0.3f); a.sea = Tint(Tint(a.back, sea, 0.68f), 0x10131f, a.dark * 0.24f + (sky == kStormy ? 0.15f : 0)); a.deep = Tint(a.sea, 0x080a12, place == kTrench ? 0.92f : place == kBlueWater ? 0.72f : 0.58f); a.foam = Tint(a.sea, a.shine, 0.62f);
+    a.haze = Tint(a.low, haze, 0.3f); a.sea = Tint(Tint(a.back, sea, 0.68f), 0x10131f, a.dark * 0.24f + (sky == kStormy ? 0.15f : 0)); a.deep = Tint(a.sea, 0x080a12, deep == 1 || deep == 2 ? 0.7f : place == kTrench ? 0.92f : place == kBlueWater ? 0.72f : 0.58f); a.foam = Tint(a.sea, a.shine, 0.62f);
     if (sky == kFoggy) a.sea = Tint(a.sea, a.low, 0.25f);
     return a;
 }
@@ -117,6 +118,10 @@ void Heaven(Pen& p, const Air& a, int to, fl t, int moon, int minute, int shift)
 void Backdrop(Pen& p, const Air& a, int place, int cam, int surf, fl t) {
     if (surf < 2) return;
     Tool g{p, a, cam, surf, t};
+    if (const int deep = DeepOf(place); deep >= 0) {      // out at sea: nothing stands there. Over the hole the reef makes a pale ring; in the calm the sky lies in the water
+        HighSea(g, false); if (!deep) for (int i = 0; i < 9; ++i) { const int x = i * 23 - cam % 23 - 8; p.Rect(x, surf - 1, 9 + H(i + cam / 23, 175) % 9, 1, Tint(0xdfe9d8, a.low, 0.25f)); }
+        return;
+    }
     if (place >= kPlaces) ShoreOf(place).draw(g); else switch (place) {
         case kPier: Town(g); break; case kReed: Lake(g); break; case kBrook: Brook(g); break; case kMangrove: Mangrove(g); break; case kKelp: Kelp(g); break; case kFerry: Wreck(g); break;
         case kReef: Atoll(g); break; case kRain: Jungle(g); break; case kIceEdge: Ice(g); break; case kBlueWater: HighSea(g, false); break; case kTrench: HighSea(g, true); break; default: FarRock(g); break;
@@ -152,11 +157,36 @@ void UnderWater(Pen& p, const Air& a, int water, int cam, int surf, int layers, 
             default: break;
         }
     }
+    if (const int d = DeepOf(water); !d) {      // under the sill of the hole: stones that hang, as long as a cave had time to make them
+        const int sill = surf + 2 * kLayer - 6; for (int i = (cam - 20) / 9; i < (cam + 180) / 9; ++i) { const int x = i * 9 + H(i, 176) % 5 - cam, h = 5 + H(i, 177) % 22; if (H(i, 178) % 5 == 0) continue; for (int j = 0; j < h && sill + j < H0; ++j) if (sill + j >= 0) { const int w = std::max(1, (h - j) * 5 / h); p.Rect(x - w / 2, sill + j, w, 1, Tint(j & 3 ? 0xa08c74 : 0xc0ac90, a.deep, 0.25f)); } } if (sill >= 0) for (int x = 0; x < 160; ++x) p.Rect(x, sill - 2 - (H(wx(x) / 5, 179) & 1), 1, 5, Tint(0xb09a7e, a.deep, 0.3f));
+    }
     // small lights and drifting things
     const int specks = place == kTrench ? 26 : 12; for (int i = 0; i < specks; ++i) { const fl vy = place == kTrench ? -1.6f : 1.2f; const int x = (static_cast<int>(H(i, 121) % 400) - cam + R(S(t * 0.3f + i) * 5) + 800) % 200 - 20; const int span = layers * kLayer; const int y = surf + 5 + static_cast<int>(std::fmod(H(i, 122) % 997 + t * vy + 5000, static_cast<fl>(std::max(10, span - 6)))); if (x < 0 || x >= 160 || y < std::max(0, surf + 2) || y >= H0) continue; const uint32_t v = p.data[y * 160 + x] & 0xffffff; if (place == kTrench && y - surf > 44) p.Dot(x, y, Tint(v, i & 1 ? 0x9be0d0 : kWarm, 0.3f + 0.3f * S(t * 1.3f + i))); else p.Dot(x, y, Tint(v, a.shine, 0.16f)); }
 }
+// The ground of the salt well and of the whale fall. Painted after the haze of the water: the lamp on the line shows it, and only from near.
+void Ground(Pen& p, const Air& a, int water, int cam, int surf, int layers, fl t) {
+    const int d = DeepOf(water), bed = surf + layers * kLayer + 2, H0 = 86; if (bed > H0 + 34) return; auto wx = [&](int x) { return x + cam; };
+    if (d == 1) {      // the lake on the ground of the sea: heavier water, with a shore, a skin of its own and mist over it
+        const int top = bed - 9; for (int x = 0; x < 160 && top < H0; ++x) {
+            const int w = wx(x), at = ((w % 260) + 260) % 260 - 130; const fl shore = 12 + 9 * S(w * 0.021f) + 5 * S(w * 0.057f + 2), low = 9 - std::min(9.0f, shore - (std::abs(at) - 96) * 0.5f); if (low > 9) continue; const uint32_t skin = Tint(0xc4e6e0, a.deep, 0.12f + 0.2f * S(w * 0.2f + t * 0.8f));
+            for (int y = std::max(top, 0); y < std::min(H0, bed + 6); ++y) { if (y - top > 9 - low) break; p.Dot(x, y, y == top ? skin : Tint(0x4f8f8c, a.deep, 0.2f + (y - top) * 0.05f)); }
+        }
+        for (int i = 0; i < 26; ++i) { const int x = (static_cast<int>(H(i, 171) % 400) - cam + R(t * (1 + i % 3)) + 8000) % 200 - 20, y = top - 1 - i % 4; if (y > 0 && y < H0) p.Rect(x, y, 5 + i % 7, 1, Tint(0x7fa6a8, a.deep, 0.6f)); }
+    } else if (d == 2) {      // the whale: a spine of a hundred and fifty pixels, its ribs, the skull; small lamps have moved in
+        const uint32_t bone = Tint(0xe6dfd0, a.deep, 0.16f), old = Tint(0x9a9488, a.deep, 0.3f); const int x0 = 96 - cam, y0 = bed - 20; for (int i = 0; i < 26; ++i) { const int x = x0 + i * 6, y = y0 + R(6 * S(i * 0.12f) + i * 0.25f); p.Rect(x, y, 5, 3, bone); p.Rect(x + 1, y + 3, 3, 1, old); if (i > 3 && i < 17) { const int h = 20 - std::abs(i - 9); for (int j = 0; j < h; ++j) { const int u = x + R(std::sin(j * kPiF / h) * 5); if (y + j < H0) p.Rect(u, y + j, j < h / 2 ? 2 : 1, 1, i & 1 ? bone : old); } } }
+        for (int j = 0; j < 14; ++j) p.Rect(x0 - 34 + j * 2, y0 - 2 + j - (j > 9 ? j - 9 : 0), 34 - j, 1, j < 3 ? bone : old); p.Rect(x0 - 12, y0 + 3, 4, 3, a.deep); for (int i = 0; i < 9; ++i) if (std::fmod(t * 0.5f + i * 0.37f, 1.0f) < 0.7f) p.Dot(x0 + 8 + i * 15, y0 + 10 + H(i, 173) % 9, 0x9be0d0);
+    }
+}
+// Below the sill of the blue hole there is no light but the one on the line.
+void Hollow(Pen& p, int surf, int x, int y) {
+    const int from = std::max(0, surf + 2 * kLayer - 6); for (int j = from; j < 86; ++j) { const int k = std::min(12, j - from); for (int i = 0; i < 160; ++i) { const int d = (i - x) * (i - x) + (j - y) * (j - y) * 5 / 4; int q = 18 * k; if (d < 1500) q = q * d / 1500; uint32_t& c = p.data[j * 160 + i]; const uint32_t o = 256 - q; c = (c & 0xff000000) | ((c >> 16 & 255) * o >> 8) << 16 | ((c >> 8 & 255) * o >> 8) << 8 | ((c & 255) * o >> 8); } }
+}
 void Skin(Pen& p, const Air& a, int water, int cam, int surf, fl t) {
     const int place = kWaters[water].scene;
+    if (DeepOf(water) == 3) {      // the calm: the sky once more, upside down and a little darker
+        for (int y = 0; y < 26 && surf + y < 86; ++y) if (surf + y >= 0 && surf - 1 - y * 3 / 2 >= 0) { const fl k = 0.3f + y * 0.026f; const uint32_t* from = p.data + (surf - 1 - y * 3 / 2) * 160; for (int x = 0; x < 160; ++x) { uint32_t& c = p.data[(surf + y) * 160 + x]; c = Tint(from[x] & 0xffffff, c & 0xffffff, Sat(k)) | kInk; } }
+        if (surf >= 0) p.Rect(0, surf, 160, 1, Tint(a.sea, a.low, 0.55f)); return;
+    }
     if (surf < -2) return; const fl amp = Swell(a, place);
     for (int x = 0; x < 160; ++x) { const fl w = S((x + cam) * 0.13f + t * 1.7f) + 0.6f * S((x + cam) * 0.29f - t * 1.1f); const int h = R(w * amp * 0.6f); if (h > 0) p.Rect(x, surf - h, 1, h, a.sea); else if (h < 0 && surf > 0) p.Rect(x, surf, 1, -h, Tint(a.sea, a.haze, 0.35f)); const int y = surf - h; if (y >= 0 && y < 86) p.Dot(x, y, w > 0.4f ? a.foam : Tint(a.sea, a.foam, 0.55f)); if (amp > 1.5f && w > 1.1f && y > 0) p.Dot(x, y - 1, 0xe8ecee); }
 }

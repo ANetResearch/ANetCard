@@ -3,6 +3,7 @@
 
 #include "film.h"
 #include "text.h"
+#include "piece.h"
 
 namespace games::tide {
 namespace {
@@ -29,14 +30,15 @@ public:
         // the stand, the earth, the lamps on it
         p.Rect(0, 80, 90, 6, 0x7a5644); p.Rect(0, 80, 90, 1, 0xa9795a); p.Rect(38, 81, 13, 2, 0x6b4c3a); Hoop(p, kCx, kCy, kR + 3, 0xb98238, -1.95f, 1.7f); Hoop(p, kCx, kCy, kR + 4, 0x8a5f2c, -1.9f, 1.65f);
         Earth e = e_; e.sun = Around(kWaters[w.s.base].lon - (w.s.minute - 720) * 0.25f); e.tilt = 20 * std::sin((w.s.day % (4 * kSeasonDays)) / static_cast<fl>(4 * kSeasonDays) * 6.28f); DrawEarth(p, kCx, kCy, kR, e);
-        int x, y; if (!here) Way(p, e, a); for (int i = 0; i < kWaterCount; ++i) { if (i && i < kPlaces) continue; if (!OnEarth(e, kWaters[i].lat, kWaters[i].lon, kCx, kCy, kR, &x, &y)) continue; const bool lit = w.s.lights >> i & 1, been = i == 0 || w.s.visited >> i & 1, may = w.To(i).chart; if (lit) { for (int d : {-1, 1}) p.Dot(x + d, y, 0xdda54c), p.Dot(x, y + d, 0xdda54c); p.Dot(x, y, 0xfffbe8); } else p.Dot(x, y, been ? kWarm : may ? 0xf3e6cd : 0x9b8d86); if (i == w.s.base) { p.Rect(x - 1, y - 4, 3, 2, kSignal); p.Rect(x - 1, y - 4, 1, 4, kCardWhite); } }
+        int x, y; if (!here) Way(p, e, a); for (int i = 0; i < kWaterCount; ++i) { if (!There(i)) continue; if (!OnEarth(e, kWaters[i].lat, kWaters[i].lon, kCx, kCy, kR, &x, &y)) continue; const bool lit = w.s.lights >> i & 1, been = i == 0 || w.s.visited >> i & 1, may = w.To(i).chart; if (lit) { for (int d : {-1, 1}) p.Dot(x + d, y, 0xdda54c), p.Dot(x, y + d, 0xdda54c); p.Dot(x, y, 0xfffbe8); } else p.Dot(x, y, been ? kWarm : may ? 0xf3e6cd : 0x9b8d86); if (i == w.s.base) { p.Rect(x - 1, y - 4, 3, 2, kSignal); p.Rect(x - 1, y - 4, 1, 4, kCardWhite); } }
         if (OnEarth(e, a.lat, a.lon, kCx, kCy, kR, &x, &y)) { const int o = 4 + (std::fmod(g.t, 0.8f) < 0.4f), s = no_ > 0 ? R(std::sin(no_ * 60) * 2) : 0; for (int i : {-1, 1}) for (int j : {-1, 1}) { p.Rect(x + s + i * o - (i > 0), y + j * o, 2, 1, kCardWhite); p.Rect(x + s + i * o, y + j * o - (j > 0), 1, 2, kCardWhite); } }
         // what is written about it
         Sheet(p, 86, 3, 73, 80); int lines[4][2]; const char* name = WaterName(at_, zh); const int n = std::min(2, LettersWrap(name, 66, 1, lines, 4)); SayWrap(p, name, 91, 14, 66, 2, kPaperInk, 0, 12); int yy = 14 + n * 12 - 7;
         std::snprintf(b, sizeof b, "%d.%d%s %d.%d%s", R(std::fabs(a.lat) * 10) / 10, R(std::fabs(a.lat) * 10) % 10, a.lat < 0 ? "S" : "N", R(std::fabs(a.lon) * 10) / 10, R(std::fabs(a.lon) * 10) % 10, a.lon < 0 ? "W" : "E"); Fine(p, b, 91, yy); yy += 7;
         p.Rect(91, yy, 63, 1, kPaper2); yy += 2; SkySign(p, w.SkyAt(w.s.day + v.days, 720, at_), w.Moon(), false, 90, yy); Say(p, SeasonName(w.SeasonAt(at_), zh), 104, yy + 9, kFaint); int of; const int known = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", known, of); Tiny(p, b, 155 - TinyWidth(b), yy + 3, kPaperInk); yy += 12;
         if (here) { Say(p, g.T("You are here", "你在这里"), 91, yy + 9, kBerryC); return; }
-        if (!v.ship) { SayWrap(p, a.route >= 4 && w.s.boat == kShip ? g.T("Needs an ice bow", "需要破冰船头") : g.T("Needs a lightship", "需要一艘灯船"), 91, yy + 9, 63, 2, kFaint, 0, 12); return; }
+        if (!v.ship) { SayWrap(p, a.route == 4 && w.s.boat == kShip ? g.T("Needs an ice bow", "需要破冰船头") : g.T("Needs a lightship", "需要一艘灯船"), 91, yy + 9, 63, 2, kFaint, 0, 12); return; }
+        if (!v.chart && a.route >= kDeepRoute) { const int set = psHole + DeepOf(at_); SayWrap(p, g.T("The chart is not whole", "海图还没有凑齐"), 91, yy + 9, 63, 2, kFaint, 0, 12); std::snprintf(b, sizeof b, "%d/%d", PiecesOf(w.s, set), 9); Tiny(p, b, 155 - TinyWidth(b), 74, kBerryC); return; }
         if (!v.chart) { const Route& r = kRouteCharts[a.route]; const int m = std::min(2, SayWrap(p, zh ? r.zh : r.en, 91, yy + 9, 63, 2, kFaint, 0, 12)); if (a.route == w.s.routes + 1) { Money(p, r.price, 141, 73, w.s.stamps >= r.price ? kPaperInk : kFaint); DrawSign(p, Mark::kA, 145, 69, 0); } else Say(p, g.T("later", "以后"), 91, yy + 9 + m * 12, kFaint); return; }
         std::snprintf(b, sizeof b, zh ? "%d 天" : v.days == 1 ? "%d day" : "%d days", v.days); Say(p, b, 91, yy + 9, kFaint); if (v.fare) Money(p, v.fare, 155, yy + 3, w.s.stamps >= static_cast<uint32_t>(v.fare) ? kPaperInk : kFaint); else Say(p, g.T("free", "免费"), 155, yy + 9, kFaint, Align::kRight);
         if (sure_) { const bool on = std::fmod(g.t, 0.5f) < 0.36f; p.Rect(88, 70, 69, 12, kBerryC); if (on) Say(p, g.T("Set sail", "启航"), 122, 79, kCardWhite, Align::kCenter); } else Tag(p, Mark::kA, g.T("Sail", "启航"), 145, 70, false, true, kPaperInk, 0);
@@ -54,7 +56,7 @@ private:
         const Water& a = kWaters[g.w.s.base]; constexpr fl d = kPiF / 180; const fl x0 = std::cos(a.lat * d) * std::cos(a.lon * d), y0 = std::cos(a.lat * d) * std::sin(a.lon * d), z0 = std::sin(a.lat * d), x1 = std::cos(to.lat * d) * std::cos(to.lon * d), y1 = std::cos(to.lat * d) * std::sin(to.lon * d), z1 = std::sin(to.lat * d);
         for (int i = 0; i <= 48; ++i) { if ((i + 48 - static_cast<int>(g.t * 9) % 48) % 3 == 0) continue; const fl q = i / 48.0f; fl x = Lerp(x0, x1, q), y = Lerp(y0, y1, q), z = Lerp(z0, z1, q); const fl n = std::sqrt(x * x + y * y + z * z) + 1e-4f; int u, v; if (OnEarth(e, std::asin(z / n) / d, std::atan2(y, x) / d, kCx, kCy, kR, &u, &v)) p.Dot(u, v, kSignal); }
     }
-    bool There(int i) const { return i == 0 || i >= kPlaces; }
+    bool There(int i) const { const int d = DeepOf(i); return i == 0 || (i >= kPlaces && (d < 0 || PiecesOf(g.w.s, psHole + d))); }      // the deep waters are on the globe only when one has a piece of their chart
     int Middle() const { int best = 0; fl d = 1e9f; for (int i = 0; i < kWaterCount; ++i) if (There(i)) { const fl k = Between(e_.lat, e_.lon, kWaters[i].lat, kWaters[i].lon); if (k < d) d = k, best = i; } return best; }
     void Turn(int way) { int best = at_; fl d = 1e9f; for (int i = 0; i < kWaterCount; ++i) if (There(i) && i != at_) { fl k = Around(kWaters[i].lon - kWaters[at_].lon) * way; if (k <= 0) k += 360; if (k < d) d = k, best = i; } at_ = best; }
     void Seek(int dx, int dy) {      // the nearest in this direction, as one sees it from the place where one is

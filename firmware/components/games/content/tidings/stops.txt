@@ -1,5 +1,5 @@
 # The waters of the world. The first twelve are the home coast (a saved game counts by row: new rows go to the END, at most 64).
-# key | name | 名称 | latitude | longitude | the box in which records count: south..north west..east | habitats (the places of fish.txt) | scene | route (0 home, 1 the near seas, 2 the warm current, 3 the west wind, 4 the poles) |
+# key | name | 名称 | latitude | longitude | the box in which records count: south..north west..east | habitats (the places of fish.txt) | scene | route (0 home, 1 the near seas, 2 the warm current, 3 the west wind, 4 the poles; 5 to 8: deep waters, each opened by a chart in nine pieces, src/angler/piece.h) |
 #   layers | metres of a layer | line | 一句话
 pier | The old pier | 老码头 | 30.2 | 122.3 | 24..39 117..132 | Pier | Pier | 0 | 3 | 3 | Your own planks. Everything starts here, slowly. | 自己的木板，一切从这里慢慢开始。
 reed | Reed lake | 芦苇湖 | 30.9 | 119.8 | 24..36 105..122 | Reed | Reed | 0 | 3 | 3 | Behind the hill. Dragonflies, and something large. | 在山后面，有蜻蜓，也有个大家伙。
@@ -52,3 +52,7 @@ svalbard | Spitsbergen | 斯匹次卑尔根 | 78.2 | 14.6 | 74..82 5..35 | IceEd
 sundarbans | The Sundarbans | 孙德尔本斯 | 21.8 | 89.3 | 15..25 80..95 | Mangrove+Pier | Mangrove | 2 | 3 | 3 | The land is rewritten at every tide. The tiger keeps a copy. | 每次涨潮，陆地都要重写一遍，底稿在老虎那里。
 dakar | Off Dakar, Senegal | 达喀尔外海，塞内加尔 | 14.7 | -17.6 | 8..22 -26..-14 | Pier+BlueWater | Pier | 2 | 4 | 22 | The boats are painted like birthday presents. | 渔船都画得像生日礼物。
 xochimilco | Xochimilco, Mexico | 霍奇米尔科，墨西哥 | 19.3 | -99.1 | 18.2..21 -102..-97.5 | Reed | Reed | 3 | 3 | 2 | Gardens that float, and under them somebody who refuses to grow up. | 会漂的花园，下面住着一位拒绝长大的。
+hole | The blue hole, Belize | 蓝洞，伯利兹 | 17.3 | -87.5 | 14..22 -90..-83 | Reef+BlueWater+Trench | Reef | 5 | 6 | 22 | A round window in the reef. Below the sill somebody forgot to put a floor. | 珊瑚礁上的一扇圆窗。窗台下面，有人忘了铺地板。
+well | The salt well, Gulf of Mexico | 盐井，墨西哥湾 | 26.9 | -91.3 | 23..30 -97..-84 | Trench+BlueWater | Trench | 6 | 6 | 110 | On the ground of the sea lies a lake, with a shore and waves of its own. | 海底还有一座湖，有湖岸，也有自己的波浪。
+fall | The whale fall, California | 鲸落，加利福尼亚 | 33.2 | -118.6 | 30..37.5 -125..-116 | Trench+IceEdge | Trench | 7 | 7 | 180 | One whale came down here long ago. A whole town still lives on it. | 很久以前，一头鲸鱼落在这里，至今还养活着一整座小镇。
+calm | The calm, on the equator | 无风带，赤道 | 1.4 | -29.0 | -9..11 -40..-16 | BlueWater+Trench | BlueWater | 8 | 6 | 60 | No wind, no wave, no sign. One waits with the hand. | 没有风，没有浪，也没有记号。在这里，只能用手去等。

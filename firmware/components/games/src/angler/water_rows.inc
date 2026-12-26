@@ -50,3 +50,7 @@
     {21.8f, 89.3f, P(kMangrove) | P(kPier), kMangrove, 2, 3, 3},      // sundarbans
     {14.7f, -17.6f, P(kPier) | P(kBlueWater), kPier, 2, 4, 22},      // dakar
     {19.3f, -99.1f, P(kReed), kReed, 3, 3, 2},      // xochimilco
+    {17.3f, -87.5f, P(kReef) | P(kBlueWater) | P(kTrench), kReef, 5, 6, 22},      // hole
+    {26.9f, -91.3f, P(kTrench) | P(kBlueWater), kTrench, 6, 6, 110},      // well
+    {33.2f, -118.6f, P(kTrench) | P(kIceEdge), kTrench, 7, 7, 180},      // fall
+    {1.4f, -29.0f, P(kBlueWater) | P(kTrench), kBlueWater, 8, 6, 60},      // calm

@@ -56,6 +56,8 @@ void Heaven(Pen& p, const Air& a, int to, fl t, int moon, int minute, int shift 
 void Backdrop(Pen& p, const Air& a, int place, int cam, int surf, fl t);      // what stands behind the water; surf: the row of the surface on the display
 void UnderWater(Pen& p, const Air& a, int place, int cam, int surf, int layers, fl t);      // the cut through the water below it
 constexpr int kLayer = 24;                                              // rows of one layer of water
+void Ground(Pen& p, const Air& a, int water, int cam, int surf, int layers, fl t);      // the lake below the sea, and the whale
+void Hollow(Pen& p, int surf, int x, int y);                             // the dark of the blue hole, but for the light round the hook
 void Skin(Pen& p, const Air& a, int place, int cam, int surf, fl t);      // the surface itself, with its waves; the only part that must be new in every picture
 void Weather(Pen& p, const Air& a, fl t, int wind, int floor);          // rain, snow, fog, lightning, in front of all
 void Boat(Pen& p, int boat, int x, int y, fl t, const Air& a, bool lit);      // y: the waterline

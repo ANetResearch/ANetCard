@@ -3,13 +3,14 @@
 
 #include "app.h"
 #include "craft.h"
+#include "piece.h"
 #include "cert.h"
 #include "tale.h"
 
 namespace games::tide {
 namespace {
 constexpr int kCols = 7, kRows = 3, kCellW = 21, kCellH = 19, kX = 7, kY = 17;
-const int kThings = kWaterCount, kSigns_ = kWaterCount + 2, kHands = kWaterCount + 3, kLetters = kWaterCount + 4, kPapers = kWaterCount + 5, kSheets = kWaterCount + 6;      // the waters one has been to, the found things, the postmarks, the signs on the water, the techniques, the letters, the certificates
+const int kThings = kWaterCount, kSigns_ = kWaterCount + 2, kHands = kWaterCount + 3, kParts = kWaterCount + 4, kLetters = kWaterCount + 5, kPapers = kWaterCount + 6, kSheets = kWaterCount + 7;      // the waters one has been to, the found things, the postmarks, the signs on the water, the techniques, what is in pieces, the letters, the certificates
 class Book final : public Page {
 public:
     explicit Book(App& a) : Page(a), sheet_(kCols * kCellW, kRows * kCellH) {}
@@ -31,15 +32,15 @@ public:
         if (k.a && page_ == kPapers && at_ < earned_ && t_ > 0.15f) { g.Go(pgCert, at_); return; }
         if (k.a && (page_ <= kThings || (page_ == kLetters && Read(at_))) && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
     }
-    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else Sheet_(p); }
+    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else if (page_ == kParts) Parts(p); else Sheet_(p); }
     Keys Play() override { Keys k; if (t_ > 0.5f) { t_ = 0.2f; if (plate_) k.b = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (g.Pick(3)) k.right = true; else if (page_ <= kThings || page_ >= kLetters) k.a = true; else k.b = true; } return k; }
 
 private:
     void Leaf(int way) { do page_ = (page_ + kSheets + way) % kSheets; while (page_ >= kPlaces && page_ < kThings && !(g.w.s.visited >> page_ & 1)); }
-    int Cols() const { return page_ == kPapers ? 6 : page_ == kLetters ? 11 : page_ == kThings + 1 ? 10 : page_ == kSigns_ ? 6 : page_ == kHands ? 4 : kCols; }
+    int Cols() const { return page_ == kPapers ? 6 : page_ == kLetters ? 11 : page_ == kThings + 1 ? 10 : page_ == kSigns_ ? 6 : page_ == kHands ? 4 : page_ == kParts ? static_cast<int>(kPieceSets) : kCols; }
     int Rows() const { return page_ == kLetters ? 4 : kRows; }
     bool Read(int i) const { return g.w.Told_(TaleAt(letter_[i]).slot); }
-    int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : page_ == kSigns_ ? static_cast<int>(kSigns) : page_ == kHands ? static_cast<int>(kCrafts) : page_ == kLetters ? letters_ : page_ == kPapers ? earned_ + open_ : kMarkCount; }
+    int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : page_ == kSigns_ ? static_cast<int>(kSigns) : page_ == kHands ? static_cast<int>(kCrafts) : page_ == kParts ? static_cast<int>(kPieceSets) : page_ == kLetters ? letters_ : page_ == kPapers ? earned_ + open_ : kMarkCount; }
     // What one has, and then what one could still have: those without a family, a water or an animal of their own.
     void Count_() { Cert* all = CertDesk(); earned_ = all ? CertsOf(g.w, all, kMostCerts) : 0; open_ = 0; for (int i = 0; i < earned_; ++i) paper_[i] = static_cast<uint8_t>(all[i].row); for (int r = 0; r < CertRows() && earned_ + open_ < kMostCerts; ++r) { const int k = CertAt(r).key; bool has = k == ckFamily || k == ckWater || k == ckOld; for (int i = 0; i < earned_ && !has; ++i) has = paper_[i] == r; if (!has) paper_[earned_ + open_++] = static_cast<uint8_t>(r); } }
     void Papers(Pen& p) {
@@ -110,6 +111,11 @@ private:
         for (int i = 0; i < kCrafts; ++i) { const int x = 10 + i % 4 * 36 + R(turn_ * 40), y = 18 + i / 4 * 18, n = CraftLevel(s.craft[i]); if (s.crafts >> i & 1) DrawCraftSign(p, i, x, y); else p.Rect(x, y, 22, 15, kPaper2), Say(p, "?", x + 9, y + 12, 0xc9b9a0); if (i == at_) p.Box(x - 1, y - 1, 24, 17, kBerryC); for (int k = 0; k < 4; ++k) p.Rect(x + 25, y + 11 - k * 3, 3, 2, k < n ? kHoneyC : kPaper2); }
         if (!(s.crafts >> at_ & 1)) { Say(p, g.T("Somebody will tell of it", "会有人来讲的"), 8, 68, kFaint); return; }
         char b[24]; std::snprintf(b, sizeof b, zh ? "%d 次" : s.craft[at_] == 1 ? "once" : "%d times", s.craft[at_]); Say(p, CraftName(at_, zh), 8, 67, kPaperInk); if (s.craft[at_]) Say(p, b, 154, 67, kFaint, Align::kRight); const bool motion = static_cast<int>(g.t / 4) & 1; SayWrap(p, CraftHow(at_, motion, zh), 8, 79, 148, 1, kFaint, 0, 11);
+    }
+    void Parts(Pen& p) {      // one large sheet for each: the ferry, the instruments, the charts
+        const Saved& s = g.w.s; const bool zh = g.zh, wide = at_ == psFerry, whole = Whole(s, at_); const PieceRow& r = PieceAt(at_); const int n = PiecesOf(s, at_), w = r.across * r.tile, h = r.parts / r.across * r.tile, x = (wide ? 32 : 10) + R(turn_ * 40), y = wide ? 19 : 19 + (51 - h) / 2, tx = wide ? 8 : 18 + w;
+        const bool known = n || at_ < psHole || (at_ == psHole ? s.base || PiecesAll(s) > 4 : Whole(s, at_ - 1)); Head(p, known ? zh ? r.zh : r.en : g.T("Another chart", "另一张海图"), n, r.parts); DrawSet(p, at_, s, x, y); if (known) SayWrap(p, whole ? (zh ? r.whole_zh : r.whole_en) : zh ? r.say_zh : r.say_en, tx, wide ? 67 : 32, 154 - tx, wide ? 1 : 4, whole ? kBerryC : kFaint, 0, 12);
+        for (int i = 0; i < kPieceSets; ++i) p.Rect(55 + i * 5, 82, i == at_ ? 3 : 2, 2, i == at_ ? kBerryC : PiecesOf(s, i) ? 0xb5a68c : kPaper2);
     }
     static void Little(Pen& p, int i, int x, int y) {
         const uint32_t f = 0xdfe6ea, d = 0x24323e; switch (i) {

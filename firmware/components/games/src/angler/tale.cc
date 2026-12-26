@@ -1,4 +1,5 @@
 #include "tale.h"
+#include "piece.h"
 
 #include <cstdio>
 
@@ -59,7 +60,7 @@ bool Holds(const World& w, const TaleRow& t) {
             case cSailed: is = s.sailed >= a * 1000u; break;
             case cNone: is = !s.day_catch; break;
             case cLamp: is = s.lights >> a & 1; break;
-            case cBeen: is = s.visited >> a & 1; break; case cLesson: is = w.Lesson() == static_cast<int>(a); break;
+            case cBeen: is = s.visited >> a & 1; break; case cPieces: is = PiecesOf(s, a >> 8) >= (a & 255); break; case cLesson: is = w.Lesson() == static_cast<int>(a); break;
             case cMark: is = s.marks[a >> 5] >> (a & 31) & 1; break;
             default: break;
         }

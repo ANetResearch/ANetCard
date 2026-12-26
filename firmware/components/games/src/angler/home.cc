@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "piece.h"
 #include "tale.h"
 #include "cert.h"
 #include "film.h"
@@ -55,7 +56,7 @@ public:
         Face f; f.face = face_; f.frame = moving_ ? static_cast<int>(x_ / 5) & 3 : -1; f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (w.s.hold_n && !moving_ && t_ < 2 && g.before == pgSea) f.mouth = Mouth::kOpen; Smiley(p, R(x_) - cam, kGround + 1, f);
         Weather(p, a, t, 2, kGround + 3);
         // in front: the day, the money, what A does
-        char b[24]; const int m = w.s.minute % 1440; std::snprintf(b, sizeof b, "%d:%02d", m / 60, m % 60 / 10 * 10); SkySign(p, sky, w.Moon(), a.dark > 0.5f, 3, 2); Tiny(p, b, 17, 4, kCardWhite, kCardInk); Money(p, w.s.stamps, 157, 4, kCardWhite, kCardInk);
+        char b[24]; const int m = w.s.minute % 1440; std::snprintf(b, sizeof b, "%d:%02d", m / 60, m % 60 / 10 * 10); SkySign(p, sky, w.Moon(), a.dark > 0.5f, 3, 2); int bx = Tiny(p, b, 17, 4, kCardWhite, kCardInk); if (Whole(w.s, psGlass)) { bx = 17 + TinyWidth(b) + 5; p.Rect(bx, 5, 1, 1, kPale); p.Rect(bx + 2, 5, 1, 1, kPale); p.Rect(bx + 1, 6, 1, 1, kPale); SkySign(p, w.SkyAt(w.s.day + 1, 720, w.Now()), w.Moon(), false, bx + 5, 2); }      // the barometer: tomorrow Money(p, w.s.stamps, 157, 4, kCardWhite, kCardInk);
         if (near_ >= 0 && !moving_) { const Stop& s = kStops[near_]; const char* what = Name(s); const int wide = LettersWidth(what) + 19, x = std::clamp(R(x_) - cam - wide / 2, 2, 158 - wide); p.Rect(x, 71, wide, 14, kGlass); Tag(p, Mark::kA, what, x + 2, 73, false, false, kCardWhite, 0); }
         if (said_ >= 0 && talk_t_ > 0 && X(talk_x_) > -6 && X(talk_x_) < 166) { const char* s = g.zh ? kWords[said_].zh : kWords[said_].en; int l[4][2]; const int n = std::min(2, LettersWrap(s, 118, 1, l, 4)); int wide = 0; for (int i = 0; i < n; ++i) { char q[80]; const int c2 = std::min<int>(79, l[i][1] - l[i][0]); std::memcpy(q, s + l[i][0], c2); q[c2] = 0; wide = std::max(wide, LettersWidth(q)); } const int x = std::clamp(X(talk_x_) - wide / 2 - 5, 2, 158 - wide - 10), y = 14; Sheet(p, x, y, wide + 10, n * 12 + 5); SayWrap(p, s, x + 5, y + 12, 118, 2, kPaperInk, 0, 12); const int tip = std::clamp(X(talk_x_), x + 4, x + wide + 4); for (int i = 0; i < 4; ++i) p.Rect(tip - 3 + i, y + n * 12 + 4 + i, 7 - 2 * i, 1, kPaper); }
     }
