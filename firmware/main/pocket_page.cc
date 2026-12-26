@@ -207,7 +207,7 @@ public:
     bool Update(float dt) override {
         if (!open_) return false;
         if (!game_) return Try();
-        if (room->dark.exchange(false)) { fingers_->Clear(); if (!game_->Paused()) game_->Start(); }
+        if (room->dark.exchange(false) && !game_->Paused()) fingers_->Clear(), game_->Start();      // once: a key that comes during the pause, with the display dark, is for the pause
         const int64_t t0 = esp_timer_get_time(); fingers_->Read(); game_->Run(dt, *fingers_, card); const int64_t t1 = esp_timer_get_time(); step_us_ += t1 - t0; step_most_ = std::max(step_most_, t1 - t0);
         if (game_->Over()) { ui::Pop(); return false; }
         if (script_) Follow();
