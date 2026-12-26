@@ -185,7 +185,7 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
         if cur is None: fault(f"{w}: a step before the first tale"); continue
         b = 0; m = re.match(r"([1-4])>\s*", l)
         if m: b = int(m[1]); l = l[m.end():]
-        letter = cur["moment"] >= MOM["post"] and not b; step = None; en, zh = (1300, 1300) if letter else (640, 500)
+        letter = cur["moment"] >= MOM["post"] and not b; step = None; en, zh = (1600, 1300) if letter else (640, 500)
         if l[0] == "?":
             v = [x.strip() for x in l[1:].split("||")]; first = None
             if not 2 <= len(v) <= 3: fault(f"{w}: {len(v)} answers")
@@ -212,6 +212,40 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
             step = (ST["Say"], b, speaker(w, m[1]), len(v), first, 0)
         if b > cur.get("asks", 0): fault(f"{w}: an answer that is not offered")
         cur["step"].append(step)
+# ---- the films (src/angler/film.h) ----
+fh = (out / "film.h").read_text(); FOP = {m[1:].lower(): i for i, m in enumerate(re.search(r"enum FilmOp[^{]*\{ (.*?), kFilmOps", fh)[1].split(", "))}; FIF = {m[1:].lower().removeprefix("if"): i for i, m in enumerate(re.search(r"enum FilmIf[^{]*\{ (.*?) \}", fh)[1].split(", "))}
+for a_, b_ in (("boat", "boatof"), ("paper", "paperof")): FOP[a_] = FOP[b_]
+FSND = re.findall(r'"([a-z-]+)"', re.search(r"kNames\[\] = \{(.*?)\}", (out / "film.cc").read_text())[1]); INKS = "cream warm red berry sea glow white honey plum sky".split(); EASE = "soft even in out over".split()
+MOODS = "calm stern shocked shut knowing reading blink rise doubt".split(); POSES = "stand sit oh flat open shut tight walk".split(); films = []; film_part = []
+for i, l in enumerate((src / "films.txt").read_text().split("\n"), 1):
+    l = l.strip(); w = f"films.txt:{i}"
+    if not l or l[0] == "#": continue
+    if l[0] == "@":
+        c = l[1:].split(); films.append([c[0], round(float(c[1]) * 100), round(float(c[2]) * 100), len(film_part), 0]); continue
+    c, _, words = l.partition(" | "); c = c.split(); a_, _, b_ = c[0].partition("-"); a_ = round(float(a_) * 100); b_ = round(float(b_) * 100) if b_ else a_; op = look(w, FOP, c[1], "part"); q = {k: (0, 0) for k in "xysk"}; q["k"] = (100, 100); ease = when = aux = 0; who = 254; text = 0xffff
+    if b_ > films[-1][1]: fault(f"{w}: longer than the film")
+    for x in c[2:]:
+        k, _, v = x.partition(":")
+        if k in q and len(k) == 1: u, _, v2 = v.partition(">"); m_ = 100 if k == "k" else 10; q[k] = (round(float(u) * m_), round(float(v2 or u) * m_))
+        elif k in EASE: ease = EASE.index(k)
+        elif k == "if": when = look(w, FIF, v, "condition")
+        elif k == "who": who = 253 if v == "it" else speaker(w, v)
+        elif k == "ink": aux = INKS.index(v)
+        elif k == "face": aux = MOODS.index(v)
+        elif k == "pose": aux = POSES.index(v)
+        elif k == "as": aux = int(v)
+        elif k == "find": aux = look(w, finds, v, "find") | aux & 0xff00
+        elif k == "times": aux = aux & 255 | {"1": 0, "2": 1, "4": 2, "8": 3}[v] << 8
+        elif c[1] == "sound" and k in FSND: aux = FSND.index(k)
+        elif c[1] == "feel" and k in FEELS: aux = FEELS.index(k)
+        else: fault(f"{w}: unknown word {x}")
+    if words:
+        v = [x.strip() for x in words.split(" | ")]
+        if len(v) != 2: fault(f"{w}: not two languages")
+        else: text = say("Film", v[0], 380, len(v[0]) < 24) // 2; say("Film", v[1], 380, len(v[1]) < 12)
+    film_part.append(struct.pack("<BBBBHH8hHH", op, ease, when, who, a_, b_, *(z for k in "xysk" for z in q[k]), text, aux)); films[-1][4] += 1
+sections.setdefault("Film", [])
+if len(films) > 120: fault("more than 120 films")
 ids_told = {t["id"] for t in tales}
 for w, n in waiting:
     if n not in ids_told: fault(f"{w}: there is no tale {n}")
@@ -281,9 +315,11 @@ for k in range(len(waters)):
     for r, (_, i) in enumerate(v): grade[k * len(fish_rows) + i] = 4 if r == n - 1 and k >= 12 else sum(r >= x for x in cut)
     per.append([sum(grade[k * len(fish_rows) + i] == g for _, i in v) for g in range(5)])
 print("grades at each water:", ", ".join(f"{w} {'/'.join(map(str, p))}" for w, p in zip(waters, per)))
-blocks = {"grade": bytes(grade), "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block}
+blocks = {"grade": bytes(grade), "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block, "films": struct.pack("<2I", len(films), len(film_part)) + b"".join(struct.pack("<4H", *f[1:]) for f in films) + b"".join(film_part)}
 ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\nconstexpr int kFishCount = {len(fish)};\n"
-key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text()).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
+ids_ += "constexpr uint16_t kTrail[12][3] = {" + ", ".join("{" + ", ".join(str(slots.get(f"old.{q}{k}", 0xffff)) for k in (1, 2, 3)) + "}" for q in ("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light")) + "};      // the letters that lead to the old one of each water of the home coast\n"
+ids_ += "enum FilmTitle : int {" + ", ".join(f" fi{n[0].capitalize()}{n[1:]} = {i + 2}" for i, n in enumerate(f[0] for f in films)) + " };\n"
+key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text() + fh + th).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")
 body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
 for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)

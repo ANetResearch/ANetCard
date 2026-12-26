@@ -1,0 +1,224 @@
+# Short films (src/angler/film.h). First great pressure, then a joke at the hero's expense, then calm.
+#   @ <id> <seconds> <where it begins once it has been seen three times>
+#   <from>[-<to>] <part> x:a>b y: s: k: [soft|even|in|out|over] [if:day|night|home|abroad|wet|one|two|three|big|small] [who:] [ink:] [face:] [pose:] [as:n] [find: times:] [ | English | 中文]
+# The parts are painted in the order of the lines. x y s in pixels, k a strength. Parts: black scene room near actor arm fish thing boat rays flash tremble bars drone
+#   title speech sound feel fade iris cone rings line paper seal bucket eyes sea drops
+
+# ---- the first cast at a new place: the look of a conqueror, and then: water ----
+@ arrive 5.6 3.5
+0-1.5 black
+0-1.5 near x:80>80 y:70>52 s:150>150 k:0.2>1 face:rise
+1.5-3.4 black
+1.5-3.4 near x:80 y:44 s:120>240 in face:stern
+1.7-3.4 rays x:80 y:40 s:74>50 k:0.2>0.9 in ink:cream
+0-3.4 bars k:0.9
+0.3 sound old
+1.5 sound thud
+1.5 feel thud
+0.4-3.4 drone k:0.1>0.8 in
+2.2-3.4 tremble s:0>3 in
+3.4-5.6 scene x:8>0 y:44 out as:1
+3.4-5.6 actor x:22>30 y:36 pose:flat if:abroad
+3.4-5.6 actor x:22>30 y:35 pose:flat if:home
+3.4-3.6 flash k:1>0
+3.4 sound gull
+4.2-5.6 speech x:48 y:32 as:2 if:one | Yes. Water. | 嗯，有水。
+4.2-5.6 speech x:48 y:32 as:2 if:two | It is wet. Good. | 是湿的，很好。
+4.2-5.6 speech x:48 y:32 as:2 if:three | I could see it from the map. | 地图上就看得出来。
+4.2 sound chat k:2
+5.1-5.6 fade k:0>1 in
+
+# ---- the line breaks ----
+@ snap 5.4 2.5
+0-2.5 black
+0-2.5 line x:-4 y:60 s:164>66 k:0.15>1.4 in
+0-2.5 rays x:80 y:43 s:96>70 k:0>0.7 in ink:red
+1.1-2.5 near x:80 y:26>20 s:70>96 in face:stern
+1.1-2.5 line x:-4 y:60 s:164>66 k:0.6>1.4 in
+0.1 sound strain
+0.8 sound strain
+1.3 sound strain
+1.7 sound strain
+2.0 sound strain
+2.2 sound strain
+0-2.5 drone k:0.2>1 in
+0.8-2.5 tremble s:0.4>3.4 in
+0-2.5 bars k:0.9
+2.5 sound snap
+2.5 feel snap
+2.5-5.4 black ink:cream as:0
+2.5-5.4 scene x:0 y:44 as:1
+2.5-3.5 actor x:30 y:35 pose:oh
+3.5-5.4 actor x:30 y:35 pose:flat
+2.5-2.9 flash k:1>0
+3.4 sound drip
+3.9-5.4 speech x:46 y:32 as:2 if:one | It needed the hook more than I did. | 它比我更需要那个钩子。
+3.9-5.4 speech x:46 y:32 as:2 if:two | That was the good hook. | 那可是最好的一只钩子。
+3.9-5.4 speech x:46 y:32 as:2 if:three | We both know what happened. | 发生了什么，我们俩都清楚。
+3.9 sound chat k:1
+5.0-5.4 fade k:0>1 in
+
+# ---- a whole day and nothing ----
+@ empty 7.4 4.4
+0-4.4 room y:64 as:1
+0-4.4 fade k:0.86
+0.5-4.4 cone x:80 y:70 s:26 k:0>0.5 ink:warm
+0.5-4.4 bucket x:80 y:73 s:26>30 k:0.15>1
+0.5 sound lamp-on
+0.5 feel tick
+1.3-4.4 near x:-30>26 y:36 s:62 k:0.9 out who:ink face:doubt
+2.1-4.4 near x:190>134 y:36 s:62 k:0.9 out face:reading
+1.3 sound creak
+2.1 sound creak
+0.6-4.4 drone k:0.1>0.5 in as:1
+0-4.4 bars k:0.9
+4.4-7.4 room y:64
+4.4-7.4 bucket x:80 y:73 s:22 k:1
+4.4-7.4 actor x:112 y:70 s:-1 pose:flat
+4.4-7.4 actor who:ink x:42 y:70
+4.4-4.6 flash k:0.7>0 ink:warm
+4.9 sound drip
+4.9 feel tick
+5.4-7.4 speech who:ink x:42 y:46 if:one | Very clean. | 特别干净。
+5.4-7.4 speech who:ink x:42 y:46 if:two | I will take two. | 给我来两条。
+5.4-7.4 speech who:ink x:42 y:46 if:three | Is it a small one? | 是很小的那种吗？
+5.4 sound chat
+7.0-7.4 fade k:0>1 in
+
+# ---- the turtle ----
+@ turtle 7.6 4.8
+0-4.8 black
+0-4.8 sea y:62>50 k:1
+0.2-4.8 fish x:80 y:104>62 s:120 k:1 out as:1
+1.6-4.8 eyes x:80 y:40>34 s:20>26 k:0>1 out ink:honey
+0.2 sound bubbles
+0.6 sound old
+1.6 feel thud
+1.6 sound thud
+0.2-4.8 drone k:0.1>0.75 in
+2.4-4.8 rays x:80 y:36 s:90>66 k:0>0.6 in ink:honey
+3.0-4.8 tremble s:0>2.6 in
+0-4.8 bars k:0.9
+4.8-7.6 scene x:0 y:46 as:1
+4.8-7.6 fish x:112>108 y:46 s:44 k:-1
+4.8-7.6 actor x:32 y:37 pose:flat
+4.8-5.1 flash k:1>0
+5.5-7.6 speech x:50 y:30 as:2 if:one | It blinked first. | 它先眨眼的。
+5.5-7.6 speech x:50 y:30 as:2 if:two | It has more time than I have. | 它比我有时间。
+5.5-7.6 speech x:50 y:30 as:2 if:three | Good evening. I was just leaving. | 您好，我正要走。
+5.5 sound chat k:1
+7.2-7.6 fade k:0>1 in
+
+# ---- the boot ----
+@ boot 6.8 4.2
+0-4.2 black
+0-4.2 rays x:80 y:40 s:60>40 k:0.1>0.8 in ink:honey
+0.2-4.2 cone x:80 y:78 s:30 k:0>0.45 ink:warm
+0.3-4.2 thing who:it x:80 y:120>42 k:0>1 out times:4
+3.1-4.2 rings x:80 y:42 s:10>60 k:1>0 ink:warm
+0.3 sound splash
+0.6 sound old
+3.1 sound fanfare
+3.1 feel rare
+0.3-4.2 drone k:0.1>0.6 in
+2.2-4.2 tremble s:0>2 in
+0-4.2 bars k:0.9
+4.2-6.8 room y:62 as:2
+4.2-6.8 thing who:it x:104 y:56 k:1 times:2
+4.2-6.8 actor x:52 y:68 pose:flat
+4.2-4.4 flash k:1>0
+4.8-6.8 speech x:56 y:42 if:one | Not my size. | 不是我的尺码。
+4.8-6.8 speech x:56 y:42 if:two | The left one. As always. | 又是左脚。
+4.8-6.8 speech x:56 y:42 if:three | It fought well. | 它搏斗得很好。
+4.8 sound chat k:2
+6.4-6.8 fade k:0>1 in
+
+# ---- a letter from far away ----
+@ letter 6.6 4.3
+0-4.3 black
+0-4.3 rays x:80 y:44 s:84>60 k:0.1>0.6 in ink:cream
+2.9-4.3 near x:80 y:-50>6 s:116 k:1 out face:reading
+0.1-2.0 paper x:80 y:-40>44 s:44>72 over as:0
+2.0-2.9 paper x:80 y:44 s:72 as:0
+2.9-4.3 paper x:80 y:44>62 s:72 as:0
+1.0 sound whoosh
+1.5-2.9 seal x:56 y:54 s:7 k:1
+2.0-2.9 seal x:66 y:38 s:7 k:1
+2.5-2.9 seal x:96 y:56 s:9 k:1
+2.9-4.3 seal x:56 y:54>72 s:7 k:1
+2.9-4.3 seal x:66 y:38>56 s:7 k:1
+2.9-4.3 seal x:96 y:56>74 s:9 k:1
+1.5 sound stamp
+1.5 feel thud
+2.0 sound stamp
+2.0 feel thud
+2.5 sound stamp
+2.5 feel thud
+1.5-1.75 tremble s:3>0
+2.0-2.25 tremble s:3>0
+2.5-2.75 tremble s:4>0
+2.8-4.3 drone k:0.1>0.7 in
+0-4.3 bars k:0.9
+4.3-6.6 room y:62
+4.3-6.6 actor x:66 y:68 pose:sit
+4.3-6.6 paper x:88 y:58 s:20 as:1
+4.3-4.6 flash k:1>0
+4.9-6.6 speech x:70 y:42 if:one | It is for me. | 是写给我的。
+4.9-6.6 speech x:70 y:42 if:two | A long way for a small paper. | 这么小一张纸，走了这么远。
+4.9-6.6 speech x:70 y:42 if:three | The stamp alone is worth it. | 光这张邮票就值了。
+4.9 sound chat k:2
+6.2-6.6 fade k:0>1 in
+
+# ---- a new boat ----
+@ boat 7.6 5.0
+0-5.0 black
+0.3-2.2 near who:bo x:80 y:60 s:78>86 k:1 face:knowing
+0.3 sound creak
+2.2-5.0 cone x:30>120 y:66 s:22 k:0.5 ink:warm
+2.8-5.0 cone x:130>44 y:66 s:22 k:0.5 ink:warm
+2.2-5.0 boat x:200>70 y:62 k:1 out as:1
+3.8-5.0 rays x:80 y:50 s:80>60 k:0.1>0.7 in ink:warm
+1.1 sound lamp-on
+2.2 sound foghorn
+2.2 feel pull
+3.2 sound creak-rod
+0.3-5.0 drone k:0.1>0.7 in
+3.6-5.0 tremble s:0>2.4 in
+0-5.0 bars k:0.9
+5.0-7.6 scene x:0 y:48
+5.0-7.6 boat x:50 y:49 k:0
+5.0-7.6 deck x:98 y:58
+5.0-7.6 actor x:112 y:58 s:-1 pose:open
+5.0-7.6 actor who:bo x:136 y:58 s:-1
+5.0-5.3 flash k:1>0
+5.7-6.2 drops x:44 y:50 s:12 ink:cream
+5.7 sound splash
+5.7 feel peck
+6.1-7.6 speech x:128 y:32 if:one | That part was too much anyway. | 那一块本来就是多的。
+6.1-7.6 speech x:128 y:32 if:two | She does that once. | 她只掉这一次。
+6.1-7.6 speech x:128 y:32 if:three | Now she is exactly right. | 这下正好。
+6.1 sound chat
+7.2-7.6 fade k:0>1 in
+
+# ---- one of the old ones ----
+@ old 7.0 4.6
+0-7.0 black
+0-5.4 sea y:40>30 k:0.7
+0-5.4 boat x:72 y:42>32 k:1 as:1
+0-5.4 actor x:92 y:35>25 pose:sit
+1.2-5.4 eyes x:80 y:70>64 s:14>38 k:0>1 in ink:glow
+0.1 sound foghorn
+1.2 sound old
+1.2 feel old
+3.0 sound bubbles
+3.6-5.4 rings x:80 y:64 s:20>90 k:0.1>0.7 in ink:glow
+0.8-5.4 drone k:0.1>0.8 in as:1
+3.0-5.4 tremble s:0>2.6 in
+0-7.0 bars k:0.9
+5.4-7.0 near x:80 y:46 s:86 face:shocked
+5.4-7.0 rings x:80 y:46 s:60>64 k:0.2 ink:glow
+5.4 sound drop
+5.7-7.0 speech x:80 y:22 as:1 if:one | Good evening. | 晚上好。
+5.7-7.0 speech x:80 y:22 as:1 if:two | I have a small hook. I am sorry. | 我的钩子很小，抱歉。
+5.7-7.0 speech x:80 y:22 as:1 if:three | It is only bread. | 只是面包而已。
+6.6-7.0 fade k:0>1 in

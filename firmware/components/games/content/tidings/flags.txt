@@ -1,1 +1,4 @@
 # The numbers of the flags and counts in a saved game. Written by tools/gen_tidings.py; never change or remove a line.
+flag gull 0
+flag bucket 1
+count turtle 0

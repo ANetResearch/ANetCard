@@ -10,8 +10,11 @@ enum TextId : int {
     xFishZh = 980, nFishZh = 684,
     xLineEn = 1664, nLineEn = 684,
     xLineZh = 2348, nLineZh = 684,
-    xTale = 3032, nTale = 60,
-    kTexts = 3092
+    xTale = 3032, nTale = 360,
+    xFilm = 3392, nFilm = 48,
+    kTexts = 3440
 };
 constexpr int kFishCount = 684;
-constexpr uint32_t kContentKey = 0xad622de8;
+constexpr uint16_t kTrail[12][3] = {{30, 31, 32}, {33, 34, 35}, {36, 37, 38}, {39, 40, 41}, {42, 43, 44}, {45, 46, 47}, {48, 49, 50}, {51, 52, 53}, {54, 55, 56}, {57, 58, 59}, {60, 61, 62}, {63, 64, 65}};      // the letters that lead to the old one of each water of the home coast
+enum FilmTitle : int { fiArrive = 2,  fiSnap = 3,  fiEmpty = 4,  fiTurtle = 5,  fiBoot = 6,  fiLetter = 7,  fiBoat = 8,  fiOld = 9 };
+constexpr uint32_t kContentKey = 0x39c7a895;

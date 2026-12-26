@@ -23,7 +23,7 @@ class Harbour final : public Page {
 public:
     explicit Harbour(App& a) : Page(a) {}
     void Enter() override {
-        World& w = g.w; if (!been_) { been_ = true; x_ = 326; } else if (g.before == pgFilm) x_ = 302; else for (const Stop& s : kStops) if (s.to == g.before || (s.to == pgChart && g.before == pgSea) || (s.to == pgTanks && g.before == pgEvening)) x_ = static_cast<fl>(s.x);
+        World& w = g.w; if (!been_) { been_ = true; x_ = 326; } else if (g.before == pgFilm) x_ = g.film.id < fmOwn ? 302 : 326; else for (const Stop& s : kStops) if (s.to == g.before || (s.to == pgChart && g.before == pgSea) || (s.to == pgTanks && g.before == pgEvening)) x_ = static_cast<fl>(s.x);
         w.s.place = w.s.base; said_ = -1; quiet_ = 0.8f; face_ = x_ > 300 ? -1 : 1; if (g.before == pgSea) g.Sound("home"); w.FillOrders(); Mood(); cam_ = Sat(x_ - 80, 0, 260);
         const int who = Pick_who(1); pip_ = 170 + 90 * g.Rnd(); (void)who; to_ = -1; t_ = 0;
     }
@@ -64,7 +64,7 @@ public:
 
 private:
     int Wish() const { const World& w = g.w; if (w.s.hold_n && !(done_ & 1) && w.s.minute < kNightFall) return 0; if (w.s.hold_n && !(done_ & 4)) return 2; if (w.s.hold_n && !(done_ & 16)) return 4; if (!(done_ & 8)) return 3; bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any && w.s.minute >= kOpenFrom && !w.s.opened) return 0; if (w.s.opened || w.s.minute >= kNightFall - 60) return w.s.lantern && w.s.day % 3 == 1 && w.s.minute < 23 * 60 ? 6 : 1; if (w.s.boat >= kShip && !(done_ & 32) && Time_to_go()) return 5; return 6; }
-    bool Time_to_go() const { const World& w = g.w; int of = 1; const int n = w.Known(w.s.base, &of); return w.s.base ? n * 10 >= of * 7 || w.s.day % 6 == 5 : w.s.day % 4 == 3; }
+    bool Time_to_go() const { const World& w = g.w; int of = 1; const int n = w.Known(w.s.base, &of); if (!w.s.base && w.Wanted() >= 0 && w.s.day % 12) return false; return w.s.base ? (w.Wanted() >= 0 && w.s.day % 3 == 0) || n * 10 >= of * 7 || w.s.day % 6 == 5 : w.s.day % 4 == 3; }
     int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kPip : d == 0 ? kPip : d == 1 ? kSeven : kFen; }
     int Near(int reach) const { int best = -1; fl d = static_cast<fl>(reach); for (int i = 0; i < kStopN; ++i) if (There(i) && std::fabs(kStops[i].x - x_) < d) d = std::fabs(kStops[i].x - x_), best = i; return best; }
     bool Evening() const { return g.w.s.minute >= kOpenFrom && !g.w.s.opened; }
@@ -73,7 +73,7 @@ private:
     const char* Name(const Stop& s) const { if (s.to == pgTanks && Evening()) return g.T("Open the tower", "开放灯塔"); if (s.to == pgChart && !Choice()) return g.T("Fish", "钓鱼"); if (s.to == pgTanks && g.w.Abroad()) return g.T("Lamp room", "灯舱"); return g.zh ? s.zh : s.en; }
     void Do(PageId to) {
         World& w = g.w; if (to == pgTanks && Evening()) { bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any) { g.Sound("door"); g.Go(pgEvening); return; } }
-        if (to == pgChart && !Choice()) { g.Sound("set-out"); g.Feel(fPull); g.Go(pgSea); return; }
+        if (to == pgChart && !Choice()) { g.Sound("set-out"); g.Feel(fPull); if (w.s.been >> w.s.place & 1 || !g.Reel(fiArrive, 0, pgSea, 0, 0.8f)) g.Go(pgSea); return; }
         if (to == pgGlobe) { g.Sound("door"); g.Show(fmWhere, 0, pgGlobe); return; }
         g.Sound(to == pgMail ? "letter" : to == pgStall || to == pgShop || to == pgTanks ? "door" : "page"); g.Feel(fPage); g.Go(to);
     }
@@ -176,7 +176,7 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; bought_ = std::max(0.0f, bought_ - kDt); no_ = std::max(0.0f, no_ - kDt); const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % sAll; if (k.left || k.up || k.wheel < 0) at_ = (at_ + sAll - 1) % sAll; if (at_ != was) g.Sound("tick"), slide_ = at_ == (was + 1) % sAll ? 1 : -1;
         slide_ *= 0.8f; if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
-        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware& q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); }
+        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware& q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; const fl t = g.t; char b[40]; p.Rect(0, 0, 160, 86, 0x3a2e2c); for (int j = 0; j < 48; j += 8) { p.Rect(0, j, 160, 1, 0x2e2422); p.Rect((j * 13) % 40, j, 1, 8, 0x2e2422); p.Rect(80 + (j * 7) % 40, j, 1, 8, 0x2e2422); }

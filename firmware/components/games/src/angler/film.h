@@ -1,11 +1,18 @@
-// Short films between two pages: some seconds of enormous importance, and then it was only this. Each film is one function that paints the moment t of
-// its time line and says what is heard and felt at which moment; the reel sees to the rest. Any key skips; after a few times a film begins near its end.
+// Short films between two pages: some seconds of enormous importance, and then it was only this. The first two are functions of their own; all others are data, written in
+// content/tidings/films.txt: which part (FilmOp) is on the stage from when to when, how it moves, what is heard, felt and said. One player shows them all. Any key skips;
+// after a few times a film begins near its end.
 #pragma once
 #include "app.h"
 #include "globe.h"
 
 namespace games::tide {
-enum FilmId : uint8_t { fmWhere, fmVoyage, fmFilms };
+enum FilmId : uint8_t { fmWhere, fmVoyage, fmOwn };                      // from fmOwn on: the films of the packed file, in their order (enum FilmTitle in pack_ids.inc)
+enum FilmOp : uint8_t { jBlack, jScene, jRoom, jNear, jActor, jArm, jFish, jThing, jBoatOf, jRays, jFlash, jTremble, jBars, jDrone, jTitle, jSpeech, jSound, jFeel, jFade, jIris, jCone, jRings, jLine, jPaperOf, jSeal, jBucket, jEyes, jSea, jDrops, jDeck, kFilmOps };
+enum FilmIf : uint8_t { kAlways, kIfDay, kIfNight, kIfHome, kIfAbroad, kIfWet, kIfOne, kIfTwo, kIfThree, kIfBig, kIfSmall };      // some parts only by day, only in rain ..; one, two, three: another each time
+struct FilmPart { uint8_t op, ease, when, who; uint16_t from, to; int16_t x[2], y[2], s[2], k[2]; uint16_t text, aux; };      // times in hundredths of a second, x y s in tenths of a pixel, k in hundredths; text: 0xffff none
+struct FilmHead { uint16_t length, brief, first, parts; };
+static_assert(sizeof(FilmPart) == 28 && sizeof(FilmHead) == 8);
+int FilmCount();
 
 struct Cues { struct { const char* s; int k; } hear[8]; int heard = 0, beat = -1; fl drone = 0; };      // what the picture left behind for the next step
 
@@ -35,12 +42,13 @@ private:
     Cues& cues_;
 };
 struct FilmRow { fl length, brief; void (*draw)(Reel& r); };      // brief: where it begins when it has been seen three times
-extern const FilmRow kFilms[fmFilms];
+extern const FilmRow kFilms[fmOwn];
 
 // the hero, very near: x, y the middle of the face, s its width
-struct Near { fl eyes = 1, look = 0, frown = 0, smile = 1, line = 1, body = 1, below = 0, lift = 0; };      // eyes: how far open; below: light from below
+struct Near { int who = 254; fl eyes = 1, look = 0, frown = 0, smile = 1, line = 1, body = 1, below = 0, lift = 0; };      // eyes: how far open; below: light from below
 void DrawNear(Pen& p, fl x, fl y, fl s, const Near& f);
 void DrawArm(Pen& p, fl x0, fl y0, fl x1, fl y1, fl w, fl light = 1);        // from the shoulder to the tip of the finger
 void DrawStudy(Pen& p, const Earth& e, fl t, bool points);           // the room with the desk, the globe on it and the one who chooses
+void DrawLarge(Pen& p, int find, fl x, fl y, int times, fl dark, uint32_t veil);      // a found thing, two, four or eight times as large, with edges as fine as everything else
 Page* NewFilm(App& a);
 }  // namespace games::tide

@@ -22,6 +22,11 @@ constexpr const char* kPhone[] = {"..kkkkkkkkk..", ".kDkkkkkkkDk.", ".kkk..k..kk
 constexpr const char* kLampPost[] = {"...k...", "..kkk..", ".kyyyk.", ".kywyk.", ".kyyyk.", "..kkk..", "...k...", "...k...", "...k...", "...k...", "..kkk..", ".kkkkk."};
 constexpr const char* kTicket[] = {"cccccccccccccc", "cbbbcccccccccc", "cbbbcuuuuuuccc", "cbbbcccccccc.c", "cbbbcuuuucccc.", "cbbbcccccccc.c", "cbbbcuuuuuuccc", "cccccccccccccc"};
 constexpr const char* kChess[] = {"...ww....", "..wwwww..", ".wwkwwww.", "wwwwwwww.", "ww.wwwww.", "...wwwww.", "..wwwww..", "..wwwww..", ".wwwwwww.", ".ggggggg.", "ggggggggg"};
+constexpr const char* kBone[] = {"..............w.", "w...w.w.w.w..www", ".w..w.w.w.w.wwkw", "..wwwwwwwwwwwwww", ".w..w.w.w.w.wwww", "w...w.w.w.w..ww.", "................"};
+constexpr const char* kWeed[] = {"...f......f..", "..ff..m..ff..", "..f..mm..f...", ".ff..m..ff.m.", ".f...mm.f.mm.", ".ff...m.ffm..", "..ff.mm..fm..", "...f.m..ffm..", "..ff.mm.f.mm.", "..f...mff.m..", "..ff..mf.mm..", "...ffmmffm..."};
+constexpr const char* kHat[] = {"....rrrrr....", "...rrrrrrr...", "...rrzrrrr...", "...rrrrrrr...", "...kkkkkkk...", ".rrrrrrrrrrr.", "rrrrrrrrrrrrr", "..uuuuuuuuu.."};
+constexpr const char* kCompass[] = {"....hhh....", "..hhoooh...", ".hoccccch..", ".occbccco..", "hoccbcccoh.", "hoccwcccoh.", "hocccvccoh.", ".occcvcco..", ".hocccccoh.", "..hhooohh..", "....hhh...."};
+constexpr const char* kRightBoot[] = {"....uuuuuu", "....unnnzu", "....uunuuu", "....uunuzu", "....uunuuu", "..uuuunuzu", ".uuunuuuuu", "uuunuuuuuu", "kkkkkkkkkk", ".kkkkk.kkk"};
 }  // namespace
 const Find kFinds[] = {
     {"A boot", "一只靴子", kBoot, "Left foot. The sea keeps the right one.", "左脚的。右脚那只，海留着。"},
@@ -42,6 +47,11 @@ const Find kFinds[] = {
     {"A street lamp", "一盏路灯", kLampPost, "Works. Somebody down there will miss it.", "还能亮，底下有人会想念它的。"},
     {"A ferry ticket", "渡轮票", kTicket, "For the 7.40. One way.", "七点四十分那班，单程。"},
     {"A chess horse", "一枚棋子马", kChess, "Somewhere, someone is losing slowly.", "某个地方，有人正在慢慢输掉一盘棋。"},
+    {"Fish bones", "一副鱼骨头", kBone, "Somebody was here before us, and was hungry.", "有谁先来过，而且饿了。"},
+    {"Seaweed", "一把海草", kWeed, "It fought like a salad.", "搏斗起来像一盘凉菜。"},
+    {"A hat", "一顶帽子", kHat, "Fits. That is what worries us.", "戴着正好，这才让人担心。"},
+    {"A compass", "指南针", kCompass, "Points at you, wherever you stand.", "不管站在哪里，它都指着你。"},
+    {"The other boot", "另一只靴子", kRightBoot, "The right one. The sea has thought it over.", "右脚的。海想通了。"},
 };
 const int kFindCount = sizeof kFinds / sizeof *kFinds;
 

@@ -32,7 +32,7 @@ enum Do : uint8_t { dReady, dMeter, dFly, dWait, dBite, dFight, dLand, dLost, dH
 enum Way : uint8_t { wRest, wSwim, wRun, wDive, wJump, wShake, wSulk, wSpin, wFlick, wCling, wJet, wSuck, wDead, wSoft, wWays };
 constexpr fl kPull[wWays] = {0.12f, 0.38f, 1.0f, 0.86f, 0.55f, 0.75f, 0.66f, 0.7f, 0.95f, 0.72f, 1.05f, 0.8f, 0.34f, 0.1f};
 struct Sign { uint8_t kind = 0, shape = 0; bool wide = false; fl x = 0, y = 0, v = 0, t = 0, life = 0; int n = 0; };      // what the water shows of somebody: SignId, for `life` seconds
-struct Fishy { fl sign = 3; int form = 0; int fish = -2, find = -1, mm10 = 0, n = 0; fl x = 0, y = 0, v = 0, turn = 0, shy = 0, face = 1; bool keen = false, old = false; };
+struct Fishy { uint8_t rounds = 0; fl sign = 3; int form = 0; int fish = -2, find = -1, mm10 = 0, n = 0; fl x = 0, y = 0, v = 0, turn = 0, shy = 0, face = 1; bool keen = false, old = false; };
 struct Drop { fl x, y, vx, vy, life; uint32_t c; };
 int To(fl v) { return R(v); }
 int Scale(int mm10) { return std::clamp(R(mm10 * 0.02f), 2, 120); }      // pixels of a body so long
@@ -42,9 +42,10 @@ public:
     explicit Sea(App& a) : Page(a), cut_(kCW, kCH) {}
 
     void Enter() override {
-        World& w = g.w; place_ = w.s.place; scene_ = kWaters[place_].scene; do_ = dReady; do_t_ = 0; on_ = -1; cam_ = cam_to_ = 0; cam_y_ = 0; if (w.Hint(5)) first_ = true;
-        if (g.before != pgCatch && g.before != pgBook && g.before != pgTale) { trip_ = 0; met_ = false; for (Fishy& f : all_) f = Fishy{}; for (int i = 0; i < kMany; ++i) Spawn(i, true); depth_ = std::min(26, Deep() - 8); }
-        for (int i = 0; i < kMany; ++i) if (all_[i].fish == -2) Spawn(i, false);
+        World& w = g.w; if (stay_) { stay_ = false; minute_ = -1; g.swing.Reset(); g.swing.Settle(true); if (do_ == dReady) Mood(); return; }      // back from a film: all is as it was
+        place_ = w.s.place; scene_ = kWaters[place_].scene; do_ = dReady; do_t_ = 0; on_ = -1; cam_ = cam_to_ = 0; cam_y_ = 0; w.s.been |= 1ull << place_; if (w.Hint(5)) first_ = true;
+        if (g.before != pgCatch && g.before != pgBook && g.before != pgTale && !(g.before == pgFilm && fished_)) { trip_ = 0; met_ = false; for (Fishy& f : all_) f = Fishy{}; for (int i = 0; i < kMany; ++i) Spawn(i, true); depth_ = std::min(26, Deep() - 8); }
+        fished_ = false; for (int i = 0; i < kMany; ++i) if (all_[i].fish == -2) Spawn(i, false);
         g.swing.Reset(); g.swing.Settle(true); minute_ = -1; Mood();
     }
 
@@ -60,7 +61,7 @@ public:
         for (Sign& q : signs_) if (q.life > 0) { q.t += kDt; q.life -= kDt; q.x += q.v * kDt; } sign_t_ += kDt;
         switch (do_) {
             case dReady: Ready(k); break; case dMeter: Meter(k); break; case dFly: Fly(); break; case dWait: Wait(k); break; case dBite: Bite(k); break; case dFight: Fight(k); break; case dLand: Land(); break;
-            case dLost: if (do_t_ > 1.5f || (k.a && do_t_ > 0.5f)) Set(dReady); break;
+            case dLost: if (do_t_ > (broke_ ? 0.7f : 1.5f) || (k.a && do_t_ > 0.5f)) { if (broke_ && g.Reel(fiSnap, 0, pgSea, 0, force_ > 7 ? 0.8f : 0.3f)) stay_ = true; broke_ = false; Set(dReady); } break;
             case dHome: if (k.a) Leave(); else if (k.b) Set(dReady); break;
         }
         const fl cq = do_ == dFight || do_ == dLand ? 9 : do_ == dFly ? 7 : 4.5f; cam_ += (cam_to_ - cam_) * std::min(1.0f, cq * kDt); cam_y_ += (cam_y_to_ - cam_y_) * std::min(1.0f, 3.2f * kDt);
@@ -89,9 +90,9 @@ public:
     Keys Play() override {
         Keys k; hand_t_ -= kDt;
         switch (do_) {
-            case dReady: if (do_t_ < 0.5f) { to_ = g.Rnd(0.4f, 0.97f); break; } if (g.w.s.hold_n >= g.w.HoldRoom() || (g.w.s.minute > kOpenFrom + 90 && g.w.s.minute < kNightFall + 60 && !g.w.s.opened) || trip_ > 13) { k.b = true; break; } if (do_t_ > 0.6f && g.Pick(3) == 0) { Best(&k); } if (do_t_ > 1.1f) k.a = k.ha = true; break;
+            case dReady: if (do_t_ < 0.5f) { to_ = g.Rnd(0.4f, 0.97f); break; } if (g.w.s.hold_n >= g.w.HoldRoom() || (g.w.s.minute > kOpenFrom + 90 && g.w.s.minute < kNightFall + 60 && !g.w.s.opened) || trip_ > 13) { k.b = true; break; } if (const int old = g.w.LegendOf(place_); old >= 0 && g.w.Trail(place_) == 3 && !g.w.s.count[old] && g.w.LegendReady(place_)) { const int want = kFish[old].bait; if (g.w.s.bait != want && g.w.s.baits >> want & 1 && do_t_ < 3) { if (bait_t_ <= 1.4f) k.right = true; break; } } else if (do_t_ > 0.6f && g.Pick(3) == 0) { Best(&k); } if (do_t_ > 1.1f) k.a = k.ha = true; break;
             case dMeter: k.ha = !(power_ > to_ || do_t_ > 2.2f); k.a_up = !k.ha; break;
-            case dWait: { if (on_ < 0) { if (sign_t_ < 6 && sign_y_ > 0) { k.hup = depth_ > sign_y_ + 3; k.hdown = depth_ < sign_y_ - 3; } else { if (depth_ > Deep() - 9) sweep_ = -1; if (depth_ < 9) sweep_ = 1; if (std::fmod(do_t_, 3) < 0.35f) (sweep_ > 0 ? k.hdown : k.hup) = true; } } if (do_t_ > 26 && on_ < 0) k.b = true; break; }
+            case dWait: { const Fishy& o = all_[0]; const bool old = o.old && o.fish >= 0 && g.w.Trail(place_) == 3; if (on_ < 0 && old) { k.hup = depth_ > o.y - 1; k.hdown = depth_ < o.y - 5; } else if (on_ < 0) { if (sign_t_ < 6 && sign_y_ > 0) { k.hup = depth_ > sign_y_ + 3; k.hdown = depth_ < sign_y_ - 3; } else { if (depth_ > Deep() - 9) sweep_ = -1; if (depth_ < 9) sweep_ = 1; if (std::fmod(do_t_, 3) < 0.35f) (sweep_ > 0 ? k.hdown : k.hup) = true; } } if (do_t_ > 26 && on_ < 0 && !(old && do_t_ < 70)) k.b = true; break; }
             case dBite: if (do_t_ < 0.03f) hand_t_ = g.Rnd(0.14f, 0.62f); k.a = hand_t_ <= 0; break;
             case dFight: if (g.clumsy == 1) { k.ha = true; break; } if (g.clumsy == 2 && way_t_ < 0.45f) { k.ha = held_a_; break; } { const bool hard = way_ == wRun || way_ == wDive || way_ == wShake || way_ == wSulk || way_ == wSpin || way_ == wCling || way_ == wSuck || way_ == wJet; k.ha = way_ == wJump ? false : pull_ < (high_at_ < 0.6f ? 0.42f : hard ? 0.62f : 0.78f); k.hleft = need_ == 1; k.hup = need_ == 2; k.hdown = way_ == wJump; held_a_ = k.ha; if (g.clumsy) k.hleft = k.hup = k.hdown = false; break; }
             case dHome: k.a = do_t_ > 0.4f; break;
@@ -107,7 +108,7 @@ private:
     void Set(Do d) { do_ = d; do_t_ = 0; if (d == dReady) { cam_to_ = cam_y_to_ = 0; on_ = -1; g.swing.Reset(); g.swing.Settle(true); Mood(); } }
     void Mood() { const int m = g.w.s.minute; g.Tune(scene_ == kTrench ? 5 : m < 8 * 60 ? 0 : m < 16 * 60 ? 1 : m < kNightFall + 30 ? 2 : 3); }
     void Spray(fl x, fl y, int n, fl hard, uint32_t c = 0) { for (int i = 0; i < n; ++i) { Drop& d = drops_[drop_++ % 36]; const fl a = g.Rnd(-2.6f, -0.5f); d = {x + g.Rnd(-2, 2), y, std::cos(a) * hard * g.Rnd(0.4f, 1), std::sin(a) * hard * g.Rnd(0.5f, 1.1f), g.Rnd(0.35f, 0.8f), c ? c : i % 3 ? air_.foam : 0xf1f4f4}; } }
-    void Leave() { World& w = g.w; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + w.Trip(place_) / 2)); w.s.place = w.s.base; g.Save(); if (g.Rnd() > (w.s.day_catch ? 0.3f : 0.85f) || !g.Tale(mHome, pgHarbour)) g.Go(pgHarbour); }
+    void Leave() { World& w = g.w; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + w.Trip(place_) / 2)); w.s.place = w.s.base; g.Save(); if (!w.s.day_catch && w.s.day_cast && g.Reel(fiEmpty, 0, pgHarbour, 0, 0.8f)) return; if (g.Rnd() > (w.s.day_catch ? 0.3f : 0.85f) || !g.Tale(mHome, pgHarbour)) g.Go(pgHarbour); }
 
     // what the sea sounds like: it breathes; wind and rain lie over it; under tension the line sings
     void Sounds() {
@@ -135,7 +136,8 @@ private:
         Fishy& f = all_[i]; if (f.fish == -2) { if ((f.shy -= kDt) < 0) Spawn(i, false); return; }
         f.shy = std::max(0.0f, f.shy - kDt); if (f.find >= 0 && (f.sign -= kDt) <= 0) { f.sign = g.Rnd(7, 15); if (clear_ > 0.12f && do_ <= dWait) Put(gsSheen, f.x, 0, 5, 0, 12); } if (i == on_ || f.find >= 0) return;
         const fl fast = f.shy > 2 ? 4.2f : 1; f.x += f.v * fast * kDt; f.y += std::sin(g.t * 0.9f + i * 2) * 1.6f * kDt; if (f.v) f.face = f.v > 0 ? 1 : -1;
-        if (f.x < 58 && f.v < 0) f.v = -f.v; if (f.x > cam_ + 200 + f.n || f.x < cam_ - 60 - f.n || f.x > kWide + 40) { if (!f.old) Spawn(i, false); else f.fish = -2, f.shy = 4; }
+        if (f.x < 58 && f.v < 0) f.v = -f.v; if (f.old && f.rounds > 0 && f.shy <= 0 && (f.x - bx_) * f.v > 0 && std::fabs(f.x - bx_) > 58) f.v = -f.v, --f.rounds;      // it goes round the bait: as often as one knows something about it
+        if (f.old ? f.x > bx_ + 260 || f.x < bx_ - 200 : f.x > cam_ + 200 + f.n || f.x < cam_ - 60 - f.n || f.x > kWide + 40) { if (!f.old) Spawn(i, false); else f.fish = -2, f.shy = 4; }
         if ((f.sign -= kDt) <= 0) { f.sign = g.Rnd(2.6f, 7.5f); if (i != on_ && f.x > cam_ - 6 && f.x < cam_ + 166) Emit(f); }
     }
     // ---- the signs ----
@@ -216,8 +218,8 @@ private:
     void Gather() { for (Fishy& f : all_) { const fl eye = Eye(); if (f.fish < 0 || f.old || (f.x > eye - 50 && f.x < eye + 210)) continue; const bool right = g.Rnd() < 0.5f; f.x = right ? eye - f.n * 0.6f - g.Rnd(0, 40) : eye + 160 + f.n * 0.6f + g.Rnd(0, 40); f.x = std::max<fl>(f.x, 60); f.v = std::fabs(f.v) * (right ? 1 : -1); f.face = right ? 1 : -1; } }
     // the one that is in no book: it comes when the lamp of the place burns and the hour is right
     void Old() {
-        World& w = g.w; if (met_ || !w.LegendReady(place_) || g.Rnd() > 0.16f + 0.05f * w.s.luck) return; met_ = true; const int i = w.LegendOf(place_); Fishy& f = all_[0]; f = Fishy{}; f.fish = i; f.old = true; f.mm10 = w.SizeOf(i, 1); f.n = Scale(f.mm10); const int l = kFish[i].layers; int layer = 0; for (int k = 0; k < 7; ++k) if (l >> k & 1) layer = k;
-        f.y = std::min<fl>(layer * kLayer + 12, Deep() - 16); f.y = std::max(f.y, 26.0f); f.x = bx_ + 150; f.v = -11; f.face = -1; for (int k = 1; k < kMany; ++k) all_[k].shy = 6, all_[k].v = all_[k].x > bx_ ? 14.0f : -14.0f; g.Tune(-1); g.Sound("old"); g.Feel(fOld); hush_ = 5; Put(gsShadow, bx_ + 90, std::min(f.y, 26.0f), 4, -16, std::max(46, f.n), Shape(i)); if (g.w.Hint(6)) g.Toast(g.T("It goes very quiet.", "周围忽然很安静。"));
+        World& w = g.w; if (met_ || !w.LegendReady(place_) || g.Rnd() > (w.s.count[w.LegendOf(place_)] ? 0.02f : w.Trail(place_) == 3 ? 0.16f : 0.003f) * (1 + 0.3f * w.s.luck)) return; met_ = true; const int i = w.LegendOf(place_); Fishy& f = all_[0]; f = Fishy{}; f.fish = i; f.old = true; f.rounds = static_cast<uint8_t>(1 + w.Trail(place_)); f.mm10 = w.SizeOf(i, 1); f.n = Scale(f.mm10); const int l = kFish[i].layers; int layer = 0; for (int k = 0; k < 7; ++k) if (l >> k & 1) layer = k;
+        f.y = std::min<fl>(layer * kLayer + 12, Deep() - 16); f.y = std::max(f.y, 26.0f); f.x = bx_ + 150; f.v = -11; f.face = -1; for (int k = 1; k < kMany; ++k) all_[k].shy = 6, all_[k].v = all_[k].x > bx_ ? 14.0f : -14.0f; g.Tune(-1); g.Sound("old"); g.Feel(fOld); hush_ = 5; Put(gsShadow, bx_ + 90, std::min(f.y, 26.0f), 4, -16, std::max(46, f.n), Shape(i)); if (g.w.Hint(6)) g.Toast(g.T("It goes very quiet.", "周围忽然很安静。")); if (g.Reel(fiOld, w.s.boat, pgSea, 0, 0.8f)) stay_ = true;
     }
 
     // ---- waiting ----
@@ -233,7 +235,7 @@ private:
             for (int i = 0; i < kMany; ++i) {
                 Fishy& f = all_[i]; if (f.fish == -2 || f.shy > 0) continue; const fl dx = bx_ - f.x, dy = hook_ + 3 - f.y, reach = K.near_x + f.n * 0.4f; if (std::fabs(dx) > reach || std::fabs(dy) > K.near_y + f.n * 0.1f || hook_ < 4) continue;
                 if (f.find >= 0) { if (std::fabs(dx) < 9 && std::fabs(dy) < 9) { Notice(i); break; } continue; }
-                const Species& s = kFish[f.fish]; if (dx * f.v < 0 && std::fabs(dx) > 14) continue; const fl keen = (s.bait == w.s.bait ? K.liked : f.old ? 0.04f : K.other) * (nudge_ > 0 ? 1.9f : 1) * (sky_ == kRainy ? 1.25f : 1); if (g.Rnd() < keen * kDt) { Notice(i); break; }
+                const Species& s = kFish[f.fish]; if (dx * f.v < 0 && std::fabs(dx) > 14) continue; const fl keen = (s.bait == w.s.bait ? K.liked : f.old ? (w.Trail(place_) == 3 ? 0.1f : 0.04f) : K.other) * (nudge_ > 0 ? 1.9f : 1) * (sky_ == kRainy ? 1.25f : 1); if (g.Rnd() < keen * kDt) { Notice(i); break; }
             }
             return;
         }
@@ -293,7 +295,7 @@ private:
         const fl most = soft ? 0.62f : 1; const bool alarm = pull_ > most - 0.1f; for (int i = 0; i < 5; ++i) g.Light(i, pull_ * 5 > i ? (alarm && std::fmod(g.t, 0.14f) < 0.07f ? 0.15f : 0.8f) : 0.03f); g.Light(5, alarm ? 1 : 0); if (alarm && std::fmod(g.t, 0.22f) < kDt) g.Sound("strain"), g.Feel(fTick);
         over_ = pull_ > most ? over_ + kDt : std::max(0.0f, over_ - 2 * kDt); slack_ = pull_ < 0.06f ? slack_ + kDt : std::max(0.0f, slack_ - kDt * 2);
         if (static_cast<int>(g.t * 60) % 7 == 0 && (way_ == wRun || way_ == wShake) && depth_px_ < 40) Spray(FishX(), 0, 2, 26);
-        if (over_ > K.burst || line_ > w.Spool()) { ++w.s.snapped; ++w.s.lost; g.Sound("snap"); g.Feel(fSnap); g.Shake(0.25f, 2); Gone(line_ > w.Spool() ? g.T("No line left", "线放完了") : soft ? g.T("Too rough. It slipped off", "太用力，它滑走了") : g.T("The line broke", "线断了")); return; }
+        if (over_ > K.burst || line_ > w.Spool()) { ++w.s.snapped; ++w.s.lost; g.Sound("snap"); g.Feel(fSnap); g.Shake(0.25f, 2); broke_ = true; Gone(line_ > w.Spool() ? g.T("No line left", "线放完了") : soft ? g.T("Too rough. It slipped off", "太用力，它滑走了") : g.T("The line broke", "线断了")); return; }
         if (slack_ > K.slip) { ++w.s.lost; g.Sound("flee"); g.Feel(fPeck); Gone(g.T("It let go. Keep the line tight.", "脱钩了，线要绷紧。")); return; }
         if (line_ < 3) { if (force_ > 7.5f && !last_ && stam_ > 0.02f) { last_ = true; way_ = wRun; way_t_ = 0; way_end_ = 0.9f; line_ = 5; stam_ = std::max(stam_, 0.25f); g.Sound("run"); g.Feel(fPull); Spray(FishX(), 0, 10, 50); return; } Set(dLand); g.Tune(-1); g.Sound("lift"); g.Stop(0.06f); g.Feel(fPull); Spray(64, 0, 16, 60); slap_ = false; }
         (void)f;
@@ -302,7 +304,7 @@ private:
     void Land() {      // out of the water, slowly, into the arms
         const fl q = Sat(do_t_ / 0.72f); if (q > 0.5f && !slap_) { slap_ = true; g.Sound("drip"); g.Stop(0.07f); } if (static_cast<int>(do_t_ * 60) % 4 == 0) Spray(Lerp(66, 36, q), -std::sin(q * kPiF) * 26, 1, 12); for (int i = 0; i < 5; ++i) g.Light(i, q);
         if (q < 1) return;
-        const Fishy f = all_[on_]; g.got.fish = f.fish; g.got.find = f.find; g.got.mm10 = f.mm10; g.got.legend = f.old; g.got.form = f.form; g.got.metres = dist_; g.got.far = swing_ && perfect_; all_[on_] = Fishy{}; on_ = -1; ++trip_; g.Dirty(); if (f.find < 0 || g.Rnd() > 0.72f || !(g.Tale(g.Rnd() < 0.5f ? mBottle : mBite, pgSea) || g.Tale(mBite, pgSea))) g.Go(pgCatch);
+        const Fishy f = all_[on_]; g.got.fish = f.fish; g.got.find = f.find; g.got.mm10 = f.mm10; g.got.legend = f.old; g.got.form = f.form; g.got.metres = dist_; g.got.far = swing_ && perfect_; all_[on_] = Fishy{}; on_ = -1; ++trip_; fished_ = true; g.Dirty(); if (f.find == 0 && g.Reel(fiBoot, 0, pgCatch, 0, 0.9f)) return; if (f.find < 0 || g.Rnd() > 0.72f || !(g.Tale(g.Rnd() < 0.5f ? mBottle : mBite, pgSea) || g.Tale(mBite, pgSea))) g.Go(pgCatch);
     }
 
     // ---- what is seen in front ----
@@ -362,7 +364,7 @@ private:
     }
 
     int drawn_ = 0, made_ = 0, turn_ = 0, surf_ = -99, painted_ = -1, panned_ = 0, look_ = -99, place_ = 0, scene_ = 0, minute_ = -1, sky_ = 0, on_ = -1, tells_ = 0, need_ = 0, frame_ = 0, timing_ = 0, trip_ = 0, cast_ = 0; uint32_t drop_ = 0; Do do_ = dReady; Way way_ = wRest; Air air_; Fishy all_[kMany]; Drop drops_[36] = {}; Pen cut_; Sign signs_[12]; fl clear_ = 0.5f, sign_x_ = 0, sign_y_ = 0, sign_t_ = 99; int sign_ = 0, sign_kind_ = -1, sweep_ = 1; char said_[44] = "";
-    bool run_ = false, bloom_ = false; bool held_a_ = false, swung_ = false, perfect_ = false, swing_ = false, low_ = false, farther_ = false, clean_ = false, last_ = false, slap_ = false, top_ = false, met_ = false, first_ = false, told_dusk_ = false;
+    bool broke_ = false, stay_ = false, fished_ = false, run_ = false, bloom_ = false; bool held_a_ = false, swung_ = false, perfect_ = false, swing_ = false, low_ = false, farther_ = false, clean_ = false, last_ = false, slap_ = false, top_ = false, met_ = false, first_ = false, told_dusk_ = false;
     fl do_t_ = 0, power_ = 0, dist_ = 20, cast_far_ = 0.2f, fly_ = 1, bx_ = 0, by_ = 0, hook_ = 0, depth_ = 22, dip_ = 0, lift_ = 0, nudge_ = 0, tell_ = 0, next_ = 0, window_ = 1, cam_ = 0, cam_to_ = 0, cam_y_ = 0, cam_y_to_ = 0, bait_t_ = 0, said_t_ = 0, flash_ = 0, thunder_ = 0, trail_ = 0, hush_ = 0;
     fl line_ = 0, depth_px_ = 0, pull_ = 0, stam_ = 1, over_ = 0, slack_ = 0, way_t_ = 0, way_end_ = 0, force_ = 1, tough_ = 4, ratio_ = 1, jump_ = -1, good_ = 0, low_at_ = K.low, high_at_ = K.high, clicks_ = 0, turned_ = 0, hand_t_ = 0, to_ = 0.8f;
 };

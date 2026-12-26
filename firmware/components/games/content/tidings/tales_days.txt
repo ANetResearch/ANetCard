@@ -1,0 +1,212 @@
+# What happens by itself: at the hook, between two casts, in the harbour, in the morning and before sleep.
+
+# ---- at the hook, and it is no fish ----
+@ bite bone.1 odds:80
++ find bone
+me: A fish. Most of it has already been eaten. | 是鱼。只是大部分已经被吃过了。
+@ bite bone.2 after:bone.1 cool:30
++ find bone
+me: Bones again. I begin to feel that I am the second course. | 又是骨头。我开始觉得，自己排在第二轮。
+? Show them to Ink | 拿给阿墨看 || Throw them back | 扔回去
+1> ink: I have never seen these before. This one especially, on the left, which was delicious. | 这些我从没见过。特别是左边这根，很好吃的那根。
+2> me: Somewhere below, a plate is being cleared. | 底下某个地方，有人正在收盘子。
+@ bite weed.1 odds:80
++ find weed
+me: It pulled for a whole minute. It is a salad. | 拉了整整一分钟，是一盘凉菜。
+@ bite weed.2 after:weed.1 cool:25
++ find weed
+me: Weed. I congratulate it on a good fight. | 海草。我祝贺它打得很好。
+? Keep it for soup | 留着煮汤 || Let it go | 放它走
+1> me: The soup tastes of the sea. That is the trouble with it. | 汤里全是海的味道，问题就在这里。
+1> + luck 1
+2> me: It does not swim away. It has all day. | 它没有游走。它有的是时间。
+@ bite hat.1 odds:70 day>=3
++ find hat
++ feel strike
+me: I have hooked my own hat. It was a clean strike. It was on my head at the time. | 钩住了自己的帽子。提竿很干净，当时帽子还戴在我头上。
+@ bite hat.2 after:hat.1 cool:40 odds:40
++ find hat
+me: The hat again. This time it was somebody else's. We looked at each other. | 又是帽子，这次是别人的。我们互相看了一眼。
+@ bite boot.right find:boot landed>=150 odds:40
++ find rightboot
++ sound fanfare
++ feel rare
+me: The right one. After all this time. It is two sizes smaller. | 右脚那只。等了这么久。小了两码。
+@ bite tug.1 boat>=1 odds:35
+pic water
++ feel pull
+me: Something took the hook and swam off with the boat. We saw a good deal of the coast. | 有东西咬了钩，拖着船就走。这一路看了不少风景。
++ time 40
+me: Then it let go. I think it only wanted to show me something. | 后来它松了口。我想，它只是想带我看看。
++ luck 1
+@ bite tug.2 after:tug.1 boat>=1 cool:40 odds:30
+me: It is pulling the boat again. I have brought a book this time. | 它又在拖船了。这次我带了本书。
++ time 30
++ stamps 8
+@ bite back.1 landed>=40 odds:35
+pic find:key
+me: A fish came up, put this on the hook and went down again. I did not know that it worked in that direction. | 一条鱼浮上来，把这个挂在我的钩上，又下去了。我不知道这件事也能反过来。
++ find key
+@ bite back.2 after:back.1 cool:50 odds:30
+me: There are three stamps on my hook, neatly, in a row. I believe that I have just been paid. | 钩子上整整齐齐挂着三张邮票。我想，我刚刚领了工钱。
++ stamps 3
+@ bite dinner odds:35 landed>=60 cool:60
+me: On the hook: my own sandwich. It has been bitten. The bite is square. | 钩上挂着我自己的三明治，已经被咬过一口。缺口是方的。
+@ bite sign.two find:sign odds:40
+pic find:sign
+me: Another sign. It says: thank you for not reading the first one. | 又一块牌子。上面写着：感谢您没有看第一块。
++ stamps 5
+@ bite clock.two find:alarm odds:40 cool:50
+pic find:alarm
+me: The alarm clock is ringing under water. Somebody down there has pressed snooze. | 闹钟在水底响了。底下有谁按了再睡五分钟。
+@ bite phone.two find:phone odds:35
+pic find:phone
+? Answer it | 接 || Let it ring | 让它响
+1> me: "You have reached the sea. All our waves are busy." | “这里是大海。所有的浪都在忙线中。”
+1> + luck 1
+2> me: It stops after seven rings. I shall wonder about that for years. | 响了七声就停了。这件事我会想很多年。
+
+# ---- after a catch ----
+@ land crab.1 just:crab odds:80
+me: It has taken hold of my line, my sleeve and the bucket. It is not my catch. I am its. | 它抓住了线、我的袖子和水桶。不是我钓到它，是它钓到我。
+@ land crab.2 just:crab after:crab.1 cool:20
+me: It walked home sideways, looking me in the eye the whole time. | 它横着走回去的，眼睛一直看着我。
+@ land octo.1 just:octopus odds:80
+me: It has opened the crate from the inside, taken two shrimps and closed it again. | 它从里面打开箱子，拿走两只虾，又把箱子关好了。
+@ land octo.2 just:octopus after:octo.1 cool:20
+me: Eight arms, and it shook my hand with the ninth. I have counted twice. | 八只手臂，它用第九只跟我握了手。我数了两遍。
+@ land turtle.1 just:turtle odds:90
+me: The harbour has a word for a day with a turtle. They say it slowly and with a hat in the hand. | 钓到龟的日子，港口有个说法，要摘下帽子，慢慢地说。
++ count turtle 1
+@ land turtle.2 just:turtle turtle>=1 cool:6 odds:90
+me: Another turtle. It knows me by now. It sighed before I did. | 又是龟。它已经认得我了，我还没叹气，它先叹了。
++ count turtle 1
+@ land turtle.3 just:turtle turtle>=4 odds:95
+bo: Four turtles. My father had three and they named a bench after him. Tomorrow there is a bench. | 四只龟。我父亲当年是三只，大家用他的名字命名了一张长椅。明天给你也放一张。
++ stamps 30
++ luck 2
+@ land big.1 size>=150 odds:70
+me: It is longer than I am. We have agreed to say that I caught it. | 它比我还长。我们说好了，对外就说是我钓的。
+@ land big.2 size>=300 odds:70 after:big.1 cool:30
+me: I held one end of it. I do not know who held the other. | 我抱着它的一头，另一头是谁抱的，我不知道。
+@ land puff.1 just:puffer odds:70
+me: It is angry and round. It is very hard to be both. | 它又生气又圆。要同时做到这两样，很不容易。
+@ land horse.1 just:horse odds:70
+me: It holds on to my finger with its tail. I have an appointment at four. I am not going. | 它用尾巴勾住我的手指。四点我还有约，不去了。
+@ land jelly.1 just:jelly odds:70
+me: It weighs nothing, wants nothing and has been doing this for five hundred million years. I took notes. | 它没有重量，没有要求，这样过了五亿年。我记了笔记。
+@ land shell.1 just:shell odds:60
+me: I held it to my ear. It was holding me to its ear. | 我把它贴在耳边听。它也在听我。
+@ land shark.1 just:shark odds:70
+me: It let go first. I should like that written down. | 是它先松口的，这一点请务必记下来。
+@ land flat.1 just:flat odds:60
+me: Both its eyes are on one side. It has therefore never seen what is behind it. Neither have I. | 它两只眼睛都长在一边，所以从没见过自己背后是什么。我也没有。
+
+# ---- between two casts ----
+@ sea gull.1 odds:60
++ sound gull
+me: A gull is sitting on the rod. It is watching the float. It nods at the wrong moments. | 一只海鸥停在竿上，帮我盯着浮漂。它总在不该点头的时候点头。
+? Chase it away | 赶走它 || Offer it bread | 分它面包
+1> me: It leaves, and takes the bread. | 它走了，面包也走了。
+2> me: It takes the bread and stays. Now I have a colleague. | 它吃了面包，没有走。现在我有同事了。
+2> + luck 1
+2> + flag gull
+@ sea gull.2 flag:gull cool:18
++ sound gull
+me: My colleague is back. It has brought another colleague. | 我的同事回来了，还带了一位同事。
++ luck 1
+@ sea seal.1 scene:ice odds:80
+me: A seal is reading over my shoulder. When I turn the page it breathes out. | 一只海豹在我肩膀后面跟着看书。我一翻页，它就呼一口气。
+@ sea whale.1 scene:blue odds:70
++ sound foghorn
+me: A whale came up beside the boat, looked at the bucket, looked at me, and went away without a word. | 一头鲸在船边浮上来，看了看水桶，看了看我，一句话没说就走了。
+@ sea whale.2 scene:blue after:whale.1 cool:30
+me: The whale again. It has brought a small one and is pointing at me. | 又是那头鲸，这回带了一头小的，正在给它指我。
+@ sea ferry.1 scene:ferry odds:80
++ sound horn
+me: From below: a bell, and a voice that says "mind the gap". Nobody got off. | 水下传来铃声，还有人说“请注意脚下”。没有人下船。
+@ sea fog.1 sky:Fog odds:80
++ sound foghorn
+me: Another angler sits in the fog, very near. We talked for an hour. When it cleared, it was a buoy. | 雾里很近的地方坐着另一个钓鱼人，我们聊了一个小时。雾散了，是个浮标。
++ time 20
+@ sea fog.2 sky:Fog after:fog.1 cool:20
+me: I greeted the buoy. Something greeted back. It was not the buoy. | 我跟浮标打了个招呼。有谁回了一声，不是浮标。
+@ sea rain.1 sky:Rain odds:60
+me: It is raining. From below it must look like applause. | 下雨了。从水底往上看，应该很像鼓掌。
+@ sea moon.1 hour:Night moon:full odds:80
+me: The moon lies on the water. I have cast around it. It would have felt wrong. | 月亮躺在水面上。我绕开它抛了竿，不然总觉得不合适。
++ luck 1
+@ sea star.1 hour:Night sky:Clear odds:60 cool:25
+? Make a wish | 许个愿 || Just look | 只是看看
+1> me: Done. I have asked for a slightly better hook. One should be realistic. | 许好了。我要了一只稍微好一点的钩子，人要现实。
+1> + luck 1
+2> me: It falls, and the sea does not even look up. | 它落下来，海连头都没抬。
+2> + luck 1
+@ sea duel.1 landed>=80 odds:40
+me: A child on the other shore catches one after the other, with a string and a pin. | 对岸有个孩子，用一根绳子和一枚别针，一条接一条地钓。
+me: I have asked what bait. "Patience", it says. I had brought worms. | 我问用的什么饵。“耐心。”孩子说。我带的是蚯蚓。
+
+# ---- the way home ----
+@ home full.1 landed>=20 odds:60
+bo: You smell of success. Please stand over there. | 你身上有成功的味道，请站到那边去。
+@ home bo.leak boat>=1 odds:60
+bo: I have mended the left side. She now leaks on the right, but with more confidence. | 左边我补好了。现在改右边漏，不过漏得更有底气。
+@ home fen.measure kinds>=15 odds:60
+fen: Your ruler is one millimetre short. All fish are therefore larger than you think. I envy you this evening. | 您的尺子短了一毫米，所以每条鱼都比您以为的要大。今晚我很羡慕您。
+@ home ink.price kinds>=10 odds:60
+ink: The price depends on the fish, the day and whether you scratch me behind the ear. The first two are fixed. | 价钱看鱼、看日子、看你挠不挠我耳朵后面。前两样是定死的。
+? Scratch | 挠一挠 || Wait | 等等看
+1> ink: Hm. | 嗯。
+1> + stamps 6
+2> ink: I can wait too. I am a cat. | 我也可以等，我是猫。
+@ home seven.count landed>=100 odds:60
+seven: You have caught {landed} fish. I asked the fish as well. Their figure is lower. | 你钓到了 {landed} 条。我也去问了鱼，它们报的数要少一些。
+@ home pip.name kinds>=25 odds:60
+pip: I have given all your fish names. That one is Peter. That one is also Peter. | 我给你所有的鱼都起了名字。那条叫小明，那条也叫小明。
+@ home none.5 none empties>=2 cool:8
+bo: You brought the sea back exactly as you found it. There are laws about that and you have kept them all. | 你把海原封不动地还回来了。这方面有好些规定，你一条没违反。
+@ home none.6 none empties>=3 cool:8
+seven: Zero is a very stable result. I have checked it by dividing by it. I need a moment. | 零是个很稳定的结果。我用它做了除法来验证，请让我缓一缓。
+@ home none.7 none empty>=2 cool:14
+pip: Maybe they are all at a birthday. | 也许它们都去参加生日会了。
+@ home none.medal none empties>=7 odds:98
+bo: Seven days with an empty bucket. The harbour has talked it over. | 空桶七天了。
+bo: This is the Order of the Clean Bucket, second class. First class has never been given. We are all hoping. | 港口的人商量过，这是“空桶勋章”，二等。一等从来没颁过，大家都很期待。
++ stamps 40
++ flag bucket
++ sound fanfare
++ feel rare
+@ home none.medal1 none flag:bucket empties>=20 odds:98
+ink: First class. I have voted against it. I wanted it for myself. | 一等。我投了反对票，我自己想要。
++ stamps 100
++ sound fanfare
++ feel rare
+
+# ---- mornings ----
+@ dawn sleep.1 day>=2 odds:60
+ink: You talk in your sleep. You said "bigger". I have told nobody but the harbour. | 你说梦话了，你说“再大一点”。我谁也没告诉，只跟港口说了。
+@ dawn weather.1 sky:Storm odds:70 cool:20
+bo: There is a storm coming. The old ones say that is when the sea opens its best drawer. | 风暴要来了。老人说，这时候海会打开它最好的抽屉。
+bo: The old ones also say: stay at home. | 老人还说：待在家里。
+@ dawn snow.1 season:Winter sky:Snow odds:80
+pip: It snowed on the pier and there are footprints. They come out of the water, go to your door, and go back. | 码头上下雪了，有脚印。从水里出来，走到你门口，又走回去。
+pip: They are very small. I put my hand in one. It fits. | 很小，我把手放进去，正好。
+@ dawn fen.lost kinds>=30 odds:60
+fen: I have mislaid a fish. It is about so long and answers to nothing. | 我有一条鱼不见了，大约这么长，叫什么都不答应。
+fen: If you see it, kindly say that the window is open. | 您要是见到，请转告它，窗户一直开着。
+@ dawn seven.dream day>=10 odds:60
+seven: Last night nobody asked me anything for four hours. I listened to the tanks. | 昨晚有四个小时没人问我问题。我听水缸的声音。
+seven: I believe this is what is called sleeping badly. I enjoyed it. | 我想，这就叫没睡好。我很喜欢。
+@ dawn bench turtle>=4 odds:90
+bo: Here is your bench. It faces the water and it wobbles, so that you do not fall asleep. | 你的长椅来了，面朝大海，有点晃，免得你睡着。
++ luck 1
+@ dawn price.1 stamps>=2000 odds:50
+ink: You are rich now. I have practised a new voice for it. Good morning. | 你现在有钱了，我为此练了一种新的语气。早上好。
+
+# ---- before sleep ----
+@ night lamp.1 lamps>=1 odds:60
+me: The lamp goes round. Every eleven seconds the room is a room, and then it is the sea again. | 灯在转。每过十一秒，房间是房间，然后又变成海。
+@ night lamp.2 lamps>=4 odds:60
+me: I counted the lamps instead of sheep. At the last one I waved. | 我不数羊，数灯。数到最后一盏，挥了挥手。
+@ night day.none none odds:80 cool:7
+me: Nothing today. I have written it down all the same. A log is not a list of successes. | 今天什么也没有，我还是记了下来。日志不是成绩单。

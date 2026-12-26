@@ -7,7 +7,7 @@ namespace games::tide {
 
 // ---- what is saved ----
 constexpr uint16_t kSaveVersion = 2;                                     // 1: the home coast alone, 288 species (Take1 in world.cc reads it)
-constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 48, kMostMail = 24, kMostPast = 40, kMostDue = 12;
+constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 48, kMostMail = 24, kMostPast = 96, kMostDue = 12;
 constexpr uint16_t kNoFish = 0xffff, kNoSlot = 0xffff;
 struct Caught { uint16_t fish = kNoFish, mm10 = 0; uint8_t form = 0; };                   // a tenth of a centimetre
 struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0, form = 0; };
@@ -34,7 +34,7 @@ struct Saved {
     uint8_t signs[12] = {}; uint8_t past_at = 0, day_cast = 0;      // signs: how often each sign on the water has led to a bite
      uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
     int32_t date = 0;                                                   // the day outside whose postcard has been read
-    uint8_t seen_film[64] = {};                                         // how often each short film has been shown
+    uint8_t seen_film[128] = {}; uint64_t been = 0;                                         // how often each short film has been shown; the waters one has fished in
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
 };
 
@@ -134,6 +134,8 @@ public:
     int Choose(int place, int layer, fl far, int bait);                  // the species of the next shadow, -1: a find
     int LegendOf(int place) const;
     bool LegendReady(int place) const;
+    int Trail(int place) const { int n = 0; if (place < kPlaces) for (const uint16_t q : kTrail[place]) n += q < 1024 && Told_(q); return n; }      // how many of the three letters about it one has had
+    int Wanted() const { for (int p = 0; p < kPlaces; ++p) if (const int i = LegendOf(p); i >= 0 && !s.count[i] && Open(p) && s.lights >> p & 1 && Trail(p) == 3) return p; return -1; }      // an old one one knows how to meet
     fl Tide(int water) const;                                            // -1 ebb .. 1 flood; 0 in lakes and rivers
     bool Storm(int sky) const;                                           // within the hour, and not yet here
     struct Special { int water = 0, kind = 0, fish = -1, from = 0, to = 0; };      // what is out of the ordinary somewhere today: SpecialKind, between two minutes of the day

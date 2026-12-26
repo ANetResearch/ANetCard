@@ -31,7 +31,7 @@ Pack::Block Pack::Get(const char* name) const {
 }
 #if ESP_PLATFORM
 bool Pack::Open(const char* name) {
-    if (all_) return true; constexpr auto kKind = static_cast<esp_partition_subtype_t>(0x43); const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, kKind, name); if (!p) return false;
+    if (all_) return true; constexpr auto kKind = static_cast<esp_partition_subtype_t>(0x44); const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, kKind, name); if (!p) return false;
     PackHead h; if (esp_partition_read(p, 0, &h, sizeof h) != ESP_OK || std::memcmp(h.magic, "PACK", 4) || h.size > p->size || h.size < sizeof h) return false;      // no need to map an empty one
     const void* d = nullptr; esp_partition_mmap_handle_t hold = 0; if (esp_partition_mmap(p, 0, h.size, ESP_PARTITION_MMAP_DATA, &d, &hold) != ESP_OK) return false;
     if (Good(static_cast<const uint8_t*>(d), h.size)) return true; esp_partition_munmap(hold); return false;

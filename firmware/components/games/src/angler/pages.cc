@@ -77,7 +77,7 @@ private:
         if (giant_) { Tag(p, Mark::kA, g.T("Thank it, let it go", "道谢，放它走"), 146, y, false, true, kPaperInk, 0); return; }
         Tag(p, Mark::kB, g.T("Let go", "放走"), 5, y, false, false, kPaperInk, 0); Tag(p, Mark::kA, g.T("Keep", "留下"), 146, y, false, true, kPaperInk, 0);
     }
-    void Done() { g.Dirty(); if (g.LampDue() >= 0) g.Go(pgLamp, 1); else if (find_ >= 0 || !(g.Rnd() < 0.1f ? g.Tale(mLand, pgSea, 0, fish_, g.got.mm10) : g.Rnd() < 0.08f && g.Tale(mSea, pgSea))) g.Go(pgSea); }
+    void Done() { g.Dirty(); if (find_ < 0 && fresh_ && kFish[fish_].kin == g.turtles && g.Reel(fiTurtle, fish_, pgSea, 0, 0.9f)) return; if (g.LampDue() >= 0) g.Go(pgLamp, 1); else if (find_ >= 0 || !(g.Rnd() < 0.1f ? g.Tale(mLand, pgSea, 0, fish_, g.got.mm10) : g.Rnd() < 0.08f && g.Tale(mSea, pgSea))) g.Go(pgSea); }
     fl t_ = 0; int form_ = 0, grade_ = 0, word_ = 0; int phase_ = 0, ticks_ = 0, fish_ = 0, find_ = -1, n_ = 60; bool fresh_ = false, stamped_ = false, giant_ = false, guard_ = false; fl flash_ = 0; World::Entry entry_; Air air_;
 };
 
@@ -94,7 +94,7 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % kPlaces; if (k.left || k.up || k.wheel < 0) at_ = (at_ + kPlaces - 1) % kPlaces; if (at_ != was) { g.Sound("tick"); t_ = 0.2f; }
         if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; } if (k.select) { g.Go(pgBook, 2 + at_ * 4); return; }
-        if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kHomes[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kHomes[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); g.Go(pgSea); }
+        if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kHomes[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kHomes[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); if (w.s.been >> at_ & 1 || !g.Reel(fiArrive, 0, pgSea, 0, 0.8f)) g.Go(pgSea); }
         no_ = std::max(0.0f, no_ - kDt);
     }
     void Draw(Pen& p) override {
@@ -104,7 +104,7 @@ public:
         if (open) { int of; const int n = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", n, of); const int x = 152 - TinyWidth(b); Tiny(p, b, x, top + 6, kPaperInk); if (w.LegendOf(at_) >= 0 && w.s.count[w.LegendOf(at_)]) Medal(p, 3, x - 11, top + 5); const int sky = w.SkyAt(w.s.day, std::min<int>(kDayEnd, w.s.minute + a.trip / 2), at_); SkySign(p, sky, w.Moon(), w.s.minute > kNightFall, 126 - TinyWidth(b), top + 4); Fine(p, WaterSay(at_, zh), top + 26); }
         else { if (at_ == kFarLight && w.s.boat >= a.boat) std::snprintf(b, sizeof b, "%s", zh ? "先点亮九盏灯" : "Nine lamps must burn first"); else if (w.s.boat < a.boat) std::snprintf(b, sizeof b, zh ? "需要%s" : "Needs a %s", zh ? kBoats[a.boat].zh : Low(kBoats[a.boat].en)); else std::snprintf(b, sizeof b, zh ? "图鉴满 %d 种后开放" : "When the log has %d kinds", a.kinds); Say(p, b, 7, top + 27, kFaint); p.Box(146, top + 9, 6, 5, kFaint); p.Rect(147, top + 6, 4, 3, kFaint); p.Rect(148, top + 7, 2, 2, kPaper); }
     }
-    Keys Play() override { Keys k; if (t_ > 0.5f) { if (want_ < 0) { int open[kPlaces], n = 0; for (int i = 0; i < kPlaces; ++i) if (g.w.Open(i)) open[n++] = i; want_ = open[std::max(g.Pick(n), g.Pick(n))]; for (int t = 0; t < 4; ++t) { const int o = open[g.Pick(n)]; int of = 1, of2 = 1; const int a = g.w.Known(want_, &of), b = g.w.Known(o, &of2); if (b * of < a * of2) want_ = o; } } if (at_ == want_) k.a = true, want_ = -1; else k.right = true; t_ = 0.3f; } return k; }
+    Keys Play() override { Keys k; if (t_ > 0.5f) { if (want_ < 0) { int open[kPlaces], n = 0; for (int i = 0; i < kPlaces; ++i) if (g.w.Open(i)) open[n++] = i; want_ = open[std::max(g.Pick(n), g.Pick(n))]; int old = -1; for (int i = 0; i < n; ++i) if (g.w.Trail(open[i]) == 3 && g.w.LegendReady(open[i]) && !g.w.s.count[g.w.LegendOf(open[i])]) old = open[i]; if (old >= 0 && g.Pick(3)) want_ = old; else for (int t = 0; t < 4; ++t) { const int o = open[g.Pick(n)]; int of = 1, of2 = 1; const int a = g.w.Known(want_, &of), b = g.w.Known(o, &of2); if (b * of < a * of2) want_ = o; } } if (at_ == want_) k.a = true, want_ = -1; else k.right = true; t_ = 0.3f; } return k; }
 
     static void Map(Pen& p, const World& w, fl t, bool day) {
         const uint32_t sea = day ? 0xd4d3c4 : 0x1b1c2a, land = day ? 0xe6d9be : 0x2a2632, edge = day ? 0xb5a68c : 0x3c3744, ink = day ? 0x9b8f80 : 0x34344a; p.Rect(0, 0, 160, 86, sea); for (int y = 6; y < 86; y += 9) for (int x = (y * 7) % 23; x < 160; x += 23) { p.Rect(x, y, 3, 1, ink); p.Rect(x + 3, y - 1, 2, 1, ink); } Land(p, land, edge);
@@ -169,9 +169,9 @@ private:
 class NightPage final : public Page {
 public:
     explicit NightPage(App& a) : Page(a) {}
-    void Enter() override { t_ = 0; phase_ = 0; shown_ = 0; const Saved& s = g.w.s; day_ = s.day; catch_ = s.day_catch; new_ = s.day_new; pay_ = static_cast<int>(s.day_pay); g.Tune(-1); g.Sound("home"); }
+    void Enter() override { t_ = 0; phase_ = 0; shown_ = 0; if (told_ && g.before == pgTale) { Wake(); return; } told_ = false; const Saved& s = g.w.s; day_ = s.day; catch_ = s.day_catch; new_ = s.day_new; pay_ = static_cast<int>(s.day_pay); g.Tune(-1); g.Sound("home"); }
     void Step(const Keys& k) override {
-        t_ += kDt; if (phase_ == 0) { const int n = std::min(3, static_cast<int>((t_ - 0.5f) / 0.4f)); if (n > shown_) shown_ = n, g.Sound("count", n * 2), g.Feel(fTick); if (k.a && t_ > 0.6f) { phase_ = 1; t_ = 0; g.w.NextDay(); g.Save(); g.Sound("morning"); } return; }
+        t_ += kDt; if (phase_ == 0) { const int n = std::min(3, static_cast<int>((t_ - 0.5f) / 0.4f)); if (n > shown_) shown_ = n, g.Sound("count", n * 2), g.Feel(fTick); if (k.a && t_ > 0.6f) { if (!told_ && g.Rnd() < 0.3f && g.Tale(mNight, pgNight, 1)) { told_ = true; return; } Wake(); } return; }
         if (phase_ == 1 && k.a && t_ > 0.7f) { bool any = false; for (int i = 0; i < 3; ++i) any |= g.w.Today(i).fish >= 0; if (any) { phase_ = 2; t_ = 0; g.Sound("page"); return; } }
         if (k.a && t_ > 0.7f) { if (g.LampDue() >= 0) g.Go(pgLamp); else if (g.Rnd() > 0.45f || !g.Tale(mDawn, pgHarbour)) g.Go(pgHarbour); }
     }
@@ -189,6 +189,8 @@ public:
     }
     Keys Play() override { Keys k; k.a = t_ > (phase_ ? 1.0f : 1.6f); return k; }
 private:
+    void Wake() { told_ = false; phase_ = 1; t_ = 0; g.w.NextDay(); g.Save(); g.Sound("morning"); }
+    bool told_ = false;      // a thought before sleep has been thought
     void Special(Pen& p) {      // three lines from the harbour office
         const World& w = g.w; const bool zh = g.zh; char b[90]; Sheet(p, 8, 5, 144, 76); Say(p, g.T("At sea today", "今天的海"), 14, 18, kBerryC); int y = 32;
         for (int i = 0; i < 3; ++i) {

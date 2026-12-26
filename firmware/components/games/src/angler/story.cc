@@ -105,6 +105,6 @@ int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     if (from + 3 < lines) { const int y = 72 + (static_cast<int>(t * 3) & 1); for (int i = 0; i < 3; ++i) p.Rect(x + 128 + i, y + i, 5 - 2 * i, 1, kBerryC); }
     return lines;
 }
-bool App::Tale(int moment, PageId then, int a, int just, int mm10) { const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; Go(pgTale); return true; }
+bool App::Tale(int moment, PageId then, int a, int just, int mm10) { const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (moment == mBottle && Reel(fiLetter, 0, pgTale, 0, 0.6f)) return true; Go(pgTale); return true; }
 Page* NewTale(App& a) { return new TalePage(a); }
 }  // namespace games::tide
