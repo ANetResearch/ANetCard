@@ -9,4 +9,8 @@ if(NOT CONFIG_GAMES_WEB)
 endif()
 idf_component_register(SRCS ${sources} INCLUDE_DIRS "include" PRIV_INCLUDE_DIRS "src" PRIV_REQUIRES heap)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE GAMES_WITH_EXTRA=1 $<$<BOOL:${CONFIG_GAMES_WEB}>:GAMES_WITH_WEB=1>)
+# what is not drawn sixty times a second may be small rather than fast
+foreach(file app book home pages tanks tidings ui world)
+    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/angler/${file}.cc" PROPERTIES COMPILE_OPTIONS "-Os")
+endforeach()
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -Wno-misleading-indentation -Wno-format-truncation)

@@ -34,10 +34,10 @@ const Water kWaters[kPlaces] = {
 // ---- things to have ----
 const Ware kBoats[6] = {{"No boat", "没有船", 0, "", ""},
     {"Rowing boat", "划艇", 90, "To the mangroves and the kelp. Leaks a little.", "能到红树河口和海藻湾，有点漏水。"},
-    {"Sailing dinghy", "小帆船", 520, "To the wreck and the reef, if the wind agrees.", "风同意的话，能到沉船和珊瑚礁。"},
-    {"Cutter", "机帆船", 1900, "An engine. Up the river and out to blue water.", "有引擎，能进雨林河，也能到蓝水。"},
-    {"Ice boat", "破冰船", 5200, "A bow like a stubborn forehead.", "船头像一个固执的额头。"},
-    {"Lightship", "灯船", 12000, "A boat that is also a lamp. For the last mile.", "既是船，也是灯，为最后一程准备。"}};
+    {"Sailing dinghy", "小帆船", 420, "To the wreck and the reef, if the wind agrees.", "风同意的话，能到沉船和珊瑚礁。"},
+    {"Cutter", "机帆船", 1300, "An engine. Up the river and out to blue water.", "有引擎，能进雨林河，也能到蓝水。"},
+    {"Ice boat", "破冰船", 3400, "A bow like a stubborn forehead.", "船头像一个固执的额头。"},
+    {"Lightship", "灯船", 7600, "A boat that is also a lamp. For the last mile.", "既是船，也是灯，为最后一程准备。"}};
 const Ware kRods[kLevels] = {{"Bamboo pole", "竹竿", 0, "It was behind the door.", "一直放在门后面。"}, {"Ash rod", "白蜡竿", 60, "Casts to 36 metres.", "能抛到三十六米。"}, {"Split cane", "六角竹竿", 380, "Casts to 48 metres.", "能抛到四十八米。"},
     {"Carbon rod", "碳素竿", 1500, "Casts to 62 metres.", "能抛到六十二米。"}, {"The keeper's rod", "守灯人的竿", 5000, "Casts to 80 metres. It knows the way.", "能抛到八十米，它认得路。"}};
 const Ware kLines[kLevels] = {{"Cotton line", "棉线", 0, "For small fish and kites.", "钓小鱼，也能放风筝。"}, {"Nylon line", "尼龙线", 70, "Holds a sea bass.", "拉得住一条花鲈。"}, {"Braided line", "编织线", 420, "Holds a grouper with an attitude.", "拉得住有脾气的石斑。"},
@@ -223,7 +223,7 @@ int World::TankCharm(int t) const { int n = 0, all = 0; for (const Pet& p : s.pe
 void World::NextDay() {
     ++s.day; s.minute = 5 * 60 + 30; s.opened = 0; s.place = 0; s.day_catch = s.day_new = 0; s.day_pay = 0;
     for (Pet& p : s.pets) if (p.fish != kNoFish) { if (p.fed > 1) p.mm10 = static_cast<uint16_t>(std::min<int>(kFish[p.fish].to * 10, p.mm10 + 1 + p.mm10 / 120)); if (p.fed) --p.fed; }      // who was fed grows a little
-    for (Order& o : s.orders) if (o.kind && s.day - o.day > 12) o = Order{};      // nobody minds
+    for (Order& o : s.orders) if (o.kind && s.day - o.day > 5) o = Order{};      // nobody minds
     FillOrders(); Check();
 }
 Order World::Make(int who) {
@@ -233,7 +233,7 @@ Order World::Make(int who) {
         for (int k = 0; k < 60; ++k) { const int i = Pick(kFishCount); const Species& f = kFish[i]; if (!Lives(i, place) || !(f.seasons >> SeasonNow() & 1) || f.rare >= kPrized || f.force > Strength() * 1.1f || (!s.count[i] && f.rare > (known > 40 ? kUncommon : kCommon)) || (f.hours == hNight && !s.lantern) || !(s.baits >> f.bait & 1) || (f.skies != wAny && f.rare)) continue; o.kind = oFish; o.what = static_cast<uint16_t>(i); o.need = static_cast<uint8_t>(f.rare == kCommon ? 1 + Pick(3) : 1); o.pay = static_cast<uint16_t>(o.need * Price(i, f.to * 6) * 2 + 8); return o; }
     }
     if (pick < 0.6f) { o.kind = oPlace; o.what = static_cast<uint16_t>(place); o.need = static_cast<uint8_t>(3 + Pick(3)); o.pay = static_cast<uint16_t>(o.need * (6 + kWaters[place].kinds / 4) + 10); return o; }
-    if (pick < 0.76f) { static constexpr uint16_t k[5] = {40, 60, 90, 130, 180}; o.kind = oSize; o.need = 1; o.size = k[std::min(4, static_cast<int>(s.line + (Rnd() < 0.5f)))]; o.pay = static_cast<uint16_t>(o.size / 3 + 6); return o; }
+    if (pick < 0.76f) { static constexpr uint16_t k[5] = {40, 60, 80, 100, 130}; o.kind = oSize; o.need = 1; o.size = k[std::min(4, static_cast<int>(s.line + (Rnd() < 0.5f)))]; o.pay = static_cast<uint16_t>(o.size / 3 + 6); return o; }
     if (pick < 0.9f) { for (int k = 0; k < 20; ++k) { const int q = Pick(kTraits); int c = 0; for (int i = 0; i < kFishCount; ++i) if (Has(i, q) && s.count[i]) ++c; if (c < 2) continue; o.kind = oTrait; o.what = static_cast<uint16_t>(q); o.need = static_cast<uint8_t>(1 + Pick(2)); o.pay = static_cast<uint16_t>(o.need * 14 + known / 3); return o; } }
     o.kind = oFree; o.need = static_cast<uint8_t>(3 + Pick(3)); o.pay = static_cast<uint16_t>(o.need * 5 + known / 4 + 6); return o;
 }

@@ -8,7 +8,7 @@ namespace {
 // Pictures of swimming animals, kept and only now and then made anew: an animal costs milliseconds, its picture costs nothing.
 class Shoal {
 public:
-    static constexpr int kSlots = 18, kW = 72, kH = 46;
+    static constexpr int kSlots = 14, kW = 72, kH = 46;
     void Swim(Pen& p, int key, int fish, int n, fl x, fl y, int face, fl t, int x0, int y0, int x1, int y1, uint32_t veil, fl dark, bool still) {
         if (t != now_) now_ = t, made_ = 0; Slot* s = nullptr; for (Slot& q : slots_) if (q.key == key && q.fish == fish && q.n == n) { s = &q; break; }
         const bool fresh = !s; if (!s) { if (made_ >= 3 && !still) return; s = &slots_[0]; for (Slot& q : slots_) if (q.used < s->used) s = &q; s->key = key; s->fish = fish; s->n = n; if (!s->pen) s->pen = std::make_unique<Pen>(kW, kH); s->drawn = -9; }
@@ -69,12 +69,12 @@ public:
         if (mode_ == 2) { const int n = w.TankCount(at_); if (!n) { mode_ = 0; return; } pick_ %= n; if (k.right || k.wheel > 0) pick_ = (pick_ + 1) % n, g.Sound("tick"); if (k.left || k.wheel < 0) pick_ = (pick_ + n - 1) % n, g.Sound("tick"); if (k.b) mode_ = 0; if (k.a) { Pet& q = w.s.pets[w.PetAt(at_, pick_)]; w.Free(q.fish); q = Pet{}; g.Sound("splash"); g.Feel(fPeck); g.Dirty(); mode_ = 0; } return; }
         const int was = at_; if (k.right || k.wheel > 0) at_ = at_ + 1 > most ? -Friends() : at_ + 1; if (k.left || k.wheel < 0) at_ = at_ - 1 < -Friends() ? most : at_ - 1; if (was != at_) g.Sound("tick"); if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
         if (at_ < 0) { if (k.a && wave_ <= 0) { wave_ = 1.6f; g.Sound("friend"); g.Feel(fHeart); } return; }
-        if (at_ >= w.s.tanks) { if (k.a) { if (w.Pay(TankPrice(w.s.tanks))) { ++w.s.tanks; g.Sound("built"); g.Feel(fNew); w.Check(); g.Dirty(); } else g.Sound("deny"); } return; }
+        if (at_ >= w.s.tanks) { if (k.a) { if (w.Pay(TankPrice(w.s.tanks))) { ++w.s.tanks; g.Sound("built"); g.Feel(fNew); w.Check(); g.Dirty(); } else g.Sound("nope"); } return; }
         if (k.down) do_ = (do_ + 1) % aAll, g.Sound("tick"); if (k.up) do_ = (do_ + aAll - 1) % aAll, g.Sound("tick"); if (!k.a || t_ < 0.2f) return;
         switch (do_) {
-            case aFeed: if (!w.TankCount(at_)) { g.Sound("deny"); break; } w.Feed(at_); g.Feed(at_); g.Sound("bubbles"); g.Feel(fPeck); g.Dirty(); break;
-            case aAdd: if (!w.s.hold_n || w.TankCount(at_) >= kPerTank) { g.Sound("deny"); break; } mode_ = 1; pick_ = Best(); g.Sound("page"); break;
-            case aFree: if (!w.TankCount(at_)) { g.Sound("deny"); break; } mode_ = 2; pick_ = 0; g.Sound("page"); break;
+            case aFeed: if (!w.TankCount(at_)) { g.Sound("nope"); break; } w.Feed(at_); g.Feed(at_); g.Sound("bubbles"); g.Feel(fPeck); g.Dirty(); break;
+            case aAdd: if (!w.s.hold_n || w.TankCount(at_) >= kPerTank) { g.Sound("nope"); break; } mode_ = 1; pick_ = Best(); g.Sound("page"); break;
+            case aFree: if (!w.TankCount(at_)) { g.Sound("nope"); break; } mode_ = 2; pick_ = 0; g.Sound("page"); break;
             case aLeft: case aRight: { uint8_t& d = w.s.decor[at_][do_ == aRight]; int n = 0; do d = static_cast<uint8_t>((d + 1) % (kFindCount + 1)); while (d && !w.s.finds[d - 1] && ++n < 40); g.Sound(d ? "place" : "tick"); g.Dirty(); break; }
             case aSand: w.s.sand[at_] = (w.s.sand[at_] + 1) & 3; g.Sound("bubbles"); g.Dirty(); break;
             default: g.card = {-1, 0, at_, w.s.minute, 0, 0, true}; g.Go(pgCard); break;
@@ -125,7 +125,7 @@ public:
         if (state_ == 1 && k.a && !moving_) {
             const int at = Front(); if (at < 0) return; const int tank = row_[at]; int fit = 0; for (const Pet& q : w.s.pets) if (q.fish != kNoFish && q.tank == tank && Suits(q.fish)) ++fit;
             if (fit) { ++streak_; const int charm = w.TankCharm(tank), n = 1 + std::min(4, fit) + (tries_ == 0); const int pay = std::max(2, R((3 + charm * 0.55f) * (tries_ == 0 ? 1.3f : 0.8f) * (1 + 0.08f * std::min(5, streak_ - 1)))); pay_ += pay; hearts_ += n; w.s.hearts += n; w.Earn(pay); if (tries_ == 0) ++w.s.guided; ++w.s.visitors; glad_ = true; burst_ = 1.2f; count_ = n; state_ = 2; wait_ = 1.3f; Speak(streak_ > 2 ? "Oh. Oh, look at that" : fit > 1 ? "There are even more" : "That one. Exactly", streak_ > 2 ? "哇，快看快看" : fit > 1 ? "还不止一条" : "就是它"); g.Sound("friend"); g.Feel(fHeart); for (int i = 0; i < 5; ++i) g.Light(i, 1); }
-            else { ++tries_; streak_ = 0; g.Sound("deny"); if (tries_ >= 3) { ++w.s.visitors; const int pay = 1; pay_ += pay; w.Earn(pay); state_ = 2; wait_ = 1; Speak("Nice anyway", "也很好看"); } else Speak(tries_ == 1 ? "Pretty. Not quite" : "Hm. The next one", tries_ == 1 ? "好看，但不是" : "嗯，再看看"); }
+            else { ++tries_; streak_ = 0; g.Sound("nope"); if (tries_ >= 3) { ++w.s.visitors; const int pay = 1; pay_ += pay; w.Earn(pay); state_ = 2; wait_ = 1; Speak("Nice anyway", "也很好看"); } else Speak(tries_ == 1 ? "Pretty. Not quite" : "Hm. The next one", tries_ == 1 ? "好看，但不是" : "嗯，再看看"); }
         }
         if (state_ == 2 && wait_ > 0) { wait_ -= kDt; gx_ -= gv; gmove_ = false; }
     }

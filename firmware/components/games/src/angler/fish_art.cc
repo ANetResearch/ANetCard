@@ -336,7 +336,7 @@ void Squid(Brush& b, const Look& k, int X, int Y, fl n, fl t) {      // arms in 
     const bool wide = k.form == fCuttle; const fl arms = n * (wide ? 0.26f : 0.36f), L = n - arms, W = L * (wide ? 0.27f : 0.17f) * k.h * 0.01f; const uint32_t c = kHue[k.body], d = kHue[k.back], l = kHue[k.belly], m = kHue[k.mark], f = kHue[k.fin]; const int H = X + R(arms);
     for (int a = 0; a < 6; ++a) for (int i = 0; i < R(arms * (a == 2 || a == 3 ? 1.0f : 0.72f)); ++i) { const fl q = i / arms; const int y = R((a - 2.5f) * W * 0.3f * (1 + q * 0.3f) + Sine(t * 3 + a * 1.3f - q * 4) * q * W * 0.4f); b.Dot(H - i, Y + y, a & 1 ? d : c); if (n > 40 && (a == 2 || a == 3) && q > 0.8f) b.Dot(H - i, Y + y + 1, c); }
     for (int i = 0; i <= R(L); ++i) {
-        const fl q = i / L; const fl w = q < 0.2f ? W * (0.72f + 0.1f * Sine(q * 15)) : W * (wide ? std::sqrt(std::max(0.0f, 1 - std::pow((q - 0.45f) / 0.56f, 4.0f))) : std::pow(1 - (q - 0.2f) / 0.8f, 0.55f) * 1.05f); const int g = R(w);
+        const fl q = i / L; const fl w = q < 0.2f ? W * (0.72f + 0.1f * Sine(q * 15)) : W * (wide ? std::sqrt(std::max(0.0f, 1 - std::pow((q - 0.45f) / 0.56f, 4.0f))) : std::pow(std::max(0.0f, 1 - (q - 0.2f) / 0.8f), 0.55f) * 1.05f); const int g = R(w);
         const fl fin = wide ? (q > 0.24f ? W * 0.22f * (1 + 0.5f * Sine(q * 22 - t * 6)) : 0) : q > 0.62f ? W * 1.25f * Sine((q - 0.62f) / 0.38f * 3.1f) : 0; const int e = R(fin);
         for (int j = 1; j <= e; ++j) { b.Dot(H + i, Y - g - j, f); b.Dot(H + i, Y + g + j, f); }
         for (int y = -g; y <= g; ++y) { const fl v = (y + g) / (2.0f * g + 0.01f); uint32_t u = v < 0.35f ? d : v < 0.75f ? c : l; if (k.pat && Hit(k.pat, k.n, q, v, i, y, L, 0.1f)) u = m; b.Dot(H + i, Y + y, u); }

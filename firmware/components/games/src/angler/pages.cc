@@ -82,7 +82,7 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % kPlaces; if (k.left || k.up || k.wheel < 0) at_ = (at_ + kPlaces - 1) % kPlaces; if (at_ != was) { g.Sound("tick"); t_ = 0.2f; }
         if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; } if (k.select) { g.Go(pgBook, 2 + at_ * 4); return; }
-        if (k.a) { if (!w.Open(at_)) { g.Sound("deny"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kWaters[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kWaters[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); g.Go(pgSea); }
+        if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kWaters[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kWaters[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); g.Go(pgSea); }
         no_ = std::max(0.0f, no_ - kDt);
     }
     void Draw(Pen& p) override {
@@ -92,13 +92,13 @@ public:
         if (open) { int of; const int n = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", n, of); const int x = 152 - TinyWidth(b); Tiny(p, b, x, top + 6, kPaperInk); if (w.LegendOf(at_) >= 0 && w.s.count[w.LegendOf(at_)]) Medal(p, 3, x - 11, top + 5); const int sky = w.SkyAt(w.s.day, std::min<int>(kDayEnd, w.s.minute + a.trip / 2)); SkySign(p, sky, w.Moon(), w.s.minute > kNightFall, 126 - TinyWidth(b), top + 4); Fine(p, zh ? a.say_zh : a.say_en, top + 26); }
         else { if (at_ == kFarLight && w.s.boat >= a.boat) std::snprintf(b, sizeof b, "%s", zh ? "先点亮九盏灯" : "Nine lamps must burn first"); else if (w.s.boat < a.boat) std::snprintf(b, sizeof b, zh ? "需要%s" : "Needs a %s", zh ? kBoats[a.boat].zh : Low(kBoats[a.boat].en)); else std::snprintf(b, sizeof b, zh ? "图鉴满 %d 种后开放" : "When the log has %d kinds", a.kinds); Say(p, b, 7, top + 27, kFaint); p.Box(146, top + 9, 6, 5, kFaint); p.Rect(147, top + 6, 4, 3, kFaint); p.Rect(148, top + 7, 2, 2, kPaper); }
     }
-    Keys Play() override { Keys k; if (t_ > 0.5f) { if (want_ < 0) { int open[kPlaces], n = 0; for (int i = 0; i < kPlaces; ++i) if (g.w.Open(i)) open[n++] = i; want_ = open[std::max(g.Pick(n), g.Pick(n))]; int of; for (int t = 0; t < 4; ++t) { const int o = open[g.Pick(n)]; int of2; if (g.w.Known(o, &of2) * of < g.w.Known(want_, &of) * of2) want_ = o; } } if (at_ == want_) k.a = true, want_ = -1; else k.right = true; t_ = 0.3f; } return k; }
+    Keys Play() override { Keys k; if (t_ > 0.5f) { if (want_ < 0) { int open[kPlaces], n = 0; for (int i = 0; i < kPlaces; ++i) if (g.w.Open(i)) open[n++] = i; want_ = open[std::max(g.Pick(n), g.Pick(n))]; for (int t = 0; t < 4; ++t) { const int o = open[g.Pick(n)]; int of = 1, of2 = 1; const int a = g.w.Known(want_, &of), b = g.w.Known(o, &of2); if (b * of < a * of2) want_ = o; } } if (at_ == want_) k.a = true, want_ = -1; else k.right = true; t_ = 0.3f; } return k; }
 
     static void Map(Pen& p, const World& w, fl t, bool day) {
         const uint32_t sea = day ? 0xd4d3c4 : 0x1b1c2a, land = day ? 0xe6d9be : 0x2a2632, edge = day ? 0xb5a68c : 0x3c3744, ink = day ? 0x9b8f80 : 0x34344a; p.Rect(0, 0, 160, 86, sea); for (int y = 6; y < 86; y += 9) for (int x = (y * 7) % 23; x < 160; x += 23) { p.Rect(x, y, 3, 1, ink); p.Rect(x + 3, y - 1, 2, 1, ink); } Land(p, land, edge);
         for (int i = 0; i < 3; ++i) { p.Rect(7 + i * 5, 26 + (i & 1) * 2, 1, 1, edge); p.Line(4 + i * 6, 30, 7 + i * 6, 24, edge); p.Line(7 + i * 6, 24, 10 + i * 6, 30, edge); }
         int from = -1; for (int i = 0; i < kPlaces; ++i) if (w.s.lights >> i & 1) { if (from >= 0) { const Water &a = kWaters[from], &b = kWaters[i]; const int n = std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); for (int k = 0; k < n; k += 3) p.Dot(Lerp(a.x, b.x, k / static_cast<fl>(n)), Lerp(a.y, b.y, k / static_cast<fl>(n)), day ? 0xc98a4c : Tint(0x6b5a4c, kWarm, 0.35f + 0.4f * std::max(0.0f, std::sin(t * 3 - k * 0.12f - i)))); } from = i; }      // from lamp to lamp
-        for (int i = 0; i < kPlaces; ++i) { const Water& a = kWaters[i]; const bool lit = w.s.lights >> i & 1, open = w.Open(i); if (lit) { if (!day) { p.Disc(a.x, a.y, 5, Tint(sea, kWarm, 0.22f + 0.06f * std::sin(t * 2 + i))); p.Disc(a.x, a.y, 3, Tint(sea, kWarm, 0.5f)); } p.Rect(a.x - 1, a.y - 1, 3, 3, day ? 0xdda54c : 0xfffbe8); if (day) p.Box(a.x - 2, a.y - 2, 5, 5, 0x6b4c3a); } else { p.Rect(a.x - 1, a.y - 1, 3, 3, open ? (day ? 0x4a3f45 : 0x6a6474) : (day ? 0xb0a592 : 0x3c3a4a)); } }
+        for (int i = 0; i < kPlaces; ++i) { const Water& a = kWaters[i]; const bool lit = w.s.lights >> i & 1, open = w.Open(i); if (lit) { if (!day) { Blob(p, a.x, a.y, 5, Tint(sea, kWarm, 0.22f + 0.06f * std::sin(t * 2 + i))); Blob(p, a.x, a.y, 3, Tint(sea, kWarm, 0.5f)); } p.Rect(a.x - 1, a.y - 1, 3, 3, day ? 0xdda54c : 0xfffbe8); if (day) p.Box(a.x - 2, a.y - 2, 5, 5, 0x6b4c3a); } else { p.Rect(a.x - 1, a.y - 1, 3, 3, open ? (day ? 0x4a3f45 : 0x6a6474) : (day ? 0xb0a592 : 0x3c3a4a)); } }
     }
     static const char* Low(const char* s) { static char b[40]; std::snprintf(b, sizeof b, "%s", s); b[0] = static_cast<char>(b[0] | 32); return b; }
 
@@ -121,7 +121,7 @@ public:
     }
     void Draw(Pen& p) override {
         World& w = g.w; const uint16_t all = w.s.lights; const bool on = t_ > 1.2f; if (!on) w.s.lights &= ~(1 << lamp_); ChartPage::Map(p, w, g.t, false); w.s.lights = all; const Water& a = kWaters[lamp_];
-        if (on) { const fl q = t_ - 1.2f; if (q < 0.9f) for (int i = 0; i < 2; ++i) p.Ring(a.x, a.y, q * 60 - i * 8 > 1 ? q * 60 - i * 8 : 1, Tint(0x1b1c2a, kWarm, 0.7f * (1 - q / 0.9f))); if (q < 0.12f) p.Disc(a.x, a.y, 12, 0xfffbe8); }
+        if (on) { const fl q = t_ - 1.2f; if (q < 0.9f) for (int i = 0; i < 2; ++i) Hoop(p, a.x, a.y, q * 60 - i * 8 > 1 ? q * 60 - i * 8 : 1, Tint(0x1b1c2a, kWarm, 0.7f * (1 - q / 0.9f))); if (q < 0.12f) Blob(p, a.x, a.y, 12, 0xfffbe8); }
         const int y = a.y > 44 ? 14 : 66; if (on) { Say(p, g.zh ? a.zh : a.en, 80, y, kWarm, Align::kCenter, 1, 0x14131c); int n = 0; for (int i = 0; i < kPlaces; ++i) n += w.s.lights >> i & 1; char b[48]; std::snprintf(b, sizeof b, g.zh ? "这里的灯亮了，共 %d 盏" : n == 1 ? "The first lamp burns again" : "The lamp burns. %d of 12", n); Say(p, b, 80, y + 14, kPale, Align::kCenter, 1, 0x14131c); }
     }
     Keys Play() override { Keys k; k.a = t_ > 2.4f; return k; }
@@ -132,7 +132,7 @@ private:
 // ---- the postcard ----
 class CardPage final : public Page {
 public:
-    explicit CardPage(App& a) : Page(a), print_(kViewW, kViewH) {}
+    explicit CardPage(App& a) : Page(a), print_(Scratch(0)) {}
     void Enter() override { t_ = 0; done_ = 0; back_ = g.arg ? pgCatch : g.before; drawn_ = false; g.Sound("paper"); }
     void Step(const Keys& k) override {
         t_ += kDt; if (k.b || (k.a && done_ == 2)) { g.Sound("page"); g.Go(back_ == pgCatch ? pgSea : back_, back_ == pgBook ? -1 : 0); return; }
@@ -146,7 +146,7 @@ public:
     }
     Keys Play() override { Keys k; k.a = t_ > 0.6f && (done_ == 0 || done_ == 2); return k; }
 private:
-    Pen print_; fl t_ = 0; int done_ = 0; bool drawn_ = false; PageId back_ = pgBook;
+    Pen& print_; fl t_ = 0; int done_ = 0; bool drawn_ = false; PageId back_ = pgBook;
 };
 
 // ---- the end of a day, and the next morning ----
@@ -178,10 +178,10 @@ private:
 
 void DrawPostcard(Pen& p, App& g) {
     const auto& c = g.card; const World& w = g.w; const bool zh = g.zh; char b[72]; p.Rect(0, 0, 160, 86, kPaper);
-    const Air a = AirAt(c.minute, c.sky, c.place); static Pen pic(160, 86);
+    const Air a = AirAt(c.minute, c.sky, c.place); Pen& pic = Scratch(1);
     if (c.tank >= 0) { DrawTank(p, g, c.tank, 6, 6, 148, 50, 7.5f, true); }
     else {      // a window onto the place, and the animal in front of it, larger than life
-        const int surf = 25; Heaven(pic, a, surf, 5, w.Moon(), c.minute); Backdrop(pic, a, c.place, 20, surf, 5); UnderWater(pic, a, c.place, 20, surf, 3, 5); for (int y = 0; y < 52; ++y) std::memcpy(p.data + (6 + y) * 160 + 6, pic.data + y * 160 + 6, 148 * 4);
+        const int surf = 25; Heaven(pic, a, surf, 5, w.Moon(), c.minute); Backdrop(pic, a, c.place, 20, surf, 5); UnderWater(pic, a, c.place, 20, surf, 3, 5); Skin(pic, a, c.place, 20, surf, 5); for (int y = 0; y < 52; ++y) std::memcpy(p.data + (6 + y) * 160 + 6, pic.data + y * 160 + 6, 148 * 4);
         int n = std::clamp(PixelsFor(c.mm10 * 0.1f, 200) * 6 / 5, 52, 116); n = Fit(c.fish, n, 44); Dress d; d.t = 0.5f; d.swim = 0.5f; d.face = 1; DrawFish(p, c.fish, 80, 34, n, d); p.Rect(0, 0, 160, 6, kPaper); p.Rect(0, 58, 160, 28, kPaper);
     }
     p.Box(5, 5, 150, 54, 0xd2c4ac);

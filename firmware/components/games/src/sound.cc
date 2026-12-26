@@ -139,6 +139,10 @@ Pcm Make(const Entry& e, int step) {
             if (o.kind == 'n') Burst(t, l, o.v); else if (o.kind == 's') Body(t, l, o.v); else if (o.kind == 'p') Pulse(t, l, o.v); else Air(t, l, o.v, o.path, o.points);
             for (int i = 0; i < l; ++i) y[at + i] += t[i];
         });
+        if (Second(e)) {      // a second of silence at the end costs as much memory as a second of sound
+            int k = n; while (k > 64 && std::fabs(y[k - 1]) * LoudOf(e, step) < 0.0028f) --k;
+            if (auto* less = k < n * 9 / 10 ? static_cast<int16_t*>(Large(static_cast<size_t>(k) * 2)) : nullptr) std::free(out), out = less, n = k;
+        }
         for (int i = 0; i < 48 && i < n; ++i) y[n - 1 - i] *= i / 48.0f;
         for (int i = 0; i < n; ++i) out[i] = static_cast<int16_t>(std::clamp(y[i], -2.0f, 1.9999f) * 16384);      // 16384: one
         pcm.data = out; pcm.n = n;

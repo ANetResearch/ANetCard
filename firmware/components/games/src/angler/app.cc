@@ -30,7 +30,7 @@ int Digit(char c) { return c == '.' || !c ? -1 : c <= '9' ? c - '0' : c - 'a' + 
 void App::Feel(Beat b) { const Rhythm& k = kRhythms[b]; if (feel_.n && feel_.rank > k.rank) return; std::memcpy(feel_.ms, k.ms, sizeof k.ms); feel_.n = k.n; feel_.at = 0; feel_.rank = k.rank; feel_.wait = 0; }
 
 void App::Tick(const Hands& h, Keys* k) {
-    zh = out->Chinese(); if (!loaded_) Load();
+    zh = out->Chinese(); if (!loaded_ && (wait_ -= kDt) <= 0) Load();
     t += kDt; since_ += kDt; fed_t_ = std::max(0.0f, fed_t_ - kDt); stop_ = std::max(0.0f, stop_ - kDt); for (int i = 0; i < 6; ++i) lamps[i] *= 0.84;
     const bool is[7] = {h.left, h.right, h.up, h.down, h.a, h.b, h.select}; bool now[7];
     for (int i = 0; i < 7; ++i) { now[i] = is[i] && !was_[i]; if (i < 4) { held_[i] = is[i] ? held_[i] + kDt : 0; if (held_[i] > 0.38f) { now[i] = true; held_[i] -= 0.11f; } } }
@@ -48,7 +48,7 @@ void App::After() {
         if (rest_ > 0) rest_ -= kDt;
         else if ((beat_t_ -= kDt) <= 0) { const Tune_& q = kTunes[tune_]; beat_t_ += q.beat; const int a = Digit(q.high[beat_]), b = Digit(q.low[beat_]); if (a >= 0) Sound("pluck", a + 5); if (b >= 0) Sound(tune_ == 6 ? "pulse-low" : "pluck-low", b); if (!q.high[++beat_]) beat_ = 0, rest_ = tune_ == 6 ? 0 : tune_ == 4 ? 1.5f : Rnd(9, 20); }
     }
-    const bool hush = news_t_ == 0 && (busy || going_ || page == pgCatch || page == pgCard || page == pgLamp || page == pgEvening);      // news waits while something else is being told
+    const bool hush = news_t_ == 0 && (busy || going_ || page == pgCatch || page == pgCard || page == pgLamp || page == pgNight || page == pgEvening);      // news waits while something else is being told
     if (news_n_ && !hush) { if (news_t_ == 0) { static constexpr const char* s[] = {"page", "letter", "postmark", "coin", "lamp-on"}; Sound(s[news_[0].icon]); if (news_[0].icon == 2) Feel(fHeart); } news_t_ += kDt; if (news_t_ > 2.7f) { for (int i = 1; i < news_n_; ++i) news_[i - 1] = news_[i]; --news_n_; news_t_ = 0; } }
     Told n; while (news_n_ < 5 && w.News(&n)) switch (n.what) {
         case Told::kMark: Toast(T("Postmark", "新邮戳"), zh ? kMarks[n.n].zh : kMarks[n.n].en, 2); break;
@@ -57,7 +57,7 @@ void App::After() {
         case Told::kLight: lamp_ = n.n; break;
         default: break;
     }
-    if ((saved_ += kDt) > 60 && dirty_) Save();
+    saved_ += kDt;
 }
 void App::Toast(const char* a, const char* b, int icon) { if (news_n_ >= 6) return; News& n = news_[news_n_++]; std::snprintf(n.a, sizeof n.a, "%s", a); std::snprintf(n.b, sizeof n.b, "%s", b ? b : ""); n.icon = icon; }
 void App::DrawToast(Pen& p) {
@@ -69,8 +69,9 @@ void App::DrawToast(Pen& p) {
 void App::Clock(fl minutes) { part += minutes; const int m = static_cast<int>(part); part -= m; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + m)); }
 void App::Load() {
     loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; Saved s; const int n = keep_.Read(*out, &s, sizeof s, &version);
+    if (n < 0) { loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
     if (n > 0 && version == kSaveVersion && n == sizeof s) { w.s = s; w.Mend(); }      // a later version reads the older one here
     else if (w.s.day == 0) w.FillOrders();
 }
-void App::Save() { dirty_ = false; saved_ = 0; if (!automatic && loaded_) keep_.Write(*out, &w.s, sizeof w.s, kSaveVersion); }
+void App::Save() { dirty_ = false; saved_ = 0; if (!automatic && loaded_ && !lost_) keep_.Write(*out, &w.s, sizeof w.s, kSaveVersion); }
 }  // namespace games::tide

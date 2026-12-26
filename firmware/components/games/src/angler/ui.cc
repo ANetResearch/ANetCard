@@ -34,7 +34,7 @@ void SkySign(Pen& p, int sky, int moon, bool night, int x, int y) {
     const uint32_t light = kWarm, cloud = 0xbcb4bc, dark = 0x8b7f8c;
     if (sky == kClear || sky == kCloud || sky == kSnowy) {
         const int cx = x + (sky == kClear ? 5 : 4), cy = y + (sky == kClear ? 4 : 3);
-        if (sky != kSnowy) { if (night) { p.Disc(cx, cy, 3.4, light); const int s = moon - 4; if (s) for (int j = -3; j <= 3; ++j) for (int i = -4; i <= 4; ++i) { const int u = i - (s > 0 ? -1 : 1) * (4 - std::abs(s)) * -2; if (i * i + j * j <= 13 && (u * u + j * j <= 13) == (std::abs(s) > 0) && std::abs(s) > 0) p.Dot(cx + i, cy + j, 0x3d3550); } } else { p.Disc(cx, cy, 2.4, light); for (int i = 0; i < 8; i += 2) { const int dx[] = {0, 0, 4, 0, 0, 0, -4, 0}, dy[] = {-4, 0, 0, 0, 4, 0, 0, 0}; p.Dot(cx + dx[i], cy + dy[i], light); } } }
+        if (sky != kSnowy) { if (night) { for (int j = -3; j <= 3; ++j) { const fl w = std::sqrt(12.0f - j * j), k = std::cos(moon * 0.785f) * w; for (int i = -3; i <= 3; ++i) if (std::fabs(static_cast<fl>(i)) <= w) p.Dot(cx + i, cy + j, (moon <= 4 ? i > k - 0.01f : i < -k + 0.01f) ? light : 0x4a4258); } } else { Blob(p, cx, cy, 2.4, light); for (int i = 0; i < 8; i += 2) { const int dx[] = {0, 0, 4, 0, 0, 0, -4, 0}, dy[] = {-4, 0, 0, 0, 4, 0, 0, 0}; p.Dot(cx + dx[i], cy + dy[i], light); } } }
         if (sky == kClear) return;
     }
     if (sky == kFoggy) { for (int j = 0; j < 4; ++j) p.Rect(x + (j & 1), y + 1 + j * 2, 9, 1, j & 1 ? dark : cloud); return; }
@@ -53,6 +53,9 @@ void Postmark(Pen& p, int x, int y, int r, uint32_t c, int turn) {
     for (int i = 0; i < r * 7; ++i) { const fl a = i * 6.2832f / (r * 7); if (i % 11 == turn % 11) continue; p.Dot(x + R(std::cos(a) * r), y + R(std::sin(a) * r), c); if (r > 7) p.Dot(x + R(std::cos(a) * (r - 3)), y + R(std::sin(a) * (r - 3)), c); }
 }
 void Medal(Pen& p, int rank, int x, int y) { static constexpr uint32_t k[4][2] = {{0x5a5560, 0x46424c}, {0xad7a4e, 0x7c5232}, {0xc6ccd2, 0x8b929c}, {0xf0c462, 0xb98238}}; p.Rect(x + 2, y, 3, 7, k[rank][0]); p.Rect(x + 1, y + 1, 5, 5, k[rank][0]); p.Rect(x, y + 2, 7, 3, k[rank][0]); p.Rect(x + 2, y + 6, 3, 1, k[rank][1]); p.Rect(x + 5, y + 4, 1, 2, k[rank][1]); p.Dot(x + 6, y + 4, k[rank][1]); if (rank) { p.Rect(x + 3, y + 2, 1, 3, kPaper); p.Rect(x + 2, y + 3, 3, 1, kPaper); } }
+void Blob(Pen& p, fl x, fl y, fl r, uint32_t c) { const int X = R(x), Y = R(y), n = static_cast<int>(r); for (int j = -n; j <= n; ++j) { const int q = static_cast<int>(std::sqrt(std::max(0.0f, r * r - j * j)) + 0.35f); p.Rect(X - q, Y + j, 2 * q + 1, 1, c); } }
+void Hoop(Pen& p, fl x, fl y, fl r, uint32_t c, fl a, fl b) { const int n = std::max(1, static_cast<int>(r * 7) + 1); const fl s = std::sin((b - a) / n), k = std::cos((b - a) / n); fl u = std::cos(a) * r, v = std::sin(a) * r; for (int i = 0; i <= n; ++i) { p.Dot(R(x + u), R(y + v), c); const fl w = u * k - v * s; v = u * s + v * k; u = w; } }
+Pen& Scratch(int which) { static Pen a(kViewW, kViewH), b(kViewW, kViewH); return which ? b : a; }
 void Dim(Pen& p, int k) { for (int i = 0, n = p.w * p.h; i < n; ++i) { const uint32_t v = p.data[i]; p.data[i] = kInk | (((v & 0xff00ff) * k >> 8) & 0xff00ff) | (((v & 0xff00) * k >> 8) & 0xff00); } }
 void LittleMark(Pen& p, int x, int y) {
     static constexpr const char* a[] = {"..rrrrrrr..", ".rkkkkkkkr.", "rkkrkkkrkkr", "rkkkkkkkkkr", "rkkwkkkwkkr", "rkkwkkkwkkr", "rkkkkkkkkkr", "rkkkwwwkkkr", ".rkkkkkkkr.", "..rrkkrrr..", "...rkr....."}; p.Draw(Art(a), x, y, Inks{{'r', kSignal}, {'k', 0x100f12}, {'w', 0xffffff}});
@@ -60,10 +63,15 @@ void LittleMark(Pen& p, int x, int y) {
 
 // ---- people ----
 void Cat(Pen& p, int x, int y, fl t, int face, uint32_t c, bool sleeps) {      // y: where it sits
+    const uint32_t eye = c == 0x1c1b1f ? 0xf6df8a : 0x1c1b1f, hi = Tint(c, 0xffffff, 0.14f), rim = Tint(c, 0xd9c4cc, 0.42f); const int up = std::sin(t * 1.7f) > 0.2f;
+    static constexpr int8_t lying[][4] = {{-5, -4, 10, 4}, {-4, -5, 8, 1}, {3, -5, 4, 4}, {3, -6, 1, 1}, {6, -6, 1, 1}}, sitting[][4] = {{-3, -5, 7, 5}, {-2, -6, 5, 1}, {1, -10, 6, 5}, {1, -11, 1, 1}, {6, -11, 1, 1}};
     auto d = [&](int u, int v, int w, int h, uint32_t k) { p.Rect(face > 0 ? x + u : x - u - w + 1, y + v, w, h, k); };
-    const uint32_t eye = c == 0x1c1b1f ? 0xf6df8a : 0x1c1b1f, hi = Tint(c, 0xffffff, 0.14f);
-    if (sleeps) { d(-5, -4, 10, 4, c); d(-4, -5, 8, 1, c); d(3, -5, 4, 4, c); d(3, -6, 1, 1, c); d(6, -6, 1, 1, c); d(-6, -1, 9, 1, hi); d(4, -3, 2, 1, hi); return; }
-    const int up = std::sin(t * 1.7f) > 0.2f; d(-3, -5, 7, 5, c); d(-2, -6, 5, 1, c); d(1, -10, 6, 5, c); d(1, -11, 1, 1, c); d(6, -11, 1, 1, c); d(-4, -7 - up, 1, 7, c); d(-5, -7 - up, 1, 2, c); d(2, -1, 2, 1, hi); if (std::fmod(t, 4.1f) > 0.15f) { d(3, -8, 1, 1, eye); d(5, -8, 1, 1, eye); }
+    for (int pass = 0; pass < 2; ++pass) {      // a black cat is seen by the light on its back
+        const int e = 1 - pass; const uint32_t k = pass ? c : rim; for (int i = 0; i < 5; ++i) { const int8_t* r = sleeps ? lying[i] : sitting[i]; d(r[0] - e, r[1], r[2] + 2 * e, r[3], k); if (e) d(r[0], r[1] - 1, r[2], 1, k); }
+        if (!sleeps) { d(-4 - e, -7 - up, 1 + e, 7, k); d(-5 - e, -7 - up - e, 1 + e, 2 + e, k); }
+    }
+    if (sleeps) { d(-6, -1, 9, 1, hi); d(4, -3, 2, 1, hi); return; }
+    d(2, -1, 2, 1, hi); if (std::fmod(t, 4.1f) > 0.15f) { d(3, -8, 1, 1, eye); d(5, -8, 1, 1, eye); }
 }
 void Somebody(Pen& p, int who, int x, int y, fl t, int face, int frame, bool glad) {
     if (who == kInkCat) { Cat(p, x, y, t, face); return; }
@@ -78,6 +86,6 @@ void Somebody(Pen& p, int who, int x, int y, fl t, int face, int frame, bool gla
 void Guest(Pen& p, int kind, int x, int y, fl t, int face, int frame, bool glad, bool sit) {
     static constexpr uint32_t k[] = {0x8b7192, 0x6f8a86, 0xb8946c, 0x7ca0c0, 0xc48464, 0x97a0ae, 0x7c9559, 0xd59aa0}; Face f; f.face = face; f.frame = frame; f.line = k[kind & 7]; f.mouth = glad ? Mouth::kOpen : kind & 8 ? Mouth::kFlat : Mouth::kSmile; f.eyes = std::fmod(t + kind, 3.9f) < 0.12f ? Eyes::kShut : Eyes::kOpen; f.squash = kind & 16 ? 4 : 0; if (sit) f.pose = Pose::kSit;
     Smiley(p, x, y, f); const int top = y - 22 + (kind & 16 ? 6 : 0);
-    if ((kind >> 5 & 3) == 1) { p.Rect(x - 6, top - 3, 13, 3, k[(kind + 3) & 7]); p.Rect(x - 8, top, 17, 1, k[(kind + 3) & 7]); } else if ((kind >> 5 & 3) == 2) { p.Rect(x - 9, y - 9, 19, 2, k[(kind + 2) & 7]); p.Rect(x - face * 6, y - 8, 3, 5, k[(kind + 2) & 7]); } else if ((kind >> 5 & 3) == 3) { p.Disc(x + 6, top + 1, 1.4, 0xf3e6cd); p.Dot(x + 6, top + 1, 0xdda54c); }
+    if ((kind >> 5 & 3) == 1) { p.Rect(x - 6, top - 3, 13, 3, k[(kind + 3) & 7]); p.Rect(x - 8, top, 17, 1, k[(kind + 3) & 7]); } else if ((kind >> 5 & 3) == 2) { p.Rect(x - 9, y - 9, 19, 2, k[(kind + 2) & 7]); p.Rect(x - face * 6, y - 8, 3, 5, k[(kind + 2) & 7]); } else if ((kind >> 5 & 3) == 3) { Blob(p, x + 6, top + 1, 1.4, 0xf3e6cd); p.Dot(x + 6, top + 1, 0xdda54c); }
 }
 }  // namespace games::tide

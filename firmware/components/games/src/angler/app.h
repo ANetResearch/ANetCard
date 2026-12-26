@@ -19,6 +19,11 @@ enum PageId : uint8_t { pgHarbour, pgChart, pgSea, pgCatch, pgStall, pgShop, pgM
 // ---- colours of the house ----
 constexpr uint32_t kPaper = 0xf1e8d8, kPaper2 = 0xe2d6c2, kPaperInk = 0x2b2430, kFaint = 0x9b8d86, kBerryC = 0x8d3751, kGlass = 0x16141b, kGlass2 = 0x2a2630, kWarm = 0xffe2a0, kHoneyC = 0xdda54c, kSignal = 0xe93024, kPale = 0xd8d2d5, kDim = 0x8a8388;
 
+// ---- brushes ----
+// As Pen::Disc and Pen::Ring, which reckon like the page with double numbers: the processor of the card has none, and a disc would cost a fifth of a millisecond.
+void Blob(Pen& p, fl x, fl y, fl r, uint32_t c);
+void Hoop(Pen& p, fl x, fl y, fl r, uint32_t c, fl from = 0, fl to = 6.3f);
+
 // ---- letters and small signs ----
 int Say(Pen& p, const char* text, int x, int y, uint32_t ink, Align align = Align::kLeft, int edge = 0, uint32_t line = kCardInk);      // y: the line they stand on; returns the width
 int SayWrap(Pen& p, const char* text, int x, int y, int width, int most, uint32_t ink, int from = 0, int high = 13);      // returns how many lines there are in all
@@ -34,6 +39,7 @@ void BaitSign(Pen& p, int bait, int x, int y, bool on = true);          // 9 x 9
 void Tag(Pen& p, Mark what, const char* text, int x, int y, bool down, bool right, uint32_t ink = kCardWhite, int edge = 1);      // a key and what it does; right: the key stands at x, the text to its left
 void Postmark(Pen& p, int x, int y, int r, uint32_t c, int turn = 0);   // a round stamp with waves
 void Medal(Pen& p, int rank, int x, int y);                             // 7 x 7
+Pen& Scratch(int which);                                                // two sheets of the size of the display that pages may draw on
 void Dim(Pen& p, int k);                                                // the picture steps back: k of 256 of its light stays
 void LittleMark(Pen& p, int x, int y);                                  // the smiley, 11 x 10, as on printed matter
 
@@ -49,6 +55,7 @@ void Heaven(Pen& p, const Air& a, int to, fl t, int moon, int minute, int shift 
 void Backdrop(Pen& p, const Air& a, int place, int cam, int surf, fl t);      // what stands behind the water; surf: the row of the surface on the display
 void UnderWater(Pen& p, const Air& a, int place, int cam, int surf, int layers, fl t);      // the cut through the water below it
 constexpr int kLayer = 24;                                              // rows of one layer of water
+void Skin(Pen& p, const Air& a, int place, int cam, int surf, fl t);      // the surface itself, with its waves; the only part that must be new in every picture
 void Weather(Pen& p, const Air& a, fl t, int wind, int floor);          // rain, snow, fog, lightning, in front of all
 void Boat(Pen& p, int boat, int x, int y, fl t, const Air& a, bool lit);      // y: the waterline
 void Bank(Pen& p, const Air& a, int place, int cam, int surf);         // where one stands to fish from the shore
@@ -73,7 +80,8 @@ protected:
 class App {
 public:
     explicit App(uint32_t seed);
-    World w; Random r; Sink* out = nullptr; num* lamps = nullptr; bool zh = false; fl t = 0; bool automatic = false;
+    World w; Random r; Sink* out = nullptr; num* lamps = nullptr; bool zh = false; fl t = 0; bool automatic = false; int clumsy = 0;      // clumsy, for tests: 1 only ever holds A, 2 is slow
+   
     int shake_x = 0, shake_y = 0;
     const char* T(const char* en, const char* z) const { return zh ? z : en; }
     fl Rnd() { return static_cast<fl>(r()); }
@@ -102,6 +110,7 @@ public:
     // news slide in from above, one after the other
     void Toast(const char* a, const char* b = nullptr, int icon = 0);   // icon: 0 none 1 letter 2 postmark 3 stamp 4 lamp
     void DrawToast(Pen& p);
+    bool Telling() const { return news_n_ > 0; }
 
     struct { int fish = -1, find = -1, mm10 = 0, legend = 0; bool far = false; World::Entry entry; fl metres = 0; } got;      // what has just been landed
     struct { int fish = -1, mm10 = 0, tank = -1, minute = 0, sky = 0, place = 0; bool ready = false; } card;      // what the postcard shows
@@ -114,6 +123,8 @@ public:
     void Tick(const Hands& h, Keys* k);                                 // once a step, before the page
     void After();                                                       // once a step, behind it
     void Load();
+    bool Ready() const { return loaded_; }
+    void Turning() { if (dirty_ && saved_ > 45) Save(); }               // between two pages, while it is dark: writing may hold everything up for a moment
     void Save();
     void Clock(fl minutes);                                             // the day goes on
     fl part = 0;                                                        // of a minute
@@ -124,7 +135,7 @@ private:
     struct { uint8_t ms[10]; uint8_t n = 0, at = 0, rank = 0; fl wait = 0; } feel_; fl hum_ = 0, hum_t_ = 0;
     fl shake_t_ = 0, shake_ = 0, stop_ = 0; int tune_ = -1, beat_ = 0; fl beat_t_ = 0, rest_ = 0; fl air_hz_ = 0, air_ = 0, air_noise_ = 0;
     struct News { char a[40], b[64]; int icon; } news_[6]; int news_n_ = 0; fl news_t_ = 0;
-    int fed_tank_ = -1; fl fed_t_ = 0; Keep keep_{"tidings"}; bool dirty_ = false, loaded_ = false; int lamp_ = -1; fl saved_ = 0;
+    int fed_tank_ = -1; fl fed_t_ = 0; Keep keep_{"tidings"}; bool dirty_ = false, loaded_ = false, lost_ = false; int tries_ = 0; fl wait_ = 0; int lamp_ = -1; fl saved_ = 0;
     bool was_[7] = {}; fl held_[4] = {};
 };
 

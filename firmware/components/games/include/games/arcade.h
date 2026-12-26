@@ -52,6 +52,7 @@ public:
     void Feel(float tilt_x, float tilt_y, float loud) { tilt_x_ = tilt_x; tilt_y_ = tilt_y; loud_ = loud; }
     void Swing(const Motion* m, int n);                               // readings of the motion sensor since the last Move
     bool WantsWheel() const { return mode_ == Mode::kRun && M().uses_wheel; }
+    bool Endless() const { return M().endless; }
     bool Move(num dt, num now);                                       // dt: seconds; false: nothing moves
     Pen& Draw(num now);
     void Lamps(num out[6], num now) const;

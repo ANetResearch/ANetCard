@@ -13,7 +13,8 @@ uint32_t Crc32(const void* data, int n, uint32_t crc = 0);
 class Keep {
 public:
     explicit Keep(const char* name) : name_(name) {}
-    // Returns the bytes of the newest sound record (cut to `most`), 0 when there is none; *version is what Write was told.
+    // Returns the bytes of the newest sound record (cut to `most`), 0 when there is none, -1 when the
+    // memory cannot be read now (then nothing must be written either); *version is what Write was told.
     int Read(Sink& out, void* data, int most, uint16_t* version);
     bool Write(Sink& out, const void* data, int n, uint16_t version);
     uint32_t Number() const { return number_; }

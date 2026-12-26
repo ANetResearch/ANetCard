@@ -39,7 +39,7 @@ public:
     // A tone that is held until it is changed; level 0 ends it. noise: 0 a clear tone, 1 the hiss of an empty wave
     virtual void Hold(float hz, float level, float noise = 0) { (void)hz; (void)level; (void)noise; }
     // For games that go on for longer than an evening. What is saved is kept in the card under a short name (keep.h makes it safe);
-    // Load returns the bytes there are, 0: none. Save may return before it is written.
+    // Load returns the bytes there are, 0: none, -1: it cannot be read now. Save may return before it is written.
     virtual int Load(const char* name, void* data, int most) { (void)name; (void)data; (void)most; return 0; }
     virtual bool Save(const char* name, const void* data, int n) { (void)name; (void)data; (void)n; return false; }
     virtual bool Chinese() { return false; }
