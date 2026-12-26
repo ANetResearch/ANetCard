@@ -12,7 +12,7 @@ constexpr fl kCx = 44, kCy = 47, kR = 34;
 class GlobePage final : public Page {
 public:
     explicit GlobePage(App& a) : Page(a) {}
-    void Enter() override { at_ = g.w.s.base; t_ = 0; e_.lon = kWaters[at_].lon - 60; e_.lat = kWaters[at_].lat * 0.7f; free_ = 0; no_ = 0; sure_ = false; want_ = -1; tries_ = 0; g.Tune(1); }
+    void Enter() override { fresh_ = true; at_ = g.w.s.base; t_ = 0; e_.lon = kWaters[at_].lon - 60; e_.lat = kWaters[at_].lat * 0.7f; free_ = 0; no_ = 0; sure_ = false; want_ = -1; tries_ = 0; g.Tune(1); }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; no_ = std::max(0.0f, no_ - kDt); const int was = at_;
         if (sure_) { if (k.b) { sure_ = false; g.Sound("tick"); } if (k.a) Go(); }
@@ -27,10 +27,7 @@ public:
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; char b[80]; const Water& a = kWaters[at_]; const World::Voyage v = w.To(at_); const bool here = at_ == w.s.base;
-        p.Rect(0, 0, 160, 86, 0x3a2c32); for (int i = 0; i < 20; ++i) p.Rect(0, i * 5, 88, 1, 0x35282e); for (int r = 60; r > 36; r -= 8) for (int y = -r; y <= r; ++y) { const int yy = R(kCy) + y, wd = R(std::sqrt(static_cast<fl>(r * r - y * y))); if (yy < 0 || yy > 85) continue; for (int x = std::max(0, R(kCx) - wd); x <= std::min(88, R(kCx) + wd); ++x) if ((x + yy) & 1) p.data[yy * 160 + x] = Tint(p.data[yy * 160 + x] & 0xffffff, 0xd99a5c, 0.08f) | kInk; }
-        // the stand, the earth, the lamps on it
-        p.Rect(0, 80, 90, 6, 0x7a5644); p.Rect(0, 80, 90, 1, 0xa9795a); p.Rect(38, 81, 13, 2, 0x6b4c3a); Hoop(p, kCx, kCy, kR + 3, 0xb98238, -1.95f, 1.7f); Hoop(p, kCx, kCy, kR + 4, 0x8a5f2c, -1.9f, 1.65f);
-        Earth e = e_; e.sun = Around(kWaters[w.s.base].lon - (w.s.minute - 720) * 0.25f); e.tilt = 20 * std::sin((w.s.day % (4 * kSeasonDays)) / static_cast<fl>(4 * kSeasonDays) * 6.28f); DrawEarth(p, kCx, kCy, kR, e);
+        Earth e = e_; e.sun = Around(kWaters[w.s.base].lon - (w.s.minute - 720) * 0.25f); e.tilt = 20 * std::sin((w.s.day % (4 * kSeasonDays)) / static_cast<fl>(4 * kSeasonDays) * 6.28f); Ball(p, e);
         int x, y; if (!here) Way(p, e, a); for (int i = 0; i < kWaterCount; ++i) { if (!There(i)) continue; if (!OnEarth(e, kWaters[i].lat, kWaters[i].lon, kCx, kCy, kR, &x, &y)) continue; const bool lit = w.s.lights >> i & 1, been = i == 0 || w.s.visited >> i & 1, may = w.To(i).chart; if (lit) { for (int d : {-1, 1}) p.Dot(x + d, y, 0xdda54c), p.Dot(x, y + d, 0xdda54c); p.Dot(x, y, 0xfffbe8); } else p.Dot(x, y, been ? kWarm : may ? 0xf3e6cd : 0x9b8d86); if (i == w.s.base) { p.Rect(x - 1, y - 4, 3, 2, kSignal); p.Rect(x - 1, y - 4, 1, 4, kCardWhite); } }
         if (OnEarth(e, a.lat, a.lon, kCx, kCy, kR, &x, &y)) { const int o = 4 + (std::fmod(g.t, 0.8f) < 0.4f), s = no_ > 0 ? R(std::sin(no_ * 60) * 2) : 0; for (int i : {-1, 1}) for (int j : {-1, 1}) { p.Rect(x + s + i * o - (i > 0), y + j * o, 2, 1, kCardWhite); p.Rect(x + s + i * o, y + j * o - (j > 0), 1, 2, kCardWhite); } }
         // what is written about it
@@ -51,6 +48,18 @@ public:
     }
 
 private:
+    // The desk and the ball stand on a sheet of their own: while the ball turns, its upper and its lower half are painted in turn, and while it stands still only what has changed.
+    void Ball(Pen& p, const Earth& e) {
+        Pen& s = Scratch(1); const auto same = [&](const Earth& a) { return a.lon == e.lon && a.lat == e.lat && a.sun == e.sun && a.tilt == e.tilt; }; if (fresh_) Desk(s), DrawEarth(s, kCx, kCy, kR, e), had_[0] = had_[1] = e, fresh_ = false;
+        const bool up = !same(had_[0]), down = !same(had_[1]); if (up || down) { const int half = up && down ? (half_ ^= 1) : down; DrawEarth(s, kCx, kCy, kR, e, half); had_[half] = e; }
+        std::memcpy(p.data, s.data, 160 * 86 * 4);
+    }
+    static void Desk(Pen& p) {
+        p.Rect(0, 0, 160, 86, 0x3a2c32); for (int i = 0; i < 20; ++i) p.Rect(0, i * 5, 88, 1, 0x35282e); for (int r = 60; r > 36; r -= 8) for (int y = -r; y <= r; ++y) { const int yy = R(kCy) + y, wd = R(std::sqrt(static_cast<fl>(r * r - y * y))); if (yy < 0 || yy > 85) continue; for (int x = std::max(0, R(kCx) - wd); x <= std::min(88, R(kCx) + wd); ++x) if ((x + yy) & 1) p.data[yy * 160 + x] = Tint(p.data[yy * 160 + x] & 0xffffff, 0xd99a5c, 0.08f) | kInk; }
+        // the stand, the earth, the lamps on it
+        p.Rect(0, 80, 90, 6, 0x7a5644); p.Rect(0, 80, 90, 1, 0xa9795a); p.Rect(38, 81, 13, 2, 0x6b4c3a); Hoop(p, kCx, kCy, kR + 3, 0xb98238, -1.95f, 1.7f); Hoop(p, kCx, kCy, kR + 4, 0x8a5f2c, -1.9f, 1.65f);
+    }
+    Earth had_[2]; int half_ = 0; bool fresh_ = true;
     static void Fine(Pen& p, const char* s, int x, int y) {      // figures and the four letters of the winds
         for (; *s; ++s) { const char q[2] = {*s, 0}; if (*s == ' ') x += 3; else if (*s >= 'A') { static constexpr const char* k[4] = {"NkkNkkNkNNNkkNkk", "", "", ""}; (void)k; static constexpr uint8_t n[5] = {9, 13, 11, 9, 9}, so[5] = {7, 8, 6, 1, 14}, ea[5] = {15, 8, 14, 8, 15}, we[5] = {17, 17, 21, 21, 10}; const uint8_t* f = *s == 'N' ? n : *s == 'S' ? so : *s == 'E' ? ea : we; const int w = *s == 'W' ? 5 : 4; for (int j = 0; j < 5; ++j) for (int i = 0; i < w; ++i) if (f[j] >> (w - 1 - i) & 1) p.Dot(x + i, y + j, kFaint); x += w + 1; } else x += Tiny(p, q, x, y, kFaint) + (*s == '.' ? 0 : 0); }
     }

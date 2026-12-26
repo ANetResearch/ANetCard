@@ -2,6 +2,7 @@
 
 #include "app.h"
 #include "cert.h"
+#include "few.h"
 #include "film.h"
 
 namespace games::tide {
@@ -10,7 +11,6 @@ struct Kind { const char *en, *zh; };
 constexpr Kind kPoseRows[kPoses] = {{"Swimming", "游动"}, {"Leaping", "跃起"}, {"Turning", "转身"}}, kBaseRows[kBases] = {{"Oak plank", "橡木板"}, {"Driftwood", "漂流木"}, {"Brass foot", "黄铜座"}, {"Harbour stone", "码头石"}, {"Lamp below", "底灯座"}}, kStuffRows[kStuffs] = {{"Painted", "彩绘"}, {"Plaster", "石膏"}, {"Bronze", "青铜"}, {"Glass", "玻璃"}};
 constexpr Kind kFlawRows[kFlaws] = {{"There. Exactly as it was.", "好了，和它一模一样。"}, {"You wrote it in millimetres. I think.", "你写的是毫米吧。我猜的。"}, {"The drawing had no arrow on it.", "图纸上没标哪边朝上。"}, {"The front was so good that I made it twice.", "头这一半做得太好，我就做了两遍。"}, {"Pip helped with the paint.", "上色的时候，皮皮帮了忙。"}, {"The rest did not fit through the door.", "剩下那半截，出不了门。"}, {"I measured it on a day with wind.", "量尺寸那天，风有点大。"}};
 constexpr uint16_t kBasePrice[kBases] = {0, 60, 220, 120, 600}; constexpr fl kStuffTimes[kStuffs] = {1, 0.7f, 1.7f, 3};
-constexpr int kPW = 128, kPH = 76;
 }  // namespace
 const char* PoseName(int i, bool zh) { return zh ? kPoseRows[i].zh : kPoseRows[i].en; }
 const char* BaseName(int i, bool zh) { return zh ? kBaseRows[i].zh : kBaseRows[i].en; }
@@ -28,8 +28,13 @@ bool FamilyStands(const Saved& s) {
 }
 
 int DrawModel(Pen& p, int fish, int n, const ModelLook& k, int x, int y, fl turn, fl t) {
-    static Pen s(kPW, kPH); static int was = -1, was_n = 0; n = std::min(n, 112); if (k.flaw == flTiny) n = std::max(9, n / 3); const int key = fish << 4 | k.form; Dress d; d.form = k.form; d.t = 0.6f; d.swim = 0.4f;
-    if (key != was || n != was_n) { was = key; was_n = n; s.Clear(); DrawFish(s, fish, kPW / 2, kPH / 2, n, d); }
+    n = std::min(n, 112); if (k.flaw == flTiny) n = std::max(9, n / 3);
+    // The painted animals are kept: a large one, and the small ones that stand on the shelf together, with a byte for each place, or each would be painted anew for every picture.
+    constexpr int kSW = 30, kSH = 22; struct Small { Few at{kSW, kSH}; int key = -1; }; static Pen large(128, 76), one(kSW, kSH); static int was = -1, next = 0; static Small* const small = new Small[kMostModels + 2];      // from the heap, which is the large memory: 37 KB
+    const int key = (fish << 4 | k.form) << 7 | n; const bool little = n <= 22; const Few* few = nullptr; const auto paint = [&](Pen& s) { Dress d; d.form = k.form; d.t = 0.6f; d.swim = 0.4f; s.Clear(); DrawFish(s, fish, s.w / 2, s.h / 2, n, d); };
+    if (!little) { if (was != key) was = key, paint(large); }
+    else { for (int i = 0; i < kMostModels + 2; ++i) if (small[i].key == key) few = &small[i].at; if (!few) { Small& a = small[next]; next = (next + 1) % (kMostModels + 2); a.key = key; paint(one); a.at.Take(one); few = &a.at; } }
+    const int kPW = little ? kSW : large.w, kPH = little ? kSH : large.h;
     const int high = FishHeight(fish, n), foot = k.base == baPlank ? 4 : k.base == baLamp ? 7 : 6, wide = std::clamp(n * 2 / 3, 18, 64); const fl c = std::cos(turn), side = std::sin(turn), a = k.pose == moLeap ? -0.5f : 0, ca = std::cos(a), sa = std::sin(a);
     const fl reach = k.pose == moLeap ? n * 0.24f : k.pose == moTurn ? 4 : 0, half = high * 0.5f + reach; const int cy = y - foot - 5 - R(half) - (k.pose == moLeap ? 2 : 0);
     // what it stands on
@@ -44,13 +49,18 @@ int DrawModel(Pen& p, int fish, int n, const ModelLook& k, int x, int y, fl turn
     p.Rect(x, cy, 1, y - foot - cy, 0xb98238); p.Rect(x - 1, y - foot - 1, 3, 1, 0xe0b468);
     // the body: turned about its stick, so it grows narrow and wide again; behind it, a little to the side, its other flank
     const fl squeeze = std::max(0.1f, std::fabs(c)), stretch = k.flaw == flLong ? 0.55f : 1; const bool back = c < 0; const int hw = std::min(80, R((n * 0.5f + 5) * squeeze / (k.flaw == flLong ? 0.8f : 1)) + 1), hh = R(half) + 6, thick = R(side * std::min(4.0f, high * 0.16f)); int first = y;
-    for (int pass = thick ? 0 : 1; pass < 2; ++pass) for (int v = -hh; v <= hh; ++v) { const int Y = cy + v; if (Y < 0 || Y >= p.h) continue; for (int u = -hw; u <= hw; ++u) {
-        const int X = x + u + (pass ? 0 : thick); if (X < 0 || X >= p.w) continue; fl q = u / squeeze * (back ? -1 : 1), w = v / stretch; if (k.flaw == flLong) q *= 0.8f; if (k.pose == moTurn) w += (q * q / (n * 0.5f) - n * 0.12f) * 0.42f; fl sx = q * ca + w * sa, sy = -q * sa + w * ca; if (k.flaw == flUpside) sy = -sy; if (k.flaw == flTwice) sx = std::fabs(sx); if (k.flaw == flHalf && sx < -n * 0.02f) continue;
-        const int ix = kPW / 2 + R(sx), iy = kPH / 2 + R(sy); if (ix < 0 || iy < 0 || ix >= kPW || iy >= kPH) continue; uint32_t o = s.data[iy * kPW + ix]; if (!o) continue; o &= 0xffffff; const fl l = ((o >> 16 & 255) * 3 + (o >> 8 & 255) * 6 + (o & 255)) / 2550.0f;
+    // Column by column: what a place along the body asks for is reckoned once for all rows, in whole numbers of a 65536th, and most places that are looked at are empty.
+    const auto at = [](fl a) { return static_cast<int32_t>(std::floor(a * 65536 + 0.5f)); }; const int32_t up = at(sa / stretch), across = at(ca / stretch) * (k.flaw == flUpside ? -1 : 1); const bool lit = k.stuff != suPaint || k.flaw == flPip;
+    for (int pass = thick ? 0 : 1; pass < 2; ++pass) for (int u = -hw; u <= hw; ++u) {
+        const int X = x + u + (pass ? 0 : thick); if (X < 0 || X >= p.w) continue; fl q = u / squeeze * (back ? -1 : 1); if (k.flaw == flLong) q *= 0.8f; const fl bend = k.pose == moTurn ? (q * q / (n * 0.5f) - n * 0.12f) * 0.42f : 0; const int32_t qx = at(q * ca + bend * sa), qy = at(-q * sa + bend * ca) * (k.flaw == flUpside ? -1 : 1), cut = at(-n * 0.02f);
+        for (int v = std::max(-hh, -cy); v <= hh && cy + v < p.h; ++v) {
+        const int Y = cy + v; int32_t sx = qx + up * v; const int32_t sy = qy + across * v; if (k.flaw == flTwice) sx = std::abs(sx); if (k.flaw == flHalf && sx < cut) continue;
+        const int ix = kPW / 2 + ((sx + 32768) >> 16), iy = kPH / 2 + ((sy + 32768) >> 16); if (ix < 0 || iy < 0 || ix >= kPW || iy >= kPH) continue; uint32_t o; if (few) { const int c = few->at[iy * kPW + ix]; if (!c) continue; o = few->Shade(c); } else if (!(o = large.data[iy * kPW + ix])) continue; o &= 0xffffff; const fl l = lit ? ((o >> 16 & 255) * 3 + (o >> 8 & 255) * 6 + (o & 255)) / 2550.0f : 0;
         if (k.stuff == suPlaster) o = Tint(0x8f8a88, 0xfaf6ee, Sat(0.25f + l * 1.1f)); else if (k.stuff == suBronze) o = l < 0.45f ? Tint(0x33251c, 0x8a5f2c, l / 0.45f) : Tint(0x8a5f2c, 0xf0cc88, (l - 0.45f) / 0.5f); else if (k.stuff == suGlass) { const uint32_t under = p.data[Y * p.w + X] & 0xffffff; o = Tint(Tint(0x3f7f88, 0xd8f4ee, Sat(l * 1.1f)), under, 0.35f); if ((ix + iy + static_cast<int>(t * 7)) % 41 == 0) o = 0xffffff; }
         if (k.flaw == flPip && l > 0.2f) { static constexpr uint32_t pip[5] = {0xc46a5e, 0xdda54c, 0x8fa060, 0x5f9c9a, 0x8b7192}; o = Tint(o, pip[(ix / 6 + 40) % 5], 0.75f); }
         if (!pass) o = Tint(o, 0x17131a, 0.55f); else if (squeeze < 0.95f) o = Tint(o, side * (back ? -1 : 1) > 0 ? 0x17131a : 0xfff6e0, 0.18f * std::fabs(side)); p.data[Y * p.w + X] = o | kInk; first = std::min(first, Y);
-    } }
+        }
+    }
     return first;
 }
 

@@ -116,7 +116,9 @@ public:
     bool Save(const char* name, const void* data, int n) override {
         const int64_t t0 = esp_timer_get_time(); store::Pin(true); bool ok = false;
         if (store::Available()) {
-            char path[40]; std::snprintf(path, sizeof path, "%s/%s", kSaves, name); FILE* f = std::fopen(path, "wb"); if (!f) { mkdir(kSaves, 0775); f = std::fopen(path, "wb"); }
+            char path[40]; std::snprintf(path, sizeof path, "%s/%s", kSaves, name); struct stat old;
+            FILE* f = !stat(path, &old) && old.st_size == n ? std::fopen(path, "r+b") : nullptr; if (!f) f = std::fopen(path, "wb");      // over the old one of the same length: the table of the files stays as it is
+            if (!f) { mkdir(kSaves, 0775); f = std::fopen(path, "wb"); }
             if (f) { std::setvbuf(f, nullptr, _IONBF, 0); ok = std::fwrite(data, 1, n, f) == static_cast<size_t>(n) && !fsync(fileno(f)); ok = !std::fclose(f) && ok; }
         }
         store::Pin(false); save_ms = static_cast<uint32_t>((esp_timer_get_time() - t0) / 1000); ++saves; if (!ok) ESP_LOGW("games", "%s was not kept", name); return ok;
