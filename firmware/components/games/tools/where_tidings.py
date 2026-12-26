@@ -7,7 +7,7 @@ Reads content/tidings/{latin,stops}.txt, writes content/tidings/where.txt: how m
 the game is built from where.txt. Answers are kept in the folder, so that a second run asks only what is new. What records cannot say (the deep, shy animals) is added
 by hand in content/tidings/also.txt, with the reason.
 """
-import json, pathlib, sys, time, urllib.parse, urllib.request
+import json, pathlib, sys, time, urllib.parse, urllib.request, zlib
 here = pathlib.Path(__file__).resolve().parent.parent / "content" / "tidings"; store = pathlib.Path(sys.argv[1]); store.mkdir(parents=True, exist_ok=True)
 API = "https://api.gbif.org/v1/"
 def ask(name, url):
@@ -32,7 +32,8 @@ for s in rows("stops.txt"):
     lat, lon = s[5].split(); a, b = lat.split(".."); c, d = lon.split("..")
     n = total = 0; all_ = sorted(set(keys.values()))
     for part in range(0, len(all_), 125):      # exactly our species, some at a time: a list of all that lives there is cut off after a thousand
-        q = ask(f"at {s[0]} {part}", f"occurrence/search?limit=0&hasGeospatialIssue=false&occurrenceStatus=PRESENT&decimalLatitude={a},{b}&decimalLongitude={c},{d}&{basis}&" + "&".join(f"speciesKey={k}" for k in all_[part:part + 125]) + "&facet=speciesKey&facetLimit=1000")
+        some = zlib.crc32(repr(all_[part:part + 125]).encode())      # the answer belongs to this group and no other
+        q = ask(f"at {s[0]} {some:x}", f"occurrence/search?limit=0&hasGeospatialIssue=false&occurrenceStatus=PRESENT&decimalLatitude={a},{b}&decimalLongitude={c},{d}&{basis}&" + "&".join(f"speciesKey={k}" for k in all_[part:part + 125]) + "&facet=speciesKey&facetLimit=1000")
         total += q["count"]
         for e in (q["facets"] or [{"counts": []}])[0]["counts"]:
             for en in back.get(e["name"], []): found[en][s[0]] = e["count"]; n += 1

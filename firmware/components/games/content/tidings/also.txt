@@ -21,3 +21,6 @@ Golomyanka | +baikal | Lives in Lake Baikal and nowhere else.
 Baikal spiny amphipod | +baikal | Lives in Lake Baikal and nowhere else.
 Giant freshwater stingray | +rain | Mekong, Chao Phraya and Borneo.
 Mekong giant catfish | +rain | The Mekong, by its name.
+Blacktip reef shark | +kona | Common on Hawaiian reefs; the share is small only because the rest of its range is so well recorded.
+Swordfish | +kona | Fished by longline off Hawaii.
+Blue shark | +kona +azores | Of all warm and temperate oceans.

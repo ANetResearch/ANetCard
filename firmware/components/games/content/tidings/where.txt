@@ -618,58 +618,58 @@ Pacific spiny lumpsucker | pier:1 brook:1 kelp:1 ferry:1 ice:4 blue:1 trench:2 k
 Smooth lumpsucker | pier:42 brook:62 kelp:53 ferry:35 ice:29 blue:35 trench:65 light:4 kamchatka:13 shiretoko:10 salish:11 bering:1581
 Bering wolffish | ice:2 bering:362
 Alaska skate | pier:1 brook:1 kelp:1 ferry:1 ice:1 blue:1 trench:1 light:1 kamchatka:1 salish:83 bering:2472
-Nile tilapia | xochimilco:265
-Sharptooth catfish | 
-African tigerfish | 
-Marbled lungfish | 
-Upside-down catfish | 
-African butterflyfish | 
-Congo tetra | 
-Mbu puffer | 
-Fahaka puffer | 
-Electric catfish | 
-Aba knifefish | 
-Nile softshell turtle | 
-Omul | 
-Golomyanka | 
-Siberian sturgeon | 
-Baikal grayling | 
-Baikal spiny amphipod | 
+Nile tilapia | pier:3182 reed:3007 brook:208 mangrove:5584 kelp:33 ferry:3194 reef:5856 rain:608 blue:226 trench:251 light:212 lofoten:1 danube:2 cyclades:31 nile:3250 congo:109 redsea:80 comoros:781 falsebay:14 shiretoko:1 daly:2 kona:5 monterey:27 salish:8 huron:12 bayou:272 banks:4 hatteras:1 keys:338 galapagos:22 manaus:16 pantanal:524 sundarbans:57 dakar:53 xochimilco:265
+Sharptooth catfish | pier:14 reed:17 brook:3 mangrove:136 ferry:12 reef:127 rain:199 blue:2 trench:5 danube:7 cyclades:2 nile:1493 congo:193 redsea:37 comoros:1870 falsebay:265 keys:9 pantanal:89 sundarbans:37 dakar:40
+African tigerfish | nile:23 congo:280 redsea:3 comoros:180 dakar:4
+Marbled lungfish | nile:987 congo:51 redsea:9 comoros:1
+Upside-down catfish | congo:275
+African butterflyfish | congo:328 comoros:1 huron:1
+Congo tetra | congo:356
+Mbu puffer | nile:6 congo:150
+Fahaka puffer | nile:8 redsea:19 dakar:16
+Electric catfish | nile:3 congo:37 redsea:13 comoros:4 dakar:13
+Aba knifefish | mangrove:1 reef:1 rain:1 nile:3 redsea:4 dakar:107
+Nile softshell turtle | cyclades:95 nile:22 congo:18 redsea:7 comoros:1
+Omul | ice:1 baikal:12 kamchatka:1
+Golomyanka | baikal:32
+Siberian sturgeon | pier:2 brook:6 ferry:2 blue:2 trench:2 light:2 brittany:4 danube:13 cyclades:3 comoros:1 baikal:7 banks:1
+Baikal grayling | baikal:13
+Baikal spiny amphipod | baikal:91
 Marbled rockcod | beagle:2 peninsula:123 kerguelen:212
-Mackerel icefish | 
-Patagonian toothfish | 
-Antarctic silverfish | 
-Charcot's octopus | 
-Cushion star of the ice | 
-Glyptonotus | 
-Antarctic scallop | 
-Southern king crab | 
-Southern hake | 
-Pink cusk-eel | 
-Patagonian squid | 
-Cockfish | 
-Common galaxias | 
-Piraiba | 
-Black piranha | 
-Mata mata | 
-Splash tetra | 
-Twig catfish | 
-Giant barb | 
+Mackerel icefish | tasmania:23 peninsula:367 kerguelen:6661
+Patagonian toothfish | falsebay:1 beagle:113483 peninsula:25 kerguelen:819
+Antarctic silverfish | peninsula:437
+Charcot's octopus | cyclades:6 peninsula:358
+Cushion star of the ice | nile:15 beagle:4 peninsula:1466 kerguelen:2
+Glyptonotus | beagle:1 peninsula:153
+Antarctic scallop | barrier:8 tasmania:7 daly:8 beagle:1 peninsula:70
+Southern king crab | beagle:109635
+Southern hake | tasmania:8 beagle:371805 peninsula:6
+Pink cusk-eel | tasmania:2912 daly:1 pantanal:7 beagle:82205
+Patagonian squid | beagle:229
+Cockfish | falsebay:5 tasmania:9 galapagos:1 pantanal:1 beagle:6224 kerguelen:1
+Common galaxias | tasmania:19352 daly:1 beagle:883
+Piraiba | manaus:1888 pantanal:1143
+Black piranha | keys:2 manaus:1109 pantanal:95
+Mata mata | kona:1 monterey:1 manaus:79 pantanal:1
+Splash tetra | manaus:49 pantanal:1
+Twig catfish | manaus:2
+Giant barb | mangrove:11 reef:1 rain:18
 Giant freshwater stingray | rain:11 sundarbans:4
-Clown featherback | 
+Clown featherback | pier:2 reed:2 brook:1 mangrove:27 ferry:2 reef:21 rain:73 blue:12 trench:12 tasmania:1 kona:1 monterey:1 bayou:1 keys:101
 Glass catfish | rain:2 cyclades:1
 Tiger barb | mangrove:2 reef:2 rain:42 bayou:1 keys:1 sundarbans:1
-Harlequin rasbora | 
-Giant snakehead | 
+Harlequin rasbora | rain:114
+Giant snakehead | pier:9 reed:9 mangrove:77 ferry:9 reef:57 rain:357
 Montezuma crayfish | xochimilco:341
 Charal | xochimilco:587
 Blackfin goodea | xochimilco:811
-Gulf saratoga | 
-Sooty grunter | 
-Red-lipped batfish | 
-Galapagos shark | 
-King angelfish | 
+Gulf saratoga | brook:1 barrier:57 daly:226
+Sooty grunter | blue:1 trench:1 barrier:389 tasmania:1 daly:734
+Red-lipped batfish | galapagos:136
+Galapagos shark | comoros:2 kona:487 galapagos:319 azores:1 sargasso:5
+King angelfish | kona:2 monterey:1 galapagos:2942
 Giant cuttlefish | rain:1 trench:1 shiretoko:1 barrier:2 tasmania:3657 daly:2
-Tasmanian giant crab | 
+Tasmanian giant crab | tasmania:313
 Spotted handfish | brittany:4 danube:8 cyclades:8 redsea:6 tasmania:726 svalbard:1
-Vundu catfish | 
+Vundu catfish | nile:13 congo:95 redsea:7 comoros:8 dakar:17

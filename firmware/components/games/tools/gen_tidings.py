@@ -64,10 +64,10 @@ for i, (n, how, why) in rows("also.txt", 3):
     also.setdefault(n, []).extend(how.split())
 count_at = [0] * len(waters); nowhere = []
 def where(name, place):      # recorded there (more than a single stray), and there is water of its kind
-    mask = 0; at = seen_at.get(name, {}); mine = set(place.split("+"))
+    mask = 0; at = seen_at.get(name, {}); most = max(at.values(), default=0); mine = set(place.split("+"))
     for k, w in enumerate(waters):
         few = 1 if mine & {"Trench"} else 2
-        ok = at.get(w, 0) >= few and bool(mine & homes[k])
+        ok = at.get(w, 0) >= max(few, most * 0.0004) and bool(mine & homes[k])      # two cod in Hawaii, of a million elsewhere, are a mistake or a museum
         for x in also.get(name, []):
             if x[1:] == w: ok = x[0] == "+"
         if ok: mask |= 1 << k; count_at[k] += 1
