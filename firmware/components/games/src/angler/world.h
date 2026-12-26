@@ -77,13 +77,15 @@ extern const Route kRouteCharts[kRoutes];
 // ---- things to have ----
 struct Ware { const char *en, *zh; uint16_t price; const char *say_en, *say_zh; };
 constexpr int kLevels = 5;
-extern const Ware kBoats[6], kRods[kLevels], kLines[kLevels], kReels[kLevels], kCrates[4], kBaitWares[kBaits], kLanternWare, kTankWare;
+struct Wares { int first; Ware operator[](int i) const; };              // their names and sentences are read from the packed file (content/tidings/words.txt)
+extern const Wares kBoats, kRods, kLines, kReels, kCrates, kBaitWares, kLanternWare, kTankWare;
 int TankPrice(int have);
 
 // ---- what the water shows: never the animal itself (sea.cc), and what one has learnt about it (the notebook in book.cc) ----
 enum SignId : uint8_t { gsShadow, gsRings, gsSwirl, gsBubbles, gsFlash, gsFry, gsBirds, gsFin, gsWeed, gsGlow, gsSheen, kSigns };
 struct SignRow { const char *en, *zh, *say_en, *say_zh, *more_en, *more_zh; };      // its name; what it means; what one knows after many times
-extern const SignRow kSignRows[kSigns];
+struct Signs { SignRow operator[](int i) const; };
+extern const Signs kSignRows;
 
 // ---- people and their letters ----
 enum Who : uint8_t { kInkCat, kBo, kFen, kSeven, kPip, kKeeper, kWhos };
@@ -96,7 +98,8 @@ const char* TraitName(int trait, bool zh);
 
 // ---- postmarks ----
 struct MarkRow { const char *en, *zh, *say_en, *say_zh; };
-extern const MarkRow kMarks[];
+struct Marks { MarkRow operator[](int i) const; };
+extern const Marks kMarks;
 extern const int kMarkCount;
 
 enum Grade : uint8_t { rCommon, rUncommon, rRare, rVeryRare, rLegendary, rUnknown, kGrades };

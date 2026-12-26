@@ -90,7 +90,8 @@ int PixelsFor(fl cm, int most);        // a length on the display for a length i
 
 // What is not a fish but bites: they end up in the log book, too, and stand in the tanks.
 struct Find { const char *en, *zh; Art art; const char *line_en, *line_zh; };
-extern const Find kFinds[];
+struct Finds { Find operator[](int i) const; };
+extern const Finds kFinds;
 extern const int kFindCount;
 void DrawFind(Pen& p, int find, int x, int y, uint32_t veil = 0, fl dark = 0, bool edge = true);
 }  // namespace games::tide

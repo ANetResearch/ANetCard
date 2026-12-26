@@ -44,6 +44,13 @@ def bits(where, s, known, wrap):
     for x in v:
         if x not in known: fault(f"{where}: unknown word {x}")
     return " | ".join(wrap(x) for x in v)
+# ---- the words of the harbour: a table for each kind, its fields one after the other (Mark, Sign, Why, Ware, Word, Find) ----
+WORDS_ = {"Mark": 4, "Sign": 6, "Why": 2, "Ware": 4, "Word": 2, "Find": 4}
+for i, l in enumerate((src / "words.txt").read_text().split("\n"), 1):
+    if not l or l[0] == "#": continue
+    k, *v = [x.strip() for x in l.split("|")]
+    if WORDS_.get(k) != len(v): fault(f"words.txt:{i}: {k} with {len(v)} fields"); continue
+    for x in v: say(k, x, 0, True)
 # ---- the waters, and who was recorded there ----
 waters, homes, water_rows = [], [], []
 scenes = names("k", "enum Place")
@@ -116,7 +123,7 @@ for i, (en, zh, cm, pl, ho, se, sk, la, how, look, family, le, lz) in rows("fish
 # ---- the tales (src/angler/tale.h) ----
 th = (out / "tale.h").read_text(); MOM = {m[1:].lower(): i for i, m in enumerate(re.search(r"enum Moment[^{]*\{ (.*?), kMoments", th)[1].split(", "))}
 OP = {m[1:]: i for i, m in enumerate(re.search(r"enum CondOp[^{]*\{ (.*?), kConds", th)[1].split(", "))}; ST = {m[1:]: i for i, m in enumerate(re.search(r"enum StepOp[^{]*\{ (.*?), kSteps", th)[1].split(", "))}
-finds = {m.lower(): i for i, m in enumerate(re.findall(r'^    \{"[^"]*", "[^"]*", k(\w+),', (out / "finds.cc").read_text(), re.M))}
+finds = {m.lower(): i for i, m in enumerate(re.findall(r"Art\(k(\w+)\)", re.search(r"kArts\[\] = \{(.*?)\};", (out / "finds.cc").read_text(), re.S)[1]))}
 marks = {m.lower(): i for i, m in enumerate(re.search(r"enum MarkId \{ (.*?), mkMarkCount", (out / "world.cc").read_text(), re.S)[1].replace("mk", "").replace("\n", "").replace(" ", "").split(","))}
 folk = {n: i for i, n in enumerate(("ink", "bo", "fen", "seven", "pip", "keeper"))}
 fish_at = {l.split(" | ")[0].strip(): i for i, l in enumerate(x for x in (src / "fish.txt").read_text().split("\n") if x.strip() and x[0] != "#")}
@@ -369,7 +376,7 @@ key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_tex
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")
 target = here / "content" / "tidings.pak"
 if "--page" in sys.argv:      # for the page of the certificates (web/): the same numbers, but no letter, no event and no film, which nobody shall read before the sea brings them
-    target = pathlib.Path(sys.argv[sys.argv.index("--page") + 1]); mute = {i for k, b, n in ids if k in ("Tale", "Film", "LineEn", "LineZh", "WaterSayEn", "WaterSayZh") for i in range(b, b + n)}
+    target = pathlib.Path(sys.argv[sys.argv.index("--page") + 1]); mute = {i for k, b, n in ids if k in ("Tale", "Film", "Mark", "Sign", "Why", "Ware", "Word", "Find", "LineEn", "LineZh", "WaterSayEn", "WaterSayZh") for i in range(b, b + n)}
     short = [b"\0" if i in mute else t for i, t in enumerate(texts)]; at = 0; places = []
     for t in short: places.append(at); at += len(t)
     blocks |= {"text": b"".join(short), "where": struct.pack(f"<{len(places)}I", *places), "tales": bytes(8), "films": bytes(8)}

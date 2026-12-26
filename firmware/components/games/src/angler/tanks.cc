@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "text.h"
 #include "model.h"
 
 namespace games::tide {
@@ -84,7 +85,7 @@ public:
     void Draw(Pen& p) override {
         World& w = g.w; const bool zh = g.zh; char b[72]; const fl t = g.t; const int cam = R(cam_); Hall(p, cam, t);
         for (int i = std::max(-Friends(), at_ - 1); i <= std::min(Most(), at_ + 1); ++i) {
-            const int x = 19 + i * kStride - cam; const bool on = i == at_; if (x > 160 || x + kWide < 0) continue; if (i >= w.s.tanks) { p.Rect(x, 14, kWide, kHigh, 0x231b25); Frame(p, x, 14, kWide, kHigh, on); for (int k = 0; k < 5; ++k) p.Line(x + 10 + k * 24, 14 + kHigh - 2, x + 22 + k * 24, 16, 0x2b222d); if (on) { Say(p, zh ? kTankWare.zh : kTankWare.en, 80, 38, kPale, Align::kCenter); const int price = TankPrice(w.s.tanks); Money(p, price, 92, 45, static_cast<int>(w.s.stamps) >= price ? kWarm : kDim); } continue; }
+            const int x = 19 + i * kStride - cam; const bool on = i == at_; if (x > 160 || x + kWide < 0) continue; if (i >= w.s.tanks) { p.Rect(x, 14, kWide, kHigh, 0x231b25); Frame(p, x, 14, kWide, kHigh, on); for (int k = 0; k < 5; ++k) p.Line(x + 10 + k * 24, 14 + kHigh - 2, x + 22 + k * 24, 16, 0x2b222d); if (on) { Say(p, zh ? kTankWare[0].zh : kTankWare[0].en, 80, 38, kPale, Align::kCenter); const int price = TankPrice(w.s.tanks); Money(p, price, 92, 45, static_cast<int>(w.s.stamps) >= price ? kWarm : kDim); } continue; }
             DrawTank(p, g, i < 0 ? kFriend + (-i - 1) : i, x, 14, kWide, kHigh, t); Frame(p, x, 14, kWide, kHigh, on);
             if (i < 0) { for (int j = 0; j < kHigh; j += 2) for (int u = (j & 2) / 2; u < kWide; u += 6) if (x + u >= 0 && x + u < 160) p.Dot(x + u, 14 + j, 0x2a2734); }      // it comes by wire: fine lines
         }

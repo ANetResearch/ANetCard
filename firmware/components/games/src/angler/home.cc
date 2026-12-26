@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "text.h"
 #include "model.h"
 #include "piece.h"
 #include "tale.h"
@@ -15,12 +16,9 @@ struct Stop { int x; PageId to; const char *en, *zh; };
 constexpr Stop kStops[] = {{38, pgTanks, "Tanks", "水缸"}, {92, pgNight, "Sleep", "睡觉"}, {138, pgMail, "Letters", "信箱"}, {198, pgShop, "Workshop", "工坊"}, {232, pgModel, "Models", "模型"}, {262, pgStall, "Sell", "卖鱼"}, {302, pgGlobe, "The world", "远方"}, {338, pgChart, "Set out", "出发"}};
 constexpr int kStopN = sizeof kStops / sizeof *kStops;
 struct Word { uint8_t who; const char *en, *zh; };
-constexpr Word kWords[] = {
-    {kBo, "Wind from the west. Or from the east.", "今天是西风，也可能是东风。"}, {kBo, "I repaired nothing today. It was lovely.", "今天什么也没修，真好。"}, {kBo, "Tight line, soft hands.", "线要紧，手要松。"}, {kBo, "Fog is only a cloud that is tired.", "雾就是一朵累了的云。"},
-    {kInkCat, "No credit. No petting.", "不赊账，不给摸。"}, {kInkCat, "I can smell it from here. Good.", "我在这儿就闻到了。不错。"}, {kInkCat, "The gull owes me a herring.", "那只海鸥欠我一条鲱鱼。"}, {kInkCat, "I was not asleep.", "我没有睡着。"},
-    {kPip, "I counted the waves. Eleven.", "我数了海浪，一共十一个。"}, {kPip, "My tooth is loose. It is called Ben.", "我有颗牙松了，它叫阿本。"}, {kPip, "Do fish know it is Monday?", "鱼知道今天是星期一吗？"}, {kPip, "I waved at a crab. It waved back.", "我向螃蟹招手，它也招手了。"},
-    {kSeven, "I do not sleep. I enjoy the view.", "我不睡觉，我看风景。"}, {kSeven, "Somebody inland asks how salt smells.", "内陆有人问，盐是什么味道。"}, {kSeven, "All letters arrived. Two were early.", "信都送到了，有两封早到。"}, {kSeven, "I am learning to wait. It takes time.", "我在学习等待，这需要时间。"},
-    {kFen, "Kindly do not name it yourself.", "请不要自己给它起名字。"}, {kFen, "I measured the gull. It objected.", "我量了那只海鸥，它抗议了。"}, {kFen, "One more fin and I must start again.", "再多一片鳍，我就得重写。"}, {kFen, "Mud is a library.", "淤泥是一座图书馆。"}};
+constexpr uint8_t kWordWho[] = {kBo, kBo, kBo, kBo, kInkCat, kInkCat, kInkCat, kInkCat, kPip, kPip, kPip, kPip, kSeven, kSeven, kSeven, kSeven, kFen, kFen, kFen, kFen};      // who says which row of Word (content/tidings/words.txt)
+static_assert(sizeof kWordWho * 2 == nWord);
+const struct { Word operator[](int i) const { return {kWordWho[i], Text(xWord + i * 2), Text(xWord + i * 2 + 1)}; } } kWords;
 
 class Harbour final : public Page {
 public:
@@ -86,7 +84,7 @@ private:
     void Talk() {
         if (g.Telling() && talk_t_ <= 0) return;
         if (talk_t_ > 0) { talk_t_ -= kDt; if (talk_t_ <= 0) quiet_ = 2.5f; return; } const int guest = Pick_who(1); const int gx = guest == kPip ? R(pip_ + std::sin(g.t * 0.13f) * 26) : 160; const struct { int who, x; } all[3] = {{kBo, 222}, {kInkCat, 268}, {guest, gx}};
-        for (const auto& q : all) if (std::fabs(q.x - x_) < 24 && !(told_ >> q.who & 1)) { told_ |= 1 << q.who; talk_x_ = q.x; int n = Dice(g.w.s.day, q.who) & 3; for (int i = 0; i < static_cast<int>(sizeof kWords / sizeof *kWords); ++i) if (kWords[i].who == q.who && n-- == 0) { said_ = i; break; } talk_t_ = 3.4f; g.Sound(q.who == kInkCat ? "cat" : "chat", q.who); return; }
+        for (const auto& q : all) if (std::fabs(q.x - x_) < 24 && !(told_ >> q.who & 1)) { told_ |= 1 << q.who; talk_x_ = q.x; int n = Dice(g.w.s.day, q.who) & 3; for (int i = 0; i < nWord / 2; ++i) if (kWords[i].who == q.who && n-- == 0) { said_ = i; break; } talk_t_ = 3.4f; g.Sound(q.who == kInkCat ? "cat" : "chat", q.who); return; }
         if (day_ != g.w.s.day) day_ = g.w.s.day, told_ = 0;
     }
     // the buildings; x: the middle of the door
@@ -185,11 +183,11 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; bought_ = std::max(0.0f, bought_ - kDt); no_ = std::max(0.0f, no_ - kDt); const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % sAll; if (k.left || k.up || k.wheel < 0) at_ = (at_ + sAll - 1) % sAll; if (at_ != was) g.Sound("tick"), slide_ = at_ == (was + 1) % sAll ? 1 : -1;
         slide_ *= 0.8f; if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
-        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware& q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); if (at_ == sRod) g.Reel(fiNewrod, 0, pgShop); }
+        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); if (at_ == sRod) g.Reel(fiNewrod, 0, pgShop); }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; const fl t = g.t; char b[40]; p.Rect(0, 0, 160, 86, 0x3a2e2c); for (int j = 0; j < 48; j += 8) { p.Rect(0, j, 160, 1, 0x2e2422); p.Rect((j * 13) % 40, j, 1, 8, 0x2e2422); p.Rect(80 + (j * 7) % 40, j, 1, 8, 0x2e2422); }
-        const bool done = Done(at_); const Ware& q = done ? Have(at_) : Next(at_); const int dx = R(slide_ * 60);
+        const bool done = Done(at_); const Ware q = done ? Have(at_) : Next(at_); const int dx = R(slide_ * 60);
         // the thing itself, in the light of the window
         p.Rect(5, 5, 74, 40, 0x211b22); const Air a = AirAt(17 * 60 + 40, kClear, kPier); if (at_ == sBoat) { Pen& pic = Scratch(1); const int nr = std::min(5, w.s.boat + (done || bought_ > 0 ? 0 : 1)); extra::Sky(pic, a, nr > 3 ? 33 : 28); pic.Rect(0, nr > 3 ? 33 : 28, 160, 40, a.sea); Boat(pic, std::max(1, nr), 37 + dx, (nr > 3 ? 36 : 31) + R(std::sin(t * 1.4f) * 0.7f), t, a, true); for (int y = 0; y < 38; ++y) std::memcpy(p.data + (6 + y) * 160 + 6, pic.data + y * 160, 72 * 4); }
         else { p.Rect(6, 6, 72, 38, 0x2b232a); p.Rect(6, 36, 72, 8, 0x8a6a50); p.Rect(6, 36, 72, 1, 0xb98a66); Thing(p, 42 + dx, 36, done || bought_ > 0); p.Rect(0, 5, 5, 40, 0x3a2e2c); p.Rect(79, 5, 81, 40, 0x3a2e2c); }
@@ -207,9 +205,9 @@ private:
     static int Steps(int i) { return i == sCrate ? 4 : kLevels; }
     int Level(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat : i == sRod ? s.rod : i == sLine ? s.line : i == sReel ? s.reel : i == sCrate ? s.crate : 0; }
     bool Done(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat >= 5 : i == sCrate ? s.crate >= 3 : i <= sReel ? Level(i) >= kLevels - 1 : i == sLantern ? s.lantern : s.baits >> (i - sBait1 + 1) & 1; }
-    const Ware& At(int i, int l) const { return i == sBoat ? kBoats[l] : i == sRod ? kRods[l] : i == sLine ? kLines[l] : i == sReel ? kReels[l] : i == sCrate ? kCrates[l] : i == sLantern ? kLanternWare : kBaitWares[i - sBait1 + 1]; }
-    const Ware& Next(int i) const { return At(i, i < sLantern ? Level(i) + 1 : 0); }
-    const Ware& Have(int i) const { return At(i, Level(i)); }
+    Ware At(int i, int l) const { return i == sBoat ? kBoats[l] : i == sRod ? kRods[l] : i == sLine ? kLines[l] : i == sReel ? kReels[l] : i == sCrate ? kCrates[l] : i == sLantern ? kLanternWare[0] : kBaitWares[i - sBait1 + 1]; }
+    Ware Next(int i) const { return At(i, i < sLantern ? Level(i) + 1 : 0); }
+    Ware Have(int i) const { return At(i, Level(i)); }
     void Take(int i) { Saved& s = g.w.s; switch (i) { case sBoat: ++s.boat; break; case sRod: ++s.rod; break; case sLine: ++s.line; break; case sReel: ++s.reel; break; case sCrate: ++s.crate; break; case sLantern: s.lantern = 1; break; default: s.baits |= 1 << (i - sBait1 + 1); s.bait = static_cast<uint8_t>(i - sBait1 + 1); break; } }
     void Thing(Pen& p, int x, int y, bool have) const {      // y: the bench it stands on
         const int l = std::min(4, Level(at_) + (have ? 0 : 1));

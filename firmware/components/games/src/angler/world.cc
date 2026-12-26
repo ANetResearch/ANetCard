@@ -35,23 +35,9 @@ const Route kRouteCharts[kRoutes] = {{"The home coast", "家乡海岸", "", "", 
     {"The west wind", "西风航线图", "Forty degrees south there is nobody to ask.", "过了南纬四十度，就没有人可以问路了。", 6500}, {"The two poles", "极地航线图", "White on both ends. Somebody forgot to fill it in.", "两头都是白的，画图的人忘了填。", 14000}};
 
 // ---- things to have ----
-const Ware kBoats[6] = {{"No boat", "没有船", 0, "", ""},
-    {"Rowing boat", "划艇", 90, "To the mangroves and the kelp. Leaks a little.", "能到红树河口和海藻湾，有点漏水。"},
-    {"Sailing dinghy", "小帆船", 420, "To the wreck and the reef, if the wind agrees.", "风同意的话，能到沉船和珊瑚礁。"},
-    {"Cutter", "机帆船", 1000, "An engine. Up the river and out to blue water.", "有引擎，能进雨林河，也能到蓝水。"},
-    {"Lightship", "灯船", 2400, "A boat that is also a lamp. Crosses oceans.", "既是船，也是灯，能过大洋。"},
-    {"Ice bow", "破冰船头", 7600, "A bow like a stubborn forehead. For both poles.", "像一个固执的额头，南北两极都能去。"}};
-const Ware kRods[kLevels] = {{"Bamboo pole", "竹竿", 0, "It was behind the door.", "一直放在门后面。"}, {"Ash rod", "白蜡竿", 60, "Casts to 36 metres.", "能抛到三十六米。"}, {"Split cane", "六角竹竿", 380, "Casts to 48 metres.", "能抛到四十八米。"},
-    {"Carbon rod", "碳素竿", 1500, "Casts to 62 metres.", "能抛到六十二米。"}, {"The keeper's rod", "守灯人的竿", 5000, "Casts to 80 metres. It knows the way.", "能抛到八十米，它认得路。"}};
-const Ware kLines[kLevels] = {{"Cotton line", "棉线", 0, "For small fish and kites.", "钓小鱼，也能放风筝。"}, {"Nylon line", "尼龙线", 70, "Holds a sea bass.", "拉得住一条花鲈。"}, {"Braided line", "编织线", 420, "Holds a grouper with an attitude.", "拉得住有脾气的石斑。"},
-    {"Steel line", "钢线", 1700, "Holds a shark, on a good day.", "天气好的时候，拉得住鲨鱼。"}, {"Spider silk", "蛛丝", 5600, "Bo will not say how large the spider was.", "老波不肯说蜘蛛有多大。"}};
-const Ware kReels[kLevels] = {{"Cotton reel", "线轴", 0, "From the sewing box.", "从针线盒里拿的。"}, {"Brass reel", "黄铜轮", 80, "Quicker. Has a nice click.", "更快，咔嗒声很好听。"}, {"Sewing machine", "缝纫机轮", 450, "Quick, and reaches blue water.", "很快，够得到蓝水。"},
-    {"Anchor winch", "锚机", 1800, "Reaches six layers down.", "能放到第六层。"}, {"Lift motor", "电梯马达", 6000, "To the floor of the trench. No music.", "直达海沟底，没有电梯音乐。"}};
-const Ware kCrates[4] = {{"Bucket", "水桶", 0, "Holds 8.", "装八条。"}, {"Wooden crate", "木箱", 50, "Holds 12.", "装十二条。"}, {"Ice box", "冰柜", 320, "Holds 18.", "装十八条。"}, {"Cold room", "冷舱", 1400, "Holds 24.", "装二十四条。"}};
-const Ware kBaitWares[kBaits] = {{"Worm", "蚯蚓", 0, "There is always another.", "总会还有一条。"}, {"Bread", "面团", 12, "For carp and other thinkers.", "给鲤鱼和其他爱思考的鱼。"}, {"Shrimp", "虾", 40, "Nearly everybody likes shrimp.", "几乎谁都爱吃虾。"},
-    {"Spoon", "亮片", 110, "Shines and lies. For hunters.", "闪闪发亮，骗人的，给猎手。"}, {"Fly", "飞蝇", 180, "Looks like lunch from below.", "从水下看像午饭。"}, {"Glow squid", "荧光鱿", 900, "For places without a sun.", "用在没有太阳的地方。"}};
-const Ware kLanternWare = {"Boat lantern", "船灯", 70, "Then you may go out at night.", "有了它，夜里也能出海。"};
-const Ware kTankWare = {"Another tank", "再加一个水缸", 0, "Glass, sand, and a view.", "玻璃、沙子，和一处风景。"};
+namespace { constexpr uint16_t kPrices[] = {0, 90, 420, 1000, 2400, 7600, 0, 60, 380, 1500, 5000, 0, 70, 420, 1700, 5600, 0, 80, 450, 1800, 6000, 0, 50, 320, 1400, 0, 12, 40, 110, 180, 900, 70, 0}; }
+Ware Wares::operator[](int i) const { const int k = xWare + (first + i) * 4; return {Text(k), Text(k + 1), kPrices[first + i], Text(k + 2), Text(k + 3)}; }
+const Wares kBoats{0}, kRods{6}, kLines{11}, kReels{16}, kCrates{21}, kBaitWares{25}, kLanternWare{31}, kTankWare{32};
 int TankPrice(int have) { static constexpr int k[] = {0, 0, 60, 140, 300, 620, 1200, 2200, 3600, 5400}; return k[std::clamp(have, 0, kMostTanks - 1)]; }
 
 // ---- people ----
@@ -82,49 +68,18 @@ const char* TraitName(int q, bool zh) {
     return n[zh][q];
 }
 namespace {
-constexpr const char* kWhy[kWhos][5][2] = {
-    {{"For a friend. The friend is also me.", "替朋友买的，朋友也是我。"}, {"Business reasons.", "生意上的事。"}, {"Fresh, please. I will know.", "要新鲜的，我看得出来。"}, {"Do not ask. Bring it in a bag.", "别问，装在袋子里拿来。"}, {"It is Tuesday somewhere.", "总有地方是星期二。"}},
-    {{"To see how it is built.", "想看看它是怎么造的。"}, {"I am shaping a bow. I need a model.", "我在做船头，缺个模特。"}, {"For the wall. The fish may leave later.", "想画在墙上，画完就放它走。"}, {"My knee says it is time.", "我的膝盖说是时候了。"}, {"I lost a bet with the cat.", "我跟猫打赌输了。"}},
-    {{"For page 212, which is empty.", "给第二百一十二页用，那页还空着。"}, {"I described it wrongly in 1998.", "我一九九八年把它写错了。"}, {"The society will not believe me again.", "不然学会又不信我。"}, {"Alive, dry and patient, if possible.", "最好是活的、干的、有耐心的。"}, {"Purely for science, and a little for me.", "纯粹为了科学，也有一点为了我。"}},
-    {{"Reason: a birthday, 900 km away.", "原因：九百公里外有人过生日。"}, {"Reason: they said surprise me.", "原因：对方说“给我个惊喜”。"}, {"Reason: unknown. Priority: gentle.", "原因：不明。优先级：不急。"}, {"Reason: a person misses the sea.", "原因：有人想念大海。"}, {"Reason: pancakes. I did ask twice.", "原因：煎饼。我确认过两遍。"}},
-    {{"I promised everybody at school.", "我答应全班同学了。"}, {"I want to see its face.", "我想看看它的脸。"}, {"It is for a contest I made up.", "是为了我自己发明的比赛。"}, {"My grandma says they do not exist.", "我奶奶说世上没有这种鱼。"}, {"I have a name ready.", "名字我已经想好了。"}},
-    {{"It used to pass here at night.", "从前它夜里常经过这里。"}, {"I have only ever heard it.", "我只听过它的声音。"}, {"To put it into the answer.", "想写进回信里。"}, {"A ship asked about it once.", "曾经有艘船问起过它。"}, {"There is no hurry. There never was.", "不着急，从来都不急。"}},
-};
 }  // namespace
 
 // ---- postmarks ----
 enum MarkId { mkFirst, mkTen, mkThirty, mkSixty, mkHundred, mkHundredFifty, mkTwoHundred, mkAll, mkLamp, mkSixLamps, mkTwelveLamps, mkSwing, mkSwing100, mkPerfect, mkPerfect50, mkForty, mkSeventy, mkClean, mkMetre, mkThree, mkTen10, mkThumb, mkGold, mkGold25,
     mkFree, mkFree50, mkNight, mkRain, mkStorm, mkOld, mkOldSix, mkOldAll, mkFind, mkFindAll, mkEvening, mkHearts, mkHearts300, mkTanks, mkGlowTank, mkGuide, mkOrders, mkOrders40, mkBoat, mkFleet, mkTackle, mkStamps, mkStamps50k, mkCard, mkCards10, mkSnap,
     mkWinter, mkYear, mkBusy, mkShark, mkEverywhere, mkBaits, mkDate, mkModel, mkFlawed, mkWall, mkFerry, mkTools, mkDeep, mkMarkCount };
-const SignRow kSignRows[kSigns] = {
-    {"A shadow", "影子", "Something near the surface, so long as it looks.", "靠近水面的东西，看着多长就有多长。", "It shows itself for a moment. It has seen you for longer.", "它只露面片刻，看你却看了更久。"},
-    {"Rings", "水圈", "Small ones feed at the surface.", "小鱼在水面吃东西。", "Many small rings: a shoal. One slow ring: somebody older.", "水圈又多又小，是一群；只有一个慢慢散开，是上了年纪的。"},
-    {"A swirl", "翻花", "Something heavy turned round just below.", "有个沉的东西在水下转了个身。", "Cast past it, not at it.", "抛到它前面，别抛到它头上。"},
-    {"Bubbles", "气泡", "Somebody searches the ground.", "有东西在水底翻找。", "A line that wanders: a carp. A column that stands: a crab, a shell, an octopus.", "一路走的，多半是鲤；原地冒的，是蟹、贝或章鱼。"},
-    {"A silver flash", "银光", "A flank turned to the light, at that depth.", "一侧鱼身朝着光，就在那个深度。", "Let the hook hang where it flashed.", "把钩子停在亮过的地方。"},
-    {"Nervous small fry", "惊慌的小鱼", "They are not afraid of you.", "它们怕的不是你。", "What they flee from is five times as long as they are, at least.", "追它们的那一条，至少有它们五倍长。"},
-    {"Birds in a circle", "盘旋的鸟", "A shoal lies under them.", "下面有鱼群。", "When they sit down, it is over.", "鸟落下来，就散场了。"},
-    {"A fin", "背鳍", "You know what that is.", "你知道那是什么。", "Mostly it is on its way to somewhere else. Mostly.", "它多半只是路过。多半。"},
-    {"Weed against the current", "逆流的水草", "Somebody sits in it.", "里面坐着谁。", "It comes out for food, not for show.", "它为吃的出来，不为看热闹。"},
-    {"A light below", "水下的光", "It is not a lamp.", "那不是灯。", "It answers other lights. A bait that glows is a question.", "它会回应别的光，发光的饵就是在问话。"},
-    {"A film of oil", "油花", "Something lies down there that no fish made.", "底下有东西，不是鱼做的。", "Let the hook down to the very ground.", "把钩子放到最底。"}};
-const MarkRow kMarks[] = {
-    {"First one", "第一条", "Land a fish.", "钓上一条鱼。"}, {"Ten kinds", "十种", "Ten kinds in the log.", "图鉴收录十种。"}, {"Thirty kinds", "三十种", "Thirty kinds in the log.", "图鉴收录三十种。"}, {"Sixty kinds", "六十种", "Sixty kinds in the log.", "图鉴收录六十种。"},
-    {"A hundred", "一百种", "A hundred kinds in the log.", "图鉴收录一百种。"}, {"Fen is jealous", "芬博士羡慕了", "150 kinds in the log.", "图鉴收录一百五十种。"}, {"The long list", "长长的名单", "200 kinds in the log.", "图鉴收录二百种。"}, {"The whole sea", "整片海", "Every kind there is.", "收录全部种类。"},
-    {"A light", "一盏灯", "Light the first lamp.", "点亮第一盏灯。"}, {"A line of lights", "一排灯", "Six lamps burn.", "点亮六盏灯。"}, {"There is someone", "那里有人", "All twelve lamps burn.", "点亮全部十二盏灯。"},
-    {"In the wrist", "手腕的功夫", "Cast by swinging the card.", "挥动卡片抛竿。"}, {"Good arm", "好臂力", "100 casts by swing.", "挥竿一百次。"}, {"Let go", "松手的瞬间", "10 perfect casts.", "十次完美抛竿。"}, {"Metronome", "节拍器", "50 perfect casts.", "五十次完美抛竿。"},
-    {"Over there", "那边", "Cast 40 metres.", "抛出四十米。"}, {"Beyond there", "那边的那边", "Cast 70 metres.", "抛出七十米。"}, {"Awake", "很清醒", "25 clean strikes.", "二十五次干净提竿。"}, {"Taller than you", "比你高", "A fish of one metre.", "钓上一米长的鱼。"},
-    {"Longer than the boat", "比船长", "A fish of three metres.", "钓上三米长的鱼。"}, {"Ten metres", "十米", "A fish of nine metres. Close enough.", "钓上九米长的鱼，差不多了。"}, {"Thumbnail", "指甲盖", "A fish under five centimetres.", "钓上不到五厘米的鱼。"}, {"Gold", "金章", "A fish near the largest of its kind.", "钓上同类里数一数二大的鱼。"}, {"Gold row", "一排金章", "25 kinds with gold.", "二十五种鱼得到金章。"},
-    {"Off you go", "走吧", "Let 5 fish go.", "放走五条鱼。"}, {"Known to be kind", "出了名的好心", "Let 50 fish go.", "放走五十条鱼。"}, {"Night shift", "夜班", "10 fish at night.", "夜里钓上十条鱼。"}, {"Wet socks", "湿袜子", "10 fish in the rain.", "雨中钓上十条鱼。"}, {"Not sensible", "不太理智", "A fish in a storm.", "风暴中钓上一条鱼。"},
-    {"One of the old ones", "老家伙", "Land a fish from no book.", "钓上一条书里没有的鱼。"}, {"Six of them", "六位老家伙", "Six fish from no book.", "钓上六条书里没有的鱼。"}, {"All of them", "全都见过", "All twelve.", "十二条全部见过。"}, {"Not a fish", "不是鱼", "Pull up something else.", "钓上别的东西。"}, {"Lost property", "失物招领", "Find everything that was lost.", "找回所有丢失的东西。"},
-    {"Doors open", "开门", "Hold an open evening.", "举办一次开放夜。"}, {"Liked", "受欢迎", "50 hearts from visitors.", "得到五十颗心。"}, {"Well loved", "很受欢迎", "300 hearts from visitors.", "得到三百颗心。"}, {"Full house", "客满", "Six tanks with fish.", "六个水缸都有鱼。"}, {"Reading light", "夜灯", "Three glowing fish in one tank.", "一个水缸里有三条发光的鱼。"}, {"This way, please", "这边请", "Show 30 visitors to the right tank.", "带三十位客人找到想看的鱼。"},
-    {"By return", "即刻回复", "Fill 5 orders.", "完成五份订单。"}, {"Regular post", "定期邮路", "Fill 40 orders.", "完成四十份订单。"}, {"Afloat", "下水", "Have a boat.", "拥有一条船。"}, {"The last mile", "最后一程", "Have the lightship.", "拥有灯船。"}, {"The right tools", "趁手的工具", "The best rod, line and reel.", "拥有最好的竿、线和轮。"},
-    {"Collector", "集邮者", "Earn 2,000 stamps.", "累计两千枚邮票。"}, {"Post office", "邮局", "Earn 50,000 stamps.", "累计五万枚邮票。"}, {"Wish you were here", "愿你也在", "Print a postcard.", "印一张明信片。"}, {"Correspondence", "书信往来", "Print 10 postcards.", "印十张明信片。"}, {"Generous with line", "舍得用线", "Lose 10 lines. It happens.", "断线十次，常有的事。"},
-    {"First winter", "第一个冬天", "Fish in winter.", "在冬天钓鱼。"}, {"A whole year", "整整一年", "Four seasons at the pier.", "在码头度过四季。"}, {"One of those days", "好日子", "5 new kinds in one day.", "一天发现五个新种类。"}, {"Teeth", "牙齿", "Land a shark.", "钓上一条鲨鱼。"}, {"Everywhere", "到处都去过", "A fish from every water.", "每处水域都有收获。"}, {"Tackle box", "钓具盒", "Have every bait.", "拥有全部鱼饵。"}, {"Fish of the day", "今日之鱼", "Catch the fish on the postcard of the day.", "钓上当日明信片上的鱼。"},
-    {"In three dimensions", "立体的", "A model stands on the shelf.", "架子上立着一件模型。"}, {"As it came", "将错就错", "Keep a first try that went wrong.", "留下一件做坏了的初稿。"}, {"The family", "全家福", "Models of a whole family, five kinds or more.", "做齐一整科的模型，至少五种。"},
-    {"The 7.40", "七点四十分", "Put the ferry together.", "拼齐那班渡轮。"}, {"Five brass things", "五件铜器", "Put all the instruments together.", "拼齐全部仪器。"}, {"Down there", "下面", "Fish in all four deep waters.", "在四处深水都钓过鱼。"}};
-const int kMarkCount = sizeof kMarks / sizeof *kMarks;
-static_assert(sizeof kMarks / sizeof *kMarks == mkMarkCount && mkMarkCount <= 64);
+const Signs kSignRows;
+SignRow Signs::operator[](int i) const { const int k = xSign + i * 6; return {Text(k), Text(k + 1), Text(k + 2), Text(k + 3), Text(k + 4), Text(k + 5)}; }
+const Marks kMarks;
+MarkRow Marks::operator[](int i) const { const int k = xMark + i * 4; return {Text(k), Text(k + 1), Text(k + 2), Text(k + 3)}; }
+const int kMarkCount = nMark / 4;
+static_assert(nMark == mkMarkCount * 4 && mkMarkCount <= 64);
 
 // ---- the state ----
 // One after the other: only when the one before has been practised, and not on the day after it.
@@ -297,7 +252,7 @@ int World::Give(int k) {
     return n;
 }
 void World::OrderText(const Order& o, bool zh, char* out, int size) const {
-    const char* why = kWhy[o.who][Dice(o.day * 8 + o.who, o.what) % 5][zh]; const int n = o.need;
+    const char* why = Text(xWhy + (o.who * 5 + static_cast<int>(Dice(o.day * 8 + o.who, o.what) % 5)) * 2 + zh); const int n = o.need;
     switch (o.kind) {
         case oFish: if (zh) std::snprintf(out, size, "%s，%d 条。%s", FishName(o.what, true), n, why); else std::snprintf(out, size, "%s, %d. %s", FishName(o.what, false), n, why); break;
         case oPlace: if (zh) std::snprintf(out, size, "%s的鱼，%d 条。%s", WaterName(o.what, true), n, why); else std::snprintf(out, size, o.what < kPlaces ? "%d fish from %c%s. %s" : "%d fish from here, %c%s. %s", n, WaterName(o.what, false)[0] | (o.what < kPlaces ? 32 : 0), WaterName(o.what, false) + 1, why); break;
