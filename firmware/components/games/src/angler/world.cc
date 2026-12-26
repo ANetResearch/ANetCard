@@ -137,7 +137,9 @@ World::Voyage World::To(int to) const {
     if (Whole(s, psSextant)) v.fare = v.fare * 4 / 5; v.ship = s.boat >= kShip + (b.route == 4); v.chart = b.route < kDeepRoute ? b.route <= s.routes : Whole(s, psHole + DeepOf(to)); return v;
 }
 void World::Sail(int to) { const Voyage v = To(to); if (!Pay(v.fare)) return; s.sailed += v.km; for (int i = 0; i < v.days; ++i) NextDay(); s.base = static_cast<uint8_t>(to >= kPlaces ? to : 0); s.place = s.base; s.visited |= 1ull << s.base; for (Order& o : s.orders) if (o.kind == oFish || o.kind == oPlace) o = Order{}; FillOrders(); Check(); }
-bool World::Bites(int i, int place, int minute, int sky) const { const Species& f = kFish[i]; return Lives(i, place) && f.hours & HourBit(minute) && f.seasons >> SeasonAt(place) & 1 && f.skies >> sky & 1; }
+int World::Drift(int fish, int water) const { const uint32_t d = Dice(static_cast<uint32_t>(fish * 64 + water), s.seed ^ static_cast<uint32_t>(s.day / 7 * 7919)) % 12; return s.day < 7 ? 0 : d < 2 ? 1 : d < 4 ? -1 : 0; }
+int World::HoursOf(int i) const { const int h = kFish[i].hours, all = (hNight << 1) - 1; const uint32_t d = Dice(static_cast<uint32_t>(i), s.seed ^ static_cast<uint32_t>(s.day / 7 * 104729)) % 12; return s.day < 7 || d > 1 || kFish[i].rare == kLegend ? h : d ? (h | h << 1) & all : h | h >> 1; }
+bool World::Bites(int i, int place, int minute, int sky) const { const Species& f = kFish[i]; return Lives(i, place) && HoursOf(i) & HourBit(minute) && f.seasons >> SeasonAt(place) & 1 && f.skies >> sky & 1; }
 int World::LegendOf(int place) const { for (int i = kFishCount - 1; i >= 0; --i) if (kFish[i].rare == kLegend && kFish[i].where == 1ull << place) return i; return -1; }
 bool World::LegendReady(int place) const { const int i = LegendOf(place); return i >= 0 && s.lights >> place & 1 && Bites(i, place, s.minute, SkyNow()) && (place != kMangrove || (Moon() >= 3 && Moon() <= 5)); }
 // ---- how rare something is ----
@@ -168,7 +170,7 @@ const World::Special* World::Here(int water, int kind) const {
 fl World::Weight(int i, int place, int layer, int bait, int sky, int date) const {
     const Species& f = kFish[i]; const int all = (1 << kWaters[place].layers) - 1, at = f.layers & all ? f.layers & all : (all + 1) / 2;      // who lives deeper than this water goes, lies on its ground
     if (!(at >> layer & 1) || f.rare == kLegend || !Bites(i, place, s.minute, sky)) return 0;
-    fl w = f.bait == bait ? 1.7f : 1; if (!s.count[i]) w *= 1.35f; if (i == date) w *= 2.5f; return w;
+    fl w = f.bait == bait ? 1.7f : 1; if (!s.count[i]) w *= 1.35f; if (i == date) w *= 2.5f; const int more = Drift(i, place); return more ? w * (more > 0 ? 2.4f : 0.3f) : w;
 }
 int World::Choose(int place, int layer, fl far, int bait) {
     if (Rnd() < 0.035f) return -1;

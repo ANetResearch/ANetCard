@@ -100,3 +100,11 @@ me: Who was it? | 是谁？
 seven: You. I have counted you as well. I hope that is all right. | 是你。我把你也算进去了，希望没关系。
 @ post many.empty by:The_empty_bucket/空桶 odds:80 empties>=40
 : Forty days with nothing in me. I would like to say that they were the best. // One could see the sky in me. | 有四十天，我里面什么也没有。我想说，那是最好的日子。 // 天空映在我里面。
+
+# ---- the weeks differ (World::Drift) ----
+@ post week.1 who:fen odds:95 day>=9 landed>=60
+: My table of hours is correct. Nevertheless some of them came at the wrong time this week. // I have spoken to nobody about it. In seven days it will be others. Kindly write down what you see and not what I have written. Fen | 我的时刻表没有错。然而这一周，有几种来的时间不对。 // 这件事我还没有告诉别人。再过七天，又会换成另外几种。请记下您看到的，而不是我写的。芬
+@ home week.2 who:bo odds:80 day>=30 landed>=400
+bo: The current turns every week. Then there are too many of one kind, and nobody has seen the other. | 海流每星期变一次。有的一下子多得要命，有的谁也没见着。
+me: How do you know which? | 你怎么知道是哪些？
+bo: I look at what the cat complains about. | 看猫在抱怨什么。

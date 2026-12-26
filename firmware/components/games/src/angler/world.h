@@ -137,6 +137,10 @@ public:
     void Sail(int water);                                                // pays, and lets the days go by
     bool Lives(int fish, int water) const { return kFish[fish].where >> water & 1; }
     bool Bites(int fish, int place, int minute, int sky) const;          // now, there
+    // The weeks differ. For seven days a kind is plentiful in a water (1), scarce there (-1), or as always (0); and one in six keeps other hours than the book says.
+    // Which ones, only this player's sea knows. Nobody wanders to where he does not live.
+    int Drift(int fish, int water) const;
+    int HoursOf(int fish) const;
     int GradeOf(int fish, int water) const;                              // how rare it is there: Grade
     void Odds(int water, int sky, fl far, fl out[kGrades]) const;        // the chance of each grade there and now, in all 1
     fl Weight(int fish, int place, int layer, int bait, int sky, int date) const;      // among those of its grade; 0: not now

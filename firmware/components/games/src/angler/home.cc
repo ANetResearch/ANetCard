@@ -26,6 +26,7 @@ public:
     void Enter() override {
         World& w = g.w; if (!been_) { been_ = true; x_ = 326; } else if (g.before == pgFilm) x_ = g.film.id < fmOwn ? 302 : 326; else for (const Stop& s : kStops) if (s.to == g.before || (s.to == pgChart && g.before == pgSea) || (s.to == pgTanks && g.before == pgEvening)) x_ = static_cast<fl>(s.x);
         models_ = w.Kinds() >= kModelKinds; if (g.before == pgNight) for (const Model& m : w.s.models) if (PhaseOf(m) == mpShow) { g.Toast(g.T("Bo has something to show", "老波有东西给你看")); break; }
+        if (g.before == pgNight && w.s.day >= 7 && w.s.day % 7 == 0) for (int k = 0, i = static_cast<int>(Dice(w.s.day, w.s.seed) % kFishCount); k < kFishCount; ++k, i = (i + 1) % kFishCount) if (w.Lives(i, w.s.base) && w.s.count[i] && w.Drift(i, w.s.base) > 0) { g.Toast(g.T("Many of them this week", "这一周特别多"), FishName(i, g.zh)); break; }
         w.s.place = w.s.base; said_ = -1; quiet_ = 0.8f; face_ = x_ > 300 ? -1 : 1; if (g.before == pgSea) g.Sound("home"); w.FillOrders(); Mood(); if (g.before != pgFilm && g.before != pgCert) if (const int c = w.Certify(); c >= 0) { g.Dirty(); if (CertAt(c).grade >= cgCopper) g.Reel(fiAward, CertAt(c).grade, pgHarbour); } cam_ = Sat(x_ - 80, 0, 260);
         const int who = Pick_who(1); pip_ = 170 + 90 * g.Rnd(); (void)who; to_ = -1; t_ = 0;
     }
