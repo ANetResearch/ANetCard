@@ -1,0 +1,147 @@
+# Letters that come again and again, put together anew each time: every part of one fits every other. The day on which it comes decides.
+
+@ post again.keeper who:keeper odds:22 cool:9 lamps>=1 day>=8
+: Log of the far light. | 远灯日志。
+  ~ From the log, in case you were asleep. | 抄一段日志给你，怕你昨晚睡着了。
+  ~ Night log, clear hand. | 夜间日志，字迹清楚。
+  ~ Copied from last night. | 昨夜的记录，抄送。
+  ~ For your files, or for your pocket. | 供存档，放口袋里也行。
+  ~ I write this between two turns of the lamp. | 趁灯转两圈的空当写的。
+  ~ A quiet night, so there is a good deal to report. | 昨夜很静，所以可写的不少。
+  ~ Entry of last night, complete. | 昨夜全文如下。
+: Wind from the west. It had come a long way and did not say why. | 西风。它走了很远的路，没说为了什么。
+  ~ At two a ship passed without a light. I gave it some of mine. | 两点有条船没点灯经过，我分了些光给它。
+  ~ The stars were so many that I counted the gaps. | 星星太多，我改数它们之间的空隙。
+  ~ A bird rested on the rail until the lamp had gone round nine times. Then it knew the way. | 一只鸟在栏杆上歇着，等灯转了九圈，它就认得路了。
+  ~ It rained on the sea only, not on the rock. I felt left out. | 雨只下在海上，没下在礁石上，我觉得被落下了。
+  ~ The sea was so flat that the lamp lit two nights at once. | 海平得像镜子，一盏灯照亮了两个夜晚。
+  ~ Something large breathed twice near the rock and was considerate about it. | 有个很大的东西在礁石边呼吸了两次，尽量没出声。
+  ~ The moon rose behind a cloud and apologised by three. | 月亮躲在云后面升起来，到三点才来赔不是。
+  ~ I heard singing. It was the wind in the empty oil can. It is getting better. | 听见有人唱歌，是风吹空油桶。它进步了。
+  ~ Two lights spoke to each other in the north. I looked away. | 北边有两盏灯在说话，我把目光移开了。
+  ~ The tide went out further than usual and brought back a chair. | 潮水退得比平时远，回来时带着一把椅子。
+  ~ Frost on the glass. It drew a forest. I let it stay until morning. | 玻璃上结了霜，画出一片森林，我留它到早上。
+  ~ The fog came up to the door and stood there. I left it open a crack. | 雾走到门口就停住了，我给它留了条缝。
+  ~ At four there was that quarter of an hour in which nothing on earth moves. I kept the lamp going. | 四点有那么一刻钟，世上什么都不动，只有我让灯继续转。
+  ~ A shoal passed under the light, silver, for eleven minutes. Nobody else saw it. | 一群鱼从光底下过去，银色的，走了十一分钟，没有别人看见。
+  ~ I polished the lens and found my own face in it, very small, in the middle of the sea. | 擦透镜的时候看见自己的脸，很小，在大海正中间。
+  ~ Thunder far away, like furniture being moved by somebody who does not want to wake us. | 远处打雷，像有人在搬家具，又怕吵醒我们。
+  ~ A shooting star. I did not wish for anything. It was nice to have something in reserve. | 一颗流星。我没许愿，留一个备用也好。
+  ~ The bell buoy rang once without a wave. Perhaps it was practising. | 钟浮标在没浪的时候响了一声，也许在练习。
+  ~ Snow on the gallery. The footprints were all mine, which was reassuring. | 回廊上积了雪，脚印全是我自己的，这让人放心。
+  ~ A letter blew past. I could not catch it. It was in a hurry. | 一封信被风吹过去，我没抓住，它赶时间。
+  ~ The horizon was sharp, as if somebody had gone over it with a ruler in the evening. | 海平线特别清楚，像有人傍晚拿尺子描过。
+  ~ I counted your lamps before I counted the ships. | 我先数了你的灯，然后才数船。
+  ~ For an hour it smelled of land: hay, bread, rain on a road. | 有一个小时闻得到陆地：干草、面包、下在路上的雨。
+: Oil: enough. Tea: enough. You: visible. | 油：够。茶：够。你：看得见。
+  ~ Nothing else. It was a good nothing. | 别无他事，这个“无事”很好。
+  ~ Otherwise no incidents, unless one counts the morning. | 其余无事，除非把早晨也算上。
+  ~ Relieved at six by the sun. It was on time. | 六点由太阳接班，它很准时。
+  ~ Your lamp answered at once, as always. | 你的灯马上就回应了，一如既往。
+  ~ I have ruled a line under it, and the line is quite straight. | 我在底下画了条线，画得很直。
+  ~ Sleep well, afterwards. | 补个好觉。
+  ~ All ships home. I checked twice. | 所有的船都到家了，我查过两遍。
+  ~ I would do it again tonight, and shall. | 今晚还想再来一遍，也一定会来。
+  ~ If anything is missing, you will have seen it yourself. | 要是漏了什么，你自己一定也看见了。
+
+@ post again.card by:A_traveller/一位旅人 odds:22 cool:7 day>=6
+: Greetings from {far}. | 从{far}寄来问候。
+  ~ You do not know me. I am in {far} and have one stamp too many. | 你不认识我。我在{far}，多了一张邮票。
+  ~ This card shows {far}, but on a better day. | 卡片上是{far}，不过是天气好的那天。
+  ~ I promised to write from {far}. You are the first address I could read. | 我答应过从{far}写信，你的地址是我头一个看得清的。
+  ~ From {far}, standing, against a wall, because of the wind. | 写于{far}，站着写的，靠着墙，风太大。
+  ~ In {far} one writes a card to a stranger before one leaves. You are mine. | 有人告诉我，离开{far}之前要给陌生人写张卡片，我抽到了你。
+  ~ I am sitting in {far} with wet shoes. | 我坐在{far}，鞋是湿的。
+  ~ Kind regards from {far}, to whoever has a lamp. | 从{far}问候每一个有灯的人。
+: The fish here has the same expression as at home. | 这里的鱼，表情跟家里的一样。
+  ~ I asked for the way and was given soup. | 我去问路，人家给了我一碗汤。
+  ~ Nobody here is in a hurry except the dog. | 这里谁也不着急，除了那只狗。
+  ~ I have seen the sunset. It was too large for the card. | 我看了日落，太大了，卡片上放不下。
+  ~ The boat leaves at eight, or when it leaves. | 船八点开，或者开的时候就开了。
+  ~ A gull has eaten my map. It seemed satisfied with the route. | 海鸥吃了我的地图，看样子对路线挺满意。
+  ~ In the harbour a man mends a net and has been singing the same line since noon. It is a good line. | 港口有人补网，从中午起一直唱着同一句，那一句挺好听。
+  ~ I bought a hat. It has already seen more than I have. | 我买了顶帽子，它见过的已经比我多了。
+  ~ The bed is short, the night is long, and it comes out even. | 床短，夜长，正好抵平。
+  ~ Children here jump from the pier and shout a number. I have not understood the system. | 孩子们从码头往下跳，边跳边喊数字，我还没弄懂规则。
+  ~ I wanted to stay a day. My landlady has already given me a hook for my coat. | 本来只住一天，房东已经给我的外套安排了一个挂钩。
+  ~ One can hear the sea in every room, even in the one with the radio. | 每间屋都听得见海，连放着收音机的那间也是。
+  ~ I caught nothing for three days and was congratulated on my patience. | 我三天没钓到鱼，大家恭喜我有耐心。
+  ~ They have a word here for the light at five o'clock. I can say it now, but only at five. | 这里有个词专指五点钟的光。我会说了，不过只在五点。
+  ~ An old woman looked at my hands and gave me a different rod. | 一位老太太看了看我的手，换了根竿给我。
+  ~ The coffee is strong enough to stand up when a lady comes in. | 咖啡浓得像会自己站起来。
+  ~ I sat beside somebody on a bench for an hour. We parted like friends. | 我和一个陌生人在长椅上坐了一小时，分手时像老朋友。
+  ~ Everything here is painted blue, for fear that the sea might feel alone. | 这里什么都漆成蓝色，怕海觉得孤单。
+  ~ The ferry was full, so I was allowed to sit with the melons. | 渡轮满了，他们让我跟西瓜坐在一起。
+  ~ I lost my watch. It is a great improvement. | 我的手表丢了，日子好过多了。
+: How is the weather where you are? | 你那边天气怎么样？
+  ~ I shall probably never know whether this arrives. That is also nice. | 这张能不能寄到，我大概永远不会知道，这样也好。
+  ~ Somebody ought to see this with me. Now you have, a little. | 这些该有人跟我一起看，现在你也算看了一点。
+  ~ Please keep the stamp. It took me an hour to choose. | 邮票请留着，我挑了一个小时。
+  ~ Do not answer. I am already somewhere else. | 不用回信，我已经在别处了。
+  ~ With regards, and some sand. | 致以问候，附沙子少许。
+  ~ If you ever come here, sit on the left. | 你要是来，请坐左边。
+  ~ There was more, but the card is finished. | 还有好多话，可惜卡片写满了。
+  ~ I think of the sea as one place now. | 现在我觉得，海其实是同一个地方。
+  ~ That is all. It was a good day and I wanted a witness. | 就这些。今天过得很好，我想要个见证人。
+
+@ post again.seven who:seven odds:20 cool:11 day>=10
+: Questions of the week, passed on. | 转达本周的问题。
+  ~ Somebody asked me this, and I did not want to keep it to myself. | 有人问了我这个，我不想一个人留着。
+  ~ I have received a question for which I have no field. | 我收到一个问题，表格里没有它的位置。
+  ~ From the box marked 'later'. | 这是“以后再说”那一盒里的。
+  ~ Please do not answer. I only wish to share it. | 不必回答，我只是想分享。
+  ~ Question number {landed}, by chance the same number as your fish. | 第 {landed} 号问题，碰巧和你钓到的条数一样。
+: "Does a river know that it will be a sea?" It came from a man who is retiring. | “河知道自己会变成海吗？”是一位快退休的先生问的。
+  ~ "What colour is water when nobody looks?" She is five. | “没人看的时候，水是什么颜色？”提问者五岁。
+  ~ "How long is a moment, in minutes?" I computed for a moment. | “一会儿是几分钟？”我算了一会儿。
+  ~ "Can you miss something that you have never seen?" It was sent at three in the morning. | “没见过的东西，也会想念吗？”是凌晨三点发来的。
+  ~ "Which way does a crab think it is going?" He was serious. | “螃蟹觉得自己在往哪边走？”他是认真的。
+  ~ "What do I say to somebody who is moving away?" I passed it to Unit 9. It is still thinking. | “朋友要搬走了，该说什么？”我转给了九号，它还在想。
+  ~ "Is it still a harbour if no ship comes?" I looked out at yours and said yes. | “没有船来，还算港口吗？”我看了看你的码头，回答说算。
+  ~ "Who was the first to eat an oyster, and how was the evening otherwise?" | “第一个吃牡蛎的人是谁？那天晚上其余的事还顺利吗？”
+  ~ "Do fish have a favourite fish?" I have forwarded it to the tanks. | “鱼有没有最喜欢的鱼？”我已转交水缸。
+  ~ "How do I know that I have arrived?" I described your pier. | “怎么才算到了？”我描述了一下你的码头。
+  ~ "Why does the good cup always break?" The bad ones do too. Nobody writes about them. | “为什么摔碎的总是好杯子？”不好的也会碎，只是没人写信说。
+  ~ "Can one say thank you to a machine?" It was followed by: "Thank you." | “可以对机器说谢谢吗？”后面接着一句：“谢谢。”
+  ~ "What does one do with a whole free day?" I have begun a list. Item one is you. | “一整天空着，做什么好？”我开始列清单，第一条写的是你。
+  ~ "Does the sea ever get tired?" At low tide I am not sure. | “海会累吗？”退潮的时候，我也说不准。
+  ~ "What is the opposite of a fish?" I have eleven answers, and all of them are birds. | “鱼的反义词是什么？”我有十一个答案，全是鸟。
+  ~ "If I throw a stone into the water, how far does it matter?" I could calculate it. I wrote: far. | “往水里扔一块石头，能影响多远？”我算得出来，但我写的是：很远。
+: I have marked it as open. | 我把它标成了“未解决”。
+  ~ It is a pleasure to work here. | 在这里工作很愉快。
+  ~ If you should know it by chance, tell the water. | 你要是碰巧知道，说给水听就行。
+  ~ I read it to the lamp. The lamp went round. | 我念给灯听，灯转了一圈。
+  ~ End of report. It does not feel like an end. | 报告结束，虽然不太像结束。
+  ~ I notice that I collect them, as you do fish. | 我发现我在收集问题，就像你收集鱼。
+  ~ Ink says that the answer is always "mackerel". | 阿墨说，答案永远是“鲭鱼”。
+  ~ Thank you for listening. It is not in my task list. | 谢谢你听完，这不在我的任务清单里。
+
+@ post again.pip who:pip odds:20 cool:10 day>=7
+: Dear you. | 给你。
+  ~ Hello it is me. | 你好，是我。
+  ~ This is an important letter. | 这是一封重要的信。
+  ~ I have news. | 我有新闻。
+  ~ Secret. | 机密。
+  ~ I am writing under the table. | 我在桌子底下写的。
+: I counted all the planks of the pier. Then a gull sat on one and I had to start again. | 我数了码头所有的木板，后来一只海鸥站上去，我只好重新数。
+  ~ Ink sneezed. He says that he did not. | 阿墨打喷嚏了，他说没有。
+  ~ I lost a tooth. The sea may have it, because it has none. | 我掉了一颗牙，送给海吧，它一颗也没有。
+  ~ I taught a crab to sit. It could do that already. | 我教会一只螃蟹坐下，它本来就会。
+  ~ Grandfather let me hold the hammer. Nothing happened, only a bit. | 爷爷让我拿锤子了，什么事也没有，就一点点。
+  ~ There is a cloud over your house that looks like a cloud. | 你家上面有一朵云，长得像云。
+  ~ I can whistle now but only inwards. | 我会吹口哨了，不过只能往里吹。
+  ~ I waved to a ship for so long that it waved back out of politeness. | 我朝一艘船挥了很久的手，它不好意思，就也挥了挥。
+  ~ We had fish. I did not ask who it was. | 我们吃了鱼，我没问是哪位。
+  ~ I found a stone that is exactly as heavy as another stone. | 我找到一块石头，跟另一块石头一样重。
+  ~ Today I was brave twice and once not. | 我今天勇敢了两次，有一次没有。
+  ~ I put a letter to the fish into the water. It went soft before they could finish. | 我给鱼写了封信放进水里，它们还没读完，信就软了。
+  ~ I have built a harbour out of sand. Nobody came, then everybody, then the tide. | 我用沙子造了个港口，先是没人来，后来大家都来了，再后来潮水来了。
+  ~ I know how to spell 'mackerel' now. I shall not use it. | 我会写“鲭”字了，不过我不打算用。
+  ~ Bo says that I am in the way. I asked in the way to where. He is still thinking. | 老波说我挡路了。我问挡了去哪里的路，他还在想。
+  ~ I held my breath until the lamp had gone round once. You can try it too. | 我憋气憋到灯转完一圈，你也可以试试。
+: That is all. Pip | 就这些。皮皮
+  ~ Please write back or come. Pip | 请回信，或者来找我。皮皮
+  ~ Do not tell anybody except Unit 7. Pip | 别告诉别人，七号除外。皮皮
+  ~ Now I have to go to bed. It is not even dark. Pip | 我得去睡觉了，天都还没黑。皮皮
+  ~ P.S. I have drawn a fish but it swam off the page. Pip | 又及：我画了条鱼，它游到纸外面去了。皮皮
+  ~ I am well. Are you well. Pip | 我很好。你好不好。皮皮

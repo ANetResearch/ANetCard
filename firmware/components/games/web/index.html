@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; img-src blob: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>海上来信 Tidings</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#efe5d2;color:#3b3034;font:16px/1.7 system-ui,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+main{max-width:620px;margin:0 auto;padding:20px 16px 40px}
+main.wide{max-width:980px}
+#sheet{display:block;width:100%;height:auto;background:#e4d7bf;-webkit-touch-callout:default;user-select:auto;box-shadow:0 1px 0 #cdbfa6,0 10px 30px rgba(59,48,52,.16)}
+#sheet[hidden]{display:none}
+#hint{margin:18px 0 12px;text-align:center}
+.keys{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button,a.key{font:inherit;min-height:46px;padding:9px 20px;border-radius:4px;border:1px solid #8d3751;background:transparent;color:#8d3751;text-decoration:none;cursor:pointer}
+a.key.first{background:#8d3751;color:#fbf3e2}
+button:focus-visible,a:focus-visible{outline:3px solid #dda54c;outline-offset:2px}
+small{display:block;margin-top:26px;text-align:center;color:#75655f}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<img id="sheet" alt="" hidden>
+<p id="hint" role="status" aria-live="polite">正在绘制 / Drawing</p>
+<div class="keys" id="keys" hidden><a class="key first" id="save" download></a><button type="button" id="turn"></button></div>
+<small id="note"></small>
+</main>
+<script>
+// Everything that is on the paper stands behind the "#" of the address. A browser does not send that part to anybody; the picture is drawn here, by the painter of the game itself.
+'use strict';
+const $ = id => document.getElementById(id), words = {
+  zh: { hint: '长按图片即可保存', save: '保存图片', wide: '横版', tall: '竖版', alt: '海上来信的证书', note: '图片在本机绘制，内容只在这个网址里，没有上传。', bad: '这个二维码没有读全，请在卡片上重新打开证书再扫一次。', empty: '这里是《海上来信》的证书页。请在 ANet Card 上打开一张证书，用手机扫描上面的二维码。', fail: '当前浏览器无法绘制图片，请换用系统浏览器打开。' },
+  en: { hint: 'Press and hold the picture to keep it', save: 'Save picture', wide: 'Wide', tall: 'Tall', alt: 'A certificate from Tidings', note: 'Drawn on this device. What it says stands only in the address; nothing has been uploaded.', bad: 'The code was not read completely. Please open the certificate on the card and scan it again.', empty: 'This page draws the certificates of Tidings. Open one on an ANet Card and scan its code.', fail: 'This browser cannot draw the picture. Please open the page in the browser of the system.' } };
+let zh = /^zh/i.test(navigator.language || ''), w = null, wide = false, link = null, made = null;
+const T = () => words[zh ? 'zh' : 'en'];
+const say = key => { $('sheet').hidden = $('keys').hidden = true; $('hint').textContent = T()[key]; $('note').textContent = ''; document.documentElement.lang = zh ? 'zh-CN' : 'en'; };
+async function load() {
+  if (!made) made = (async () => {
+    const [code, pack] = await Promise.all(['tidings.wasm', 'tidings.pak'].map(async f => { const r = await fetch(f, { credentials: 'omit' }); if (!r.ok) throw new Error(f); return r.arrayBuffer(); }));
+    const quiet = new Proxy({}, { get: (_, name) => name === 'proc_exit' ? () => { throw new Error('exit'); } : name === 'environ_sizes_get' || name === 'args_sizes_get' ? (a, b) => { const v = new DataView(w.memory.buffer); v.setUint32(a, 0, true); v.setUint32(b, 0, true); return 0; } : () => 8 });      // the program has no files, no clock and no network
+    const m = await WebAssembly.instantiate(code, { wasi_snapshot_preview1: quiet }); w = m.instance.exports; if (w._initialize) w._initialize();
+    const at = w.room(pack.byteLength + 8), even = (at + 7) & ~7; new Uint8Array(w.memory.buffer).set(new Uint8Array(pack), even); if (!w.begin(even, pack.byteLength)) throw new Error('contents');
+  })();
+  return made;
+}
+function draw() {
+  const W = wide ? 1920 : 1080, H = wide ? 1080 : 1440, at = w.paint(wide ? 1 : 0), c = document.createElement('canvas'); c.width = W; c.height = H;
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(w.memory.buffer, at, W * H * 4).slice(), W, H), 0, 0);
+  return new Promise((yes, no) => c.toBlob(b => b ? yes(b) : no(new Error('png')), 'image/png'));
+}
+async function show() {
+  const text = location.hash.slice(1); if (!text) return say('empty');
+  try {
+    await load(); const bytes = new TextEncoder().encode(text.slice(0, 160) + '\0'), at = w.room(bytes.length); new Uint8Array(w.memory.buffer).set(bytes, at);
+    const kind = w.take(at); if (!kind) return say('bad'); zh = kind === 2; const blob = await draw(), t = T();
+    // a data address rather than a blob: the browser inside WeChat saves only the former by a long press
+    const url = await new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result); r.onerror = no; r.readAsDataURL(blob); }); if (link) URL.revokeObjectURL(link); link = URL.createObjectURL(blob);
+    document.documentElement.lang = zh ? 'zh-CN' : 'en'; document.querySelector('main').classList.toggle('wide', wide); const s = $('sheet'); s.width = wide ? 1920 : 1080; s.height = wide ? 1080 : 1440; s.src = url; s.alt = t.alt; s.hidden = false; $('hint').textContent = t.hint; $('note').textContent = t.note;
+    const a = $('save'); a.href = link; a.download = 'tidings.png'; a.textContent = t.save; a.hidden = /MicroMessenger/i.test(navigator.userAgent); $('turn').textContent = wide ? t.tall : t.wide; $('keys').hidden = false;
+  } catch (e) { say('fail'); }
+}
+$('turn').addEventListener('click', () => { wide = !wide; show(); });
+addEventListener('hashchange', show); show();
+</script>
+</body>
+</html>

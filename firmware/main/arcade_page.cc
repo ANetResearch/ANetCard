@@ -5,17 +5,24 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
+
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_timer.h>
+#include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <freertos/idf_additions.h>
 #include <nvs.h>
@@ -23,10 +30,13 @@
 #include "anode.h"
 #include "fx.h"
 #include "games/arcade.h"
+#include "games/fine.h"
+#include "games/keep.h"
 #include "games/sound.h"
 #include "hw.h"
 #include "i18n.h"
 #include "power.h"
+#include "store.h"
 #include "voice.h"
 
 namespace arcade_page {
@@ -93,6 +103,107 @@ void MicTask(void*) {
     }
 }
 
+// ---- the motion sensor, reading by reading ----
+// A swing of the card is over in a tenth of a second: too fast for one reading a picture. A task on the other core reads the sensor two hundred
+// times a second while a game asks for it; the interface takes the readings away before each move.
+std::atomic<bool> sample{false};
+TaskHandle_t motion_task = nullptr;
+constexpr uint32_t kRing = 64;
+games::Motion ring[kRing];
+std::atomic<uint32_t> ring_in{0}, ring_out{0};
+void MotionTask(void*) {
+    int64_t last = 0;
+    TickType_t wake = xTaskGetTickCount();
+    while (true) {
+        if (!sample.load()) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); last = 0; wake = xTaskGetTickCount(); continue; }
+        hw::ImuSample s;
+        if (hw::ImuRead(&s) == ESP_OK) {
+            const int64_t now = esp_timer_get_time();
+            const uint32_t i = ring_in.load(std::memory_order_relaxed);
+            if (i - ring_out.load() < kRing) {
+                ring[i % kRing] = {s.ax, s.ay, s.az, s.gx, s.gy, s.gz, last ? std::min(0.1f, (now - last) / 1e6f) : 0.005f};
+                ring_in.store(i + 1, std::memory_order_release);
+                last = now;
+            }
+        }
+        if (xTaskGetTickCount() - wake > pdMS_TO_TICKS(50)) wake = xTaskGetTickCount();      // held up: go on from here
+        xTaskDelayUntil(&wake, pdMS_TO_TICKS(5));
+    }
+}
+
+// ---- what a game keeps ----
+// Saved games are files of the card's own storage (/store/g; NVS is too small, and /store/a is emptied when the node is forgotten); pictures go to
+// the memory card. A task writes them, since both take tens of milliseconds and more. What waits is replaced by what is newer under the same name.
+constexpr char kSaves[] = "/store/g";
+struct Blob { char name[16] = ""; uint8_t* data = nullptr; int n = 0; };
+Blob waiting[4];
+games::Pen* picture = nullptr;
+char picture_name[16];
+std::atomic<games::Sink::Picture> picture_state{games::Sink::Picture::kNone};
+SemaphoreHandle_t desk = nullptr;      // guards the above
+TaskHandle_t desk_task = nullptr;
+std::atomic<int> to_write{0};
+
+bool WriteBlob(const Blob& b) {
+    store::Pin(true);
+    bool ok = false;
+    if (store::Available()) {
+        char path[40];
+        std::snprintf(path, sizeof(path), "%s/%s", kSaves, b.name);
+        FILE* f = std::fopen(path, "wb");
+        if (!f) { mkdir(kSaves, 0775); f = std::fopen(path, "wb"); }
+        if (f) { ok = std::fwrite(b.data, 1, b.n, f) == static_cast<size_t>(b.n) && !std::fflush(f) && !fsync(fileno(f)); ok = !std::fclose(f) && ok; }
+    }
+    store::Pin(false);
+    return ok;
+}
+games::Sink::Picture WritePicture(const games::Pen& p) {
+    using P = games::Sink::Picture;
+    if (hw::StorageMount() != ESP_OK) return P::kNoCard;
+    char path[64];
+    std::snprintf(path, sizeof(path), "%s/ANETCARD", hw::kStorageRoot);
+    mkdir(path, 0775);
+    // never over an older one: another card, or a game begun anew, counts from one again
+    int number = std::max(1, std::atoi(picture_name + 4));
+    struct stat there;
+    do std::snprintf(path, sizeof(path), "%s/ANETCARD/%.4s%04d.PNG", hw::kStorageRoot, picture_name, number++ % 10000); while (number < 9999 && !stat(path, &there));
+    bool ok = false;
+    if (FILE* f = std::fopen(path, "wb")) {
+        const int n = games::WritePng(p, [](void* to, const uint8_t* d, int k) { std::fwrite(d, 1, k, static_cast<FILE*>(to)); }, f);
+        ok = n > 0 && !std::ferror(f) && !std::fflush(f) && !fsync(fileno(f));
+        ok = !std::fclose(f) && ok;
+        if (!ok) unlink(path);
+    }
+    hw::StorageUnmount();
+    return ok ? P::kKept : P::kNoCard;
+}
+void DeskTask(void*) {
+    while (true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        for (bool more = true; more;) {
+            more = false;
+            Blob b;
+            xSemaphoreTake(desk, portMAX_DELAY);
+            for (Blob& w : waiting) if (w.data) { b = w; w = Blob{}; break; }
+            games::Pen* p = b.data ? nullptr : picture;
+            xSemaphoreGive(desk);
+            if (b.data) {
+                if (!WriteBlob(b)) { vTaskDelay(pdMS_TO_TICKS(1500)); if (!WriteBlob(b)) ESP_LOGW("games", "%s was not kept", b.name); }      // the other record of the pair is whole
+                heap_caps_free(b.data); to_write.fetch_sub(1); more = true;
+            } else if (p) {
+                const auto state = WritePicture(*p);
+                xSemaphoreTake(desk, portMAX_DELAY); delete picture; picture = nullptr; xSemaphoreGive(desk);
+                picture_state.store(state); more = true;
+            }
+        }
+    }
+}
+bool Desk() {      // made when the first game asks for it
+    if (desk_task) return true;
+    if (!desk) desk = xSemaphoreCreateMutex();
+    return desk && xTaskCreatePinnedToCore(DeskTask, "game_desk", 5120, nullptr, 2, &desk_task, 0) == pdPASS;
+}
+
 // ---- the card, as the games see it ----
 class Card final : public games::Host {
 public:
@@ -135,11 +246,71 @@ public:
         tilt_ = tilt; settle_ = 0; x0_ = y0_ = 0; tilt_x = tilt_y = 0;
         listen.store(voice); if (voice && mic_task) xTaskNotifyGive(mic_task);
     }
+    void Motions(bool on) override {
+        if (on && !motion_task) xTaskCreatePinnedToCore(MotionTask, "game_motion", 3072, nullptr, 7, &motion_task, 0);
+        sample.store(on && motion_task);
+        if (on && motion_task) xTaskNotifyGive(motion_task);
+    }
+    // What has been read since the last time.
+    int Take(games::Motion* out, int most) {
+        const uint32_t in = ring_in.load(std::memory_order_acquire); uint32_t i = ring_out.load(std::memory_order_relaxed); int n = 0;
+        for (; i != in && n < most; ++i) out[n++] = ring[i % kRing];
+        ring_out.store(i); if (n) last_ = out[n - 1];
+        return n;
+    }
+    int Load(const char* name, void* data, int most) override {
+        for (int i = 0; i < 200 && to_write.load(); ++i) vTaskDelay(pdMS_TO_TICKS(10));      // what is still on its way to the memory
+        int n = -1;
+        store::Pin(true);
+        if (store::Available()) {
+            char path[40];
+            std::snprintf(path, sizeof(path), "%s/%s", kSaves, name);
+            if (FILE* f = std::fopen(path, "rb")) { n = static_cast<int>(std::fread(data, 1, most, f)); std::fclose(f); }
+            else n = errno == ENOENT || errno == ENOTDIR ? 0 : -1;
+        }
+        store::Pin(false);
+        return n;
+    }
+    bool Save(const char* name, const void* data, int n) override {
+        if (!Desk() || std::strlen(name) >= sizeof(Blob::name)) return false;
+        auto* copy = static_cast<uint8_t*>(heap_caps_malloc(n, MALLOC_CAP_SPIRAM));
+        if (!copy) return false;
+        std::memcpy(copy, data, n);
+        xSemaphoreTake(desk, portMAX_DELAY);
+        Blob* to = nullptr;
+        for (Blob& w : waiting) if (w.data && !std::strcmp(w.name, name)) { to = &w; break; }
+        if (to) { heap_caps_free(to->data); to->data = copy; to->n = n; }
+        else for (Blob& w : waiting) if (!w.data) { to = &w; std::strcpy(w.name, name); w.data = copy; w.n = n; to_write.fetch_add(1); break; }
+        xSemaphoreGive(desk);
+        if (!to) { heap_caps_free(copy); return false; }
+        xTaskNotifyGive(desk_task);
+        return true;
+    }
+    games::Clock Outside() override {
+        if (!hw::TimeValid()) return {};
+        const time_t now = time(nullptr);
+        tm t{};
+        localtime_r(&now, &t);
+        // the number of the day where the card is, counted from 1970 (the calendar begins in March, so that the leap day is its last)
+        const int y = t.tm_year + 1900 - (t.tm_mon < 2), m = (t.tm_mon + 10) % 12, era = y / 400, yoe = y - era * 400, doy = (153 * m + 2) / 5 + t.tm_mday - 1;
+        return {true, era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468, t.tm_hour * 60 + t.tm_min};
+    }
+    void KeepPicture(const char* name, const games::Pen& p) override {
+        if (!Desk() || picture_state.load() == games::Sink::Picture::kBusy) return;
+        auto* copy = new games::Pen(p.w, p.h);
+        std::memcpy(copy->data, p.data, static_cast<size_t>(p.w) * p.h * 4);
+        xSemaphoreTake(desk, portMAX_DELAY);
+        delete picture; picture = copy; std::snprintf(picture_name, sizeof(picture_name), "%s", name); picture_state.store(games::Sink::Picture::kBusy);
+        xSemaphoreGive(desk);
+        xTaskNotifyGive(desk_task);
+    }
+    games::Sink::Picture PictureState() override { return picture_state.load(); }
     // How the card is held, against how it was held when the game began. A ball on the display would roll that way.
     void Feel() {
         if (!tilt_) return;
         hw::ImuSample s;
-        if (hw::ImuRead(&s) != ESP_OK) return;
+        if (sample.load()) { s.ax = last_.ax; s.ay = last_.ay; if (last_.dt <= 0) return; }      // the sensor is being read anyway
+        else if (hw::ImuRead(&s) != ESP_OK) return;
         if (settle_ < 12) { ++settle_; x0_ += (s.ax - x0_) / settle_; y0_ += (s.ay - y0_) / settle_; return; }
         const float x = std::clamp(-(s.ax - x0_) / 0.55f, -1.0f, 1.0f), y = std::clamp((s.ay - y0_) / 0.55f, -1.0f, 1.0f);
         tilt_x += (x - tilt_x) * 0.35f; tilt_y += (y - tilt_y) * 0.35f;
@@ -153,6 +324,7 @@ private:
     int32_t best_[kMost] = {};
     bool read_ = false, tilt_ = false;
     int settle_ = 0;
+    games::Motion last_{};
     float x0_ = 0, y0_ = 0;
 };
 Card card;
@@ -164,7 +336,7 @@ public:
     bool CursorVisible() const override { return false; }
     bool FadeTransition() const override { return true; }
     // While somebody plays the screen stays on; tilting and humming are no keys.
-    uint32_t IdleTimeoutMs() const override { return arcade_ && arcade_->Playing() ? 0 : 60000; }
+    uint32_t IdleTimeoutMs() const override { return !arcade_ || !arcade_->Playing() ? 60000 : arcade_->Endless() ? 300000 : 0; }      // a game without an end must not burn all night
 
     void Enter() override {
         card.Begin();
@@ -180,6 +352,7 @@ public:
         arcade_->Close();
         mixer.Stop();
         prepare.store(nullptr);
+        card.Motions(false);
         hw::LedsOff();
         gfx::Overlap(false);
     }
@@ -214,6 +387,7 @@ public:
         const int64_t t0 = esp_timer_get_time();
         const int i = games::ShelfIndex(arcade_->Id());
         card.who = i >= 0 && !IsExtra(arcade_->Id()) ? "web" : "";
+        if (sample.load()) { static games::Motion m[48]; if (const int n = card.Take(m, 48)) arcade_->Swing(m, n); }
         card.Feel();
         arcade_->Feel(card.tilt_x, card.tilt_y, loud.load());
         const bool moved = arcade_->Move(dt, Now());
@@ -232,9 +406,14 @@ public:
         const int64_t t1 = esp_timer_get_time();
         static DRAM_ATTR gfx::Color line[2 * gfx::kWidth];      // two rows of the display: every pixel of a game is two by two
         for (int y = 0; y < p.h; ++y) {
-            const uint32_t* s = p.data + y * p.w;
+            const uint32_t* s = p.data + y * p.w; uint32_t whole = ~0u;
             auto* d = reinterpret_cast<uint32_t*>(line);
-            for (int x = 0; x < p.w; ++x) { const uint32_t v = s[x], c = (v >> 8 & 0xF800) | (v >> 5 & 0x07E0) | (v >> 3 & 0x001F); d[x] = c | c << 16; }
+            for (int x = 0; x < p.w; ++x) { const uint32_t v = s[x]; whole &= v; const uint32_t c = (v >> 8 & 0xF800) | (v >> 5 & 0x07E0) | (v >> 3 & 0x001F); d[x] = c | c << 16; }
+            if (p.fine && !(whole >> 24 & 1)) {      // something in this row is finer than the picture: both rows one by one
+                static DRAM_ATTR uint32_t fine[gfx::kWidth];
+                for (int k = 0; k < 2; ++k) { games::DisplayRow(p, y * 2 + k, fine); for (int x = 0; x < gfx::kWidth; ++x) { const uint32_t v = fine[x]; line[k * gfx::kWidth + x] = static_cast<gfx::Color>((v >> 8 & 0xF800) | (v >> 5 & 0x07E0) | (v >> 3 & 0x001F)); } }
+                gfx::Blit(0, y * 2, gfx::kWidth, 2, line); continue;
+            }
             std::memcpy(line + gfx::kWidth, line, gfx::kWidth * sizeof(gfx::Color));
             gfx::Blit(0, y * 2, gfx::kWidth, 2, line);
         }
@@ -254,7 +433,7 @@ public:
     games::Arcade* arcade() { return arcade_; }
 
 private:
-    static bool IsExtra(const char* id) { for (const char* k : {"stack", "boat", "lantern", "fish", "lights", "radio"}) if (!std::strcmp(id, k)) return true; return false; }
+    static bool IsExtra(const char* id) { for (const char* k : {"stack", "boat", "lantern", "fish", "lights", "radio", "tidings"}) if (!std::strcmp(id, k)) return true; return false; }
     // Warm white, only when something has changed, thirty times a second at most.
     void Lamps(const double l[6]) {
         const int64_t now = esp_timer_get_time();
@@ -283,7 +462,7 @@ ArcadePage page;
 ui::Page* Page() { return &page; }
 bool IsArcadePage(const ui::Page* p) { return p == &page; }
 bool WantsKeys() { return open.load() && ui::TopPage() == &page; }
-bool WantsWheel() { return WantsKeys() && page.arcade() && page.arcade()->Running() && !std::strcmp(page.arcade()->Id(), "radio"); }
+bool WantsWheel() { return WantsKeys() && page.arcade() && page.arcade()->Running() && (page.arcade()->WantsWheel() || !std::strcmp(page.arcade()->Id(), "radio")); }
 void Turn(int notches) { if (page.arcade()) page.arcade()->Turn(notches, Now()); }
 
 void Command(const char* a) {

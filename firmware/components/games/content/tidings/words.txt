@@ -1,0 +1,198 @@
+# Short words and sentences of the harbour that are no letters: postmarks, signs, reasons for an order, wares, small talk, found things.
+# table | then its fields, English and Chinese in turn. The order of the rows of a table is that of the program (world.cc, home.cc, finds.cc): rows only at the end.
+
+Mark | First one | 第一条 | Land a fish. | 钓上一条鱼。
+Mark | Ten kinds | 十种 | Ten kinds in the log. | 图鉴收录十种。
+Mark | Thirty kinds | 三十种 | Thirty kinds in the log. | 图鉴收录三十种。
+Mark | Sixty kinds | 六十种 | Sixty kinds in the log. | 图鉴收录六十种。
+Mark | A hundred | 一百种 | A hundred kinds in the log. | 图鉴收录一百种。
+Mark | Fen is jealous | 芬博士羡慕了 | 150 kinds in the log. | 图鉴收录一百五十种。
+Mark | The long list | 长长的名单 | 200 kinds in the log. | 图鉴收录二百种。
+Mark | The whole sea | 整片海 | Every kind there is. | 收录全部种类。
+Mark | A light | 一盏灯 | Light the first lamp. | 点亮第一盏灯。
+Mark | A line of lights | 一排灯 | Six lamps burn. | 点亮六盏灯。
+Mark | There is someone | 那里有人 | All twelve lamps burn. | 点亮全部十二盏灯。
+Mark | In the wrist | 手腕的功夫 | Cast by swinging the card. | 挥动卡片抛竿。
+Mark | Good arm | 好臂力 | 100 casts by swing. | 挥竿一百次。
+Mark | Let go | 松手的瞬间 | 10 perfect casts. | 十次完美抛竿。
+Mark | Metronome | 节拍器 | 50 perfect casts. | 五十次完美抛竿。
+Mark | Over there | 那边 | Cast 40 metres. | 抛出四十米。
+Mark | Beyond there | 那边的那边 | Cast 70 metres. | 抛出七十米。
+Mark | Awake | 很清醒 | 25 clean strikes. | 二十五次干净提竿。
+Mark | Taller than you | 比你高 | A fish of one metre. | 钓上一米长的鱼。
+Mark | Longer than the boat | 比船长 | A fish of three metres. | 钓上三米长的鱼。
+Mark | Ten metres | 十米 | A fish of nine metres. Close enough. | 钓上九米长的鱼，差不多了。
+Mark | Thumbnail | 指甲盖 | A fish under five centimetres. | 钓上不到五厘米的鱼。
+Mark | Gold | 金章 | A fish near the largest of its kind. | 钓上同类里数一数二大的鱼。
+Mark | Gold row | 一排金章 | 25 kinds with gold. | 二十五种鱼得到金章。
+Mark | Off you go | 走吧 | Let 5 fish go. | 放走五条鱼。
+Mark | Known to be kind | 出了名的好心 | Let 50 fish go. | 放走五十条鱼。
+Mark | Night shift | 夜班 | 10 fish at night. | 夜里钓上十条鱼。
+Mark | Wet socks | 湿袜子 | 10 fish in the rain. | 雨中钓上十条鱼。
+Mark | Not sensible | 不太理智 | A fish in a storm. | 风暴中钓上一条鱼。
+Mark | One of the old ones | 老家伙 | Land a fish from no book. | 钓上一条书里没有的鱼。
+Mark | Six of them | 六位老家伙 | Six fish from no book. | 钓上六条书里没有的鱼。
+Mark | All of them | 全都见过 | All twelve. | 十二条全部见过。
+Mark | Not a fish | 不是鱼 | Pull up something else. | 钓上别的东西。
+Mark | Lost property | 失物招领 | Find everything that was lost. | 找回所有丢失的东西。
+Mark | Doors open | 开门 | Hold an open evening. | 举办一次开放夜。
+Mark | Liked | 受欢迎 | 50 hearts from visitors. | 得到五十颗心。
+Mark | Well loved | 很受欢迎 | 300 hearts from visitors. | 得到三百颗心。
+Mark | Full house | 客满 | Six tanks with fish. | 六个水缸都有鱼。
+Mark | Reading light | 夜灯 | Three glowing fish in one tank. | 一个水缸里有三条发光的鱼。
+Mark | This way, please | 这边请 | Show 30 visitors to the right tank. | 带三十位客人找到想看的鱼。
+Mark | By return | 即刻回复 | Fill 5 orders. | 完成五份订单。
+Mark | Regular post | 定期邮路 | Fill 40 orders. | 完成四十份订单。
+Mark | Afloat | 下水 | Have a boat. | 拥有一条船。
+Mark | The last mile | 最后一程 | Have the lightship. | 拥有灯船。
+Mark | The right tools | 趁手的工具 | The best rod, line and reel. | 拥有最好的竿、线和轮。
+Mark | Collector | 集邮者 | Earn 2,000 stamps. | 累计两千枚邮票。
+Mark | Post office | 邮局 | Earn 50,000 stamps. | 累计五万枚邮票。
+Mark | Wish you were here | 愿你也在 | Print a postcard. | 印一张明信片。
+Mark | Correspondence | 书信往来 | Print 10 postcards. | 印十张明信片。
+Mark | Generous with line | 舍得用线 | Lose 10 lines. It happens. | 断线十次，常有的事。
+Mark | First winter | 第一个冬天 | Fish in winter. | 在冬天钓鱼。
+Mark | A whole year | 整整一年 | Four seasons at the pier. | 在码头度过四季。
+Mark | One of those days | 好日子 | 5 new kinds in one day. | 一天发现五个新种类。
+Mark | Teeth | 牙齿 | Land a shark. | 钓上一条鲨鱼。
+Mark | Everywhere | 到处都去过 | A fish from every water. | 每处水域都有收获。
+Mark | Tackle box | 钓具盒 | Have every bait. | 拥有全部鱼饵。
+Mark | Fish of the day | 今日之鱼 | Catch the fish on the postcard of the day. | 钓上当日明信片上的鱼。
+Mark | In three dimensions | 立体的 | A model stands on the shelf. | 架子上立着一件模型。
+Mark | As it came | 将错就错 | Keep a first try that went wrong. | 留下一件做坏了的初稿。
+Mark | The family | 全家福 | Models of a whole family, five kinds or more. | 做齐一整科的模型，至少五种。
+Mark | The 7.40 | 七点四十分 | Put the ferry together. | 拼齐那班渡轮。
+Mark | Five brass things | 五件铜器 | Put all the instruments together. | 拼齐全部仪器。
+Mark | Down there | 下面 | Fish in all four deep waters. | 在四处深水都钓过鱼。
+
+Sign | A shadow | 影子 | Something near the surface, so long as it looks. | 靠近水面的东西，看着多长就有多长。 | It shows itself for a moment. It has seen you for longer. | 它只露面片刻，看你却看了更久。
+Sign | Rings | 水圈 | Small ones feed at the surface. | 小鱼在水面吃东西。 | Many small rings: a shoal. One slow ring: somebody older. | 水圈又多又小，是一群；只有一个慢慢散开，是上了年纪的。
+Sign | A swirl | 翻花 | Something heavy turned round just below. | 有个沉的东西在水下转了个身。 | Cast past it, not at it. | 抛到它前面，别抛到它头上。
+Sign | Bubbles | 气泡 | Somebody searches the ground. | 有东西在水底翻找。 | A line that wanders: a carp. A column that stands: a crab, a shell, an octopus. | 一路走的，多半是鲤；原地冒的，是蟹、贝或章鱼。
+Sign | A silver flash | 银光 | A flank turned to the light, at that depth. | 一侧鱼身朝着光，就在那个深度。 | Let the hook hang where it flashed. | 把钩子停在亮过的地方。
+Sign | Nervous small fry | 惊慌的小鱼 | They are not afraid of you. | 它们怕的不是你。 | What they flee from is five times as long as they are, at least. | 追它们的那一条，至少有它们五倍长。
+Sign | Birds in a circle | 盘旋的鸟 | A shoal lies under them. | 下面有鱼群。 | When they sit down, it is over. | 鸟落下来，就散场了。
+Sign | A fin | 背鳍 | You know what that is. | 你知道那是什么。 | Mostly it is on its way to somewhere else. Mostly. | 它多半只是路过。多半。
+Sign | Weed against the current | 逆流的水草 | Somebody sits in it. | 里面坐着谁。 | It comes out for food, not for show. | 它为吃的出来，不为看热闹。
+Sign | A light below | 水下的光 | It is not a lamp. | 那不是灯。 | It answers other lights. A bait that glows is a question. | 它会回应别的光，发光的饵就是在问话。
+Sign | A film of oil | 油花 | Something lies down there that no fish made. | 底下有东西，不是鱼做的。 | Let the hook down to the very ground. | 把钩子放到最底。
+
+Why | For a friend. The friend is also me. | 替朋友买的，朋友也是我。
+Why | Business reasons. | 生意上的事。
+Why | Fresh, please. I will know. | 要新鲜的，我看得出来。
+Why | Do not ask. Bring it in a bag. | 别问，装在袋子里拿来。
+Why | It is Tuesday somewhere. | 总有地方是星期二。
+Why | To see how it is built. | 想看看它是怎么造的。
+Why | I am shaping a bow. I need a model. | 我在做船头，缺个模特。
+Why | For the wall. The fish may leave later. | 想画在墙上，画完就放它走。
+Why | My knee says it is time. | 我的膝盖说是时候了。
+Why | I lost a bet with the cat. | 我跟猫打赌输了。
+Why | For page 212, which is empty. | 给第二百一十二页用，那页还空着。
+Why | I described it wrongly in 1998. | 我一九九八年把它写错了。
+Why | The society will not believe me again. | 不然学会又不信我。
+Why | Alive, dry and patient, if possible. | 最好是活的、干的、有耐心的。
+Why | Purely for science, and a little for me. | 纯粹为了科学，也有一点为了我。
+Why | Reason: a birthday, 900 km away. | 原因：九百公里外有人过生日。
+Why | Reason: they said surprise me. | 原因：对方说“给我个惊喜”。
+Why | Reason: unknown. Priority: gentle. | 原因：不明。优先级：不急。
+Why | Reason: a person misses the sea. | 原因：有人想念大海。
+Why | Reason: pancakes. I did ask twice. | 原因：煎饼。我确认过两遍。
+Why | I promised everybody at school. | 我答应全班同学了。
+Why | I want to see its face. | 我想看看它的脸。
+Why | It is for a contest I made up. | 是为了我自己发明的比赛。
+Why | My grandma says they do not exist. | 我奶奶说世上没有这种鱼。
+Why | I have a name ready. | 名字我已经想好了。
+Why | It used to pass here at night. | 从前它夜里常经过这里。
+Why | I have only ever heard it. | 我只听过它的声音。
+Why | To put it into the answer. | 想写进回信里。
+Why | A ship asked about it once. | 曾经有艘船问起过它。
+Why | There is no hurry. There never was. | 不着急，从来都不急。
+
+Ware | No boat | 没有船 |  | 
+Ware | Rowing boat | 划艇 | To the mangroves and the kelp. Leaks a little. | 能到红树河口和海藻湾，有点漏水。
+Ware | Sailing dinghy | 小帆船 | To the wreck and the reef, if the wind agrees. | 风同意的话，能到沉船和珊瑚礁。
+Ware | Cutter | 机帆船 | An engine. Up the river and out to blue water. | 有引擎，能进雨林河，也能到蓝水。
+Ware | Lightship | 灯船 | A boat that is also a lamp. Crosses oceans. | 既是船，也是灯，能过大洋。
+Ware | Ice bow | 破冰船头 | A bow like a stubborn forehead. For both poles. | 像一个固执的额头，南北两极都能去。
+Ware | Bamboo pole | 竹竿 | It was behind the door. | 一直放在门后面。
+Ware | Ash rod | 白蜡竿 | Casts to 36 metres. | 能抛到三十六米。
+Ware | Split cane | 六角竹竿 | Casts to 48 metres. | 能抛到四十八米。
+Ware | Carbon rod | 碳素竿 | Casts to 62 metres. | 能抛到六十二米。
+Ware | The keeper's rod | 守灯人的竿 | Casts to 80 metres. It knows the way. | 能抛到八十米，它认得路。
+Ware | Cotton line | 棉线 | For small fish and kites. | 钓小鱼，也能放风筝。
+Ware | Nylon line | 尼龙线 | Holds a sea bass. | 拉得住一条花鲈。
+Ware | Braided line | 编织线 | Holds a grouper with an attitude. | 拉得住有脾气的石斑。
+Ware | Steel line | 钢线 | Holds a shark, on a good day. | 天气好的时候，拉得住鲨鱼。
+Ware | Spider silk | 蛛丝 | Bo will not say how large the spider was. | 老波不肯说蜘蛛有多大。
+Ware | Cotton reel | 线轴 | From the sewing box. | 从针线盒里拿的。
+Ware | Brass reel | 黄铜轮 | Quicker. Has a nice click. | 更快，咔嗒声很好听。
+Ware | Sewing machine | 缝纫机轮 | Quick, and reaches blue water. | 很快，够得到蓝水。
+Ware | Anchor winch | 锚机 | Reaches six layers down. | 能放到第六层。
+Ware | Lift motor | 电梯马达 | To the floor of the trench. No music. | 直达海沟底，没有电梯音乐。
+Ware | Bucket | 水桶 | Holds 8. | 装八条。
+Ware | Wooden crate | 木箱 | Holds 12. | 装十二条。
+Ware | Ice box | 冰柜 | Holds 18. | 装十八条。
+Ware | Cold room | 冷舱 | Holds 24. | 装二十四条。
+Ware | Worm | 蚯蚓 | There is always another. | 总会还有一条。
+Ware | Bread | 面团 | For carp and other thinkers. | 给鲤鱼和其他爱思考的鱼。
+Ware | Shrimp | 虾 | Nearly everybody likes shrimp. | 几乎谁都爱吃虾。
+Ware | Spoon | 亮片 | Shines and lies. For hunters. | 闪闪发亮，骗人的，给猎手。
+Ware | Fly | 飞蝇 | Looks like lunch from below. | 从水下看像午饭。
+Ware | Glow squid | 荧光鱿 | For places without a sun. | 用在没有太阳的地方。
+Ware | Boat lantern | 船灯 | Then you may go out at night. | 有了它，夜里也能出海。
+Ware | Another tank | 再加一个水缸 | Glass, sand, and a view. | 玻璃、沙子，和一处风景。
+Ware | Quay lamps | 码头路灯 | Three posts. Someone walks home better for it. | 三盏灯。有人回家的路好走了。
+Ware | A bench | 一张长椅 | Facing the sea. Nobody has to fish from it. | 面朝大海。坐着，不用钓鱼。
+Ware | Flower boxes | 花箱 | Fen waters them by the table of tides. | 芬按潮汐表给它们浇水。
+Ware | A pine in a tub | 盆里的松树 | It came with a bend. We asked for that. | 来的时候就是弯的，特意选的。
+Ware | Bunting | 彩旗 | For a feast that has not been named yet. | 庆祝一个还没起名字的节日。
+Ware | Harbour clock | 港口大钟 | Now everybody is late by the same amount. | 从此大家迟到得一样多。
+Ware | Gull house | 海鸥之家 | They sit on the roof of it. | 它们坐在屋顶上。
+Ware | A telescope | 公共望远镜 | Free of charge. Somebody is looking back. | 免费使用。那边也有人在看你。
+Ware | The boot | 靴子纪念碑 | The left one. It was the first to come. | 左脚那只。它是最早来的。
+Ware | The 7.40 ferry | 七点四十分的渡轮 | It sails again. Look at the sea in the morning. | 重新开航了。早晨请看海面。
+
+Word | Wind from the west. Or from the east. | 今天是西风，也可能是东风。
+Word | I repaired nothing today. It was lovely. | 今天什么也没修，真好。
+Word | Tight line, soft hands. | 线要紧，手要松。
+Word | Fog is only a cloud that is tired. | 雾就是一朵累了的云。
+Word | No credit. No petting. | 不赊账，不给摸。
+Word | I can smell it from here. Good. | 我在这儿就闻到了。不错。
+Word | The gull owes me a herring. | 那只海鸥欠我一条鲱鱼。
+Word | I was not asleep. | 我没有睡着。
+Word | I counted the waves. Eleven. | 我数了海浪，一共十一个。
+Word | My tooth is loose. It is called Ben. | 我有颗牙松了，它叫阿本。
+Word | Do fish know it is Monday? | 鱼知道今天是星期一吗？
+Word | I waved at a crab. It waved back. | 我向螃蟹招手，它也招手了。
+Word | I do not sleep. I enjoy the view. | 我不睡觉，我看风景。
+Word | Somebody inland asks how salt smells. | 内陆有人问，盐是什么味道。
+Word | All letters arrived. Two were early. | 信都送到了，有两封早到。
+Word | I am learning to wait. It takes time. | 我在学习等待，这需要时间。
+Word | Kindly do not name it yourself. | 请不要自己给它起名字。
+Word | I measured the gull. It objected. | 我量了那只海鸥，它抗议了。
+Word | One more fin and I must start again. | 再多一片鳍，我就得重写。
+Word | Mud is a library. | 淤泥是一座图书馆。
+
+Find | A boot | 一只靴子 | Left foot. The sea keeps the right one. | 左脚的。右脚那只，海留着。
+Find | A letter in a bottle | 瓶中信 | 'Is anybody there?' Yes. We wrote back. | “有人在吗？”有，我们回信了。
+Find | An umbrella | 一把伞 | Of no use to a fish. It was very wet. | 对鱼没有用，它湿透了。
+Find | A teapot | 茶壶 | Still warm. Nobody wants to discuss it. | 还是温的，没人想讨论这件事。
+Find | A key | 一把钥匙 | Fits nothing here. We tried everything here. | 这里没有它能开的锁，全试过了。
+Find | A glove | 一只手套 | Waved as it came up. | 上来的时候还招了招手。
+Find | An alarm clock | 闹钟 | Goes off at 5.30. Fish have complained. | 每天五点半响，鱼已经投诉了。
+Find | A sign | 一块牌子 | It says: no fishing. Caught it anyway. | 上面写着：禁止钓鱼。还是被钓上来了。
+Find | Somebody's float | 别人的浮漂 | Somewhere an angler is still waiting. | 某个地方，还有人在等它动。
+Find | A record | 一张唱片 | Side B is mostly whales. | B 面基本上都是鲸鱼。
+Find | A snow globe | 雪花球 | A small pier in it. A small card on the pier. | 里面有个小码头，码头上有张小卡片。
+Find | A very small door | 一扇很小的门 | Closed. We knocked. We will try again. | 关着的。敲过了，下次再来。
+Find | Reading glasses | 老花镜 | Now we know why the squid bumped into us. | 难怪那条鱿鱼会撞上来。
+Find | A toy boat | 玩具船 | Better kept than ours. | 保养得比我们的船还好。
+Find | A telephone | 一部电话 | It rang once. Wrong number. | 响过一次，打错了。
+Find | A street lamp | 一盏路灯 | Works. Somebody down there will miss it. | 还能亮，底下有人会想念它的。
+Find | A ferry ticket | 渡轮票 | For the 7.40. One way. | 七点四十分那班，单程。
+Find | A chess horse | 一枚棋子马 | Somewhere, someone is losing slowly. | 某个地方，有人正在慢慢输掉一盘棋。
+Find | Fish bones | 一副鱼骨头 | Somebody was here before us, and was hungry. | 有谁先来过，而且饿了。
+Find | Seaweed | 一把海草 | It fought like a salad. | 搏斗起来像一盘凉菜。
+Find | A hat | 一顶帽子 | Fits. That is what worries us. | 戴着正好，这才让人担心。
+Find | A compass | 指南针 | Points at you, wherever you stand. | 不管站在哪里，它都指着你。
+Find | The other boot | 另一只靴子 | The right one. The sea has thought it over. | 右脚的。海想通了。

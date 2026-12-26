@@ -1,0 +1,32 @@
+#include "globe.h"
+
+namespace games::tide {
+namespace {
+#include "earth.inc"
+constexpr fl kDeg = kPiF / 180;
+// Good to half a degree, and some ten times as quick as the ones of the library: four thousand of each go into one picture.
+inline fl Atan2(fl y, fl x) { const fl a = std::fabs(x), b = std::fabs(y), m = std::max(a, b) + 1e-6f, q = std::min(a, b) / m, s = q * q; fl r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * q + q; if (b > a) r = 1.57079637f - r; if (x < 0) r = kPiF - r; return y < 0 ? -r : r; }
+inline fl Asin(fl v) { return Atan2(v, std::sqrt(std::max(0.0f, 1 - v * v))); }
+inline int Land(fl lat, fl lon) { int x = static_cast<int>((lon + 540) * (kEarthW / 360.0f)) % kEarthW, y = static_cast<int>((90 - lat) * (kEarthH / 180.0f)); y = std::clamp(y, 0, kEarthH - 1); const int i = y * kEarthW + x; return kEarth[i >> 2] >> (i & 3) * 2 & 3; }
+}  // namespace
+
+void DrawEarth(Pen& p, fl cx, fl cy, fl r, const Earth& e) {
+    static constexpr uint32_t day[4] = {0x41648e, 0x7c9559, 0xd9c39a, 0xf1ece2}, dusk[4] = {0x33466e, 0x5b6b4e, 0xa98568, 0xbcb4c6}, night[4] = {0x1c2340, 0x36414b, 0x4a4148, 0x5f6478};
+    const fl sl = std::sin(e.lat * kDeg), cl = std::cos(e.lat * kDeg), sx = std::sin((e.sun - e.lon) * kDeg) * std::cos(e.tilt * kDeg), sz0 = std::cos((e.sun - e.lon) * kDeg) * std::cos(e.tilt * kDeg), sy0 = std::sin(e.tilt * kDeg);
+    const fl sy = sy0 * cl - sz0 * sl, sz = sz0 * cl + sy0 * sl;      // the sun as one sees it from in front
+    const int x0 = std::max(0, R(cx - r)), x1 = std::min(p.w - 1, R(cx + r)), y0 = std::max(0, R(cy - r)), y1 = std::min(p.h - 1, R(cy + r)); const fl k = 1 / r;
+    for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
+        const fl u = (x - cx) * k, v = (cy - y) * k, d = u * u + v * v; if (d > 1) continue; const fl z = std::sqrt(1 - d);
+        const fl wy = v * cl + z * sl, wz = z * cl - v * sl; const int what = Land(Asin(wy) / kDeg, e.lon + Atan2(u, wz) / kDeg);
+        const fl s = u * sx + v * sy + z * sz + ((x + y) & 1 ? 0.045f : -0.045f); uint32_t c = s > 0.16f ? day[what] : s > -0.1f ? dusk[what] : night[what];
+        if (what == 0 && s > 0.16f) { const fl g = u + 0.42f, h = v - 0.42f; if (g * g + h * h < 0.05f) c = Tint(c, 0xbcd4de, 0.45f); else if (s < 0.45f) c = Tint(c, dusk[0], 0.4f); }
+        if (d > 0.86f) c = Tint(c, 0x9fc0d4, (d - 0.86f) * 2.2f * Sat(s + 0.4f)); if (e.light < 1) c = Tint(0x030306, c, e.light * Sat(0.35f + 0.8f * v + 0.3f * z) * 1.2f);
+        if (e.rim > 0 && d > 0.9f && v > -0.3f) c = Tint(c, e.rim_c, e.rim * (d - 0.9f) * 9 * Sat(v * 1.5f + 0.4f)); p.data[y * p.w + x] = c | kInk;
+    }
+}
+bool OnEarth(const Earth& e, fl lat, fl lon, fl cx, fl cy, fl r, int* X, int* Y) {
+    const fl a = lat * kDeg, o = (lon - e.lon) * kDeg, sl = std::sin(e.lat * kDeg), cl = std::cos(e.lat * kDeg), y = std::sin(a), x = std::cos(a) * std::sin(o), z = std::cos(a) * std::cos(o), v = y * cl - z * sl, w = z * cl + y * sl;
+    *X = R(cx + x * r); *Y = R(cy - v * r); return w > 0.08f;
+}
+fl Between(fl a, fl b, fl c, fl d) { const fl s = std::sin(a * kDeg) * std::sin(c * kDeg) + std::cos(a * kDeg) * std::cos(c * kDeg) * std::cos((b - d) * kDeg); return 6371 * (1.5707963f - Asin(Sat(s, -1, 1))); }
+}  // namespace games::tide

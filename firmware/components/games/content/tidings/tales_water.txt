@@ -1,0 +1,149 @@
+# On the water: at the hook, after a catch, and while nothing happens.
+
+@ bite can.1 landed>=20 odds:45
+me: A tin. On it: "Best before". The rest the sea has kept to itself. | 一只罐头，上面写着“保质期至”。后面的，海没说。
+@ bite glove.1 landed>=50 odds:45
+me: A glove. It held on to the line very firmly. I shook it. That seemed to be all that it wanted. | 一只手套，把线抓得很紧。我跟它握了握手，它好像只想要这个。
+@ bite chair.1 landed>=110 odds:40
++ film chair
++ feel pull
+me: Twenty minutes of fight, and then a chair. // It is a good chair. I sat on it. It was wet, but it was my own. | 搏斗了二十分钟，上来一把椅子。 // 是把好椅子，我坐了坐。湿的，不过是我自己钓的。
+@ bite tooth.1 landed>=140 odds:40
+me: The hook is polished. Somebody down there has cleaned it and sent it up again. | 钩子变得锃亮。底下有谁把它擦干净，又送了上来。
++ luck 1
+@ bite anchor.1 boat>=1 odds:45
++ film anchor
++ feel strike
+me: A mighty one. I pulled, it pulled, the boat turned in a circle. // It was my own anchor. It gave nothing away. | 是条大的。我拉，它也拉，船原地转了一圈。 // 原来是我自己的锚。它一声不吭。
+@ bite spoon.1 landed>=75 odds:45
+me: A spoon. Somewhere a soup is waiting. | 一把勺子。某个地方，有碗汤正等着。
+@ bite line.1 landed>=130 odds:40
+me: I have caught another line. At the other end somebody pulled, too. // We both let go at the same time, and I believe that we both said "sorry". | 我钩住了另一根线，那头也有人在拉。 // 我们同时松了手，大概也同时说了声“不好意思”。
+@ bite door.1 landed>=180 scene:ferry odds:60
++ sound door
+me: A cabin door, number eleven. I knocked, to be safe. | 一扇舱门，十一号。为保险起见，我敲了敲。
+@ bite news.1 landed>=95 odds:45
+me: A newspaper. The weather forecast in it was right. It was only for another day. | 一张报纸。上面的天气预报是准的，只是说的是另外一天。
+@ bite float.1 landed>=160 odds:40
+me: I have caught my own float. It had gone a long way round. | 我钓到了自己的浮漂。它绕了好大一圈。
+@ bite balloon.1 landed>=210 odds:35
+me: A balloon, red, under water. It pulled upwards. For a moment I did not know which of us was fishing. | 水底下有只红气球，一直往上拽。有那么一会儿，我分不清是谁在钓谁。
+@ bite bottle.1 landed>=85 odds:45
+me: A bottle with nothing in it. I looked twice. // Somebody wanted to write and did not know how to begin. I put in a dot and sent it on. | 一只空瓶，我看了两遍。有人想写信，不知道怎么开头。 // 我放进去一个句号，让它继续漂。
+@ bite stone.1 landed>=40 odds:45
+me: A stone. A round one. It took the bait. I do not wish to say more. | 一块石头，圆的，它吃了饵。我不想多说。
+@ bite stone.2 after:stone.1 cool:40 odds:35
+me: The stone again. It has put on weight. | 又是那块石头，它胖了。
+@ bite shoe.pair find:boot landed>=260 odds:35
+pic find:boot
+me: A third left boot. Somewhere there must be a very particular shop. | 第三只左脚的靴子。某个地方一定有家很特别的店。
+@ bite key.two find:key landed>=230 odds:35
+me: A lock. I tried the key. It fits, and it locks nothing, very securely. | 一把锁。我试了试钥匙，正好。它什么也没锁，锁得很牢。
++ stamps 15
+
+@ land two.1 landed>=120 odds:35
+me: There were two on the hook. One had caught it, the other had come along to see. | 钩上有两条。一条上了钩，另一条是陪着来看看的。
+@ land spit.1 landed>=70 odds:35
+me: It spat out a stamp before it went into the crate. A foreign one. I have put it in with the others. | 进箱之前，它吐出一张邮票，还是外国的。我把它和别的收在一起了。
++ stamps 2
+@ land talk.1 landed>=160 odds:35
+me: It opened its mouth as if to say something. I waited. It thought better of it. | 它张开嘴，像是要说什么。我等着，它又改了主意。
+@ land small.1 !size>=12 odds:60
+me: It is so small that I apologised. It is so brave that it did not accept. | 它小得让我道了歉。它勇敢得没有接受。
+@ land small.2 !size>=8 after:small.1 cool:25 odds:50
+me: I looked for it on the hook for a while. Then I saw that it was looking for me as well. | 我在钩子上找了好一会儿，才发现它也在找我。
+@ land eel.1 just:eel odds:70
+me: I had it. I had it. I had it. I had it. | 抓住了。抓住了。抓住了。抓住了。
+@ land ray.1 just:ray odds:70
+me: From above a cloth, from below a face. It smiled. It does not know that it does. | 上面看是块布，下面看是张脸。它在笑，自己并不知道。
+@ land salmon.1 just:salmon odds:65
+me: It was on its way home and I was in the way. We both have relatives like that. | 它正要回家，我挡了路。这样的亲戚，我们俩都有。
+@ land seastar.1 just:star odds:65
+me: It held my hand with all five of its own. It took ten minutes to say goodbye. | 它用五只手握住我的一只手，光道别就花了十分钟。
+@ land bass.1 just:perch odds:55
+me: It looks as though I owed it an explanation. | 它的表情像是等我给个解释。
+@ land catfish.1 just:catfish odds:65
+me: It has a beard and says nothing. In the village they would make it mayor. | 有胡子，不说话。要是在村里，大家会选它当村长。
+@ land lobster.1 just:lobster odds:65
+me: It raised both hands. I raised mine. So we stood there. | 它举起双手，我也举起双手，我们就这么站着。
+@ land tuna.1 just:mackerel odds:70
+me: It has never stopped in its life. When it stopped here, for a moment, the whole sea seemed to wait. | 它一辈子没有停过。它在这里停了一下，整片海好像都在等。
+
+@ sea crossing.1 boat>=2 odds:50 !abroad
++ sound horn
+me: A big ship passes. On deck a single person is standing and raises a hand. // So do I. That was the whole acquaintance. It was a good one. | 一艘大船经过，甲板上站着一个人，抬了抬手。 // 我也抬了抬手。我们的交情就是这些，很不错。
+@ sea sandwich.1 hour:Day odds:50
+me: Noon. I open my bread. All at once I have eleven friends with wings. | 中午，我打开面包，忽然多了十一位有翅膀的朋友。
+? Share | 分给大家 || Eat quickly | 赶紧吃完
+1> me: They took the bread and left the cheese. One learns something about gulls and something about the cheese. | 面包拿走了，奶酪没动。我对海鸥多了些了解，对这块奶酪也是。
+1> + luck 1
+2> me: I have never been watched so closely while chewing. | 嚼东西的时候，从没被人这么认真地看过。
+@ sea nap.1 hour:Day odds:45 season:Summer
+me: I closed my eyes for a moment. The sun has moved by two hands. The float looks at me reproachfully. | 我闭了一下眼，太阳挪了两只手的距离。浮漂用责备的眼神看着我。
++ time 45
++ luck 1
+@ sea knot.1 landed>=30 odds:45
+me: The line has made a knot by itself. I have never been able to make that one. I drew it before I undid it. | 线自己打了个结，是我一直没学会的那种。解开之前，我先把它画了下来。
+@ sea duck.1 scene:reed odds:65
+me: A duck with nine small ones. The last one is always a little too late. // I counted until all of them had arrived. It is not my duty. I only had to. | 一只鸭子带着九只小的，最后一只总慢一点。 // 我数到它们全都到齐。这不归我管，我只是忍不住。
+@ sea frog.1 scene:reed hour:Dusk+Night odds:65
++ sound frog
+me: The frogs have a disagreement. One half says "yes", the other half says "yes". | 青蛙们意见不合。一半说“是”，另一半也说“是”。
+@ sea kingfisher.1 scene:brook odds:70
+me: Something blue fell into the water, and flew out with a fish. // It took one second. I have been sitting here since six. | 一团蓝色掉进水里，叼着鱼飞了出来，前后一秒钟。 // 我从六点坐到现在。
+@ sea mill.1 scene:brook odds:60
+me: The brook passes under the mill, does its work, and goes on without asking for anything. // I took off my hat. | 溪水从磨坊底下经过，干完活，什么也不要就走了。 // 我脱帽致意。
+@ sea root.1 scene:mangrove odds:70
+me: A small fish climbed out of the water, looked at the land from a root, and went back in. // I would like to know what it said at home. | 一条小鱼爬出水，站在树根上看了看陆地，又回去了。 // 我想知道它到家怎么说。
+@ sea heron.1 scene:mangrove odds:60
+me: A heron has been standing there for an hour. So have I. Only one of us is good at it. | 一只鹭在那里站了一个小时，我也是。我们俩只有一个站得好。
+@ sea cave.1 scene:kelp odds:65
+me: From the kelp a face looked at me, whiskered and round. // We both had the feeling that we had disturbed the other. | 海藻里探出一张圆脸，长着胡须。 // 我们都觉得是自己打扰了对方。
+@ sea ferry.2 scene:ferry after:ferry.1 odds:65
++ sound bubbles
+me: Down there a lamp went on in cabin eleven. Then off again. Somebody was only looking for their glasses. | 水下十一号舱亮了盏灯，又灭了。有人只是在找眼镜。
+@ sea parrot.1 scene:reef odds:65
+me: One can hear them chew. The parrotfish eat stone all day, and what comes out behind is the beach. // I shall lie on it with other feelings. | 听得见它们嚼东西的声音。鹦嘴鱼整天啃石头，从后面出来的就是沙滩。 // 以后躺在上面，心情会不一样。
+@ sea firefly.1 scene:rain hour:Night odds:75
+me: A whole tree full of fireflies went on and off at the same time. I looked for the switch. | 一整棵树的萤火虫同时亮，同时灭。我找了找开关在哪儿。
++ luck 1
+@ sea monkey.1 scene:rain hour:Day odds:65
+me: Something threw a fruit at me from the trees. I threw it back. // We have been at it since ten. I am leading, I believe. | 树上有谁朝我扔了个果子，我扔了回去。 // 从十点玩到现在，我想我领先。
+@ sea floe.1 scene:ice odds:65
+me: A floe came past with a penguin on it, or a bottle. // It stood very upright. I greeted it in any case. | 漂过来一块冰，上面站着一只企鹅，也可能是个瓶子。 // 站得很直。不管是什么，我先打了招呼。
+@ sea calm.1 scene:blue odds:60 sky:Clear
+me: No wind, no wave. The sky is above and below. I held on to the only thing between them, which was me. | 没有风，没有浪，上面是天，下面也是天。中间只有我，我就抓住了自己。
+@ sea deep.1 scene:trench odds:70
+me: Six thousand metres below me. I dropped a crumb. // It will arrive tomorrow at about eleven. Somebody will be pleased. | 我脚下有六千米。 // 我掉了一粒面包屑，明天十一点左右到底。有谁会高兴的。
+@ sea deep.2 scene:trench hour:Night odds:70
+me: Far down there a small light went on, and I thought: a colleague. | 很深的地方亮起一点光。我想：是同行。
+@ sea far.1 scene:light odds:70
+me: When the lamp comes round, one sees the rain. In between one only hears it. // After an hour one no longer knows which is truer. | 灯转过来的时候看得见雨，转过去只听得见。 // 过了一个小时，说不清哪一种更真。
+@ sea child.1 landed>=45 odds:45 !abroad
+me: A child on the beach is explaining the sea to a dog. // "You cannot drink all of it", it says. The dog looks as if that was for him to decide. | 沙滩上有个孩子在给狗讲海。“你喝不完的。” // 孩子说。狗的表情像是说，这得它自己决定。
+@ sea swallow.1 season:Spring odds:60
+me: The first swallow. // It sat down on the rod, only for a moment, as one touches a door frame when one comes home. | 第一只燕子。 // 它在竿上停了一下，就像回家时摸一摸门框。
++ luck 1
+@ sea leaf.1 season:Autumn odds:60
+me: A leaf has landed on the water, exactly where I wanted to cast. I shall wait until it has finished. | 一片叶子落在水面上，正好是我想抛的地方。我等它落完。
+@ sea snowfall.1 sky:Snow odds:70
+me: It is snowing on the sea. Every flake comes all this way and is water at once. // They seem to find it worth it. | 雪下在海上。每一片都走了那么远，一碰就成了水。 // 它们好像觉得值得。
+@ sea storm.1 sky:Storm odds:70
++ feel thud
+me: I tied myself to the mast, then the crate to me, then the bread to the crate. // One has to know what matters. | 我把自己绑在桅杆上，把箱子绑在自己身上，再把面包绑在箱子上。 // 人得知道什么要紧。
+@ sea new.1 moon:new hour:Night odds:70
+me: No moon. The water is so black that I put my hand in, only to see whether it is still there. // Round my fingers it began to glow. | 没有月亮。水黑得我把手伸进去，看看它还在不在。 // 指头周围亮了起来。
++ luck 1
+@ sea hum.1 landed>=170 odds:40
+me: I have been humming for an hour. I have just noticed that something is humming along. A little lower. | 我哼了一个小时的歌，刚刚发现有谁在跟着哼，低一点。
+@ sea hum.2 after:hum.1 hour:Night odds:60
+me: The low voice again. Tonight it began, and I hummed along. | 又是那个低低的声音。今晚是它先起的头，我跟着哼。
++ luck 2
+@ sea buoy.1 landed>=190 odds:40 !abroad
+me: On the buoy somebody has written in chalk: // "If you can read this you are too close." Below that, smaller: "Hello." | 浮标上有人用粉笔写着：“能看清这行字，说明你靠太近了。” // 下面还有一行小字：“你好。”
+@ sea shadow.1 landed>=280 odds:35
+me: The shadow of the boat lay on the ground, and beside it a second one, just as large. // When I leaned over it leaned over as well. Then it swam away. | 船的影子落在水底，旁边还有一个，一样大。 // 我探身，它也探身。然后它游走了。
+@ sea stamp.1 landed>=130 odds:35
+me: A stamp was floating on the water, face up. On it a lighthouse. // In the lighthouse, if one looked very closely, somebody waved. | 水面上漂着一张邮票，正面朝上，画的是灯塔。 // 凑得很近看，塔里有人在挥手。
++ stamps 1
++ luck 1

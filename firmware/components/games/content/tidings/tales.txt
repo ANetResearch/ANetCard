@@ -1,0 +1,75 @@
+# Tales: what happens, and what is written (src/angler/tale.h). tools/gen_tidings.py checks and packs all files tales*.txt.
+#
+#   @ <when> <id> [who:<neighbour>|guest<n>] [by:English_name/中文名] [odds:<1..100>] [cool:<days>] [gift:<stamps>] <conditions>
+#   when: dawn sea bite land home night post bottle. odds: how likely among those that could come (50); of a letter by post 90 and more: as soon as it is due.
+#   cool: it may come again after so many days (without it: once and never again).
+#   conditions: name, name:value, name>=number; "!" before one: must not be. See CONDS in the tool.
+# Steps, one a line:  <speaker>: English | 中文 [~ another version | 另一种]     speaker: a neighbour, guest<n>, me (nobody but the hero), or nothing: whoever is there
+#   ? answer | 回答 || answer | 回答       and then "1>" "2>" before the steps that belong to an answer
+#   + stamps 20, + find boot, + flag x, + clear x, + luck 1, + count x 1, + time 30, + post <id> <days>, + fish <Name_with_underscores> <cm>, + lose 5, + sound x, + feel x
+#   pic find:boot | pic fish:Name | pic water
+
+# ---- the letters of the first version ----
+@ post old0 who:bo odds:95
+: The old keeper left you the pier, the tower and a rod. The lamp is out and the tanks are dry. I would start with the rod. Bo | 老守灯人把码头、灯塔和一根竿留给了你。灯灭了，水缸也空着。要我说，先从竿开始。老波
+@ post old1 who:ink odds:95 kinds>=1
+: I buy fish. I do not eat them. The bones are a coincidence. Ink | 我收鱼，不吃鱼。那些鱼骨头是巧合。阿墨
+@ post old2 who:fen odds:95 gift:10 kinds>=3
+: Dear colleague, I hear that you keep a log. Kindly measure everything twice. I shall be wrong only once. Fen | 同行您好，听说您在记录鱼类。请每条都量两遍，这样我只会错一次。芬
+@ post old3 who:seven odds:95 day>=1
+: Hello. I am Unit 7, an agent. People far away ask me for fish and I ask you. I have prepared 400 questions. This letter contains none of them. | 你好，我是助手七号。远方的人向我要鱼，我来问你。我准备了四百个问题，这封信里一个也没有。
+@ post old4 who:pip odds:95 gift:5 visits>=1
+: I saw your fish. The one at the back looked at me. Can it stay. Pip, seven and a half | 我看了你的鱼，后面那条也看了我。能把它留下吗。皮皮，七岁半
+@ post old5 who:keeper odds:95 lamps>=1
+: Somebody lit the pier lamp last night. I counted the flashes twice. Then I answered. You were asleep. That is all right. | 昨晚有人点亮了码头的灯。我把闪光数了两遍，然后回了信号。你睡着了，没关系。
+@ post old6 who:bo odds:95 boat>=1
+: She leaks on the left. Sit on the right. Bo | 她左边漏水，请坐右边。老波
+@ post old7 who:keeper odds:95 gift:30 lamps>=3
+: Three lamps now. With three I can draw a line that is not only a line. | 现在有三盏灯了。有了三盏，连起来就不只是一条线。
+@ post old8 who:fen odds:95 gift:60 kinds>=45
+: I have named a fish after you. It turned out to have a name already. I am sorry. The society sends stamps instead. Fen | 我用您的名字命名了一条鱼，后来发现它已经有名字了。抱歉，学会改寄邮票。芬
+@ post old9 who:ink odds:95 kinds>=28
+: A cat from the next harbour asked for my secret. I said: a card with legs. Ink | 隔壁港口的猫问我有什么秘诀。我说：一张有腿的卡片。阿墨
+@ post old10 who:seven odds:95 gift:40 mark:orders
+: Report. Five orders delivered. Satisfaction: 104 percent. I have checked the figure. It is correct and I do not understand it. | 报告：五份订单已送达，满意度百分之一百零四。我核对过，数字没错，我也不明白。
+@ post old11 who:pip odds:95 gift:5 day>=6 visits>=20
+: I drew all your tanks. The long one did not fit so it goes on on the back. Pip | 我画了你所有的水缸。长的那条画不下，后半条在背面。皮皮
+@ post old12 who:keeper odds:95 gift:80 lamps>=5
+: Five. The ships have begun to say good evening again. | 五盏了。船又开始互道晚安了。
+@ post old13 who:bo odds:95 boat>=3
+: The engine starts on the third pull. It likes to be asked. Bo | 引擎拉第三下才着，它喜欢别人请它。老波
+@ post old14 who:fen odds:95 gift:150 kinds>=85
+: The society does not believe half of your list. I told them that the fish do not believe in the society. Fen | 学会不相信您名单里的一半。我告诉他们，鱼也不相信学会。芬
+@ post old15 who:ink odds:95 mark:old
+: So you met one of the old ones. Did it say anything about me. Ink | 听说你遇见了一条老家伙。它提到我了吗。阿墨
+@ post old16 who:keeper odds:95 gift:120 lamps>=7
+: My own lamp has grown weak. I did not want to write that. Seven lights help. | 我自己的灯变暗了。本来不想写这个。有七盏灯在，好多了。
+@ post old17 who:seven odds:95 gift:100 visits>=300
+: I learned a word today: enough. People say it softly in front of your tanks. I have added it to my list. | 我今天学会一个词：够了。人们站在你的水缸前，轻轻地说。我把它记下来了。
+@ post old18 who:pip odds:95 gift:5 season:Winter day>=15
+: The sea did not freeze. I checked with a stick. Pip | 海没有结冰，我用棍子试过了。皮皮
+@ post old19 who:bo odds:95 boat>=5
+: A boat that is also a lamp. I would not have thought of it. The far light sent me the drawing. It is dated 1931. Bo | 既是船又是灯，我可想不出来。图纸是远灯寄来的，日期写着一九三一年。老波
+@ post old20 who:fen odds:95 gift:400 kinds>=150
+: A hundred and fifty kinds. I have begun to use your log as my own. Kindly do not make mistakes. Fen | 一百五十种了。我已经开始拿您的记录当自己的用，请别出错。芬
+@ post old21 who:keeper odds:95 gift:200 lamps>=9
+: Nine lamps. I can see all of them from here. Come if you like. Bring a long rod and something warm. | 九盏灯，从这里都看得见。愿意的话就来吧，带一根长竿，穿暖和些。
+@ post old22 who:keeper odds:95 lamp:light
+: I should have told you. There is no keeper on this rock. There is a lamp, and an agent that was asked to answer. I have liked answering you. | 我早该告诉你。礁石上没有守灯人，只有一盏灯，和一个被托付来回信的助手。我很喜欢给你回信。
+@ post old23 who:keeper odds:95 gift:500 caught:The_Answer
+: That was the oldest letter in the box. It was addressed to whoever lights the pier again. So it was yours. | 那是信箱里最早的一封信，写给重新点亮码头的人。所以它一直是你的。
+@ post old24 who:keeper odds:95 gift:1000 lamps>=12
+: Twelve. Tonight somebody far out will see a line of lights and think: there is someone. | 十二盏。今晚会有人在很远的地方看见一排灯，心想：那里有人。
+@ post old25 who:ink odds:95 gift:300 kinds>=230
+: I have never said this to anybody. Good fish. Ink | 这话我从没对别人说过。好鱼。阿墨
+# ---- days without a fish, and days with a turtle ----
+@ home none.1 who:bo none empties>=0
+bo: Nothing? Then it was a boat trip. People pay for those. | 一条没有？那就是坐船游玩，别人还要花钱呢。
+@ home none.2 who:ink none empties>=1 cool:4
+ink: I had kept the place on the ice free. All day. It is very clean now. | 冰上给你留了位置，留了一整天，现在特别干净。
+@ dawn none.3 who:pip empty>=1 cool:3
+pip: I told my class that you caught nothing. They were impressed. Nobody else had caught nothing. | 我告诉全班你一条都没钓到。他们很佩服，别人都没有做到过。
+@ dawn none.4 who:ink empty>=3 cool:12
+ink: Three empty days. I have put a fish in front of your door. It is my own. We will not speak of this. | 空了三天。我在你门口放了一条鱼，是我自己的。这件事不要再提。
++ stamps 12
++ luck 1

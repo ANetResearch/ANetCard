@@ -1,0 +1,684 @@
+# The scientific names, by which tools/where_tidings.py asks what lives where. English name | scientific name
+Atlantic mackerel | Scomber scombrus
+European anchovy | Engraulis encrasicolus
+Atlantic herring | Clupea harengus
+Japanese horse mackerel | Trachurus japonicus
+Black seabream | Acanthopagrus schlegelii
+Spotted sea bass | Lateolabrax maculatus
+Flathead grey mullet | Mugil cephalus
+Garfish | Belone belone
+Red gurnard | Chelidonichthys cuculus
+European flounder | Platichthys flesus
+Pouting | Trisopterus luscus
+Korean rockfish | Sebastes schlegelii
+Fat greenling | Hexagrammos otakii
+Starry puffer | Takifugu niphobles
+Marbled rockfish | Sebastiscus marmoratus
+Whitespotted conger | Conger myriaster
+Silver sillago | Sillago sihama
+Striped red mullet | Mullus surmuletus
+Common carp | Cyprinus carpio
+Crucian carp | Carassius carassius
+Grass carp | Ctenopharyngodon idella
+Northern pike | Esox lucius
+European perch | Perca fluviatilis
+Bluegill | Lepomis macrochirus
+Largemouth bass | Micropterus salmoides
+Tench | Tinca tinca
+Roach | Rutilus rutilus
+Common bream | Abramis brama
+Bighead carp | Hypophthalmichthys nobilis
+Silver carp | Hypophthalmichthys molitrix
+Wels catfish | Silurus glanis
+Northern snakehead | Channa argus
+Mandarin fish | Siniperca chuatsi
+Yellow catfish | Tachysurus fulvidraco
+Koi | Cyprinus rubrofuscus
+Rudd | Scardinius erythrophthalmus
+Goldfish | Carassius auratus
+Zander | Sander lucioperca
+Swamp eel | Monopterus albus
+Pumpkinseed | Lepomis gibbosus
+Brown trout | Salmo trutta
+Rainbow trout | Oncorhynchus mykiss
+Grayling | Thymallus thymallus
+Brook trout | Salvelinus fontinalis
+Atlantic salmon | Salmo salar
+Sockeye salmon | Oncorhynchus nerka
+Eurasian minnow | Phoxinus phoxinus
+Bullhead | Cottus gobio
+Stone loach | Barbatula barbatula
+Ayu | Plecoglossus altivelis
+Masu salmon | Oncorhynchus masou
+Siberian taimen | Hucho taimen
+Burbot | Lota lota
+Common barbel | Barbus barbus
+Golden trout | Oncorhynchus aguabonita
+European eel | Anguilla anguilla
+Brook lamprey | Lampetra planeri
+Arctic char | Salvelinus alpinus
+European chub | Squalius cephalus
+Lenok | Brachymystax lenok
+Barramundi | Lates calcarifer
+Giant mudskipper | Periophthalmodon schlosseri
+Banded archerfish | Toxotes jaculatrix
+Spotted scat | Scatophagus argus
+Silver moony | Monodactylus argenteus
+Atlantic tarpon | Megalops atlanticus
+Mangrove red snapper | Lutjanus argentimaculatus
+Milkfish | Chanos chanos
+Fourfinger threadfin | Eleutheronema tetradactylum
+Common snook | Centropomus undecimalis
+Largetooth sawfish | Pristis pristis
+Green spotted puffer | Dichotomyctere nigroviridis
+Mud crab | Scylla serrata
+Red drum | Sciaenops ocellatus
+Tripletail | Lobotes surinamensis
+Bull shark | Carcharhinus leucas
+Hound needlefish | Tylosurus crocodilus
+Sheepshead | Archosargus probatocephalus
+Atlantic cod | Gadus morhua
+Pollack | Pollachius pollachius
+Ballan wrasse | Labrus bergylta
+California sheephead | Semicossyphus pulcher
+Garibaldi | Hypsypops rubicundus
+Lingcod | Ophiodon elongatus
+John Dory | Zeus faber
+Lumpfish | Cyclopterus lumpus
+Leopard shark | Triakis semifasciata
+Weedy seadragon | Phyllopteryx taeniolatus
+Red seabream | Pagrus major
+Yellowtail amberjack | Seriola lalandi
+Atlantic wolffish | Anarhichas lupus
+Common octopus | Octopus vulgaris
+European lobster | Homarus gammarus
+Barred knifejaw | Oplegnathus fasciatus
+Yellow goosefish | Lophius litulon
+Horn shark | Heterodontus francisci
+Common cuttlefish | Sepia officinalis
+Goliath grouper | Epinephelus itajara
+Great barracuda | Sphyraena barracuda
+Greater amberjack | Seriola dumerili
+Lookdown | Selene vomer
+Crevalle jack | Caranx hippos
+Red lionfish | Pterois volitans
+Green moray | Gymnothorax funebris
+Atlantic spadefish | Chaetodipterus faber
+Cobia | Rachycentron canadum
+Sand tiger shark | Carcharias taurus
+Squirrelfish | Holocentrus adscensionis
+Bigeye | Priacanthus arenatus
+Grey triggerfish | Balistes capriscus
+Oyster toadfish | Opsanus tau
+Black drum | Pogonias cromis
+Southern stingray | Hypanus americanus
+Bluefish | Pomatomus saltatrix
+Porkfish | Anisotremus virginicus
+European conger | Conger conger
+Nurse shark | Ginglymostoma cirratum
+Pilotfish | Naucrates ductor
+Clownfish | Amphiprion ocellaris
+Blue tang | Paracanthurus hepatus
+Yellow tang | Zebrasoma flavescens
+Moorish idol | Zanclus cornutus
+Emperor angelfish | Pomacanthus imperator
+Queen parrotfish | Scarus vetula
+Titan triggerfish | Balistoides viridescens
+Clown triggerfish | Balistoides conspicillum
+Threadfin butterflyfish | Chaetodon auriga
+Humphead wrasse | Cheilinus undulatus
+Mandarinfish | Synchiropus splendidus
+Yellow boxfish | Ostracion cubicum
+Longhorn cowfish | Lactoria cornuta
+Porcupinefish | Diodon hystrix
+Coral grouper | Plectropomus leopardus
+Bicolour angelfish | Centropyge bicolor
+Sixbar wrasse | Thalassoma hardwicke
+Thorny seahorse | Hippocampus histrix
+Blue-spotted ray | Taeniura lymma
+Blacktip reef shark | Carcharhinus melanopterus
+Ribbon eel | Rhinomuraena quaesita
+Longnose butterflyfish | Forcipiger flavissimus
+Bumphead parrotfish | Bolbometopon muricatum
+Warty frogfish | Antennarius maculatus
+Sergeant major | Abudefduf vaigiensis
+Harlequin sweetlips | Plectorhinchus chaetodonoides
+Picasso triggerfish | Rhinecanthus aculeatus
+Arapaima | Arapaima gigas
+Red-bellied piranha | Pygocentrus nattereri
+Peacock bass | Cichla ocellaris
+Silver arowana | Osteoglossum bicirrhosum
+Electric eel | Electrophorus electricus
+Redtail catfish | Phractocephalus hemioliopterus
+Tambaqui | Colossoma macropomum
+Freshwater angelfish | Pterophyllum scalare
+Discus | Symphysodon aequifasciatus
+Oscar | Astronotus ocellatus
+Neon tetra | Paracheirodon innesi
+Payara | Hydrolycus scomberoides
+Ocellate river stingray | Potamotrygon motoro
+Pleco | Hypostomus plecostomus
+Golden dorado | Salminus brasiliensis
+Black ghost knifefish | Apteronotus albifrons
+Banded leporinus | Leporinus fasciatus
+Tiger shovelnose catfish | Pseudoplatystoma tigrinum
+Marbled hatchetfish | Carnegiella strigata
+Amazon leaffish | Monocirrhus polyacanthus
+South American lungfish | Lepidosiren paradoxa
+Arctic cod | Boreogadus saida
+Greenland halibut | Reinhardtius hippoglossoides
+Atlantic halibut | Hippoglossus hippoglossus
+Capelin | Mallotus villosus
+Haddock | Melanogrammus aeglefinus
+Greenland shark | Somniosus microcephalus
+Antarctic toothfish | Dissostichus mawsoni
+Blackfin icefish | Chaenocephalus aceratus
+Walleye pollock | Gadus chalcogrammus
+Spotted wolffish | Anarhichas minor
+Golden redfish | Sebastes norvegicus
+Snow crab | Chionoecetes opilio
+Salmon shark | Lamna ditropis
+Chum salmon | Oncorhynchus keta
+Shorthorn sculpin | Myoxocephalus scorpius
+Arctic skate | Amblyraja hyperborea
+Kaluga | Huso dauricus
+Atka mackerel | Pleurogrammus monopterygius
+Eelpout | Zoarces viviparus
+Lion's mane jellyfish | Cyanea capillata
+Skipjack tuna | Katsuwonus pelamis
+Yellowfin tuna | Thunnus albacares
+Atlantic bluefin tuna | Thunnus thynnus
+Mahi-mahi | Coryphaena hippurus
+Blue marlin | Makaira nigricans
+Sailfish | Istiophorus platypterus
+Swordfish | Xiphias gladius
+Flying fish | Exocoetus volitans
+Ocean sunfish | Mola mola
+Shortfin mako | Isurus oxyrinchus
+Blue shark | Prionace glauca
+Wahoo | Acanthocybium solandri
+Opah | Lampris guttatus
+Remora | Remora remora
+Giant manta ray | Mobula birostris
+Whale shark | Rhincodon typus
+Scalloped hammerhead | Sphyrna lewini
+Pacific saury | Cololabis saira
+Albacore | Thunnus alalunga
+Humboldt squid | Dosidicus gigas
+Rainbow runner | Elagatis bipinnulata
+Pelagic thresher | Alopias pelagicus
+Humpback anglerfish | Melanocetus johnsonii
+Viperfish | Chauliodus sloani
+Pelican eel | Eurypharynx pelecanoides
+Sloane's hatchetfish | Argyropelecus sladeni
+Spotted lanternfish | Myctophum punctatum
+Oarfish | Regalecus glesne
+Coelacanth | Latimeria chalumnae
+Fangtooth | Anoplogaster cornuta
+Barreleye | Macropinna microstoma
+Goblin shark | Mitsukurina owstoni
+Frilled shark | Chlamydoselachus anguineus
+Tripodfish | Bathypterois grallator
+Blobfish | Psychrolutes marcidus
+Rabbit fish | Chimaera monstrosa
+Black dragonfish | Idiacanthus atlanticus
+Orange roughy | Hoplostethus atlanticus
+Splendid alfonsino | Beryx splendens
+Dumbo octopus | Grimpoteuthis bathynectes
+Sablefish | Anoplopoma fimbria
+Oilfish | Ruvettus pretiosus
+Cookiecutter shark | Isistius brasiliensis
+Mariana snailfish | Pseudoliparis swirei
+Giant isopod | Bathynomus giganteus
+Chambered nautilus | Nautilus pompilius
+Black scabbardfish | Aphanopus carbo
+Largehead hairtail | Trichiurus lepturus
+Striped bass | Morone saxatilis
+Roosterfish | Nematistius pectoralis
+Giant trevally | Caranx ignobilis
+Dogtooth tuna | Gymnosarda unicolor
+Longtooth grouper | Epinephelus bruneus
+Stereolepis | Stereolepis doederleini
+Great white shark | Carcharodon carcharias
+Spotted eagle ray | Aetobatus narinari
+Atlantic bonito | Sarda sarda
+Common prawn | Palaemon serratus
+Brown shrimp | Crangon crangon
+Kuruma prawn | Penaeus japonicus
+Giant tiger prawn | Penaeus monodon
+Whiteleg shrimp | Penaeus vannamei
+Northern prawn | Pandalus borealis
+Peppermint shrimp | Lysmata wurdemanni
+Skunk cleaner shrimp | Lysmata amboinensis
+Banded coral shrimp | Stenopus hispidus
+Harlequin shrimp | Hymenocera picta
+Emperor shrimp | Zenopontonia rex
+Tiger pistol shrimp | Alpheus bellulus
+Snapping shrimp | Alpheus distinguendus
+Amano shrimp | Caridina multidentata
+Cherry shrimp | Neocaridina davidi
+Giant river prawn | Macrobrachium rosenbergii
+Opossum shrimp | Mysis relicta
+Antarctic krill | Euphausia superba
+Deep-sea red prawn | Aristaeomorpha foliacea
+Glass sponge shrimp | Spongicola venustus
+Signal crayfish | Pacifastacus leniusculus
+Red swamp crayfish | Procambarus clarkii
+Noble crayfish | Astacus astacus
+American lobster | Homarus americanus
+Spiny lobster | Panulirus stimpsoni
+Ornate spiny lobster | Panulirus ornatus
+Slipper lobster | Ibacus ciliatus
+Norway lobster | Nephrops norvegicus
+Squat lobster | Munida rugosa
+Yeti crab | Kiwa tyleri
+Shore crab | Carcinus maenas
+Edible crab | Cancer pagurus
+Blue crab | Callinectes sapidus
+Flower crab | Portunus pelagicus
+Gazami crab | Portunus trituberculatus
+Chinese mitten crab | Eriocheir sinensis
+Dungeness crab | Metacarcinus magister
+Japanese spider crab | Macrocheira kaempferi
+Red king crab | Paralithodes camtschaticus
+Spiny spider crab | Maja brachydactyla
+Decorator crab | Camposcia retusa
+Arrow crab | Stenorhynchus seticornis
+Pom-pom crab | Lybia tessellata
+Sally Lightfoot crab | Grapsus grapsus
+Coconut crab | Birgus latro
+Atlantic fiddler crab | Minuca pugnax
+Orange fiddler crab | Gelasimus borealis
+Horned ghost crab | Ocypode ceratophthalmus
+Common hermit crab | Pagurus bernhardus
+Anemone hermit crab | Dardanus pedunculatus
+Halloween hermit crab | Ciliopagurus strigatus
+Blueberry hermit crab | Coenobita purpureus
+Porcelain anemone crab | Neopetrolisthes maculatus
+Peacock mantis shrimp | Odontodactylus scyllarus
+Japanese mantis shrimp | Oratosquilla oratoria
+Zebra mantis shrimp | Lysiosquillina maculata
+Goose barnacle | Lepas anatifera
+Water louse | Asellus aquaticus
+Freshwater amphipod | Gammarus pulex
+Sea spider | Colossendeis megalonyx
+Tri-spine horseshoe crab | Tachypleus tridentatus
+Atlantic horseshoe crab | Limulus polyphemus
+Common squid | Loligo vulgaris
+Bigfin reef squid | Sepioteuthis lessoniana
+Japanese flying squid | Todarodes pacificus
+Firefly squid | Watasenia scintillans
+Common bobtail squid | Euprymna scolopes
+Flamboyant cuttlefish | Ascarosepion pfefferi
+Pharaoh cuttlefish | Acanthosepion pharaonis
+Colossal squid | Mesonychoteuthis hamiltoni
+Giant squid | Architeuthis dux
+Vampire squid | Vampyroteuthis infernalis
+Blanket octopus | Tremoctopus violaceus
+Greater argonaut | Argonauta argo
+Mimic octopus | Thaumoctopus mimicus
+Blue-ringed octopus | Hapalochlaena lunulata
+Giant Pacific octopus | Enteroctopus dofleini
+Coconut octopus | Amphioctopus marginatus
+Bellybutton nautilus | Nautilus macromphalus
+Blue mussel | Mytilus edulis
+Pacific oyster | Magallana gigas
+Manila clam | Ruditapes philippinarum
+Common cockle | Cerastoderma edule
+Razor clam | Solen grandis
+Pacific geoduck | Panopea generosa
+Bay scallop | Argopecten irradians
+Yesso scallop | Mizuhopecten yessoensis
+Queen scallop | Aequipecten opercularis
+Giant clam | Tridacna gigas
+Fluted giant clam | Tridacna squamosa
+Black-lip pearl oyster | Pinctada margaritifera
+Thorny oyster | Spondylus regius
+Freshwater pearl mussel | Margaritifera margaritifera
+Swan mussel | Anodonta cygnea
+Teredo shipworm | Teredo navalis
+Common periwinkle | Littorina littorea
+Common whelk | Buccinum undatum
+Triton's trumpet | Charonia tritonis
+Queen conch | Aliger gigas
+Venus comb murex | Murex pecten
+Purple dye murex | Bolinus brandaris
+Textile cone | Conus textile
+Geographer cone | Conus geographus
+Tiger cowrie | Cypraea tigris
+Money cowrie | Monetaria moneta
+Map cowrie | Leporicypraea mappa
+Moon snail | Neverita didyma
+Pacific abalone | Haliotis discus
+Common limpet | Patella vulgata
+Gumboot chiton | Cryptochiton stelleri
+Lined chiton | Tonicella lineata
+Violet sea snail | Janthina janthina
+Great pond snail | Lymnaea stagnalis
+Ramshorn snail | Planorbarius corneus
+Scaly-foot snail | Chrysomallon squamiferum
+Sea butterfly | Limacina helicina
+Sea angel | Clione limacina
+Blue dragon | Glaucus atlanticus
+Spanish shawl | Flabellinopsis iodinea
+Chromodoris | Chromodoris annae
+Spanish dancer | Hexabranchus sanguineus
+Leaf sheep | Costasiella kuroshimae
+California sea hare | Aplysia californica
+Sea bunny | Jorunna parva
+Opalescent nudibranch | Hermissenda crassicornis
+Common starfish | Asterias rubens
+Crown-of-thorns starfish | Acanthaster planci
+Blue linckia | Linckia laevigata
+Chocolate chip starfish | Protoreaster nodosus
+Sunflower sea star | Pycnopodia helianthoides
+Bat star | Patiria miniata
+Granulated cushion star | Choriaster granulatus
+Purple sun star | Solaster endeca
+Brittle star | Ophiothrix fragilis
+Basket star | Gorgonocephalus arcticus
+Feather star | Antedon mediterranea
+Purple sea urchin | Strongylocentrotus purpuratus
+Long-spined urchin | Diadema setosum
+Red pencil urchin | Heterocentrotus mamillatus
+Edible sea urchin | Echinus esculentus
+Sand dollar | Echinarachnius parma
+Sea potato | Echinocardium cordatum
+California sea cucumber | Apostichopus californicus
+Japanese sea cucumber | Apostichopus japonicus
+Pineapple sea cucumber | Thelenota ananas
+Black sea cucumber | Holothuria leucospilota
+Sea apple | Pseudocolochirus violaceus
+Sea pig | Scotoplanes globosa
+Headless chicken monster | Enypniastes eximia
+Moon jellyfish | Aurelia aurita
+Barrel jellyfish | Rhizostoma pulmo
+Compass jellyfish | Chrysaora hysoscella
+Mauve stinger | Pelagia noctiluca
+Fried egg jellyfish | Cotylorhiza tuberculata
+Crystal jelly | Aequorea victoria
+Box jellyfish | Chironex fleckeri
+Upside-down jellyfish | Cassiopea andromeda
+Immortal jellyfish | Turritopsis dohrnii
+Flower hat jelly | Olindias formosus
+Deepstaria | Deepstaria enigmatica
+Portuguese man o' war | Physalia physalis
+Sea gooseberry | Pleurobrachia pileus
+Beroe comb jelly | Beroe cucumis
+Bloody-belly comb jelly | Lampocteis cruentiventer
+Chain of salps | Salpa thompsoni
+Snakelocks anemone | Anemonia viridis
+Magnificent sea anemone | Radianthus magnifica
+Dahlia anemone | Urticina felina
+Christmas tree worm | Spirobranchus giganteus
+Giant tube worm | Riftia pachyptila
+Feather duster worm | Sabella pavonina
+Bobbit worm | Eunice aphroditois
+Fireworm | Hermodice carunculata
+Green sea turtle | Chelonia mydas
+Loggerhead sea turtle | Caretta caretta
+Hawksbill sea turtle | Eretmochelys imbricata
+Leatherback sea turtle | Dermochelys coriacea
+European pond turtle | Emys orbicularis
+Red-eared slider | Trachemys scripta
+Chinese softshell turtle | Pelodiscus sinensis
+Alligator snapping turtle | Macrochelys temminckii
+Axolotl | Ambystoma mexicanum
+Smooth newt | Lissotriton vulgaris
+Fire-bellied newt | Cynops orientalis
+Chinese giant salamander | Andrias davidianus
+Olm | Proteus anguinus
+Common frog | Rana temporaria
+Marsh frog | Pelophylax ridibundus
+Great diving beetle | Dytiscus marginalis
+Giant water bug | Kirkaldyia deyrolli
+Water scorpion | Nepa cinerea
+Dragonfly nymph | Anax imperator
+Black carp | Mylopharyngodon piceus
+Wuchang bream | Megalobrama amblycephala
+Topmouth culter | Culter alburnus
+Stone moroko | Pseudorasbora parva
+Rosy bitterling | Rhodeus ocellatus
+Pond loach | Misgurnus anguillicaudatus
+Pale chub | Zacco platypus
+Yellowcheek | Elopichthys bambusa
+Chinese sucker | Myxocyprinus asiaticus
+Paradise fish | Macropodus opercularis
+Japanese rice fish | Oryzias latipes
+Pond smelt | Hypomesus olidus
+Chinese noodlefish | Neosalanx taihuensis
+Obscure puffer | Takifugu obscurus
+Chinese sturgeon | Acipenser sinensis
+Yangtze grenadier anchovy | Coilia nasus
+Longsnout catfish | Leiocassis longirostris
+Three-spined stickleback | Gasterosteus aculeatus
+Bleak | Alburnus alburnus
+Gudgeon | Gobio gobio
+Ruffe | Gymnocephalus cernua
+Ide | Leuciscus idus
+Smallmouth bass | Micropterus dolomieu
+Black crappie | Pomoxis nigromaculatus
+Walleye | Sander vitreus
+Muskellunge | Esox masquinongy
+Alligator gar | Atractosteus spatula
+Longnose gar | Lepisosteus osseus
+Bowfin | Amia calva
+American paddlefish | Polyodon spathula
+Beluga sturgeon | Huso huso
+Sterlet | Acipenser ruthenus
+Chinook salmon | Oncorhynchus tshawytscha
+Coho salmon | Oncorhynchus kisutch
+Pink salmon | Oncorhynchus gorbuscha
+Cutthroat trout | Oncorhynchus clarkii
+Lake trout | Salvelinus namaycush
+Huchen | Hucho hucho
+European smelt | Osmerus eperlanus
+Sea lamprey | Petromyzon marinus
+Goliath tigerfish | Hydrocynus goliath
+Nile perch | Lates niloticus
+Elephantnose fish | Gnathonemus petersii
+Cardinal tetra | Paracheirodon axelrodi
+Rummy-nose tetra | Hemigrammus rhodostomus
+Peppered corydoras | Corydoras paleatus
+Jau catfish | Zungaro zungaro
+Candiru | Vandellia cirrhosa
+Red-bellied pacu | Piaractus brachypomus
+Peters's bichir | Polypterus senegalus
+Siamese fighting fish | Betta splendens
+Giant gourami | Osphronemus goramy
+Clown loach | Chromobotia macracanthus
+Asian arowana | Scleropages formosus
+Mekong giant catfish | Pangasianodon gigas
+European sardine | Sardina pilchardus
+Dotted gizzard shad | Konosirus punctatus
+Elongate ilisha | Ilisha elongata
+Large yellow croaker | Larimichthys crocea
+Small yellow croaker | Larimichthys polyactis
+Silver pomfret | Pampus argenteus
+Japanese Spanish mackerel | Scomberomorus niphonius
+Bombay duck | Harpadon nehereus
+Black scraper | Thamnaconus modestus
+Threadsail filefish | Stephanolepis cirrhifer
+Spotted knifejaw | Oplegnathus punctatus
+Japanese sandfish | Arctoscopus japonicus
+Red tilefish | Branchiostegus japonicus
+Marbled flounder | Pseudopleuronectes yokohamae
+Olive flounder | Paralichthys olivaceus
+Turbot | Scophthalmus maximus
+European plaice | Pleuronectes platessa
+Common sole | Solea solea
+Tonguefish | Cynoglossus semilaevis
+Saithe | Pollachius virens
+Whiting | Merlangius merlangus
+Ling | Molva molva
+Greater weever | Trachinus draco
+Lesser sandeel | Ammodytes tobianus
+Common dragonet | Callionymus lyra
+Butterfish gunnel | Pholis gunnellus
+Tompot blenny | Parablennius gattorugine
+Corkwing wrasse | Symphodus melops
+Cuckoo wrasse | Labrus mixtus
+Gilthead seabream | Sparus aurata
+Salema porgy | Sarpa salpa
+Dusky grouper | Epinephelus marginatus
+Kelp bass | Paralabrax clathratus
+Giant sea bass | Stereolepis gigas
+China rockfish | Sebastes nebulosus
+Wolf eel | Anarrhichthys ocellatus
+Sarcastic fringehead | Neoclinus blanchardi
+California grunion | Leuresthes tenuis
+Bay pipefish | Syngnathus leptorhynchus
+Lined seahorse | Hippocampus erectus
+Big-belly seahorse | Hippocampus abdominalis
+Pygmy seahorse | Hippocampus bargibanti
+Leafy seadragon | Phycodurus eques
+Ornate ghost pipefish | Solenostomus paradoxus
+Trumpetfish | Aulostomus chinensis
+Shrimpfish | Aeoliscus strigatus
+Regal angelfish | Pygoplites diacanthus
+Flame angelfish | Centropyge loriculus
+Powder blue tang | Acanthurus leucosternon
+Convict surgeonfish | Acanthurus triostegus
+Foxface rabbitfish | Siganus vulpinus
+Raccoon butterflyfish | Chaetodon lunula
+Copperband butterflyfish | Chelmon rostratus
+Royal gramma | Gramma loreto
+Bluestreak cleaner wrasse | Labroides dimidiatus
+Rockmover wrasse | Novaculichthys taeniourus
+Bird wrasse | Gomphosus varius
+Peacock hind | Cephalopholis argus
+Barramundi cod | Cromileptes altivelis
+Potato grouper | Epinephelus tukula
+Reef stonefish | Synanceia verrucosa
+Leaf scorpionfish | Taenianotus triacanthus
+Lyretail anthias | Pseudanthias squamipinnis
+Longnose hawkfish | Oxycirrhites typus
+Firefish goby | Nemateleotris magnifica
+Watchman goby | Cryptocentrus cinctus
+Spotted garden eel | Heteroconger hassi
+Giant moray | Gymnothorax javanicus
+Lizardfish | Synodus variegatus
+Oriental flying gurnard | Dactyloptena orientalis
+Longfin batfish | Platax teira
+Blotcheye soldierfish | Myripristis murdjan
+Yellowback fusilier | Caesio xanthonota
+Blue-spotted cornetfish | Fistularia commersonii
+African pompano | Alectis ciliaris
+Queenfish | Scomberoides commersonnianus
+Japanese amberjack | Seriola quinqueradiata
+Whitetip reef shark | Triaenodon obesus
+Zebra shark | Stegostoma tigrinum
+Tasselled wobbegong | Eucrossorhinus dasypogon
+Epaulette shark | Hemiscyllium ocellatum
+Small-spotted catshark | Scyliorhinus canicula
+Port Jackson shark | Heterodontus portusjacksoni
+Tiger shark | Galeocerdo cuvier
+Oceanic whitetip shark | Carcharhinus longimanus
+Basking shark | Cetorhinus maximus
+Megamouth shark | Megachasma pelagios
+Porbeagle | Lamna nasus
+Great hammerhead | Sphyrna mokarran
+Spiny dogfish | Squalus acanthias
+Bluntnose sixgill shark | Hexanchus griseus
+Velvet belly lanternshark | Etmopterus spinax
+Thornback ray | Raja clavata
+Marbled electric ray | Torpedo marmorata
+Reef manta ray | Mobula alfredi
+Giant guitarfish | Rhynchobatus djiddensis
+Bigeye tuna | Thunnus obesus
+Bullet tuna | Auxis rochei
+Black marlin | Istiompax indica
+Striped marlin | Kajikia audax
+Shortbill spearfish | Tetrapturus angustirostris
+Louvar | Luvarus imperialis
+Escolar | Lepidocybium flavobrunneum
+Man-of-war fish | Nomeus gronovii
+Atlantic pomfret | Brama brama
+Whitespotted sharksucker | Echeneis naucrates
+Yellow-bellied sea snake | Hydrophis platurus
+Slender snipe eel | Nemichthys scolopaceus
+Black swallower | Chiasmodon niger
+Stoplight loosejaw | Malacosteus niger
+Atlantic footballfish | Himantolophus groenlandicus
+Triplewart seadevil | Cryptopsaras couesii
+Crested bigscale | Poromitra crassiceps
+Pacific grenadier | Coryphaenoides acrolepis
+Pacific hagfish | Eptatretus stoutii
+Longnose chimaera | Harriotta raleighana
+Black oreo | Allocyttus niger
+Bristlemouth | Cyclothone microdon
+Telescopefish | Gigantura indica
+Emerald rockcod | Trematomus bernacchii
+Arctic staghorn sculpin | Gymnocanthus tricuspis
+Saffron cod | Eleginus gracilis
+Alaska plaice | Pleuronectes quadrituberculatus
+Pacific spiny lumpsucker | Eumicrotremus orbis
+Smooth lumpsucker | Aptocyclus ventricosus
+Bering wolffish | Anarhichas orientalis
+Alaska skate | Bathyraja parmifera
+Nile tilapia | Oreochromis niloticus
+Sharptooth catfish | Clarias gariepinus
+African tigerfish | Hydrocynus vittatus
+Marbled lungfish | Protopterus aethiopicus
+Upside-down catfish | Synodontis nigriventris
+African butterflyfish | Pantodon buchholzi
+Congo tetra | Phenacogrammus interruptus
+Mbu puffer | Tetraodon mbu
+Fahaka puffer | Tetraodon lineatus
+Electric catfish | Malapterurus electricus
+Aba knifefish | Gymnarchus niloticus
+Nile softshell turtle | Trionyx triunguis
+Omul | Coregonus migratorius
+Golomyanka | Comephorus baikalensis
+Siberian sturgeon | Acipenser baerii
+Baikal grayling | Thymallus baicalensis
+Baikal spiny amphipod | Acanthogammarus victorii
+Marbled rockcod | Notothenia rossii
+Mackerel icefish | Champsocephalus gunnari
+Patagonian toothfish | Dissostichus eleginoides
+Antarctic silverfish | Pleuragramma antarcticum
+Charcot's octopus | Pareledone charcoti
+Cushion star of the ice | Odontaster validus
+Glyptonotus | Glyptonotus antarcticus
+Antarctic scallop | Adamussium colbecki
+Southern king crab | Lithodes santolla
+Southern hake | Merluccius australis
+Pink cusk-eel | Genypterus blacodes
+Patagonian squid | Doryteuthis gahi
+Cockfish | Callorhinchus callorynchus
+Common galaxias | Galaxias maculatus
+Piraiba | Brachyplatystoma filamentosum
+Black piranha | Serrasalmus rhombeus
+Mata mata | Chelus fimbriata
+Splash tetra | Copella arnoldi
+Twig catfish | Farlowella acus
+Giant barb | Catlocarpio siamensis
+Giant freshwater stingray | Urogymnus polylepis
+Clown featherback | Chitala ornata
+Glass catfish | Kryptopterus vitreolus
+Tiger barb | Puntigrus tetrazona
+Harlequin rasbora | Trigonostigma heteromorpha
+Giant snakehead | Channa micropeltes
+Montezuma crayfish | Cambarellus montezumae
+Charal | Chirostoma jordani
+Blackfin goodea | Goodea atripinnis
+Gulf saratoga | Scleropages jardinii
+Sooty grunter | Hephaestus fuliginosus
+Red-lipped batfish | Ogcocephalus darwini
+Galapagos shark | Carcharhinus galapagensis
+King angelfish | Holacanthus passer
+Giant cuttlefish | Ascarosepion apama
+Tasmanian giant crab | Pseudocarcinus gigas
+Spotted handfish | Brachionichthys hirsutus
+Vundu catfish | Heterobranchus longifilis
+Blind remipede | Xibalbanus tulumensis
+Caribbean reef shark | Carcharhinus perezi
+Midnight parrotfish | Scarus coelestinus
+Seep mussel | Gigantidas childressi
+Methane ice worm | Sirsoe methanicola
+Kaup's arrowtooth eel | Synaphobranchus kaupii
+Bone worm | Osedax frankpressi
+Pacific sleeper shark | Somniosus pacificus
+Bone-eating snail | Rubyspira osteovora
+Sea skater | Halobates micans
+By-the-wind sailor | Velella velella

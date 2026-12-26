@@ -16,6 +16,7 @@ constexpr const char* kLanternSign[] = {".rrrr.", "rroorr", "roffor", "roffor", 
 constexpr const char* kFishSign[] = {".....s", ".....s", ".....s", ".....s", "......", ".bbb.b", "bwbbbb", "bbbbbb", ".bbb.b"};
 constexpr const char* kLightsSign[] = {"yy.nn.", "yy.nn.", "......", "nn.yy.", "nn.yy.", "......", "nn.nn.", "nn.nn."};
 constexpr const char* kRadioSign[] = {"....s.", "...s..", "dddddd", "dyyyyd", "dyrryd", "dddddd", "dkdkdd", "dddkdd", "dddddd"};
+constexpr const char* kTidingsSign[] = {"..yy..", "..ww..", "..rr..", "..ww..", ".rrrr.", ".wwww.", "......", "bb..bb", "..bb.."};
 
 #define ENTRY(name) {k##name##Meta, Begin##name, Cover##name}
 #if GAMES_WITH_WEB
@@ -29,6 +30,7 @@ const Cartridge kStack{ENTRY(Stack), {0xe5d294, 0xf6e9bb, 0xb3a064}, kStackSign,
 const Cartridge kBoat{ENTRY(Boat), {0xa9b8a6, 0xc8d4c3, 0x7d8d7b}, kBoatSign, {{'w', 0xfbf9f6}, {'g', 0xc9c3c7}, {'b', 0x5f8fa8}}, "take splash hit wind hundred cat friend over best"};
 const Cartridge kLantern{ENTRY(Lantern), {0x5c6689, 0x7f8aae, 0x414a69}, kLanternSign, {{'r', 0xd9404a}, {'o', 0xf08a4b}, {'f', 0xffe2a0}, {'w', 0x8b8885}, {'y', 0xffe2b0}}, "note take wind thunder puff bell hundred over best"};
 const Cartridge kFish{ENTRY(Fish), {0x5f8288, 0x82a5aa, 0x446167}, kFishSign, {{'s', 0xc9c3c7}, {'b', 0x9cc3c9}, {'w', 0xfbf9f6}}, "splash tick ping take friend hit bell wheel hundred over best"};
+const Cartridge kTidings{ENTRY(Tidings), {0x3f5a68, 0x5f7f8c, 0x2b404c}, kTidingsSign, {{'y', 0xffe2a0}, {'w', 0xf1e8d8}, {'r', 0x8d3751}, {'b', 0x9cc3c9}}, "whoosh splash bob gulp strike wheel drag run slap page tick pluck pluck-low count new stamp paper"};
 const Cartridge kLights{ENTRY(Lights), {0x4f4b57, 0x74707e, 0x35323b}, kLightsSign, {{'y', 0xffe2a0}, {'n', 0x2a2733}}, "lamp-on lamp-off friend tick bell count over best"};
 const Cartridge kRadio{ENTRY(Radio), {0xa98268, 0xc9a48a, 0x7c5c47}, kRadioSign, {{'s', 0xc9c3c7}, {'d', 0xd9a77c}, {'y', 0xffe2a0}, {'r', 0xe93024}, {'k', 0x3a2a24}}, "wheel note take friend tick over best"};
 #endif
@@ -49,7 +51,7 @@ const Cartridge* const kShelf[] = {
     &kQuiet,
 #endif
 #if GAMES_WITH_EXTRA
-    &kRadio, &kFish, &kLights,
+    &kRadio, &kTidings, &kFish, &kLights,
 #endif
 #if GAMES_WITH_WEB
     &kPalace,

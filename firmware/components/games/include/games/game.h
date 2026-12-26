@@ -10,6 +10,10 @@ namespace games {
 
 constexpr num kStep = 1.0 / 60;
 
+// One reading of the motion sensor: acceleration in g, rotation in degrees a second, and the seconds since the reading before.
+// x to the right edge of the display, y to its upper edge, z out of it towards the eyes.
+struct Motion { float ax, ay, az, gx, gy, gz, dt; };
+
 // The hands for one step. point: something leads (the finger on a board with a touch panel; games on the page also know the mouse).
 struct Hands {
     bool left = false, right = false, up = false, down = false, a = false, b = false;
@@ -18,7 +22,13 @@ struct Hands {
     int wheel = 0;                     // notches of the wheel since the last step
     float tilt_x = 0, tilt_y = 0;      // the card held at a slant, -1..1 (about 40 degrees); where a ball on the display would roll; 0 without a motion sensor
     float loud = 0;                    // what the microphone hears, 0..1; only for a game whose Meta asks for it
+    bool select = false;               // only for a game with pages of its own (Meta::keeps_b), and b as well
+    const Motion* motion = nullptr;    // what the sensor has read since the last step, for a game with Meta::uses_motion; valid during the step
+    int motions = 0;
 };
+
+// The time outside. day: days since 1970, minute: of the day, both where the card is; not every card knows them.
+struct Clock { bool known = false; int day = 0, minute = 0; };
 
 // What a game tells while it runs.
 class Sink {
@@ -28,6 +38,16 @@ public:
     virtual void Rumble(int ms) { (void)ms; }      // the motor, beyond what belongs to a sound
     // A tone that is held until it is changed; level 0 ends it. noise: 0 a clear tone, 1 the hiss of an empty wave
     virtual void Hold(float hz, float level, float noise = 0) { (void)hz; (void)level; (void)noise; }
+    // For games that go on for longer than an evening. What is saved is kept in the card under a short name (keep.h makes it safe);
+    // Load returns the bytes there are, 0: none, -1: it cannot be read now. Save may return before it is written.
+    virtual int Load(const char* name, void* data, int most) { (void)name; (void)data; (void)most; return 0; }
+    virtual bool Save(const char* name, const void* data, int n) { (void)name; (void)data; (void)n; return false; }
+    virtual bool Chinese() { return false; }
+    virtual Clock Outside() { return {}; }
+    // A picture to give away, kept as a file (PNG, each pixel two by two) on the memory card.
+    enum class Picture : uint8_t { kNone, kBusy, kKept, kNoCard };
+    virtual void KeepPicture(const char* name, const Pen& p) { (void)name; (void)p; }
+    virtual Picture PictureState() { return Picture::kNone; }
 };
 class HandSource {
 public:
@@ -41,6 +61,9 @@ struct Meta {
     float hour;                                    // the light over the shelf, 0..1 (Light)
     enum Way : uint8_t { kA, kCross, kBoth, kTilt, kVoice, kWheel } hands;      // what the first hint shows
     bool uses_tilt = false, uses_voice = false, page_of_its_own = false;
+    bool uses_motion = false, uses_wheel = false;  // the readings of the motion sensor one by one (Hands::motion); the wheel at the edge of the card
+    bool keeps_b = false;                          // it has pages: B and SELECT belong to it while it runs, and START shows the way out
+    bool endless = false;                          // it has no end: its score counts whenever it is left
 };
 
 class Player {      // the one who plays when nobody does
@@ -56,6 +79,7 @@ public:
     virtual Pen& Draw() = 0;                                         // the picture as it is now
     virtual int Score() const = 0;
     virtual bool Over() const = 0;
+    virtual void Rest(Sink& out) { (void)out; }                      // it is paused, left or closed: the moment to save
     virtual Player* Auto() { return nullptr; }                       // the same one each time; the game keeps it
     // A last page of its own instead of the score in figures (Meta::page_of_its_own). t: ms since the end. Returns whether everything stands.
     virtual bool LastPage(Pen& p, num t, Sink& out, bool chinese) { (void)p; (void)t; (void)out; (void)chinese; return true; }
@@ -83,6 +107,11 @@ void CoverLantern(Pen& p, num t);
 void CoverFish(Pen& p, num t);
 void CoverLights(Pen& p, num t);
 void CoverRadio(Pen& p, num t);
+
+// The large one (src/angler)
+extern const Meta kTidingsMeta;
+Game* BeginTidings(uint32_t seed, int best);
+void CoverTidings(Pen& p, num t);
 
 // The four of the page
 extern const Meta kSmallMeta, kRunMeta, kQuietMeta, kPalaceMeta;

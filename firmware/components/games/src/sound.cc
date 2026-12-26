@@ -15,7 +15,19 @@ struct Part { char kind; int8_t count; int16_t path; int8_t points; float v[12];
 struct Entry { const char* name; int16_t loud; int8_t steps; int16_t part; int8_t parts; };
 struct Pair { const char *name, *a, *b; };
 #include "sound_data.inc"
-constexpr int kCount = sizeof kSounds / sizeof *kSounds;
+constexpr int kOwn = sizeof kSounds / sizeof *kSounds, kLouds = sizeof kLoud / sizeof *kLoud;
+// a second table, for one game: name, loudness and first part in a line, its further parts in lines without a name
+struct TideRow { const char* name; float loud; Part part; };
+#include "sound_tide.inc"
+constexpr int kTideRowsN = sizeof kTideRows / sizeof *kTideRows;
+constexpr int TideCount() { int n = 0; for (const TideRow& r : kTideRows) n += r.name != nullptr; return n; }
+struct TideTable { Entry e[TideCount()]; };
+constexpr TideTable Index() { TideTable t{}; int n = -1; for (int i = 0; i < kTideRowsN; ++i) { if (kTideRows[i].name) ++n, t.e[n] = {kTideRows[i].name, static_cast<int16_t>(kLouds + n), 1, static_cast<int16_t>(i), 0}; ++t.e[n].parts; } return t; }
+constexpr TideTable kTide = Index();
+constexpr int kCount = kOwn + TideCount();
+const Entry& Of(int i) { return i < kOwn ? kSounds[i] : kTide.e[i - kOwn]; }
+bool Second(const Entry& e) { return e.loud >= kLouds; }
+float LoudOf(const Entry& e, int step) { return Second(e) ? kTideRows[e.part].loud : kLoud[e.loud + step]; }
 constexpr float kPi2 = 6.2831853f, kNone = 1e8f;      // kNone and more: not given
 constexpr int kTakes = 3;                              // of the sounds that come often no two presses are alike
 constexpr int R = kSoundRate;
@@ -102,7 +114,7 @@ struct One { char kind; float at; float v[11]; const float* path; int points; };
 // The parts of a sound at a step, one after the other; a bar is a mallet and up to three bodies.
 template <class F> void Each(const Entry& e, int step, F&& f) {
     for (int i = 0; i < e.parts; ++i) {
-        const Part& p = kParts[e.part + i]; One o{p.kind, p.v[0], {}, p.path >= 0 ? kPaths + p.path : nullptr, p.points};
+        const Part& p = Second(e) ? kTideRows[e.part + i].part : kParts[e.part + i]; One o{p.kind, p.v[0], {}, p.path < 0 ? nullptr : (Second(e) ? kTidePaths : kPaths) + p.path, p.points};
         if (p.kind == 'b') {
             const float hz = Pitch(p.v[1] + step), a = p.v[2], hard = p.v[4], d = p.v[3] * std::pow(523.25f / hz, 0.4f);
             o.kind = 'n'; const float m[5] = {0.0002f, 0.0015f, 1500, 7000, a * 0.1f * hard}; std::memcpy(o.v, m, sizeof m); f(o);
@@ -127,6 +139,10 @@ Pcm Make(const Entry& e, int step) {
             if (o.kind == 'n') Burst(t, l, o.v); else if (o.kind == 's') Body(t, l, o.v); else if (o.kind == 'p') Pulse(t, l, o.v); else Air(t, l, o.v, o.path, o.points);
             for (int i = 0; i < l; ++i) y[at + i] += t[i];
         });
+        if (Second(e)) {      // a second of silence at the end costs as much memory as a second of sound
+            int k = n; while (k > 64 && std::fabs(y[k - 1]) * LoudOf(e, step) < 0.0028f) --k;
+            if (auto* less = k < n * 9 / 10 ? static_cast<int16_t*>(Large(static_cast<size_t>(k) * 2)) : nullptr) std::free(out), out = less, n = k;
+        }
         for (int i = 0; i < 48 && i < n; ++i) y[n - 1 - i] *= i / 48.0f;
         for (int i = 0; i < n; ++i) out[i] = static_cast<int16_t>(std::clamp(y[i], -2.0f, 1.9999f) * 16384);      // 16384: one
         pcm.data = out; pcm.n = n;
@@ -135,11 +151,11 @@ Pcm Make(const Entry& e, int step) {
     return pcm;
 }
 
-constexpr int kLouds = sizeof kLoud / sizeof *kLoud;
-Pcm made[kLouds][kTakes];
-uint8_t takes[kLouds];
+constexpr int kAll = kLouds + TideCount();
+Pcm made[kAll][kTakes];
+uint8_t takes[kAll];
 bool Often(const char* n) { return !std::strncmp(n, "step", 4) || !std::strcmp(n, "wheel") || !std::strcmp(n, "type"); }
-int Find(const char* name, size_t len) { for (int i = 0; i < kCount; ++i) if (std::strlen(kSounds[i].name) == len && !std::strncmp(kSounds[i].name, name, len)) return i; return -1; }
+int Find(const char* name, size_t len) { for (int i = 0; i < kCount; ++i) if (std::strlen(Of(i).name) == len && !std::strncmp(Of(i).name, name, len)) return i; return -1; }
 int Find(const char* name) { return Find(name, std::strlen(name)); }
 
 }  // namespace
@@ -151,17 +167,22 @@ int Resolve(const char* what, int n, float soft, Tone out[2]) {
     else if (!std::strcmp(what, "hundred")) n = (n + 7) % 8;
     else if (!std::strcmp(what, "pulse")) lean = n % 4 ? 1 : 0.84f, n = 0;
     else if (!std::strcmp(what, "wheel")) lean = 1 + (n - 5) * 0.018f, n = 0;
+    else if (!std::strncmp(what, "pluck", 5) || !std::strcmp(what, "pulse-low")) { const int q = n - (what[5] ? 0 : 10); lean = std::exp2(Semis(q) / 12.0f); n = 0; }      // a scale of five notes from one sample
+    else if (!std::strcmp(what, "coin") || !std::strcmp(what, "chat") || !std::strcmp(what, "gull") || !std::strcmp(what, "frog")) lean = what[0] == 'c' && what[1] == 'o' ? std::exp2(Semis(n) / 24.0f) : 1 + (n * 5 % 7 - 2) * 0.07f, n = 0;
+    else if (!std::strcmp(what, "fanfare")) lean = n > 1 ? 0.8909f : n ? 1 : 1.1225f, n = 0;
+    else if (!std::strcmp(what, "whoosh")) lean = 1.25f - n * 0.09f, n = 0;
+    else if (!std::strcmp(what, "bob")) lean = n ? 0.7f : 1, n = 0;
     else for (const Pair& p : kPairs) if (!std::strcmp(p.name, what)) { what = (!std::strcmp(what, "step") || !std::strcmp(what, "tick") ? n & 1 : std::min(n, 1)) ? p.b : p.a; n = 0; break; }
     const int i = Find(what);
     if (i < 0) return 0;
-    const Entry& e = kSounds[i];
+    const Entry& e = Of(i);
     const int step = n < e.steps ? n : !std::strcmp(what, "take") || !std::strcmp(what, "count") ? e.steps - 5 + n % 5 : e.steps - 1;
-    out[0] = {i, step, lean, soft * kLoud[e.loud + step]};
+    out[0] = {i, step, lean, soft * LoudOf(e, step)};
     return 1;
 }
-bool Made(const Tone& t) { return takes[kSounds[t.sound].loud + t.step] > 0; }
+bool Made(const Tone& t) { return takes[Of(t.sound).loud + t.step] > 0; }
 const Pcm* Take(const Tone& t) {
-    const Entry& e = kSounds[t.sound]; const int at = e.loud + t.step; uint8_t& n = takes[at];
+    const Entry& e = Of(t.sound); const int at = e.loud + t.step; uint8_t& n = takes[at];
     const int most = Often(e.name) ? kTakes : 1;
     if (n < most) { made[at][n] = Make(e, t.step); if (!made[at][n].data) return nullptr; return &made[at][n++]; }
     return &made[at][most > 1 ? static_cast<int>(Rnd() * most) % most : 0];
@@ -174,13 +195,13 @@ bool PrepareOne(const char* names) {
         for (const Pair& r : kPairs) if (std::strlen(r.name) == len && !std::strncmp(r.name, p, len)) both[0] = r.a, both[1] = r.b;
         for (int k = 0; k < 2; ++k) {
             const int i = both[0] ? Find(both[k]) : k ? -1 : Find(p, len);
-            if (i >= 0) for (int s = 0; s < kSounds[i].steps; ++s) if (!takes[kSounds[i].loud + s]) return Take({i, s, 1, 1}) != nullptr;
+            if (i >= 0) for (int s = 0; s < Of(i).steps; ++s) if (!takes[Of(i).loud + s]) return Take({i, s, 1, 1}) != nullptr;
         }
         p = q;
     }
     return false;
 }
-void ForgetSounds() { for (int i = 0; i < kLouds; ++i) { for (Pcm& p : made[i]) { std::free(p.data); p = {}; } takes[i] = 0; } }
+void ForgetSounds() { for (int i = 0; i < kAll; ++i) { for (Pcm& p : made[i]) { std::free(p.data); p = {}; } takes[i] = 0; } }
 
 void Mixer::Start(const Pcm* pcm, float gain, float rate) {
     if (!pcm || !pcm->data) return;

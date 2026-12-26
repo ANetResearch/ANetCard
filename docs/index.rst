@@ -30,6 +30,7 @@ ANet Card 是基于 HiYaKa ESP32-C6 开发板的随身 ANet 入口。卡片负�
    nearby
    games
    cartridges
+   angler
    standby
    memory
    services

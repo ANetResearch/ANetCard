@@ -46,12 +46,18 @@ void Arcade::Begin(num now) {
     const bool waits = !own_ && kept_ && kept_at_ == at_;
     Clear(); push_at_ = 0; last_.reset(); game_ = waits ? std::move(kept_) : Fresh(); if (!own_) kept_.reset();
     mode_ = waits ? Mode::kCount : Mode::kTitle; beat_ = -1; since_ = iris_at_ = hint_at_ = now; acted_ = waits; on_shelf_ = false;
-    host_.Prepare(kShelf[at_]->sounds); host_.Senses(M().uses_tilt, M().uses_voice);
+    host_.Prepare(kShelf[at_]->sounds); host_.Senses(M().uses_tilt, M().uses_voice); if (M().uses_motion) host_.Motions(true);
 }
 
 // ---- a game ----
+void Arcade::Rest() {
+    if (!game_ || mode_ == Mode::kOver) return;
+    game_->Rest(*this); const int n = game_->Score();
+    if (M().endless && !own_ && n > host_.Best(M().id)) host_.KeepBest(M().id, n);
+}
+void Arcade::Swing(const Motion* m, int n) { if (mode_ != Mode::kRun) { swings_ = 0; return; } for (int i = 0; i < n && swings_ < static_cast<int>(sizeof swing_ / sizeof *swing_); ++i) swing_[swings_++] = m[i]; }
 void Arcade::Play(num now) { if (mode_ == Mode::kTitle) name_out_ = now; mode_ = Mode::kRun; since_ = now; }
-void Arcade::Pause(num now) { if (!game_ || mode_ == Mode::kPause || mode_ == Mode::kOver) return; host_.Hold(0, 0, 0); mode_ = Mode::kPause; since_ = now; queued_ = 0; std::fill(seen_, seen_ + 8, false); }
+void Arcade::Pause(num now) { if (!game_ || mode_ == Mode::kPause || mode_ == Mode::kOver) return; host_.Hold(0, 0, 0); Rest(); mode_ = Mode::kPause; since_ = now; queued_ = 0; std::fill(seen_, seen_ + 8, false); }
 void Arcade::GoOn(num now) { mode_ = Mode::kCount; beat_ = -1; since_ = now; }
 void Arcade::Finish(num now) {
     host_.Hold(0, 0, 0); score_ = game_->Score(); const int was = own_ ? 0 : host_.Best(M().id);
@@ -62,12 +68,12 @@ void Arcade::Finish(num now) {
 void Arcade::Again(num now) { auto_ = nullptr; game_ = Fresh(); name_out_ = 0; queued_ = 0; Play(now); host_.Sound("slot", 0, 1); }
 void Arcade::Back(num now) {      // the picture closes into its cartridge
     const bool waits = game_ && mode_ != Mode::kOver && !own_;
-    host_.Sound("slot", 1, 1); host_.Hold(0, 0, 0); host_.Senses(false, false);
+    Rest(); host_.Sound("slot", 1, 1); host_.Hold(0, 0, 0); host_.Senses(false, false); if (M().uses_motion) host_.Motions(false);
     if (waits) kept_ = std::move(game_), kept_at_ = at_; else last_ = std::move(game_);
     Clear(); own_ = false; shut_at_ = now; on_shelf_ = true; woke_at_ = now - kOpen; fell_at_ = -1e9; landed_ = kMost; chosen_at_ = now - 1000; day_ = day_from_ = M().hour;
     for (int i = 0; i < kShelfCount; ++i) open_[i] = from_[i] = i == at_;
 }
-void Arcade::Close() { if (game_ && !own_ && mode_ != Mode::kOver) kept_ = std::move(game_), kept_at_ = at_; host_.Hold(0, 0, 0); host_.Senses(false, false); last_.reset(); own_ = false; Clear(); on_shelf_ = true; }
+void Arcade::Close() { Rest(); if (M().uses_motion) host_.Motions(false); if (game_ && !own_ && mode_ != Mode::kOver) kept_ = std::move(game_), kept_at_ = at_; host_.Hold(0, 0, 0); host_.Senses(false, false); last_.reset(); own_ = false; Clear(); on_shelf_ = true; }
 bool Arcade::Watch(const char* id, num now) {
     const int i = ShelfIndex(id); if (i < 0) return false;
     Close(); at_ = i; first_ = std::clamp(i - 1, 0, std::max(0, kShelfCount - kStand)); own_ = true; Open(now); Begin(now); return true;
@@ -87,7 +93,8 @@ bool Arcade::Key(Button k, bool down, num now) {
         return true;
     }
     held_[i] = down;
-    if (i <= static_cast<int>(Button::kA)) {
+    const bool pages = M().keeps_b && (mode_ == Mode::kRun || !down) && (k == Button::kB || k == Button::kSelect);
+    if (i <= static_cast<int>(Button::kA) || pages) {
         if (queued_ < static_cast<int>(sizeof queue_)) queue_[queued_++] = static_cast<uint8_t>(i | (down ? 16 : 0));
         if (down) { point_ = false; acted_ = true; if (k == Button::kA) Pressed(now); }
         return true;
@@ -118,6 +125,7 @@ Hands Arcade::Next() {
     h.left = seen_[0]; h.right = seen_[1]; h.up = seen_[2]; h.down = seen_[3]; h.a = seen_[4];
     h.touch = true; h.point = point_; h.point_down = point_down_; h.x = x_; h.y = y_; h.wheel = wheel_; wheel_ = 0;
     h.tilt_x = tilt_x_; h.tilt_y = tilt_y_; h.loud = loud_;
+    h.b = seen_[5]; h.select = seen_[7]; h.motion = swing_; h.motions = swings_; swings_ = 0;
     return h;
 }
 
@@ -193,6 +201,7 @@ void Arcade::DrawCartridge(const Tones& L, int i) {
 }
 // the picture of a game through the window of its cartridge (k = 0) or on the whole display (k = 1)
 void Arcade::Through(Pen& from, num k, int dy) {
+    pen_.fine = from.fine;
     const auto& b = box_[at_]; const int x0 = Round(b.x * (1 - k)), y0 = Round(b.y * (1 - k)) + dy, x1 = Round(b.x + b.w + (VW - b.x - b.w) * k), y1 = Round(b.y + b.h + (VH - b.y - b.h) * k) + dy;
     for (int y = std::max(0, y0); y < std::min(VH, y1); ++y) if (x1 > x0) std::memcpy(pen_.data + y * VW + x0, from.data + y * VW + x0, static_cast<size_t>(x1 - x0) * 4);
 }
@@ -234,6 +243,7 @@ void Arcade::DrawShelf(num now) {
     if (jolt_) for (int y = VH - 1; y > 0; --y) std::memcpy(p.data + y * VW, p.data + (y - 1) * VW, VW * 4);
 }
 Pen& Arcade::Draw(num now) {
+    pen_.fine = nullptr; pen_.fine_x = pen_.fine_y = 0;
     if (on_shelf_ || !game_) { DrawShelf(now); return pen_; }
     Pen& p = pen_; const num t = now - since_, iris = (now - iris_at_) / kIris; const bool zh = host_.Chinese();
     if (mode_ == Mode::kOver && M().page_of_its_own) {
@@ -243,8 +253,9 @@ Pen& Arcade::Draw(num now) {
     }
     Pen& g = game_->Draw();
     const bool named = name_out_ && now - name_out_ < kAway, hint = !own_ && !acted_ && iris >= 1 && now - hint_at_ < 7000;
+    p.fine = g.fine;
     if (iris >= 1 && mode_ == Mode::kRun && (game_->shake_x || game_->shake_y)) {      // the edge that comes free stays as it was
-        const int sx = game_->shake_x, sy = game_->shake_y, x0 = std::max(0, sx), n = VW - std::abs(sx);
+        const int sx = game_->shake_x, sy = game_->shake_y, x0 = std::max(0, sx), n = VW - std::abs(sx); p.fine_x = 2 * sx; p.fine_y = 2 * sy;
         for (int y = std::max(0, sy); y < std::min(VH, VH + sy); ++y) std::memcpy(p.data + y * VW + x0, g.data + (y - sy) * VW + x0 - sx, n * 4);
         if (named) DrawName(p, NameOf(at_), 1, (now - name_out_) / kAway);
         return p;

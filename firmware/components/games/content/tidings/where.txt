@@ -1,0 +1,686 @@
+# How many records of each animal lie in the box of each water (stops.txt). Source: GBIF, the Global Biodiversity Information Facility, www.gbif.org,
+# asked by tools/where_tidings.py on 2026-12-26. Do not edit; additions belong into also.txt.
+# name | water:records ...
+Atlantic mackerel | lofoten:2154 ness:3949 scapa:32073 brittany:18034 danube:167 cyclades:478 falsebay:1 huron:1 bayou:4 banks:76601 hatteras:798 keys:4 svalbard:109 well:3
+European anchovy | pier:1 brook:1 mangrove:1 kelp:1 ferry:1 reef:1 lofoten:5 ness:116 scapa:1274 brittany:6392 danube:254 cyclades:962 congo:41 redsea:3 falsebay:15 keys:1 dakar:63 calm:22
+Atlantic herring | mangrove:2 reef:2 rain:1 lofoten:10135 ness:36641 scapa:145208 brittany:2681 danube:1 monterey:16 salish:689 bering:22 bayou:2 banks:210108 hatteras:881 sargasso:1 svalbard:2446 well:1 fall:7
+Japanese horse mackerel | pier:1258 reed:136 brook:1477 mangrove:130 kelp:847 ferry:1585 reef:186 rain:10 ice:3 blue:1442 trench:1472 light:1354 shiretoko:11
+Black seabream | pier:798 reed:119 brook:1706 mangrove:264 kelp:1404 ferry:1680 reef:315 rain:8 blue:1556 trench:1681 light:1386 shiretoko:21
+Spotted sea bass | pier:768 reed:116 brook:1088 mangrove:98 kelp:949 ferry:1115 reef:135 rain:2 ice:1 blue:955 trench:958 light:779 tasmania:6
+Flathead grey mullet | pier:3621 reed:396 brook:8331 mangrove:629 kelp:6734 ferry:8141 reef:895 rain:97 ice:4 blue:7741 trench:8342 light:6947 ness:1 scapa:1 brittany:32 danube:115 cyclades:560 congo:34 redsea:31 comoros:1796 falsebay:419 shiretoko:28 barrier:162 tasmania:1234 daly:235 kona:158 monterey:71925 bayou:9928 banks:4 hatteras:571 keys:2558 galapagos:296 pantanal:2 azores:1 sargasso:3 sundarbans:59 dakar:130 hole:78 well:14869 fall:68544
+Garfish | lofoten:110 ness:4 scapa:23 brittany:138 danube:121 cyclades:538 redsea:5 tasmania:1 bayou:19 keys:1 azores:7 dakar:21 hole:1 well:8 calm:30
+Red gurnard | ness:1259 scapa:15784 brittany:28231 danube:164 cyclades:272 azores:460
+European flounder | lofoten:391 ness:1232 scapa:3295 brittany:2675 danube:106 cyclades:81 huron:15 banks:30 keys:1 svalbard:1
+Pouting | lofoten:1 ness:208 scapa:772 brittany:30542 danube:2 cyclades:9
+Korean rockfish | pier:426 reed:5 brook:520 kelp:489 ferry:428 ice:44 blue:387 trench:472 light:228 shiretoko:64 beagle:1
+Fat greenling | pier:457 reed:4 brook:814 kelp:789 ferry:731 reef:1 ice:6 blue:692 trench:744 light:449 shiretoko:20
+Starry puffer | pier:575 reed:29 brook:724 mangrove:28 kelp:719 ferry:727 reef:44 rain:3 blue:698 trench:721 light:605
+Marbled rockfish | pier:937 reed:120 brook:1231 mangrove:356 kelp:808 ferry:1331 reef:440 rain:6 blue:1172 trench:1176 light:1141 shiretoko:1 tasmania:3 monterey:1 fall:1
+Whitespotted conger | pier:532 reed:36 brook:681 mangrove:12 kelp:616 ferry:653 reef:14 rain:18 blue:524 trench:510 light:436 comoros:2 falsebay:1 shiretoko:2
+Silver sillago | pier:130 reed:117 brook:45 mangrove:397 kelp:29 ferry:120 reef:477 rain:214 blue:36 trench:30 light:28 redsea:10 comoros:2847 falsebay:17 barrier:85 daly:492 sundarbans:37
+Striped red mullet | lofoten:2 ness:116 scapa:1470 brittany:8605 danube:482 cyclades:4230 azores:370 dakar:10
+Common carp | pier:4065 reed:467 brook:8411 mangrove:513 kelp:7838 ferry:7928 reef:551 rain:96 ice:68 blue:7666 trench:8250 light:4546 ness:59 scapa:93 brittany:2696 danube:1570 cyclades:2183 nile:6 redsea:3 comoros:29 falsebay:389 baikal:4 shiretoko:107 tasmania:63920 kona:20 monterey:1628 salish:313 huron:33334 bayou:3404 hatteras:311 keys:14 pantanal:129 beagle:8 azores:154 sundarbans:59 xochimilco:1248 hole:2 well:499 fall:1028
+Crucian carp | pier:3 reed:2 brook:14 mangrove:11 kelp:12 ferry:13 reef:12 rain:5 blue:12 trench:13 light:10 lofoten:486 ness:9 scapa:20 brittany:1353 danube:223 cyclades:329 redsea:2 falsebay:1 baikal:1 tasmania:51 huron:20 bayou:1
+Grass carp | pier:96 reed:120 brook:137 mangrove:131 kelp:51 ferry:126 reef:146 rain:20 blue:46 trench:49 light:39 lofoten:6 ness:4 scapa:8 brittany:24 danube:223 cyclades:90 redsea:3 falsebay:11 kona:3 monterey:20 salish:7 huron:1759 bayou:869 hatteras:143 keys:192 pantanal:24 sundarbans:31 xochimilco:59 hole:6 well:182 fall:16
+Northern pike | rain:1 lofoten:22419 ness:927 scapa:1148 brittany:7373 danube:2437 cyclades:750 baikal:13 monterey:2 salish:22 bering:243 huron:17961 bayou:25 banks:1 hatteras:15 azores:27 well:1 fall:2
+European perch | pier:1 reed:1 brook:2 ferry:1 lofoten:25369 ness:843 scapa:1052 brittany:31152 danube:2165 cyclades:813 redsea:1 falsebay:5 baikal:32 tasmania:15545 salish:3 huron:2 bayou:1 hatteras:1 azores:23
+Bluegill | pier:8114 reed:1 brook:11823 kelp:7194 ferry:11685 blue:11683 trench:11815 light:9210 falsebay:407 kona:13 monterey:1658 salish:120 huron:34189 bayou:23550 hatteras:5005 keys:3328 xochimilco:74 well:1676 fall:1085
+Largemouth bass | pier:3901 reed:13 brook:7151 mangrove:3 kelp:6999 ferry:6883 reef:6 blue:6878 trench:7143 light:4646 brittany:741 danube:15 cyclades:263 nile:1 comoros:24 falsebay:772 kona:13 monterey:187 salish:229 huron:29101 bayou:19757 banks:28 hatteras:1555 keys:3304 pantanal:56 azores:5 xochimilco:5 hole:8 well:1925 fall:147
+Tench | reed:5 brook:7 lofoten:64 ness:56 scapa:79 brittany:4489 danube:491 cyclades:1021 falsebay:10 tasmania:1868 monterey:25 salish:9 bering:1 huron:3 bayou:9 fall:20
+Roach | lofoten:13525 ness:417 scapa:600 brittany:137019 danube:1091 cyclades:2332 baikal:16 tasmania:1179 azores:20
+Common bream | brook:3 lofoten:1590 ness:19 scapa:65 brittany:11876 danube:1050 cyclades:282 baikal:1 bayou:4 xochimilco:4
+Bighead carp | pier:71 reed:93 brook:88 mangrove:63 kelp:7 ferry:56 reef:72 rain:4 blue:2 trench:3 brittany:6 danube:121 cyclades:32 huron:675 bayou:217 hatteras:1 pantanal:16 sundarbans:14 xochimilco:3 well:3
+Silver carp | pier:41 reed:70 brook:218 mangrove:90 kelp:131 ferry:146 reef:85 rain:16 ice:5 blue:122 trench:130 light:110 brittany:109 danube:208 cyclades:64 comoros:1 falsebay:2 monterey:1 huron:1768 bayou:526 pantanal:11 sundarbans:22 xochimilco:8 well:52 fall:1
+Wels catfish | brook:2 kelp:2 ferry:2 blue:2 trench:2 light:1 brittany:1117 danube:696 cyclades:365
+Northern snakehead | pier:856 reed:149 brook:1676 mangrove:25 kelp:1318 ferry:1394 reef:28 rain:1 ice:8 blue:1300 trench:1375 light:852 shiretoko:10 huron:1 bayou:244 hatteras:9 keys:1 well:2
+Mandarin fish | pier:37 reed:82 brook:83 mangrove:12 kelp:2 ferry:19 reef:13 ice:1 blue:1 trench:3 kamchatka:1
+Yellow catfish | pier:1329 reed:45 brook:1406 mangrove:18 kelp:1350 ferry:1317 reef:18 rain:3 blue:1313 trench:1361 light:443
+Koi | pier:975 reed:416 brook:1908 mangrove:441 kelp:1586 ferry:1917 reef:479 rain:227 ice:7 blue:1586 trench:1632 light:1041 ness:1 scapa:1 brittany:29 danube:98 cyclades:61 nile:2 comoros:2 falsebay:32 maldives:2 shiretoko:8 barrier:1 tasmania:86 kona:5 monterey:227 salish:11 huron:207 bayou:92 banks:6 hatteras:74 keys:27 galapagos:6 pantanal:154 azores:8 sundarbans:1 xochimilco:51 hole:19 well:12 fall:150 calm:3
+Rudd | brook:122 lofoten:22 ness:22 scapa:52 brittany:11943 danube:1208 cyclades:753 congo:1 huron:759 bayou:28 hatteras:1
+Goldfish | pier:31120 reed:1377 brook:32283 mangrove:1693 kelp:31466 ferry:32051 reef:1781 rain:36 ice:15 blue:30898 trench:31456 light:9094 lofoten:1 ness:18 scapa:20 brittany:135 danube:388 cyclades:712 comoros:12 falsebay:18 baikal:1 shiretoko:12 barrier:5 tasmania:10974 daly:1 kona:21 monterey:295 salish:100 huron:5258 bayou:250 banks:71 hatteras:52 keys:7 galapagos:1 manaus:1 pantanal:2 azores:46 sargasso:1 sundarbans:7 xochimilco:185 hole:5 well:19 fall:185 calm:1
+Zander | brook:5 ice:3 trench:4 lofoten:1331 brittany:2361 danube:564 cyclades:324 comoros:1 azores:15
+Swamp eel | pier:450 reed:236 brook:468 mangrove:251 kelp:323 ferry:488 reef:294 rain:445 blue:324 trench:325 light:187 barrier:1 tasmania:2 kona:6 huron:1 bayou:5 keys:218 sundarbans:6 well:5
+Pumpkinseed | ness:2 scapa:2 brittany:21347 danube:2093 cyclades:2391 monterey:41 salish:1010 huron:20787 bayou:56 banks:454 hatteras:1189 keys:1 pantanal:5 hole:1 well:2 fall:33
+Brown trout | pier:14 brook:157 kelp:134 ferry:133 ice:2 blue:133 trench:156 light:3 lofoten:1182510 ness:11740 scapa:16374 brittany:329923 danube:4399 cyclades:166436 falsebay:27 baikal:1 shiretoko:22 barrier:1 tasmania:16929 daly:1 monterey:504 salish:37 huron:66248 bayou:110 banks:2761 hatteras:32 galapagos:4 beagle:670 kerguelen:37276 sundarbans:2 xochimilco:3 well:7 fall:253
+Rainbow trout | pier:61 reed:7 brook:599 mangrove:3 kelp:417 ferry:405 reef:4 ice:253 blue:402 trench:773 light:141 lofoten:1428 ness:554 scapa:713 brittany:966 danube:1105 cyclades:1570 nile:8 comoros:4 falsebay:420 kamchatka:3 shiretoko:345 barrier:1 tasmania:4197 daly:1 kona:7 monterey:3235 salish:39977 bering:374 huron:22804 bayou:916 banks:220 hatteras:54 galapagos:13 pantanal:22 beagle:907 kerguelen:26 azores:33 xochimilco:107 well:60 fall:2076
+Grayling | lofoten:27060 ness:472 scapa:660 brittany:523 danube:1280 cyclades:288
+Brook trout | brook:65 kelp:61 ferry:55 ice:2 blue:55 trench:63 light:4 lofoten:2468 ness:25 scapa:30 brittany:14 danube:369 cyclades:1009 falsebay:2 shiretoko:2 tasmania:16 monterey:1040 salish:97 huron:19645 bayou:8 banks:43385 hatteras:49 beagle:96 kerguelen:4 xochimilco:56 fall:469
+Atlantic salmon | brook:1 lofoten:121380 ness:6998 scapa:12076 brittany:672508 danube:3 cyclades:2 barrier:29 tasmania:328 daly:17 salish:2183 bering:3 huron:394 banks:302451 hatteras:148 keys:3 beagle:81 kerguelen:4574 azores:6 svalbard:62 xochimilco:6
+Sockeye salmon | brook:13 kelp:6 ferry:2 ice:121 blue:2 trench:21 light:1 lofoten:7 kamchatka:108 shiretoko:15 tasmania:1 daly:1 monterey:160 salish:163810 bering:2097 huron:43 bayou:1 banks:2 fall:6
+Eurasian minnow | pier:100 brook:106 kelp:102 ferry:100 ice:10 blue:100 trench:106 lofoten:32535 ness:1458 scapa:2305 brittany:161686 danube:2220 cyclades:14391 baikal:16 galapagos:6
+Bullhead | lofoten:28256 ness:33 scapa:239 brittany:129610 danube:2417 cyclades:10829 huron:1
+Stone loach | pier:29 brook:2873 kelp:1594 ferry:1416 ice:1431 blue:1416 trench:3611 light:911 lofoten:34 ness:781 scapa:1759 brittany:144837 danube:1284 cyclades:2042 shiretoko:2025
+Ayu | pier:2087 reed:67 brook:11024 mangrove:61 kelp:10370 ferry:9758 reef:70 rain:2 ice:5 blue:9691 trench:11025 light:7250 shiretoko:95 banks:1
+Masu salmon | pier:183 reed:8 brook:752 mangrove:9 kelp:483 ferry:407 reef:9 ice:276 blue:399 trench:668 light:227 kamchatka:3 shiretoko:178 beagle:12
+Siberian taimen | brook:39 ice:2 trench:1 baikal:1 banks:3
+Burbot | brook:4 ice:1 trench:2 lofoten:32281 brittany:20 danube:834 cyclades:36 baikal:3 salish:73 bering:73 huron:3953 banks:40
+Common barbel | ness:1 scapa:1 brittany:5399 danube:1434 cyclades:3432
+Golden trout | monterey:463 salish:2 fall:421
+European eel | brook:1 trench:1 lofoten:2103 ness:4436 scapa:7105 brittany:211139 danube:333 cyclades:36843 redsea:4 comoros:1 shiretoko:1 barrier:1 tasmania:2 monterey:7 bayou:1 banks:9 hatteras:21 keys:4 azores:32 sargasso:48 sundarbans:1 hole:1 well:1 fall:1
+Brook lamprey | brook:1 kelp:1 ferry:1 blue:1 trench:1 light:1 lofoten:4000 ness:413 scapa:554 brittany:38248 danube:46 cyclades:98 monterey:7 salish:30 bering:2 fall:5
+Arctic char | brook:1 ice:4 trench:1 lofoten:42591 ness:468 scapa:523 brittany:3 danube:40 cyclades:86 baikal:2 kamchatka:2 salish:19 bering:143 huron:4 banks:179 beagle:4 kerguelen:2 svalbard:19
+European chub | lofoten:5 ness:14 scapa:55 brittany:84335 danube:4337 cyclades:19830 banks:2 hatteras:1
+Lenok | pier:10 brook:117 kelp:16 ferry:8 ice:1 blue:8 trench:20 baikal:10
+Barramundi | pier:13 reed:13 mangrove:132 ferry:13 reef:135 rain:189 trench:1 redsea:2 barrier:40044 tasmania:12 daly:5273 sundarbans:264
+Giant mudskipper | mangrove:29 reef:73 rain:2204 comoros:1 sundarbans:5
+Banded archerfish | mangrove:75 reef:117 rain:717 blue:5 trench:6 barrier:165 daly:169 sundarbans:7
+Spotted scat | pier:264 reed:106 brook:201 mangrove:544 kelp:60 ferry:287 reef:645 rain:617 blue:184 trench:183 light:177 cyclades:4 comoros:1 barrier:140 tasmania:10 daly:207 keys:1 sundarbans:258
+Silver moony | pier:107 reed:24 brook:47 mangrove:181 kelp:1 ferry:108 reef:272 rain:265 blue:87 trench:71 light:58 redsea:66 comoros:837 falsebay:33 maldives:3 barrier:147 tasmania:564 daly:102 sundarbans:7
+Atlantic tarpon | congo:15 bayou:99 banks:3 hatteras:53 keys:1879 manaus:1 sargasso:4 hole:424 well:104 calm:15
+Mangrove red snapper | pier:250 reed:103 brook:140 mangrove:384 kelp:24 ferry:274 reef:550 rain:165 blue:196 trench:177 light:143 ness:5 scapa:7 cyclades:4 redsea:36 comoros:208 falsebay:28 maldives:1 barrier:5033 tasmania:107 daly:481 bayou:2 galapagos:12 sundarbans:28 well:2
+Milkfish | pier:61 reed:30 brook:34 mangrove:388 kelp:9 ferry:68 reef:429 rain:107 blue:45 trench:44 light:35 redsea:18 comoros:113 falsebay:11 maldives:8 barrier:111 tasmania:29 daly:113 kona:146 monterey:5 salish:1 galapagos:170 sundarbans:93 xochimilco:1 fall:5
+Fourfinger threadfin | pier:5 reed:3 brook:4 mangrove:91 ferry:4 reef:99 rain:115 blue:4 trench:1 light:1 barrier:1702 tasmania:1 daly:769 sundarbans:41 dakar:2
+Common snook | bayou:27 hatteras:8 keys:2194 manaus:2 pantanal:136 sargasso:1 xochimilco:1 hole:214 well:25 calm:66
+Largetooth sawfish | mangrove:1 reef:1 rain:1 cyclades:1 congo:8 redsea:1 comoros:1 barrier:314 daly:1302 bayou:1 keys:1 galapagos:1 sundarbans:4 dakar:2 well:1
+Green spotted puffer | mangrove:26 reef:25 rain:241 brittany:4 danube:1 cyclades:4 bayou:1 sundarbans:9
+Mud crab | pier:60 reed:34 brook:19 mangrove:177 kelp:12 ferry:71 reef:241 rain:28 blue:37 trench:45 light:22 comoros:1349 falsebay:52 barrier:198 tasmania:211 daly:217 kona:62 sundarbans:16
+Red drum | pier:16 reed:14 brook:11 mangrove:31 kelp:7 ferry:12 reef:36 rain:5 blue:1 trench:1 light:1 cyclades:7 comoros:7 salish:1 bayou:9032 hatteras:620 keys:1432 well:13890
+Tripletail | pier:103 reed:11 brook:105 mangrove:69 kelp:41 ferry:125 reef:90 rain:142 blue:110 trench:109 light:108 scapa:2 brittany:3 cyclades:19 congo:18 redsea:8 comoros:394 falsebay:19 barrier:14 tasmania:14 daly:16 monterey:1 bayou:118 banks:2 hatteras:60 keys:188 pantanal:14 sargasso:5 sundarbans:10 dakar:53 xochimilco:2 hole:32 well:102 fall:1 calm:85
+Bull shark | pier:4 ferry:4 reef:11 rain:36 blue:1 trench:1 light:1 ness:6 scapa:8 congo:5 comoros:8800 falsebay:125 maldives:4 barrier:23471 tasmania:45299 daly:23095 monterey:1 bayou:1102 hatteras:49 keys:425 galapagos:7 manaus:3 pantanal:4 azores:2 sargasso:1 sundarbans:56 dakar:5 hole:142 well:2141 fall:1 calm:5
+Hound needlefish | pier:151 reed:18 brook:119 mangrove:267 kelp:28 ferry:178 reef:385 rain:335 blue:188 trench:176 light:151 danube:1 cyclades:1 redsea:117 comoros:673 falsebay:12 maldives:41 barrier:96 tasmania:1 daly:104 kona:148 bayou:10 hatteras:24 keys:622 galapagos:2 sundarbans:7 dakar:32 xochimilco:1 hole:369 well:10 calm:1
+Sheepshead | huron:2 bayou:3139 hatteras:541 keys:2991 pantanal:19 hole:45 well:5372 calm:12
+Atlantic cod | pier:1 brook:1 mangrove:1 ferry:2 reef:1 rain:1 blue:1 trench:1 light:1 lofoten:13206 ness:46054 scapa:83729 brittany:1129 cyclades:15 redsea:1 falsebay:1 barrier:2 tasmania:32 daly:2 kona:265 monterey:23994 salish:4 bering:87 huron:4 bayou:5 banks:1147681 hatteras:16 keys:24 galapagos:5 peninsula:1 azores:2 sargasso:4 svalbard:20716 dakar:1 well:2 fall:22
+Pollack | lofoten:1955 ness:1182 scapa:2621 brittany:5980 cyclades:2 banks:1 svalbard:2
+Ballan wrasse | lofoten:501 ness:1158 scapa:2242 brittany:10659 cyclades:17 azores:213
+California sheephead | monterey:131977 fall:128629
+Garibaldi | monterey:114113 fall:110800
+Lingcod | monterey:75179 salish:28360 bering:511 fall:70911
+John Dory | pier:346 reed:75 brook:351 mangrove:55 kelp:277 ferry:417 reef:93 rain:3 blue:328 trench:334 light:310 lofoten:87 ness:693 scapa:3238 brittany:7186 danube:514 cyclades:784 congo:43 comoros:19 falsebay:43 shiretoko:1 barrier:10 tasmania:5087 daly:14 azores:101 dakar:86 calm:15
+Lumpfish | ice:1 lofoten:2329 ness:283 scapa:803 brittany:109 danube:1 cyclades:1 kamchatka:1 huron:1 bayou:2 banks:8358 hatteras:3 sargasso:1 svalbard:2487
+Leopard shark | rain:13 comoros:2 barrier:1 tasmania:5 monterey:73573 salish:2 fall:69607
+Weedy seadragon | brook:1 kelp:1 ferry:1 blue:1 trench:1 light:1 redsea:1 barrier:3 tasmania:4086 daly:4
+Red seabream | pier:656 reed:34 brook:791 mangrove:83 kelp:569 ferry:805 reef:98 rain:10 ice:1 blue:758 trench:770 light:678 danube:2 cyclades:2 redsea:1 shiretoko:8 tasmania:7 daly:6
+Yellowtail amberjack | pier:137 brook:150 mangrove:1 kelp:139 ferry:146 reef:3 rain:2 ice:1 blue:142 trench:141 light:128 congo:39 redsea:1 comoros:90 falsebay:112 shiretoko:1 barrier:12 tasmania:4583 daly:4 kona:13 monterey:71109 bayou:1 keys:5 galapagos:20 pantanal:21 beagle:5 kerguelen:3 sargasso:1 dakar:56 xochimilco:4 hole:2 well:3 fall:67745 calm:22
+Atlantic wolffish | lofoten:2230 ness:119 scapa:476 cyclades:6 banks:25820 svalbard:2349
+Common octopus | pier:31 reed:4 brook:46 mangrove:18 kelp:40 ferry:43 reef:19 rain:8 blue:41 trench:41 light:30 ness:5 scapa:7 brittany:600 danube:235 cyclades:3603 redsea:15 comoros:8 falsebay:546 maldives:5 tasmania:1 kona:1 bayou:27 banks:27 hatteras:60 keys:335 galapagos:2 pantanal:23 beagle:3 peninsula:1 azores:99 sargasso:6 sundarbans:1 dakar:18 hole:5 well:102 calm:5
+European lobster | lofoten:94 ness:1097 scapa:2201 brittany:4053 danube:93 cyclades:222
+Barred knifejaw | pier:399 reed:8 brook:635 mangrove:10 kelp:535 ferry:617 reef:17 blue:586 trench:606 light:521 danube:1 cyclades:2 shiretoko:2 kona:23 galapagos:1
+Yellow goosefish | pier:183 reed:15 brook:200 mangrove:26 kelp:178 ferry:198 reef:26 blue:168 trench:174 light:102 shiretoko:1
+Horn shark | monterey:72897 fall:69513
+Common cuttlefish | pier:75 brook:76 mangrove:2 kelp:76 ferry:76 reef:10 rain:10 blue:77 trench:76 light:1 lofoten:39 ness:105 scapa:168 brittany:16144 danube:529 cyclades:2219 redsea:6 falsebay:3 barrier:2 tasmania:5 daly:1 kona:1 monterey:1 keys:2 dakar:15 fall:1 calm:1
+Goliath grouper | reef:1 rain:4 cyclades:1 congo:39 barrier:1 daly:1 monterey:1 bayou:2 hatteras:3 keys:828 galapagos:1 manaus:1 pantanal:35 azores:1 dakar:57 hole:34 well:7 fall:1 calm:39
+Great barracuda | pier:114 reed:20 brook:105 mangrove:133 kelp:27 ferry:150 reef:274 rain:97 blue:222 trench:218 light:139 lofoten:2 ness:6 scapa:17 brittany:29 cyclades:17 congo:1 redsea:309 comoros:979 falsebay:8 maldives:31 barrier:183 tasmania:12 daly:195 kona:363 monterey:1 bayou:76 hatteras:120 keys:8060 galapagos:1 pantanal:2 sargasso:85 sundarbans:1 dakar:4 hole:1522 well:86 fall:1 calm:274
+Greater amberjack | pier:261 reed:58 brook:243 mangrove:82 kelp:159 ferry:293 reef:133 rain:42 blue:231 trench:241 light:214 brittany:7 danube:56 cyclades:761 congo:39 redsea:16 comoros:42 falsebay:27 shiretoko:1 barrier:16 tasmania:56 daly:5 kona:209 bayou:93 banks:10 hatteras:167 keys:685 manaus:1 pantanal:12 azores:12 sargasso:2 dakar:61 xochimilco:24 hole:28 well:92 calm:23
+Lookdown | bayou:446 banks:7 hatteras:409 keys:696 galapagos:1 pantanal:103 sargasso:2 dakar:1 xochimilco:11 hole:45 well:228 calm:92
+Crevalle jack | reef:2 rain:3 cyclades:1 congo:78 redsea:1 comoros:1 barrier:1 kona:2 monterey:1 bayou:991 banks:30 hatteras:417 keys:1782 galapagos:16 manaus:1 pantanal:35 sargasso:4 sundarbans:3 dakar:146 xochimilco:1 hole:125 well:627 fall:1 calm:65
+Red lionfish | pier:264 reed:32 brook:113 mangrove:364 kelp:52 ferry:315 reef:959 rain:191 blue:370 trench:339 light:256 cyclades:25 redsea:347 comoros:46 falsebay:11 maldives:49 barrier:352 tasmania:69 daly:302 bayou:2255 hatteras:357 keys:3852 sargasso:69 sundarbans:2 hole:805 well:2237 calm:6
+Green moray | reef:3 rain:1 cyclades:1 maldives:2 kona:1 keys:662 galapagos:1 pantanal:8 sargasso:25 dakar:4 xochimilco:1 hole:522 calm:82
+Atlantic spadefish | cyclades:3 bayou:2580 banks:6 hatteras:878 keys:1917 pantanal:271 sargasso:1 xochimilco:1 hole:180 well:1673 calm:174
+Cobia | pier:79 reed:36 brook:46 mangrove:118 kelp:23 ferry:78 reef:138 rain:85 blue:57 trench:45 light:39 cyclades:1 congo:42 redsea:9 comoros:112 falsebay:23 maldives:5 barrier:170 tasmania:91 daly:425 bayou:93 banks:3 hatteras:308 keys:4946 pantanal:8 sargasso:1 sundarbans:22 dakar:167 hole:26 well:89 calm:54
+Sand tiger shark | pier:1 reed:1 brook:1 mangrove:1 kelp:1 ferry:2 reef:2 rain:1 blue:12 trench:12 light:12 ness:1 scapa:1 cyclades:7 congo:30 comoros:27 falsebay:274 barrier:1 tasmania:1630 daly:4 bayou:5 banks:1 hatteras:266 keys:21 galapagos:1 pantanal:15 beagle:1 azores:1 dakar:38 well:5 calm:15
+Squirrelfish | rain:4 danube:1 cyclades:1 congo:9 redsea:1 bayou:14 hatteras:34 keys:4630 pantanal:891 sargasso:45 dakar:18 hole:201 well:47 calm:3620
+Bigeye | cyclades:1 congo:47 redsea:1 comoros:2 falsebay:3 bayou:73 banks:19 hatteras:316 keys:365 pantanal:183 azores:2 sargasso:4 sundarbans:1 dakar:91 hole:51 well:112 calm:57
+Grey triggerfish | lofoten:2 ness:33 scapa:60 brittany:277 danube:5 cyclades:191 congo:41 redsea:4 kona:3 bayou:213 banks:56 hatteras:586 keys:1633 pantanal:96 azores:240 sargasso:31 sundarbans:1 dakar:483 hole:74 well:251 calm:677
+Oyster toadfish | bayou:39 banks:5 hatteras:637 keys:182 hole:4 well:25
+Black drum | monterey:2 bayou:6950 banks:3 hatteras:512 keys:473 pantanal:31 hole:4 well:11255 fall:2 calm:1
+Southern stingray | mangrove:1 rain:5 redsea:2 maldives:1 bayou:90 hatteras:370 keys:1291 galapagos:2 pantanal:14 dakar:2 xochimilco:12 hole:970 well:70 calm:52
+Bluefish | danube:29 cyclades:152 congo:40 comoros:126 falsebay:604 tasmania:1093 kona:1 bayou:203 banks:84 hatteras:2353 keys:151 manaus:1 pantanal:146 beagle:18 azores:39 sargasso:3 dakar:97 xochimilco:1 hole:32 well:133 calm:23
+Porkfish | bayou:2 hatteras:6 keys:18198 pantanal:2459 sargasso:2 hole:479 well:5 calm:741
+European conger | brook:1 mangrove:1 kelp:1 ferry:1 reef:2 rain:2 blue:2 trench:1 light:1 lofoten:41 ness:316 scapa:909 brittany:7602 danube:177 cyclades:1054 falsebay:2 kona:2 banks:2 hatteras:5 keys:1 azores:486 dakar:21 calm:4
+Nurse shark | mangrove:2 reef:1 rain:8 brittany:1 congo:10 comoros:1 maldives:16 barrier:3 tasmania:1 kona:2 bayou:14 hatteras:4 keys:2039 galapagos:4 pantanal:1 sargasso:2 dakar:70 hole:1141 well:7 calm:140
+Pilotfish | pier:32 reed:8 brook:31 mangrove:28 kelp:7 ferry:37 reef:30 rain:2 blue:29 trench:29 light:29 lofoten:1 scapa:1 brittany:4 danube:2 cyclades:54 congo:31 redsea:23 comoros:22 falsebay:29 maldives:3 barrier:10 tasmania:63 daly:10 kona:16 monterey:11 bayou:2 banks:26 hatteras:20 keys:3 galapagos:36 pantanal:1 azores:17 sargasso:9 dakar:45 hole:2 well:3 fall:11 calm:28
+Clownfish | pier:121 reed:1 brook:3 mangrove:406 ferry:121 reef:1228 rain:895 blue:189 trench:107 light:48 redsea:10 comoros:1 barrier:2 daly:39 hole:1
+Blue tang | pier:30 brook:3 mangrove:46 ferry:30 reef:92 rain:3 blue:200 trench:198 light:24 cyclades:4 redsea:2 comoros:144 maldives:15 barrier:138 tasmania:2 daly:62 kona:6 bayou:1 keys:25 sargasso:3 hole:7 calm:3
+Yellow tang | pier:6 brook:1 mangrove:17 kelp:1 ferry:7 reef:32 rain:3 blue:1720 trench:1721 light:602 redsea:2 comoros:5 barrier:2 daly:1 kona:7028 keys:10
+Moorish idol | pier:310 reed:19 brook:148 mangrove:579 kelp:27 ferry:343 reef:1113 rain:471 blue:1516 trench:1558 light:483 comoros:645 falsebay:76 maldives:381 barrier:3005 tasmania:584 daly:978 kona:4516 monterey:4 keys:2 galapagos:753 fall:4
+Emperor angelfish | pier:67 reed:7 brook:52 mangrove:124 kelp:12 ferry:81 reef:274 rain:83 blue:739 trench:730 light:160 cyclades:1 redsea:694 comoros:351 falsebay:25 maldives:240 barrier:138 tasmania:2 daly:122 kona:5 keys:4 sundarbans:1 hole:7
+Queen parrotfish | mangrove:4 reef:4 keys:4282 sargasso:133 hole:292 well:3
+Titan triggerfish | pier:190 reed:8 brook:92 mangrove:147 kelp:6 ferry:196 reef:399 rain:403 blue:341 trench:341 light:174 redsea:729 comoros:365 falsebay:1 maldives:352 barrier:498 daly:364 sundarbans:6
+Clown triggerfish | pier:123 reed:8 brook:61 mangrove:134 kelp:3 ferry:126 reef:259 rain:44 blue:189 trench:187 light:107 comoros:110 falsebay:14 maldives:246 barrier:191 tasmania:15 daly:81 kona:2
+Threadfin butterflyfish | pier:289 reed:42 brook:132 mangrove:294 kelp:48 ferry:334 reef:494 rain:127 blue:733 trench:813 light:284 cyclades:1 redsea:1208 comoros:542 falsebay:30 maldives:226 barrier:1963 tasmania:618 daly:1005 kona:2236 monterey:1 galapagos:3 fall:1
+Humphead wrasse | pier:8 brook:1 mangrove:98 ferry:8 reef:173 rain:21 blue:171 trench:275 light:3 redsea:624 comoros:144 maldives:250 barrier:1126 daly:376 keys:1 hole:2
+Mandarinfish | pier:5 reed:1 brook:3 mangrove:35 ferry:5 reef:182 rain:2 blue:70 trench:14 light:3 barrier:16 daly:3
+Yellow boxfish | pier:153 reed:38 brook:82 mangrove:270 kelp:32 ferry:184 reef:496 rain:265 blue:205 trench:199 light:132 redsea:621 comoros:223 falsebay:61 maldives:212 barrier:681 tasmania:160 daly:245 keys:2 sundarbans:1 hole:1
+Longhorn cowfish | pier:53 reed:11 brook:56 mangrove:198 kelp:28 ferry:72 reef:284 rain:80 blue:82 trench:80 light:61 redsea:1 comoros:255 falsebay:5 maldives:2 barrier:45 tasmania:53 daly:40 kona:2 keys:1 sundarbans:1
+Porcupinefish | pier:84 reed:18 brook:35 mangrove:143 kelp:8 ferry:90 reef:250 rain:296 blue:121 trench:114 light:66 cyclades:1 congo:10 redsea:625 comoros:75 falsebay:32 maldives:120 barrier:125 tasmania:17 daly:62 kona:578 monterey:8 salish:1 bayou:2 hatteras:28 keys:653 galapagos:210 pantanal:4 azores:1 sargasso:23 sundarbans:29 dakar:81 hole:447 well:4 fall:9 calm:66
+Coral grouper | pier:60 reed:26 brook:14 mangrove:74 kelp:2 ferry:58 reef:119 rain:135 blue:31 trench:29 light:29 comoros:3 barrier:45642 tasmania:11 daly:1309
+Bicolour angelfish | pier:17 reed:3 brook:15 mangrove:121 kelp:4 ferry:22 reef:238 rain:2 blue:25 trench:21 light:16 barrier:936 tasmania:16 daly:623 kona:1 keys:2
+Sixbar wrasse | pier:140 reed:13 brook:35 mangrove:375 kelp:1 ferry:141 reef:645 rain:70 blue:320 trench:299 light:87 cyclades:1 comoros:225 falsebay:2 maldives:279 barrier:2064 tasmania:1 daly:985 kona:1
+Thorny seahorse | pier:9 brook:17 mangrove:252 kelp:2 ferry:11 reef:504 rain:22 blue:80 trench:19 light:11 redsea:4 comoros:49 falsebay:13 barrier:1 tasmania:7 daly:3 kona:3 sundarbans:1
+Blue-spotted ray | mangrove:65 reef:214 rain:430 blue:2 trench:1 redsea:2179 comoros:320 falsebay:4 maldives:6 barrier:637 daly:427 monterey:1 bayou:1 galapagos:2 fall:1
+Blacktip reef shark | pier:5 reed:1 brook:4 mangrove:38 ferry:5 reef:116 rain:408 blue:145 trench:152 light:6 danube:1 cyclades:2 redsea:29 comoros:245 falsebay:1 maldives:695 barrier:167402 tasmania:20 daly:351 kona:29 bayou:1 hatteras:1 keys:4 galapagos:3 sundarbans:6 dakar:1 hole:4
+Ribbon eel | pier:17 reed:3 brook:6 mangrove:192 kelp:2 ferry:19 reef:293 rain:32 blue:19 trench:12 light:11 comoros:47 maldives:13 barrier:4 daly:2
+Longnose butterflyfish | pier:60 reed:2 brook:18 mangrove:164 kelp:3 ferry:64 reef:269 rain:40 blue:1060 trench:1054 light:289 redsea:12 comoros:283 falsebay:10 maldives:128 barrier:1443 tasmania:10 daly:471 kona:2122 galapagos:13
+Bumphead parrotfish | pier:3 brook:3 mangrove:67 ferry:3 reef:167 rain:47 blue:5 trench:40 light:3 redsea:28 comoros:19 maldives:7 barrier:331 daly:131
+Warty frogfish | pier:10 reed:4 brook:5 mangrove:115 kelp:1 ferry:11 reef:326 rain:8 blue:36 trench:33 light:6 redsea:7 comoros:6 maldives:1 barrier:3 kona:2
+Sergeant major | pier:2180 reed:123 brook:571 mangrove:565 kelp:128 ferry:2294 reef:2389 rain:607 blue:1028 trench:1005 light:753 cyclades:8 redsea:1303 comoros:337 falsebay:99 maldives:196 barrier:496 tasmania:551 daly:267 kona:1279 keys:5 sargasso:3 sundarbans:17 dakar:1 hole:2
+Harlequin sweetlips | pier:41 brook:17 mangrove:242 ferry:41 reef:556 rain:185 blue:99 trench:42 light:30 redsea:2 comoros:9 maldives:79 barrier:658 daly:409
+Picasso triggerfish | pier:249 brook:44 mangrove:57 kelp:1 ferry:250 reef:204 rain:17 blue:398 trench:374 light:210 redsea:33 comoros:422 falsebay:1 maldives:279 barrier:486 tasmania:25 daly:469 kona:660 bayou:1
+Arapaima | rain:2 keys:4 galapagos:2 manaus:3284 pantanal:17 calm:1
+Red-bellied piranha | brook:2 mangrove:9 kelp:2 ferry:2 reef:9 blue:2 trench:2 light:2 kona:1 monterey:1 huron:2 bayou:2 keys:1 galapagos:1 manaus:683 pantanal:380 well:1 fall:1 calm:5
+Peacock bass | pier:6 reed:6 mangrove:46 ferry:6 reef:51 rain:48 kona:29 bayou:9 keys:1159 manaus:319 pantanal:29 well:1 calm:11
+Silver arowana | pier:5 reed:4 mangrove:20 ferry:5 reef:13 rain:25 blue:1 trench:1 light:1 monterey:2 huron:2 bayou:2 manaus:406 pantanal:6 fall:1
+Electric eel | manaus:126 pantanal:5 calm:1
+Redtail catfish | mangrove:2 reef:1 rain:19 huron:1 bayou:1 keys:11 manaus:1610 pantanal:541 xochimilco:1 hole:2 well:1 calm:3
+Tambaqui | mangrove:1 reef:1 monterey:1 bayou:10 hatteras:3 keys:3 manaus:6045 pantanal:290 well:2 fall:1 calm:1
+Freshwater angelfish | pier:1 reed:1 mangrove:2 ferry:1 reef:3 rain:4 lofoten:1 monterey:1 keys:1 manaus:368 pantanal:2 fall:1
+Discus | manaus:60 pantanal:1
+Oscar | pier:3 reed:3 brook:2 mangrove:14 ferry:3 reef:15 rain:21 barrier:1 kona:7 monterey:2 huron:2 bayou:6 hatteras:1 keys:849 manaus:338 pantanal:42 hole:1 well:1 fall:2 calm:12
+Neon tetra | manaus:33
+Payara | manaus:290 pantanal:8
+Ocellate river stingray | mangrove:2 reef:2 rain:90 manaus:418 pantanal:256
+Pleco | pier:2 reed:2 ferry:2 reef:3 rain:2 keys:26 manaus:169 pantanal:103 calm:1
+Golden dorado | manaus:2 pantanal:1197
+Black ghost knifefish | manaus:85 pantanal:122
+Banded leporinus | keys:1 manaus:763 pantanal:10
+Tiger shovelnose catfish | keys:1 manaus:534 pantanal:765
+Marbled hatchetfish | manaus:586 pantanal:9
+Amazon leaffish | manaus:211
+South American lungfish | manaus:62 pantanal:58 calm:2
+Arctic cod | brook:1 kelp:1 ferry:1 ice:2 blue:1 trench:1 light:1 lofoten:12 kamchatka:2 bering:547 banks:4144 sargasso:1 svalbard:6111
+Greenland halibut | pier:1 brook:1 kelp:1 ferry:1 ice:3 blue:1 trench:2 light:1 lofoten:1380 scapa:1 kamchatka:1 shiretoko:1 monterey:3 salish:78 bering:6595 banks:36816 hatteras:4 svalbard:6327 fall:2
+Atlantic halibut | ice:1 lofoten:1269 ness:10 scapa:83 brittany:10 kamchatka:1 bering:7 bayou:1 banks:43330 hatteras:7 svalbard:42 well:1
+Capelin | brook:31 kelp:1 ice:15 trench:3 lofoten:1377 ness:2 scapa:3 kamchatka:8 shiretoko:2 salish:72 bering:3294 huron:1 banks:21494 svalbard:7309
+Haddock | rain:1 lofoten:7690 ness:416891 scapa:569246 brittany:6657 cyclades:3 huron:21 bayou:8 banks:509179 hatteras:22 keys:1 sargasso:2 svalbard:6124
+Greenland shark | lofoten:14 ness:3 scapa:4 brittany:2 banks:17 kerguelen:3 svalbard:163 hole:1 well:1
+Antarctic toothfish | peninsula:104
+Blackfin icefish | beagle:6 peninsula:477
+Walleye pollock | pier:114 brook:512 kelp:441 ferry:31 ice:117 blue:68 trench:515 light:3 lofoten:6 kamchatka:68 shiretoko:79 monterey:2 salish:60302 bering:33945 huron:9 banks:4 svalbard:4 sundarbans:1 hole:3 well:1 fall:1
+Spotted wolffish | lofoten:129 ness:1 scapa:3 banks:2923 svalbard:1967
+Golden redfish | lofoten:3655 ness:4 scapa:35 banks:227 hatteras:1 svalbard:1469
+Snow crab | pier:155 brook:361 kelp:158 ferry:103 ice:268 blue:103 trench:331 light:10 kamchatka:219 shiretoko:2 salish:1 bering:11309 bayou:4 banks:762330 svalbard:9
+Salmon shark | pier:1 brook:3 kelp:2 ferry:2 ice:5 blue:1 trench:2 light:1 kamchatka:3 shiretoko:1 monterey:98 salish:36 bering:1055 fall:61
+Chum salmon | pier:117 brook:761 kelp:592 ferry:358 ice:370 blue:358 trench:1020 light:67 kamchatka:17 shiretoko:428 monterey:13 salish:83951 bering:8103 huron:1 fall:2
+Shorthorn sculpin | ice:1 lofoten:922 ness:1393 scapa:2580 brittany:156 kamchatka:1 salish:3 bering:481 huron:2 banks:781460 sargasso:1 svalbard:512
+Arctic skate | lofoten:211 scapa:12 falsebay:1 tasmania:32 monterey:3 salish:20 banks:10 hatteras:1 svalbard:757 fall:3
+Kaluga | pier:1 reed:1 brook:2 mangrove:1 kelp:1 ferry:1 reef:1 ice:3
+Atka mackerel | brook:1 kelp:1 ice:74 trench:1 kamchatka:69 monterey:3 salish:1 bering:2814 fall:3
+Eelpout | lofoten:501 ness:63 scapa:110 brittany:5 beagle:1 svalbard:2
+Lion's mane jellyfish | pier:1 brook:2 kelp:1 ferry:2 ice:2 blue:2 trench:2 light:1 lofoten:1516 ness:1125 scapa:2023 brittany:37 tasmania:1 salish:1431 bering:27 bayou:2 banks:1630 hatteras:17 keys:1 svalbard:82
+Skipjack tuna | pier:24 reed:3 brook:35 mangrove:66 kelp:13 ferry:41 reef:87 rain:39 blue:41 trench:42 light:37 lofoten:41 ness:7 scapa:81 brittany:46 cyclades:4 congo:75 redsea:2 comoros:698 falsebay:36 maldives:9 barrier:136 tasmania:127 daly:95 kona:53 monterey:23 bayou:100 banks:10 hatteras:260 keys:98 galapagos:49 beagle:343 azores:15604 sargasso:17 svalbard:1 sundarbans:1 dakar:565 hole:197 well:2027 fall:24 calm:428
+Yellowfin tuna | pier:28 reed:15 brook:12 mangrove:174 kelp:4 ferry:34 reef:194 rain:15 blue:20 trench:23 light:19 lofoten:279 ness:102 scapa:740 brittany:1654 danube:547 cyclades:148 congo:48 redsea:14 comoros:870 falsebay:41 maldives:12 barrier:200 tasmania:128 daly:65 kona:40 monterey:33 huron:1 bayou:3276 banks:261 hatteras:19609 keys:2267 galapagos:82 pantanal:1 beagle:3 azores:516 sargasso:658 svalbard:8 sundarbans:6 dakar:590 xochimilco:1 hole:226 well:51074 fall:38 calm:1150
+Atlantic bluefin tuna | pier:6 brook:16 mangrove:32 kelp:7 ferry:10 reef:43 rain:22 blue:10 trench:11 light:8 lofoten:18 ness:10 scapa:17 brittany:73 danube:83 cyclades:520 congo:1 comoros:3 falsebay:10 tasmania:1 daly:4 monterey:3 salish:2 bayou:62 banks:503 hatteras:1144 keys:170 galapagos:1 azores:74 sargasso:205 sundarbans:1 dakar:1 hole:106 well:2373 fall:3
+Mahi-mahi | pier:408 reed:114 brook:267 mangrove:275 kelp:193 ferry:450 reef:362 rain:98 ice:4 blue:306 trench:320 light:285 lofoten:3 ness:8 scapa:21 brittany:9 danube:55 cyclades:92 congo:60 redsea:3 comoros:877 falsebay:49 maldives:2 shiretoko:3 barrier:154 tasmania:161 daly:49 kona:100 monterey:51 salish:23 bayou:1466 banks:273 hatteras:16496 keys:5101 galapagos:175 pantanal:4 beagle:6 azores:287 sargasso:876 sundarbans:9 dakar:67 hole:501 well:21768 fall:61 calm:390
+Blue marlin | mangrove:14 reef:18 rain:11 trench:1 ness:3 scapa:3 congo:10 comoros:8 falsebay:9 maldives:1 barrier:145 tasmania:13 daly:42 kona:63 bayou:2 hatteras:14 keys:19 galapagos:3 manaus:1 pantanal:1 azores:6 sargasso:3 sundarbans:2 dakar:42 xochimilco:2 hole:7 well:8 fall:1 calm:53
+Sailfish | pier:27 reed:12 brook:18 mangrove:59 kelp:6 ferry:28 reef:69 rain:28 blue:19 trench:19 light:16 lofoten:33 ness:49 scapa:86 brittany:14 danube:18 cyclades:25 redsea:7 comoros:40 falsebay:5 maldives:7 barrier:96 tasmania:9 daly:68 kona:2 monterey:1 bayou:24 hatteras:20 keys:96 galapagos:11 azores:13 svalbard:1 sundarbans:4 dakar:6 hole:107 well:88 fall:1 calm:15
+Swordfish | pier:8 reed:6 brook:7 mangrove:14 kelp:3 ferry:7 reef:20 rain:10 blue:4 trench:6 light:2 lofoten:11 ness:43 scapa:105 brittany:26 danube:55 cyclades:282 redsea:1 comoros:29 falsebay:22 barrier:679 tasmania:494 daly:19 kona:10 monterey:34 salish:1 bayou:2389 banks:3398 hatteras:25438 keys:14141 galapagos:30 pantanal:1 beagle:3285 azores:46 sargasso:1891 svalbard:2 sundarbans:4 dakar:6 hole:1649 well:32311 fall:33 calm:901
+Flying fish | pier:7 reed:2 brook:3 mangrove:30 ferry:7 reef:38 rain:20 blue:17 trench:13 light:9 brittany:2 danube:1 cyclades:3 congo:4 redsea:2 comoros:17 falsebay:5 maldives:11 barrier:29 tasmania:7 daly:23 kona:39 bayou:1 hatteras:32 keys:10 galapagos:23 sargasso:8 sundarbans:1 dakar:73 hole:6 well:7 calm:243
+Ocean sunfish | pier:12 reed:6 brook:19 mangrove:8 kelp:14 ferry:25 reef:12 rain:2 ice:2 blue:19 trench:19 light:17 lofoten:32 ness:45 scapa:84 brittany:2366 danube:5 cyclades:2110 congo:3 redsea:5 comoros:7 falsebay:110 shiretoko:1 barrier:13 tasmania:177 daly:1 kona:3 monterey:72592 salish:2214 bering:1 bayou:14 banks:2627 hatteras:1613 keys:10 galapagos:76 pantanal:2 azores:19 sargasso:5 sundarbans:1 dakar:9 hole:1 well:33 fall:69047 calm:7
+Shortfin mako | pier:20 reed:4 brook:29 mangrove:4 kelp:20 ferry:27 reef:4 rain:1 blue:18 trench:20 light:16 lofoten:51 ness:3 scapa:112 brittany:24 danube:19 cyclades:70 congo:3 redsea:4 comoros:30 falsebay:36 shiretoko:1 barrier:77 tasmania:410 daly:6 kona:2 monterey:144 bayou:5 banks:20 hatteras:28 keys:13 galapagos:1 pantanal:13 beagle:1134 azores:17 sundarbans:6 dakar:12 xochimilco:9 hole:6 well:17 fall:143 calm:22
+Blue shark | pier:4 reed:2 brook:13 mangrove:8 kelp:10 ferry:14 reef:8 rain:22 blue:12 trench:13 light:12 lofoten:10 ness:7 scapa:80 brittany:1983 danube:16 cyclades:232 congo:9 comoros:7 falsebay:45 barrier:120 tasmania:280 daly:17 kona:15 monterey:71083 salish:256 bering:3 banks:19397 hatteras:47 keys:7 galapagos:9 pantanal:21 beagle:103 azores:144 sargasso:8 svalbard:17 sundarbans:4 dakar:29 hole:1 fall:67689 calm:35
+Wahoo | pier:13 reed:4 brook:8 mangrove:33 kelp:2 ferry:13 reef:38 rain:5 blue:20 trench:21 light:11 ness:1 scapa:14 brittany:5 congo:2 redsea:11 comoros:284 falsebay:7 maldives:5 barrier:138 tasmania:18 daly:27 kona:43 monterey:5 bayou:1356 banks:24 hatteras:2505 keys:836 galapagos:1000 azores:6 sargasso:59 sundarbans:1 dakar:113 xochimilco:1 hole:97 well:18250 fall:6 calm:389
+Opah | pier:2 reed:1 mangrove:1 ferry:2 reef:3 lofoten:6 ness:1 scapa:9 brittany:5 cyclades:3 comoros:3 falsebay:8 tasmania:75 kona:3 monterey:9 salish:2 bering:2 banks:3 hatteras:5 keys:2 beagle:51 hole:1 fall:5 calm:4
+Remora | pier:50 reed:32 brook:25 mangrove:13 kelp:7 ferry:55 reef:48 rain:5 blue:24 trench:24 light:22 brittany:4 cyclades:1 redsea:16 comoros:15 falsebay:15 maldives:4 barrier:2 tasmania:40 daly:19 kona:25 monterey:34 bayou:33 banks:3 hatteras:80 keys:84 galapagos:38 pantanal:1 azores:14 sargasso:14 sundarbans:3 dakar:20 xochimilco:3 hole:7 well:36 fall:36 calm:51
+Giant manta ray | pier:8 reed:2 mangrove:4 ferry:8 reef:47 rain:56 blue:9 trench:7 redsea:46 comoros:99 falsebay:9 maldives:35 barrier:7 tasmania:1 daly:6 kona:52 monterey:7 banks:1 hatteras:431 keys:74 galapagos:1514 pantanal:53 azores:1 dakar:11 hole:10 fall:7 calm:12
+Whale shark | pier:8 reed:4 brook:5 mangrove:59 kelp:1 ferry:8 reef:311 rain:92 blue:33 trench:24 light:4 redsea:88 comoros:161 falsebay:23 maldives:511 barrier:1795 tasmania:12 daly:1542 kona:17 monterey:2 salish:1 bayou:1 hatteras:10 keys:23 galapagos:1431 pantanal:2 peninsula:16 azores:15 sargasso:2 sundarbans:14 hole:857 well:94 fall:2 calm:47
+Scalloped hammerhead | pier:62 reed:32 brook:46 mangrove:80 kelp:16 ferry:70 reef:152 rain:224 blue:64 trench:64 light:32 lofoten:1 ness:1 scapa:1 danube:1 cyclades:1 congo:27 redsea:99 comoros:227 falsebay:12 maldives:8 barrier:737 tasmania:74 daly:539 kona:121 monterey:8 bayou:92 hatteras:213 keys:151 galapagos:543 pantanal:50 sundarbans:74 dakar:59 xochimilco:3 hole:5 well:123 fall:8 calm:34
+Pacific saury | pier:39 reed:14 brook:68 mangrove:8 kelp:38 ferry:56 reef:9 rain:3 ice:10 blue:50 trench:60 light:35 kamchatka:2 shiretoko:7 kona:11 monterey:4280 salish:3828 bering:8 galapagos:1 fall:6325
+Albacore | pier:1 brook:3 mangrove:11 kelp:2 ferry:3 reef:19 rain:10 blue:4 trench:4 light:3 lofoten:58 ness:2 scapa:20 brittany:15 danube:2 cyclades:44 congo:1 redsea:1 comoros:95 falsebay:58 maldives:1 barrier:265 tasmania:186 daly:104 kona:3 monterey:25 salish:22 bayou:37 banks:394 hatteras:2845 keys:264 galapagos:2 pantanal:42 beagle:199 azores:1430 sargasso:1153 svalbard:1 hole:20 well:1691 fall:26 calm:189
+Humboldt squid | rain:1 monterey:79 salish:42 bering:2 galapagos:12 beagle:8130 xochimilco:2 fall:72
+Rainbow runner | pier:145 reed:10 brook:36 mangrove:60 kelp:8 ferry:150 reef:217 rain:57 blue:170 trench:169 light:98 congo:12 redsea:17 comoros:791 falsebay:9 maldives:27 barrier:78 tasmania:32 daly:69 kona:75 bayou:20 banks:1 hatteras:32 keys:215 galapagos:78 azores:1 sargasso:4 sundarbans:8 dakar:694 hole:26 well:23 calm:1282
+Pelagic thresher | pier:9 reed:4 brook:6 mangrove:20 kelp:1 ferry:10 reef:261 rain:12 blue:234 trench:6 light:6 lofoten:5 redsea:9 comoros:5 maldives:5 tasmania:1 kona:1 galapagos:8 sundarbans:5
+Humpback anglerfish | pier:6 reed:1 brook:5 mangrove:17 kelp:2 ferry:10 reef:32 rain:12 blue:6 trench:5 light:5 congo:1 comoros:5 falsebay:28 maldives:2 barrier:2 tasmania:55 kona:78 monterey:6 banks:27 hatteras:4 keys:2 peninsula:2 azores:5 sargasso:37 dakar:116 hole:3 well:1 fall:6 calm:15
+Viperfish | pier:19 reed:6 brook:84 mangrove:209 kelp:69 ferry:96 reef:443 rain:107 ice:1 blue:141 trench:132 light:110 lofoten:1 scapa:9 danube:2 cyclades:175 congo:20 comoros:103 falsebay:115 maldives:5 kamchatka:1 shiretoko:1 barrier:42 tasmania:185 daly:7 kona:67 monterey:3 salish:2 huron:1 bayou:125 banks:1423 hatteras:283 keys:111 galapagos:7 pantanal:4 kerguelen:4 azores:39 sargasso:377 svalbard:2 sundarbans:2 dakar:72 hole:47 well:261 fall:3 calm:60
+Pelican eel | pier:11 reed:10 brook:3 mangrove:12 kelp:2 ferry:15 reef:16 blue:9 trench:9 light:6 comoros:11 falsebay:5 maldives:1 barrier:5 tasmania:31 kona:39 monterey:19 salish:1 bayou:1 banks:103 hatteras:59 keys:28 pantanal:1 azores:10 sargasso:186 dakar:39 well:1 fall:30 calm:53
+Sloane's hatchetfish | pier:1 brook:2 mangrove:9 ferry:2 reef:36 rain:14 blue:12 trench:14 light:2 congo:2 comoros:15 falsebay:1 maldives:5 barrier:29 tasmania:2 daly:4 kona:27 monterey:1636 salish:3 bering:3 bayou:5 banks:9 hatteras:6 keys:7 galapagos:16 pantanal:1 peninsula:1 azores:1 sargasso:34 dakar:68 well:31 fall:2429 calm:66
+Spotted lanternfish | mangrove:1 reef:1 rain:1 lofoten:26 scapa:15 brittany:40 danube:1 cyclades:265 falsebay:5 bayou:1 banks:667 hatteras:78 keys:1 beagle:1 azores:32 sargasso:18 dakar:23 well:3 calm:1
+Oarfish | mangrove:6 reef:6 lofoten:12 ness:1 scapa:5 cyclades:12 falsebay:36 barrier:1 tasmania:45 daly:1 monterey:3 bayou:2 banks:3 hatteras:8 keys:12 beagle:1 dakar:2 hole:54 well:4 fall:3 calm:17
+Coelacanth | comoros:52 falsebay:6
+Fangtooth | brook:4 mangrove:4 kelp:2 ferry:2 reef:10 rain:1 blue:6 trench:8 light:5 brittany:2 comoros:3 falsebay:9 maldives:1 shiretoko:2 barrier:1 tasmania:33 kona:32 monterey:141 salish:3 bering:1 bayou:17 banks:85 hatteras:18 keys:24 galapagos:4 pantanal:3 beagle:1 azores:4 sargasso:191 dakar:16 hole:4 well:29 fall:151 calm:28
+Barreleye | blue:1 kona:4 monterey:75 salish:37 bering:14 fall:83
+Goblin shark | pier:3 reed:3 brook:14 mangrove:2 kelp:14 ferry:17 reef:3 blue:14 trench:14 light:14 falsebay:1 barrier:1 tasmania:68 monterey:1 dakar:1 fall:1
+Frilled shark | pier:3 reed:3 brook:16 mangrove:3 kelp:16 ferry:19 reef:3 blue:16 trench:16 light:16 scapa:3 brittany:1 tasmania:49 monterey:1 beagle:1 dakar:4 fall:1
+Tripodfish | comoros:3 tasmania:4 kona:1 bayou:3 banks:4 keys:33 azores:2 dakar:4 hole:4 well:17 calm:2
+Blobfish | tasmania:131
+Rabbit fish | brook:2 kelp:2 ferry:2 blue:2 trench:2 light:2 lofoten:549 scapa:354 brittany:1008 cyclades:55 falsebay:5 salish:1 azores:1 dakar:2
+Black dragonfish | comoros:3 falsebay:41 tasmania:142 galapagos:1 pantanal:8 beagle:9 kerguelen:21
+Orange roughy | congo:9 falsebay:12 tasmania:56416 huron:3 banks:327 beagle:18 peninsula:1 kerguelen:2 dakar:18 calm:7
+Splendid alfonsino | pier:12 reed:6 brook:19 mangrove:9 kelp:13 ferry:25 reef:13 rain:2 blue:20 trench:20 light:18 brittany:53 congo:10 comoros:11 falsebay:16 maldives:1 barrier:1 tasmania:267 kona:7 bayou:6 banks:2 hatteras:3 keys:2 galapagos:9 pantanal:5 beagle:56 kerguelen:2 azores:399 dakar:23 hole:2 well:8 calm:8
+Dumbo octopus | 
+Sablefish | pier:2 reed:2 brook:2 ice:2 kamchatka:2 monterey:378 salish:54938 bering:4538 fall:341
+Oilfish | pier:13 reed:8 brook:12 mangrove:17 kelp:10 ferry:21 reef:18 blue:14 trench:14 light:8 scapa:2 cyclades:8 congo:39 comoros:12 falsebay:9 maldives:1 barrier:50 tasmania:134 daly:10 kona:4 monterey:9 bayou:14 banks:3 hatteras:2 keys:12 galapagos:4 azores:22 dakar:59 hole:3 well:20 fall:8 calm:31
+Cookiecutter shark | pier:5 reed:6 brook:8 mangrove:4 kelp:4 ferry:9 reef:10 rain:1 blue:7 trench:7 light:6 ness:1 scapa:1 congo:10 barrier:21 tasmania:8 daly:1 kona:13 monterey:38 salish:3 bayou:6 keys:7 galapagos:1 pantanal:1 dakar:36 well:13 fall:28 calm:19
+Mariana snailfish | blue:24 trench:24 fall:1
+Giant isopod | bayou:154 hatteras:2 keys:101 galapagos:1 hole:8 well:303 calm:1
+Chambered nautilus | pier:10 reed:3 brook:6 mangrove:58 kelp:4 ferry:13 reef:107 rain:89 blue:17 trench:12 light:7 comoros:5 falsebay:5 maldives:1 barrier:166 tasmania:3670 daly:70
+Black scabbardfish | lofoten:6 ness:1 scapa:5 brittany:3 kona:2 monterey:7 bering:1 banks:18 galapagos:1 azores:21 dakar:2 fall:6 calm:1
+Largehead hairtail | pier:567 reed:212 brook:416 mangrove:457 kelp:256 ferry:645 reef:555 rain:129 blue:371 trench:355 light:316 brittany:4 cyclades:2 congo:47 redsea:2 comoros:2590 falsebay:46 barrier:79 tasmania:237 daly:2327 monterey:21 bayou:3074 banks:5 hatteras:790 keys:38 galapagos:18 pantanal:163 beagle:3 sargasso:2 sundarbans:6 dakar:143 xochimilco:2 hole:7 well:1446 fall:19 calm:77
+Striped bass | pier:1 reed:1 mangrove:1 ferry:1 reef:2 monterey:37581 salish:2 huron:160 bayou:1617 banks:40233 hatteras:1073 keys:4 well:116 fall:224
+Roosterfish | galapagos:8 xochimilco:5
+Giant trevally | pier:334 reed:29 brook:379 mangrove:355 kelp:76 ferry:440 reef:472 rain:102 blue:455 trench:459 light:419 redsea:186 comoros:532 falsebay:23 maldives:76 barrier:5105 tasmania:11 daly:703 kona:3040 galapagos:1 sundarbans:10
+Dogtooth tuna | pier:12 brook:9 mangrove:45 kelp:2 ferry:14 reef:75 rain:15 blue:85 trench:84 light:26 redsea:127 comoros:49 maldives:113 barrier:41 tasmania:1 daly:28 sundarbans:1
+Longtooth grouper | pier:47 reed:3 brook:71 mangrove:33 kelp:53 ferry:70 reef:19 rain:8 blue:67 trench:67 light:65 daly:1
+Stereolepis | pier:33 brook:39 kelp:34 ferry:32 blue:32 trench:39 light:25 shiretoko:1
+Great white shark | pier:11 reed:2 brook:14 mangrove:1 kelp:10 ferry:15 reef:2 ice:1 blue:13 trench:13 light:9 ness:2 scapa:13 brittany:1 danube:7 cyclades:26 comoros:13 falsebay:335 barrier:161 tasmania:6061 monterey:2301 salish:25 bayou:2 banks:68 hatteras:89 keys:14 galapagos:1 pantanal:6 sundarbans:3 dakar:1 well:1 fall:493
+Spotted eagle ray | pier:5 brook:5 mangrove:10 ferry:5 reef:17 rain:5 blue:5 trench:5 light:5 congo:42 redsea:43 comoros:120 falsebay:8 maldives:28 barrier:10 daly:22 kona:20 bayou:14 hatteras:45 keys:661 galapagos:39 pantanal:66 sargasso:31 sundarbans:1 dakar:57 hole:749 well:10 calm:41
+Atlantic bonito | lofoten:3 scapa:2 brittany:92 danube:71 cyclades:340 congo:39 comoros:3 falsebay:29 bayou:85 banks:15 hatteras:137 keys:75 pantanal:5 beagle:2 azores:66 sargasso:5 dakar:70 hole:6 well:411 calm:25
+Common prawn | lofoten:1 ness:247 scapa:430 brittany:2600 danube:32 cyclades:227
+Brown shrimp | brook:2 kelp:2 ferry:1 blue:1 trench:2 light:1 lofoten:137 ness:572 scapa:953 brittany:1443 danube:98 cyclades:83 shiretoko:1 bering:1 banks:28 hatteras:6
+Kuruma prawn | pier:130 reed:6 brook:156 mangrove:44 kelp:148 ferry:156 reef:47 rain:12 blue:146 trench:146 light:87 brittany:4 comoros:227 falsebay:3 barrier:3 daly:3 kona:1 sundarbans:10
+Giant tiger prawn | pier:25 reed:27 brook:25 mangrove:248 kelp:12 ferry:30 reef:265 rain:39 blue:9 trench:9 light:8 redsea:2 comoros:1291 falsebay:9 barrier:31 tasmania:27 daly:191 kona:2 bayou:39 hatteras:47 keys:14 sundarbans:33 dakar:4 hole:5 well:29
+Whiteleg shrimp | pier:2 reed:9 brook:12 mangrove:34 kelp:3 ferry:3 reef:34 rain:24 blue:3 trench:3 kona:2 monterey:1 huron:1 bayou:3 banks:4 galapagos:4 sundarbans:6 well:3 fall:1 calm:19
+Northern prawn | pier:1 brook:4 kelp:2 ferry:2 reef:2 ice:2 blue:2 trench:6 lofoten:154 ness:7 scapa:63 brittany:2 shiretoko:2 salish:576 bering:119 huron:1 banks:7061 hatteras:2 svalbard:376
+Peppermint shrimp | bayou:11 hatteras:63 keys:77 pantanal:1 hole:2 well:12 calm:1
+Skunk cleaner shrimp | pier:13 reed:2 brook:6 mangrove:16 kelp:5 ferry:14 reef:43 rain:12 blue:14 trench:12 light:11 redsea:13 comoros:30 falsebay:2 maldives:9 barrier:9 tasmania:4 daly:7 kona:69 bayou:1 keys:2 well:2
+Banded coral shrimp | pier:185 reed:141 brook:41 mangrove:296 kelp:34 ferry:217 reef:809 rain:111 blue:176 trench:133 light:62 cyclades:1 redsea:237 comoros:114 falsebay:11 maldives:94 barrier:136 tasmania:98 daly:106 kona:606 hatteras:3 keys:304 pantanal:3 sargasso:11 sundarbans:1 hole:293 well:12 calm:9
+Harlequin shrimp | pier:17 reed:17 mangrove:34 ferry:17 reef:108 rain:17 blue:16 trench:4 redsea:7 comoros:34 maldives:4 barrier:11 daly:2 kona:89 galapagos:8
+Emperor shrimp | pier:40 reed:31 mangrove:100 ferry:40 reef:190 rain:4 blue:23 trench:16 light:9 redsea:15 comoros:25 barrier:35 tasmania:1 daly:10 kona:23
+Tiger pistol shrimp | pier:1 brook:1 mangrove:7 ferry:1 reef:27 blue:4 trench:3 light:1 redsea:2 maldives:1 barrier:2 daly:2 banks:147
+Snapping shrimp | pier:195 reed:5 brook:201 mangrove:19 kelp:196 ferry:194 reef:21 rain:5 blue:180 trench:176 light:72 barrier:2 tasmania:11 daly:6
+Amano shrimp | pier:52 reed:27 brook:136 mangrove:68 kelp:121 ferry:168 reef:75 blue:146 trench:146 light:55
+Cherry shrimp | pier:265 reed:83 brook:823 mangrove:92 kelp:757 ferry:890 reef:101 rain:4 blue:805 trench:810 light:594 danube:2 falsebay:6 kona:47 monterey:1 keys:6 xochimilco:1 fall:1
+Giant river prawn | pier:12 reed:12 brook:3 mangrove:53 ferry:12 reef:65 rain:159 blue:1 trench:2 congo:2 comoros:2 barrier:5 daly:14 hatteras:1 keys:1 pantanal:3 sundarbans:143 xochimilco:2 hole:1 calm:1
+Opossum shrimp | lofoten:2793 bering:2 huron:100 banks:1 svalbard:2
+Antarctic krill | lofoten:21 tasmania:2 galapagos:2 beagle:1523 peninsula:436903 kerguelen:163
+Deep-sea red prawn | pier:1 reed:1 brook:10 mangrove:7 kelp:10 ferry:11 reef:9 blue:11 trench:10 light:10 cyclades:281 comoros:17 falsebay:4 barrier:11 tasmania:69 daly:5 bayou:17 banks:1 hatteras:14 keys:25 dakar:3 hole:3 well:37
+Glass sponge shrimp | pier:9 brook:17 mangrove:13 kelp:11 ferry:17 reef:16 rain:3 blue:17 trench:17 light:17
+Signal crayfish | brook:74 kelp:9 ferry:9 ice:170 blue:9 trench:212 light:3 lofoten:22 ness:36 scapa:103 brittany:7583 danube:1206 cyclades:838 shiretoko:203 monterey:1605 salish:1404 bering:8 fall:811
+Red swamp crayfish | pier:532 reed:461 brook:1978 mangrove:72 kelp:1547 ferry:1812 reef:188 ice:7 blue:1440 trench:1545 light:1095 brittany:5487 danube:68 cyclades:862 nile:59 redsea:40 falsebay:3 shiretoko:10 kona:122 monterey:4586 salish:67 bering:1 huron:241 bayou:1869 banks:7 hatteras:884 keys:2 galapagos:4 pantanal:38 azores:103 xochimilco:17 hole:1 well:498 fall:3148
+Noble crayfish | lofoten:957 brittany:6 danube:1096 cyclades:200
+American lobster | reef:1 ness:2 scapa:2 brittany:47 cyclades:2 monterey:1 huron:1 banks:870166 hatteras:750 keys:2 fall:1 calm:2
+Spiny lobster | pier:3 reed:1 brook:2 mangrove:105 kelp:2 ferry:3 reef:105 blue:2 trench:2 light:2
+Ornate spiny lobster | pier:2 reed:1 brook:2 mangrove:21 kelp:1 ferry:2 reef:39 rain:62 blue:10 trench:6 light:3 nile:1 comoros:361 falsebay:1 maldives:3 barrier:77 tasmania:11 daly:65 sundarbans:5
+Slipper lobster | pier:184 brook:197 mangrove:14 kelp:178 ferry:197 reef:17 rain:11 blue:196 trench:195 light:185 tasmania:4
+Norway lobster | brook:1 kelp:1 ferry:1 blue:1 trench:1 light:1 lofoten:275 ness:15892 scapa:34553 brittany:12038 danube:291 cyclades:666 svalbard:1 dakar:1
+Squat lobster | lofoten:84 ness:4494 scapa:5408 brittany:382 danube:6 cyclades:113 pantanal:5 svalbard:1
+Yeti crab | 
+Shore crab | brook:4 kelp:3 ferry:3 rain:3 blue:3 trench:4 light:3 lofoten:1114 ness:5258 scapa:8453 brittany:10835 danube:57 cyclades:41 redsea:1 falsebay:45 maldives:1 tasmania:1241 kona:1 monterey:909 salish:69076 banks:7170 hatteras:9 beagle:367 svalbard:2 dakar:10 fall:82
+Edible crab | lofoten:479 ness:6065 scapa:11818 brittany:14455 danube:2 cyclades:12 monterey:1 keys:1 svalbard:1 fall:1
+Blue crab | pier:1 reed:1 brook:1 kelp:1 ferry:2 reef:1 rain:1 blue:1 trench:1 light:1 brittany:2 danube:144 cyclades:1565 congo:1 kona:3 monterey:7 huron:7 bayou:19115 banks:54 hatteras:5230 keys:1324 pantanal:242 sargasso:4 dakar:2 hole:249 well:20721 fall:1 calm:15
+Flower crab | pier:125 reed:80 brook:98 mangrove:367 kelp:75 ferry:137 reef:439 rain:1134 blue:106 trench:103 light:100 cyclades:2 redsea:15 comoros:4749 falsebay:1 barrier:294 tasmania:361 daly:315 kona:2 keys:1 sundarbans:30
+Gazami crab | pier:686 reed:71 brook:781 mangrove:21 kelp:659 ferry:719 reef:25 rain:2 ice:3 blue:531 trench:509 light:301 shiretoko:4
+Chinese mitten crab | pier:350 reed:110 brook:348 mangrove:8 kelp:243 ferry:308 reef:24 rain:1 blue:214 trench:222 light:34 lofoten:38 ness:1 scapa:3 brittany:24 danube:12 cyclades:2 monterey:45 salish:2 huron:15 bayou:1 well:1 fall:2
+Dungeness crab | reef:1 monterey:2407 salish:34111 bering:245 fall:550
+Japanese spider crab | pier:4 reed:2 brook:21 mangrove:1 kelp:19 ferry:22 reef:3 rain:1 blue:20 trench:21 light:18
+Red king crab | pier:1 brook:8 kelp:4 ferry:4 ice:14 blue:4 trench:9 light:3 lofoten:143 kamchatka:5 shiretoko:1 monterey:1 salish:21 bering:2462 keys:2 beagle:1 fall:1
+Spiny spider crab | ness:73 scapa:215 brittany:16907 azores:24 dakar:7
+Decorator crab | pier:69 reed:47 brook:8 mangrove:110 kelp:5 ferry:73 reef:252 rain:42 blue:66 trench:55 light:27 redsea:8 comoros:20 maldives:8 barrier:142 daly:95 beagle:1
+Arrow crab | mangrove:1 reef:1 bayou:67 hatteras:99 keys:864 pantanal:27 sargasso:10 dakar:14 hole:489 well:215 calm:3
+Pom-pom crab | pier:6 brook:2 mangrove:35 kelp:1 ferry:7 reef:43 blue:21 trench:19 light:5 comoros:24 maldives:1 barrier:5 daly:3 kona:8
+Sally Lightfoot crab | pier:1 mangrove:2 ferry:1 reef:5 rain:4 blue:3 trench:3 light:2 congo:2 redsea:1 comoros:6 kona:16 monterey:4 bayou:2 keys:313 galapagos:4380 azores:3 sargasso:97 sundarbans:2 dakar:23 hole:323 fall:4 calm:171
+Coconut crab | pier:449 mangrove:219 ferry:449 reef:647 rain:2 blue:374 trench:286 light:95 comoros:85 daly:4 kona:2
+Atlantic fiddler crab | salish:1 bayou:2 hatteras:496 keys:27 well:1 calm:1
+Orange fiddler crab | pier:459 reed:458 brook:3 mangrove:866 ferry:335 reef:1024 rain:47 sundarbans:1
+Horned ghost crab | pier:118 reed:57 brook:40 mangrove:179 kelp:34 ferry:146 reef:302 rain:389 blue:128 trench:126 light:65 redsea:3 comoros:53 falsebay:5 maldives:10 barrier:260 tasmania:78 daly:263 kona:429 galapagos:1 sundarbans:1
+Common hermit crab | rain:3 lofoten:529 ness:4908 scapa:7986 brittany:5751 danube:3 cyclades:28 redsea:1 maldives:1 barrier:2 tasmania:1 salish:4 banks:14 hatteras:1 galapagos:1 beagle:1 azores:2 svalbard:7
+Anemone hermit crab | pier:25 reed:13 brook:21 mangrove:149 kelp:18 ferry:38 reef:335 rain:16 blue:83 trench:33 light:25 redsea:17 comoros:15 falsebay:4 maldives:1 barrier:15 tasmania:74 daly:11 kona:1
+Halloween hermit crab | pier:22 reed:12 brook:13 mangrove:15 kelp:9 ferry:33 reef:47 rain:1 blue:41 trench:36 light:20 redsea:9 comoros:2 maldives:4 barrier:41 daly:18 kona:133
+Blueberry hermit crab | pier:401 reed:2 brook:102 mangrove:4 kelp:14 ferry:441 reef:319 blue:463 trench:454 light:447
+Porcelain anemone crab | pier:17 reed:5 brook:1 mangrove:185 ferry:18 reef:509 rain:58 blue:84 trench:23 light:8 comoros:46 falsebay:3 maldives:21 barrier:23 daly:14
+Peacock mantis shrimp | pier:40 reed:21 brook:6 mangrove:258 kelp:3 ferry:43 reef:524 rain:67 blue:69 trench:35 light:20 ness:4 scapa:6 redsea:1 comoros:84 falsebay:7 maldives:48 barrier:38 daly:20
+Japanese mantis shrimp | pier:706 reed:73 brook:932 mangrove:60 kelp:622 ferry:647 reef:64 rain:4 blue:405 trench:360 light:190 comoros:1 shiretoko:2 tasmania:20 kona:2
+Zebra mantis shrimp | pier:1 mangrove:18 ferry:1 reef:59 rain:13 blue:9 trench:12 redsea:9 comoros:8 maldives:6 barrier:65 daly:81 kona:11 keys:3 sargasso:1 sundarbans:1
+Goose barnacle | pier:79 reed:3 brook:83 mangrove:6 kelp:80 ferry:77 reef:16 rain:3 ice:3 blue:76 trench:93 light:39 lofoten:51 ness:35 scapa:140 brittany:222 danube:8 cyclades:82 comoros:2 falsebay:36 maldives:2 kamchatka:1 shiretoko:2 barrier:6 tasmania:110 daly:14 kona:12 monterey:164 salish:223 bering:10 bayou:22 banks:14 hatteras:26 keys:62 galapagos:15 pantanal:9 beagle:9 peninsula:2 kerguelen:2 azores:11 sargasso:20 sundarbans:3 dakar:5 hole:7 well:27 fall:122 calm:6
+Water louse | brook:2 lofoten:5047 ness:385 scapa:543 brittany:194 danube:976 cyclades:264 huron:1
+Freshwater amphipod | brook:1 trench:1 lofoten:123 ness:391 scapa:687 brittany:125 danube:9 cyclades:160 redsea:1 baikal:1 banks:1 svalbard:2
+Sea spider | ice:5 trench:2 comoros:2 kamchatka:1 tasmania:1 beagle:39 peninsula:307 kerguelen:39
+Tri-spine horseshoe crab | pier:135 reed:92 brook:59 mangrove:321 kelp:55 ferry:76 reef:328 rain:28 blue:55 trench:55 light:55
+Atlantic horseshoe crab | rain:1 monterey:2 bayou:176 hatteras:3326 keys:2396 hole:631 well:319 fall:2
+Common squid | lofoten:1 ness:42 scapa:326 brittany:9583 danube:208 cyclades:262 redsea:1 falsebay:1 azores:1 dakar:6
+Bigfin reef squid | pier:138 reed:95 brook:77 mangrove:125 kelp:66 ferry:181 reef:306 rain:122 blue:131 trench:127 light:78 cyclades:97 redsea:161 comoros:21 maldives:57 shiretoko:1 barrier:128 tasmania:1 daly:53 kona:71 sundarbans:4 hole:1
+Japanese flying squid | pier:203 reed:1 brook:234 mangrove:4 kelp:208 ferry:214 reef:6 blue:206 trench:213 light:143 shiretoko:6 barrier:3
+Firefly squid | pier:71 brook:102 kelp:100 ferry:97 blue:98 trench:102 light:21
+Common bobtail squid | kona:86
+Flamboyant cuttlefish | mangrove:112 reef:251 rain:3 blue:12 trench:2 cyclades:1 barrier:205 daly:92 monterey:3 fall:3
+Pharaoh cuttlefish | pier:38 reed:36 brook:3 mangrove:155 kelp:1 ferry:40 reef:218 rain:135 blue:23 trench:5 light:4 cyclades:5 redsea:42 comoros:466 maldives:5 barrier:194 tasmania:3 daly:407 sundarbans:33
+Colossal squid | mangrove:1 reef:1 nile:2 tasmania:8 keys:1 beagle:2 peninsula:4 kerguelen:2 sargasso:1
+Giant squid | brook:11 kelp:11 ferry:10 blue:12 trench:12 light:3 lofoten:8 ness:2 scapa:2 cyclades:1 comoros:1 falsebay:17 tasmania:60 monterey:6 salish:10 bayou:2 banks:3 hatteras:2 keys:4 beagle:7 peninsula:2 kerguelen:9 azores:2 well:3 fall:6
+Vampire squid | brook:3 mangrove:6 kelp:3 ferry:3 reef:7 rain:3 blue:3 trench:3 light:1 danube:1 cyclades:1 nile:1 congo:1 falsebay:2 barrier:3 tasmania:22 daly:1 kona:7 monterey:289 salish:5 bayou:1 banks:8 hatteras:1 keys:8 azores:1 sargasso:21 sundarbans:3 dakar:8 well:12 fall:330 calm:6
+Blanket octopus | pier:3 brook:3 kelp:3 ferry:2 blue:2 trench:3 light:1 danube:1 cyclades:20 comoros:1 falsebay:3 kona:1 bayou:3 banks:1 hatteras:6 keys:48 azores:3 sargasso:56 well:9
+Greater argonaut | pier:24 reed:14 brook:84 mangrove:34 kelp:80 ferry:93 reef:56 rain:3 ice:1 blue:79 trench:85 light:28 cyclades:76 congo:2 redsea:2 comoros:8 falsebay:124 shiretoko:2 tasmania:104 kona:13 monterey:52 bayou:2 banks:4 hatteras:13 keys:77 galapagos:2 azores:9 sargasso:20 well:10 fall:52
+Mimic octopus | pier:3 reed:3 mangrove:64 ferry:3 reef:86 rain:6 blue:1 redsea:5 comoros:1 barrier:5 daly:4
+Blue-ringed octopus | pier:3 brook:1 mangrove:33 ferry:3 reef:115 rain:1 blue:31 trench:5 light:3 barrier:2 tasmania:2 daly:5
+Giant Pacific octopus | pier:167 brook:227 mangrove:1 kelp:210 ferry:183 reef:1 rain:3 ice:20 blue:183 trench:229 light:81 cyclades:3 redsea:5 comoros:1 kamchatka:6 shiretoko:14 kona:2 monterey:82 salish:2058 bering:1847 keys:1 galapagos:1 fall:49
+Coconut octopus | pier:5 reed:10 brook:11 mangrove:140 kelp:2 ferry:7 reef:171 rain:2 blue:3 trench:3 light:1 comoros:1 falsebay:1 barrier:9 tasmania:2 daly:6
+Bellybutton nautilus | mangrove:1 reef:2 rain:3 danube:1 barrier:1 daly:1
+Blue mussel | pier:4 reed:1 brook:179 mangrove:1 kelp:179 ferry:160 reef:1 ice:12 blue:158 trench:178 light:8 lofoten:8273 ness:4928 scapa:9238 brittany:7849 danube:36 cyclades:102 comoros:1 falsebay:6 kamchatka:5 shiretoko:1 tasmania:1 monterey:275 salish:908 bering:56 huron:5 bayou:2 banks:2122 hatteras:125 keys:18 manaus:2 pantanal:4 beagle:218 kerguelen:2 azores:1 svalbard:18 sundarbans:2 dakar:2 well:1 fall:145 calm:2
+Pacific oyster | pier:713 reed:109 brook:2120 mangrove:102 kelp:1910 ferry:1993 reef:113 rain:7 ice:18 blue:1816 trench:2004 light:1377 lofoten:16 ness:50 scapa:196 brittany:4607 danube:174 cyclades:332 falsebay:8 shiretoko:11 barrier:61 tasmania:2196 daly:140 kona:25 monterey:517 salish:3615 bering:9 banks:1 pantanal:24 beagle:13 sundarbans:1 dakar:1 fall:442 calm:1
+Manila clam | pier:1063 reed:67 brook:2378 mangrove:50 kelp:2161 ferry:2203 reef:62 rain:2 ice:87 blue:2083 trench:2278 light:1482 ness:2 scapa:3 brittany:1497 danube:9 cyclades:110 shiretoko:82 barrier:1 kona:40 monterey:2036 salish:1670 hole:1 fall:355
+Common cockle | lofoten:647 ness:1793 scapa:2725 brittany:13621 danube:402 cyclades:349 redsea:1 monterey:1 keys:4 manaus:1 dakar:6 fall:1
+Razor clam | pier:51 reed:8 brook:131 mangrove:3 kelp:126 ferry:112 reef:3 rain:2 blue:87 trench:89 light:55 barrier:6 daly:3
+Pacific geoduck | brook:5 mangrove:2 kelp:1 ferry:1 reef:2 blue:1 trench:2 light:1 tasmania:19 monterey:101 salish:16313 bering:1 fall:98
+Bay scallop | pier:57 reed:4 brook:66 kelp:66 ferry:53 blue:19 trench:19 light:10 brittany:3 monterey:57 huron:1 bayou:185 banks:252 hatteras:628 keys:876 galapagos:17 hole:4 well:189 fall:53
+Yesso scallop | pier:89 brook:249 mangrove:1 kelp:139 ferry:77 reef:1 ice:53 blue:73 trench:272 light:23 comoros:8 kamchatka:1 shiretoko:63
+Queen scallop | reed:1 brook:2 trench:1 lofoten:549 ness:3232 scapa:4938 brittany:10737 danube:106 cyclades:354 redsea:1 keys:5 azores:1 svalbard:2 dakar:1
+Giant clam | pier:1 brook:2 mangrove:48 kelp:2 ferry:2 reef:80 rain:16 blue:5 trench:5 light:1 redsea:4 comoros:5 falsebay:2 barrier:951 daly:508 kona:1
+Fluted giant clam | pier:20 brook:6 mangrove:181 kelp:2 ferry:22 reef:434 rain:589 blue:60 trench:30 light:16 cyclades:1 redsea:365 comoros:110 maldives:118 barrier:300 daly:159 kona:1
+Black-lip pearl oyster | pier:33 reed:9 brook:11 mangrove:32 kelp:9 ferry:39 reef:80 rain:20 blue:37 trench:34 light:27 lofoten:18 ness:1 scapa:1 danube:10 cyclades:1 redsea:95 comoros:42 falsebay:1 maldives:9 barrier:177 tasmania:5 daly:85 kona:58 banks:3 hatteras:1 keys:9
+Thorny oyster | pier:8 reed:1 brook:39 mangrove:24 kelp:37 ferry:45 reef:48 blue:45 trench:44 light:42 redsea:2 shiretoko:1 daly:2
+Freshwater pearl mussel | brook:4 mangrove:1 kelp:2 ferry:2 reef:1 ice:2 blue:2 trench:4 light:1 lofoten:3709 ness:555 scapa:798 brittany:469 danube:151 cyclades:1 redsea:1 falsebay:1 shiretoko:2 monterey:3 salish:17 huron:3 banks:993 beagle:4 fall:2
+Swan mussel | lofoten:16 ness:53 scapa:86 brittany:276 danube:422 cyclades:72 monterey:1 salish:1 huron:2 bayou:2 pantanal:1 fall:1
+Teredo shipworm | pier:23 brook:115 mangrove:2 kelp:113 ferry:113 reef:2 rain:1 ice:1 blue:110 trench:113 light:34 lofoten:15 scapa:2 brittany:13 danube:34 cyclades:21 congo:1 falsebay:2 shiretoko:2 barrier:1 tasmania:95 monterey:36 huron:6 bayou:5 banks:112 hatteras:107 keys:20 pantanal:2 hole:2 well:2 fall:4
+Common periwinkle | brook:10 kelp:10 ferry:10 blue:10 trench:10 light:10 lofoten:1677 ness:4310 scapa:7116 brittany:4865 danube:4 cyclades:6 falsebay:1 monterey:89 salish:15 huron:11 banks:6144 hatteras:5 keys:7 galapagos:1 sargasso:1 svalbard:3 fall:24 calm:1
+Common whelk | pier:1 brook:2 mangrove:2 kelp:2 ferry:1 reef:2 ice:3 blue:1 trench:3 lofoten:1812 ness:4275 scapa:6375 brittany:5012 danube:2 cyclades:6 shiretoko:2 salish:3 bering:26 huron:2 banks:3093 hatteras:20 svalbard:86
+Triton's trumpet | pier:16 reed:6 brook:4 mangrove:32 kelp:3 ferry:19 reef:81 rain:8 blue:39 trench:31 light:16 cyclades:3 redsea:30 comoros:29 falsebay:3 maldives:7 barrier:73 daly:34 kona:85 keys:7 sargasso:1 hole:1
+Queen conch | mangrove:3 reef:8 bayou:3 hatteras:3 keys:1349 manaus:3 sargasso:14 hole:773 well:5 calm:1
+Venus comb murex | pier:13 reed:2 brook:49 mangrove:31 kelp:44 ferry:56 reef:99 rain:8 blue:63 trench:56 light:52 comoros:17 maldives:1 shiretoko:1 barrier:23 daly:54 sundarbans:1
+Purple dye murex | danube:254 cyclades:1083 sargasso:1 dakar:1
+Textile cone | pier:159 reed:81 brook:30 mangrove:119 kelp:22 ferry:185 reef:363 rain:86 blue:142 trench:123 light:98 nile:2 redsea:118 comoros:278 falsebay:1 maldives:5 barrier:373 tasmania:2 daly:291 kona:124 sundarbans:1
+Geographer cone | pier:34 brook:10 mangrove:16 kelp:9 ferry:41 reef:101 rain:12 blue:69 trench:65 light:41 redsea:15 comoros:45 maldives:9 barrier:87 daly:69 kona:1
+Tiger cowrie | pier:78 reed:24 brook:16 mangrove:224 kelp:7 ferry:86 reef:565 rain:189 blue:180 trench:160 light:54 redsea:5 comoros:292 falsebay:19 maldives:59 barrier:207 tasmania:6 daly:148 kona:261 keys:1 sundarbans:2
+Money cowrie | pier:105 reed:13 brook:38 mangrove:202 kelp:30 ferry:134 reef:417 rain:72 blue:213 trench:204 light:97 congo:4 redsea:9 comoros:129 falsebay:9 maldives:66 barrier:296 tasmania:33 daly:217 kona:154 monterey:1 sundarbans:7 fall:1
+Map cowrie | pier:16 brook:2 mangrove:48 kelp:2 ferry:18 reef:161 rain:16 blue:86 trench:74 light:18 comoros:32 maldives:1 barrier:23 daly:22
+Moon snail | pier:350 reed:36 brook:449 mangrove:60 kelp:417 ferry:420 reef:65 rain:135 ice:7 blue:335 trench:333 light:234 redsea:1 comoros:27 falsebay:28 shiretoko:1 barrier:232 tasmania:419 daly:256 kona:1 galapagos:1 sundarbans:7
+Pacific abalone | pier:198 reed:16 brook:399 mangrove:3 kelp:369 ferry:346 reef:9 ice:23 blue:332 trench:374 light:234 shiretoko:24 kona:1
+Common limpet | lofoten:1108 ness:3634 scapa:7426 brittany:5864 danube:17 cyclades:78 redsea:1 salish:2 banks:2 azores:2 dakar:1
+Gumboot chiton | pier:12 brook:16 kelp:13 ferry:5 ice:38 blue:5 trench:25 light:2 baikal:1 kamchatka:4 shiretoko:12 monterey:62921 salish:3788 bering:51 huron:1 fall:59692
+Lined chiton | brook:10 kelp:2 ice:1 trench:10 monterey:1115 salish:5156 bering:372 banks:40 fall:718
+Violet sea snail | pier:12 reed:4 brook:40 mangrove:7 kelp:38 ferry:49 reef:13 rain:7 blue:45 trench:46 light:25 ness:3 scapa:60 brittany:80 cyclades:65 comoros:36 falsebay:163 maldives:1 barrier:18 tasmania:548 daly:7 kona:65 monterey:4 bayou:18 hatteras:3 keys:397 galapagos:7 pantanal:19 azores:28 sargasso:26 dakar:12 xochimilco:1 hole:6 well:21 fall:2 calm:15
+Great pond snail | ice:2 lofoten:685 ness:734 scapa:888 brittany:409 danube:1343 cyclades:178 baikal:27 kamchatka:2 barrier:1 tasmania:29 monterey:2 salish:132 bering:14 huron:1275 banks:13 sundarbans:1 xochimilco:1 fall:1
+Ramshorn snail | rain:1 lofoten:8 ness:360 scapa:399 brittany:254 danube:1407 cyclades:198 barrier:4 tasmania:11 daly:3 monterey:1 keys:2 sundarbans:1 hole:1 fall:1
+Scaly-foot snail | 
+Sea butterfly | brook:87 kelp:87 ferry:53 ice:24 blue:53 trench:98 lofoten:39 shiretoko:38 tasmania:1 monterey:7 salish:2887 bering:1067 banks:781 hatteras:2 peninsula:19 sargasso:1 svalbard:1413 hole:1 fall:5
+Sea angel | pier:1 brook:6 kelp:4 ferry:4 reef:1 ice:17 blue:5 trench:13 light:4 lofoten:64 ness:23 scapa:542 brittany:48 cyclades:5 kamchatka:5 shiretoko:6 monterey:15 salish:1302 bering:1084 banks:885 hatteras:107 azores:10 svalbard:754 fall:15
+Blue dragon | pier:11 reed:10 brook:24 mangrove:3 kelp:23 ferry:34 reef:13 blue:25 trench:25 light:24 comoros:23 falsebay:142 barrier:1 tasmania:262 kona:12 salish:1 bayou:9 hatteras:30 keys:31 galapagos:35 pantanal:8 sargasso:2 sundarbans:2 well:9 calm:2
+Spanish shawl | cyclades:1 monterey:8615 salish:4 galapagos:4 xochimilco:2 fall:8639
+Chromodoris | pier:33 reed:3 brook:33 mangrove:836 kelp:25 ferry:59 reef:1433 rain:42 blue:107 trench:63 light:51 comoros:2 barrier:32 daly:21 kona:1
+Spanish dancer | pier:34 reed:10 brook:21 mangrove:51 kelp:20 ferry:54 reef:135 rain:32 blue:85 trench:68 light:40 cyclades:3 redsea:300 comoros:52 falsebay:2 maldives:1 barrier:30 tasmania:8 daly:20 kona:21
+Leaf sheep | pier:27 reed:4 brook:11 mangrove:84 kelp:7 ferry:34 reef:155 rain:22 blue:48 trench:43 light:25 redsea:1 comoros:11 barrier:9 daly:5 kona:33
+California sea hare | barrier:11 tasmania:108 daly:1 monterey:38237 galapagos:3 xochimilco:1 fall:38314
+Sea bunny | pier:51 reed:17 brook:146 mangrove:18 kelp:133 ferry:173 reef:48 rain:5 ice:1 blue:158 trench:158 light:149 redsea:5 comoros:9 falsebay:1 shiretoko:1 barrier:3 tasmania:40
+Opalescent nudibranch | pier:1 brook:4 kelp:2 ferry:1 rain:1 ice:1 blue:1 trench:4 light:1 cyclades:1 redsea:3 monterey:791 salish:11423 bering:105 fall:575
+Common starfish | mangrove:9 reef:8 rain:10 lofoten:1067 ness:10695 scapa:17425 brittany:7094 danube:1 cyclades:18 nile:5 comoros:8 falsebay:1 monterey:1 salish:1 banks:4483 hatteras:25 keys:1 beagle:1 azores:1 svalbard:4 well:1 fall:1
+Crown-of-thorns starfish | pier:46 reed:1 brook:2 mangrove:115 kelp:1 ferry:48 reef:268 rain:310 blue:129 trench:129 light:43 ness:1 scapa:1 cyclades:1 redsea:61 comoros:73 falsebay:3 maldives:105 barrier:1328 daly:527 kona:287 galapagos:6
+Blue linckia | pier:137 reed:1 brook:10 mangrove:709 ferry:137 reef:1368 rain:505 blue:403 trench:432 light:131 ness:7 scapa:8 brittany:5 danube:1 cyclades:4 redsea:11 comoros:262 falsebay:10 maldives:17 barrier:880 tasmania:1 daly:474 kona:6 galapagos:1 peninsula:1 sundarbans:1
+Chocolate chip starfish | pier:15 mangrove:243 ferry:15 reef:771 rain:1004 blue:84 trench:40 light:13 comoros:2 barrier:81 tasmania:1 daly:54
+Sunflower sea star | monterey:52180 salish:6692 bering:236 banks:1 fall:50820
+Bat star | pier:1 brook:1 ferry:1 blue:1 trench:1 light:1 monterey:214218 salish:1740 fall:208368
+Granulated cushion star | pier:14 brook:1 mangrove:118 ferry:15 reef:280 rain:66 blue:62 trench:30 light:14 brittany:14 cyclades:1 congo:1 redsea:31 comoros:72 maldives:131 barrier:66 daly:23 kona:1 monterey:1 salish:1 fall:1
+Purple sun star | pier:46 brook:47 kelp:46 ferry:18 ice:2 blue:18 trench:47 lofoten:123 ness:886 scapa:1239 brittany:10 kamchatka:1 monterey:4 salish:333 bering:20 banks:2248 hatteras:2 svalbard:18 fall:4
+Brittle star | pier:1 brook:1 mangrove:9 kelp:1 ferry:1 reef:9 rain:10 blue:1 trench:1 lofoten:554 ness:3924 scapa:6152 brittany:5572 danube:292 cyclades:396 nile:12 congo:6 comoros:7 falsebay:219 sundarbans:1 dakar:3 hole:2 calm:2
+Basket star | lofoten:1 cyclades:1 banks:860 azores:4 svalbard:22
+Feather star | mangrove:2 reef:2 rain:2 danube:80 cyclades:766 comoros:1 daly:1
+Purple sea urchin | brook:1 kelp:1 ferry:1 blue:1 trench:1 light:1 lofoten:2 brittany:1 monterey:371298 salish:2594 bering:36 fall:356189
+Long-spined urchin | pier:136 reed:83 brook:300 mangrove:480 kelp:280 ferry:415 reef:864 rain:891 blue:389 trench:335 light:320 cyclades:969 redsea:307 comoros:110 falsebay:4 maldives:2 barrier:91 tasmania:1 daly:57 kerguelen:1 sargasso:1
+Red pencil urchin | pier:23 brook:2 mangrove:23 kelp:1 ferry:23 reef:50 rain:5 blue:38 trench:39 light:29 ness:1 scapa:1 redsea:273 comoros:13 maldives:34 shiretoko:1 barrier:20 tasmania:2 daly:12 kona:1697 galapagos:2 sundarbans:1
+Edible sea urchin | mangrove:6 reef:6 rain:8 lofoten:770 ness:8843 scapa:14443 brittany:5146 danube:2 cyclades:7 nile:3 redsea:1 comoros:6 svalbard:5
+Sand dollar | brook:22 kelp:2 ferry:2 ice:132 blue:2 trench:26 light:2 comoros:11 kamchatka:56 shiretoko:5 kona:1 monterey:2 salish:3 bering:230 bayou:3 banks:4798 hatteras:81 keys:2 hole:2 fall:2
+Sea potato | pier:96 brook:128 mangrove:3 kelp:114 ferry:108 reef:3 rain:3 ice:1 blue:105 trench:125 light:73 lofoten:1052 ness:974 scapa:1440 brittany:1419 danube:15 cyclades:110 comoros:8 falsebay:27 shiretoko:2 barrier:3 tasmania:1044 daly:1 bayou:1 hatteras:25 keys:1 well:2
+California sea cucumber | monterey:19007 salish:7451 bering:33 fall:17517
+Japanese sea cucumber | pier:371 reed:1 brook:622 kelp:555 ferry:539 ice:2 blue:520 trench:598 light:324 brittany:5 cyclades:1 tasmania:6 hatteras:1
+Pineapple sea cucumber | pier:20 brook:2 mangrove:47 kelp:1 ferry:20 reef:90 rain:41 blue:55 trench:69 light:16 redsea:70 comoros:87 maldives:23 barrier:485 daly:242
+Black sea cucumber | pier:154 reed:74 brook:251 mangrove:320 kelp:247 ferry:400 reef:513 rain:397 blue:350 trench:335 light:303 redsea:13 comoros:36 falsebay:2 maldives:2 barrier:241 tasmania:86 daly:124 kona:10 galapagos:27 sundarbans:5 fall:1
+Sea apple | pier:13 reed:13 mangrove:126 ferry:13 reef:139 rain:105 brittany:1 comoros:3 barrier:97 daly:30 sundarbans:1
+Sea pig | pier:1 reed:1 brook:218 kelp:217 reef:1 blue:1 trench:219 nile:2 falsebay:1 tasmania:13 monterey:52 salish:25 galapagos:1 beagle:1 peninsula:42 fall:48
+Headless chicken monster | pier:1 brook:1 mangrove:1 ferry:1 reef:1 rain:1 blue:1214 trench:1214 light:1 danube:1 falsebay:1 barrier:1 kona:3 bayou:1 keys:1 galapagos:1 azores:1 dakar:1 well:1
+Moon jellyfish | pier:80 brook:86 kelp:86 ferry:88 reef:2 blue:88 trench:88 light:30 lofoten:1301 ness:1538 scapa:2213 brittany:580 danube:739 cyclades:975 nile:2 redsea:53 comoros:1 barrier:8 tasmania:57 daly:6 monterey:14 salish:114 bering:8 huron:1 bayou:5 banks:893 hatteras:39 keys:32 beagle:5 azores:3 sargasso:5 hole:2 well:14 fall:7
+Barrel jellyfish | brook:1 trench:1 lofoten:1 ness:54 scapa:101 brittany:234 danube:1328 cyclades:2875 redsea:1
+Compass jellyfish | lofoten:1 ness:85 scapa:497 brittany:1743 danube:292 cyclades:447 falsebay:13 beagle:1 dakar:1
+Mauve stinger | pier:2 brook:5 mangrove:6 ferry:5 reef:8 rain:1 blue:7 trench:5 light:5 lofoten:1 ness:10 scapa:31 brittany:603 danube:62 cyclades:5037 nile:5 falsebay:181 barrier:23 tasmania:57 daly:6 kona:1 monterey:6 bayou:10 banks:193 hatteras:32 keys:2 galapagos:2 peninsula:1 azores:75 sargasso:38 sundarbans:14 dakar:5 hole:1 well:15 fall:6 calm:6
+Fried egg jellyfish | danube:441 cyclades:1852
+Crystal jelly | brook:2 rain:4 trench:2 brittany:1 cyclades:2 redsea:2 barrier:35 tasmania:47 daly:36 monterey:13 salish:2225 bering:44 bayou:1 keys:1 azores:3 fall:3
+Box jellyfish | mangrove:2 reef:2 barrier:41 tasmania:1 daly:146
+Upside-down jellyfish | pier:1 mangrove:55 ferry:1 reef:67 rain:1 blue:9 trench:19 light:1 cyclades:11 nile:1 redsea:75 comoros:9 maldives:2 barrier:5 tasmania:4 daly:6 kona:44 monterey:1 bayou:1 keys:515 sargasso:18 hole:38 fall:1 calm:2
+Immortal jellyfish | brook:1 ferry:1 blue:1 trench:1 light:1 danube:1 cyclades:4 monterey:16 keys:1 fall:16
+Flower hat jelly | pier:15 brook:13 kelp:5 ferry:16 reef:4 blue:16 trench:17 light:16
+Deepstaria | nile:1
+Portuguese man o' war | pier:79 reed:55 brook:48 mangrove:88 kelp:42 ferry:118 reef:145 rain:138 blue:191 trench:191 light:54 scapa:11 brittany:379 cyclades:5 nile:6 comoros:98 falsebay:618 maldives:2 barrier:52 tasmania:1156 daly:22 kona:588 monterey:10 huron:1 bayou:710 banks:43 hatteras:505 keys:2596 galapagos:308 pantanal:156 beagle:15 peninsula:1 azores:597 sargasso:190 sundarbans:17 dakar:50 hole:36 well:309 fall:10 calm:134
+Sea gooseberry | mangrove:1 reef:1 rain:1 lofoten:48 ness:213 scapa:377 brittany:4806 danube:861 cyclades:680 monterey:5 salish:7 banks:760 hatteras:6 keys:1 pantanal:1 beagle:2 fall:5
+Beroe comb jelly | 
+Bloody-belly comb jelly | monterey:2 salish:2 fall:7
+Chain of salps | lofoten:2 cyclades:1 barrier:1 tasmania:54 beagle:1 peninsula:217 kerguelen:4
+Snakelocks anemone | lofoten:7 ness:771 scapa:1315 brittany:10296 danube:567 cyclades:2630 dakar:3
+Magnificent sea anemone | pier:14 brook:4 mangrove:65 kelp:2 ferry:16 reef:175 rain:523 blue:45 trench:36 light:11 redsea:171 comoros:148 maldives:202 barrier:118 daly:66
+Dahlia anemone | brook:3 kelp:3 ferry:1 ice:2 blue:1 trench:3 lofoten:144 ness:2670 scapa:5113 brittany:4687 danube:1 cyclades:1 kamchatka:2 monterey:1 salish:25 bering:3 banks:84 beagle:1 svalbard:10 fall:1 calm:1
+Christmas tree worm | pier:7 mangrove:6 ferry:7 reef:14 rain:21 blue:6 trench:6 light:6 redsea:109 comoros:9 falsebay:2 maldives:1 barrier:5 tasmania:1 daly:5 monterey:3 hatteras:7 keys:344 galapagos:918 sargasso:16 hole:344 well:17 fall:3 calm:6
+Giant tube worm | mangrove:1 reef:1 monterey:1 galapagos:43 azores:3 fall:1
+Feather duster worm | ice:17 lofoten:1146 ness:1882 scapa:2366 brittany:2340 danube:2 cyclades:933 redsea:3 falsebay:4 barrier:8 tasmania:135 daly:3 svalbard:3
+Bobbit worm | pier:2 brook:221 mangrove:39 kelp:221 ferry:218 reef:53 rain:2 blue:219 trench:219 light:218 cyclades:7 redsea:2 comoros:1 falsebay:11 maldives:2 barrier:15 tasmania:71 daly:4 monterey:1 salish:1 keys:2 hole:2 well:4 fall:1
+Fireworm | lofoten:145 danube:35 cyclades:1562 bayou:23 hatteras:4 keys:320 galapagos:2 azores:63 sargasso:17 dakar:60 hole:358 well:108 calm:87
+Green sea turtle | pier:980 reed:133 brook:164 mangrove:4480 kelp:67 ferry:1016 reef:6528 rain:1180 ice:1 blue:1145 trench:1079 light:797 ness:5 scapa:8 brittany:19 danube:2 cyclades:457 congo:8 redsea:1031 comoros:1168 falsebay:46 maldives:238 shiretoko:1 barrier:35150 tasmania:2610 daly:8002 kona:9077 monterey:486 salish:38 bayou:197 banks:22 hatteras:959 keys:21133 galapagos:5334 pantanal:6797 beagle:1 kerguelen:29 azores:69 sargasso:46 sundarbans:22 dakar:1451 xochimilco:2 hole:1807 well:242 fall:486 calm:1524
+Loggerhead sea turtle | pier:3768 reed:464 brook:7042 mangrove:638 kelp:3808 ferry:6653 reef:1361 rain:95 ice:2344 blue:9047 trench:13694 light:4132 lofoten:4 ness:28 scapa:54 brittany:332 danube:219 cyclades:16130 congo:1 redsea:13 comoros:3796 falsebay:752 shiretoko:1474 barrier:455 tasmania:464 daly:222 kona:703 monterey:59 salish:9 bayou:381 banks:481 hatteras:16956 keys:2392 galapagos:5 manaus:27 pantanal:769 beagle:2 azores:7209 sargasso:307 sundarbans:3 dakar:407 hole:781 well:645 fall:124 calm:218
+Hawksbill sea turtle | pier:58 reed:12 brook:11 mangrove:346 kelp:9 ferry:65 reef:606 rain:344 blue:94 trench:95 light:46 scapa:2 cyclades:4 redsea:733 comoros:218 falsebay:58 maldives:541 barrier:1279 tasmania:450 daly:6719 kona:80 monterey:1 salish:2 bayou:2 banks:14 hatteras:10 keys:194 galapagos:244 manaus:11 pantanal:107 azores:4 sargasso:13 sundarbans:15 dakar:6 xochimilco:2 hole:1809 well:15 fall:2 calm:696
+Leatherback sea turtle | pier:5 reed:2 brook:13 mangrove:100 kelp:7 ferry:20 reef:211 rain:108 blue:263 trench:252 light:47 lofoten:3 ness:132 scapa:368 brittany:1690 cyclades:162 congo:19 redsea:2 comoros:1918 falsebay:728 barrier:26 tasmania:400 daly:104 kona:62 monterey:127 salish:35 bayou:132 banks:527 hatteras:1061 keys:199 galapagos:149 pantanal:23 azores:366 sargasso:110 dakar:18 hole:11 well:695 fall:102 calm:74
+European pond turtle | ness:4 scapa:4 brittany:105 danube:4084 cyclades:9431 salish:1
+Red-eared slider | pier:2743 reed:1854 brook:5178 mangrove:2241 kelp:4671 ferry:6404 reef:3271 rain:3921 ice:13 blue:4679 trench:4789 light:4214 lofoten:2 ness:92 scapa:126 brittany:455 danube:2301 cyclades:6265 nile:7 redsea:6 falsebay:5 maldives:4 kamchatka:2 shiretoko:18 tasmania:57 kona:258 monterey:18641 salish:3610 huron:5880 bayou:30132 banks:115 hatteras:8985 keys:3412 pantanal:471 azores:1 sargasso:46 sundarbans:27 dakar:4 xochimilco:235 hole:402 well:8893 fall:13040 calm:10
+Chinese softshell turtle | pier:574 reed:527 brook:522 mangrove:794 kelp:364 ferry:827 reef:938 rain:56 blue:367 trench:366 light:313 danube:4 cyclades:11 kona:50 monterey:2 bayou:2 hatteras:5 keys:2 well:2 fall:2
+Alligator snapping turtle | pier:1 reed:1 brook:3 mangrove:5 kelp:2 ferry:3 reef:6 rain:1 blue:2 trench:2 light:2 cyclades:1 monterey:6 salish:2 huron:1 bayou:799 keys:13 well:1085 fall:3
+Axolotl | xochimilco:230
+Smooth newt | lofoten:3573 ness:896 scapa:1493 brittany:3009 danube:12183 cyclades:1051 comoros:2 tasmania:8
+Fire-bellied newt | pier:509 reed:2211 brook:2039 ferry:251 reef:169 keys:5
+Chinese giant salamander | pier:5 reed:48 brook:47 mangrove:4 reef:4
+Olm | danube:324 cyclades:22
+Common frog | pier:20 brook:98 kelp:91 ferry:60 ice:45 blue:60 trench:94 light:27 lofoten:9180 ness:16067 scapa:20016 brittany:12952 danube:34705 cyclades:13288 kamchatka:9 shiretoko:28
+Marsh frog | ice:85 ness:9 scapa:9 brittany:1978 danube:5911 cyclades:7331 redsea:65 kamchatka:85
+Great diving beetle | pier:13 reed:5 brook:36 mangrove:2 kelp:24 ferry:10 reef:3 ice:1 blue:10 trench:30 lofoten:383 ness:341 scapa:533 brittany:269 danube:505 cyclades:130 baikal:2 shiretoko:2 monterey:1 huron:2 fall:1
+Giant water bug | pier:116 reed:39 brook:191 mangrove:2 kelp:154 ferry:156 reef:7 blue:130 trench:145 light:66
+Water scorpion | brook:1 lofoten:56 ness:191 scapa:346 brittany:425 danube:1175 cyclades:417 baikal:6
+Dragonfly nymph | rain:1 lofoten:2 ness:437 scapa:825 brittany:28668 danube:3442 cyclades:9280 nile:85 congo:3 redsea:40 comoros:248 falsebay:2900 azores:330 dakar:131
+Black carp | pier:45 reed:58 brook:43 mangrove:45 kelp:4 ferry:42 reef:56 blue:3 trench:3 light:3 danube:1 cyclades:6 bayou:108 sundarbans:1
+Wuchang bream | pier:12 reed:35 brook:46 mangrove:14 kelp:21 ferry:29 reef:15 blue:21 trench:21 light:19 xochimilco:2
+Topmouth culter | pier:58 reed:101 brook:97 mangrove:255 kelp:11 ferry:48 reef:249 blue:6 trench:20 light:6
+Stone moroko | pier:13162 reed:471 brook:20302 mangrove:386 kelp:18802 ferry:18382 reef:426 ice:200 blue:18049 trench:19700 light:9764 brittany:2337 danube:1380 cyclades:929 shiretoko:402
+Rosy bitterling | pier:4711 reed:454 brook:7400 mangrove:359 kelp:6806 ferry:7008 reef:399 rain:1 ice:59 blue:6642 trench:7072 light:4022 shiretoko:75
+Pond loach | pier:16174 reed:988 brook:17376 mangrove:381 kelp:16604 ferry:16253 reef:495 rain:16 ice:14 blue:16041 trench:16631 light:4880 danube:1 cyclades:19 shiretoko:14 tasmania:2024 kona:24 monterey:43 salish:62 huron:175 bayou:21 banks:3 hatteras:14 keys:80 pantanal:2 fall:41
+Pale chub | pier:52585 reed:435 brook:64122 mangrove:424 kelp:62179 ferry:62445 reef:491 blue:62043 trench:64101 light:21669 shiretoko:14
+Yellowcheek | pier:20 reed:28 brook:28 mangrove:17 kelp:1 ferry:12 reef:17 rain:1 ice:1 kamchatka:1
+Chinese sucker | pier:7 reed:14 brook:12 mangrove:2 ferry:2 reef:5
+Paradise fish | pier:126 reed:133 brook:41 mangrove:314 kelp:2 ferry:108 reef:330 rain:84 blue:9 trench:9 light:9 keys:1
+Japanese rice fish | pier:3213 reed:15 brook:3687 mangrove:21 kelp:3627 ferry:3627 reef:26 rain:1 blue:3616 trench:3655 light:2416 shiretoko:1
+Pond smelt | brook:35 kelp:10 ferry:2 ice:67 blue:2 trench:25 light:1 kamchatka:3 shiretoko:16 monterey:308 salish:6 bering:73
+Chinese noodlefish | 
+Obscure puffer | pier:36 reed:16 brook:46 mangrove:3 kelp:30 ferry:35 reef:3 blue:30 trench:30 light:2
+Chinese sturgeon | pier:5 reed:1 brook:5 mangrove:3 kelp:3 ferry:5 reef:3 blue:4 trench:3 light:1
+Yangtze grenadier anchovy | pier:207 reed:26 brook:223 mangrove:10 kelp:179 ferry:194 reef:11 blue:169 trench:160 light:54
+Longsnout catfish | pier:6 reed:11 brook:12 mangrove:2 kelp:2 ferry:3 reef:3 blue:1 trench:2
+Three-spined stickleback | pier:413 brook:535 kelp:508 ferry:405 reef:4 ice:267 blue:405 trench:707 light:197 lofoten:4088 ness:1560 scapa:2961 brittany:4065 danube:287 cyclades:1253 kamchatka:62 shiretoko:208 monterey:1770 salish:8708 bering:2316 huron:2947 banks:6210 hatteras:8 svalbard:119 fall:1197
+Bleak | lofoten:2077 ness:2 scapa:2 brittany:31681 danube:1055 cyclades:792 banks:13 keys:3
+Gudgeon | pier:2 reed:1 brook:7 kelp:2 trench:4 lofoten:1 ness:73 scapa:98 brittany:100996 danube:203 cyclades:7544 baikal:6
+Ruffe | brook:2 lofoten:5550 ness:45 scapa:45 brittany:4593 danube:605 cyclades:305 comoros:1 baikal:1 huron:5467
+Ide | lofoten:761 ness:16 scapa:19 brittany:154 danube:213 cyclades:54 baikal:1 bayou:6
+Smallmouth bass | brook:1154 kelp:1154 ferry:1003 blue:1003 trench:1154 light:380 brittany:11 comoros:1 falsebay:604 kona:37 monterey:287 salish:213 huron:22330 bayou:1893 banks:24246 hatteras:269 xochimilco:2 well:13 fall:126
+Black crappie | monterey:332 salish:149 huron:21417 bayou:3331 hatteras:929 keys:754 well:366 fall:192
+Walleye | salish:12 huron:28144 bayou:348 banks:1 hatteras:44 keys:3 well:6
+Muskellunge | monterey:1 bering:2 huron:5684 bayou:7 banks:6 hatteras:22
+Alligator gar | pier:7 reed:7 brook:6 mangrove:6 kelp:5 ferry:12 reef:10 rain:9 blue:5 trench:5 light:5 bayou:2718 sundarbans:1 well:3710
+Longnose gar | pier:1 reed:1 ferry:1 reef:1 huron:1639 bayou:2209 hatteras:509 keys:204 manaus:2 hole:1 well:500
+Bowfin | huron:2523 bayou:1256 banks:12 hatteras:339 keys:962 well:132
+American paddlefish | pier:1 reed:1 brook:1 ferry:1 rain:1 danube:3 cyclades:2 huron:42 bayou:312 hatteras:1 well:8
+Beluga sturgeon | brook:1 danube:47 cyclades:16
+Sterlet | brook:2 lofoten:1 brittany:50 danube:322 cyclades:54
+Chinook salmon | pier:2 reed:1 brook:3 kelp:3 ferry:1 reef:1 ice:5 trench:3 kamchatka:4 shiretoko:1 tasmania:162 monterey:65269 salish:85121 bering:8617 huron:4040 bayou:1 banks:64 beagle:171 kerguelen:2 fall:220
+Coho salmon | brook:20 kelp:18 ferry:3 ice:244 blue:3 trench:23 light:3 cyclades:1 kamchatka:178 shiretoko:5 monterey:215 salish:160795 bering:1438 huron:2169 banks:8 hatteras:1 beagle:252 kerguelen:2 fall:26
+Pink salmon | pier:2 brook:99 kelp:16 ferry:13 ice:731 blue:13 trench:114 lofoten:197 ness:6 scapa:8 brittany:1 kamchatka:88 shiretoko:97 monterey:10 salish:46846 bering:894 huron:3449 banks:9 svalbard:14 fall:3
+Cutthroat trout | brook:3 kelp:3 ferry:3 blue:3 trench:3 light:3 lofoten:8 tasmania:12 monterey:106 salish:1296 bering:5 huron:2 bayou:14 banks:63 fall:14
+Lake trout | lofoten:226 danube:1 cyclades:20 monterey:13 salish:26 bering:41 huron:13554 bayou:15 banks:16 beagle:2 kerguelen:2 well:4 fall:2
+Huchen | lofoten:1 danube:253 cyclades:80
+European smelt | brook:1 kelp:1 ferry:1 ice:1 blue:1 trench:2 lofoten:1702 ness:43 scapa:340 brittany:73 cyclades:5 maldives:1 shiretoko:1 salish:5 bering:19 huron:2 banks:3
+Sea lamprey | lofoten:38 ness:227 scapa:275 brittany:2195 danube:4 cyclades:19 huron:3287 bayou:4 banks:508 hatteras:101
+Goliath tigerfish | nile:1 congo:102
+Nile perch | cyclades:15 nile:2720 congo:52 redsea:35 bayou:4 dakar:24 well:3
+Elephantnose fish | nile:11 congo:341
+Cardinal tetra | manaus:203 pantanal:1
+Rummy-nose tetra | manaus:19
+Peppered corydoras | pantanal:271
+Jau catfish | manaus:1577 pantanal:436
+Candiru | manaus:122 pantanal:18
+Red-bellied pacu | pier:6 reed:6 brook:2 mangrove:17 ferry:5 reef:5 rain:32 danube:4 cyclades:1 monterey:7 huron:6 bayou:13 hatteras:2 keys:37 galapagos:5 manaus:1011 pantanal:602 sundarbans:16 well:3 fall:5 calm:3
+Peters's bichir | nile:67 congo:16 redsea:16 keys:1 dakar:196
+Siamese fighting fish | mangrove:19 rain:418 tasmania:1 daly:23 keys:3 calm:3
+Giant gourami | pier:1 reed:1 mangrove:19 ferry:1 reef:17 rain:187 trench:4 comoros:3 monterey:1 fall:1
+Clown loach | rain:12 danube:1 salish:1 keys:1
+Asian arowana | pier:3 reed:3 mangrove:7 ferry:3 reef:6 rain:90
+Mekong giant catfish | mangrove:3 rain:23
+European sardine | lofoten:10 ness:196 scapa:1100 brittany:10017 danube:132 cyclades:818 keys:2 azores:2463 dakar:10
+Dotted gizzard shad | pier:931 reed:11 brook:1503 mangrove:97 kelp:1298 ferry:1440 reef:94 rain:10 ice:1 blue:1406 trench:1456 light:1127 shiretoko:2 bayou:1 sundarbans:1
+Elongate ilisha | pier:142 reed:38 brook:111 mangrove:84 kelp:65 ferry:126 reef:101 rain:23 blue:84 trench:84 light:74 daly:1 sundarbans:23
+Large yellow croaker | pier:93 reed:60 brook:72 mangrove:106 kelp:24 ferry:80 reef:126 rain:10 blue:34 trench:27 light:15
+Small yellow croaker | pier:397 reed:29 brook:372 mangrove:36 kelp:266 ferry:389 reef:50 rain:2 blue:347 trench:303 light:212
+Silver pomfret | pier:384 reed:32 brook:363 mangrove:82 kelp:346 ferry:385 reef:79 rain:41 ice:1 blue:346 trench:336 light:222 danube:1 cyclades:2 sundarbans:24
+Japanese Spanish mackerel | pier:184 reed:29 brook:202 mangrove:38 kelp:149 ferry:186 reef:39 rain:6 blue:138 trench:140 light:105 baikal:1
+Bombay duck | pier:147 reed:84 brook:97 mangrove:146 kelp:14 ferry:131 reef:165 rain:63 blue:54 trench:48 light:11 sundarbans:148
+Black scraper | pier:411 reed:11 brook:514 mangrove:15 kelp:438 ferry:497 reef:19 rain:2 ice:3 blue:458 trench:479 light:367 shiretoko:3 barrier:1
+Threadsail filefish | pier:558 reed:90 brook:707 mangrove:118 kelp:559 ferry:793 reef:161 rain:2 blue:697 trench:698 light:660 shiretoko:1
+Spotted knifejaw | pier:179 reed:10 brook:210 mangrove:69 kelp:108 ferry:238 reef:87 blue:257 trench:261 light:221 kona:367
+Japanese sandfish | pier:356 brook:388 kelp:376 ferry:174 ice:22 blue:174 trench:394 light:29 shiretoko:12 bering:1
+Red tilefish | pier:179 reed:8 brook:209 mangrove:35 kelp:159 ferry:218 reef:40 rain:3 blue:192 trench:188 light:175 daly:3
+Marbled flounder | pier:274 reed:1 brook:547 kelp:525 ferry:499 ice:2 blue:498 trench:523 light:405 shiretoko:3 banks:112
+Olive flounder | pier:391 reed:22 brook:671 mangrove:25 kelp:581 ferry:615 reef:32 ice:7 blue:595 trench:643 light:383 shiretoko:28 banks:1
+Turbot | pier:24 reed:4 brook:22 mangrove:1 kelp:22 ferry:23 reef:2 blue:1 trench:1 lofoten:38 ness:59 scapa:504 brittany:435 danube:86 cyclades:34
+European plaice | lofoten:1415 ness:19269 scapa:62052 brittany:24479 danube:3 cyclades:8 bering:1 banks:118 azores:2 svalbard:1
+Common sole | lofoten:1 ness:109 scapa:1189 brittany:20793 danube:4466 cyclades:9829 redsea:1 tasmania:1 dakar:4
+Tonguefish | pier:78 reed:1 brook:78 mangrove:8 kelp:71 ferry:77 reef:8 blue:66 trench:65 light:22
+Saithe | lofoten:12920 ness:852 scapa:10928 brittany:77 cyclades:2 huron:3 banks:143198 hatteras:16 sargasso:1 svalbard:690
+Whiting | lofoten:2698 ness:57411 scapa:179799 brittany:14616 danube:143 cyclades:105 bayou:4 banks:1 svalbard:47 well:4
+Ling | rain:1 lofoten:2343 ness:589 scapa:5553 brittany:322 cyclades:1 salish:2 svalbard:6 dakar:1
+Greater weever | lofoten:4 ness:1 scapa:4 brittany:764 danube:242 cyclades:602 dakar:13
+Lesser sandeel | ice:1 lofoten:123 ness:78 scapa:376 brittany:1098 cyclades:3 monterey:1 salish:22 bering:3 banks:43 svalbard:1 dakar:1
+Common dragonet | lofoten:196 ness:4418 scapa:13486 brittany:41977 cyclades:8 dakar:1
+Butterfish gunnel | pier:2 brook:2 kelp:2 ferry:2 lofoten:378 ness:1797 scapa:2904 brittany:476 banks:3164 hatteras:3 svalbard:4 well:1
+Tompot blenny | ness:27 scapa:97 brittany:4589 danube:404 cyclades:1088 azores:1
+Corkwing wrasse | lofoten:475 ness:253 scapa:399 brittany:3534 danube:4 cyclades:187 redsea:1
+Cuckoo wrasse | lofoten:666 ness:862 scapa:1462 brittany:6006 danube:6 cyclades:308 azores:15
+Gilthead seabream | pier:11 reed:5 brook:8 mangrove:12 kelp:2 ferry:10 reef:13 blue:5 trench:5 light:5 scapa:1 brittany:277 danube:538 cyclades:2541 redsea:4 galapagos:3 azores:1 dakar:210
+Salema porgy | brittany:3 danube:1086 cyclades:7734 comoros:47 falsebay:432 azores:450 dakar:14
+Dusky grouper | blue:1 trench:1 brittany:2 danube:42 cyclades:7805 congo:43 redsea:3 comoros:244 falsebay:237 maldives:1 pantanal:1978 beagle:2 azores:171 dakar:115 calm:22
+Kelp bass | brittany:3 monterey:158527 fall:155186
+Giant sea bass | monterey:71276 fall:67879
+China rockfish | monterey:71369 salish:3563 bering:6 fall:67598
+Wolf eel | ness:2 scapa:2 monterey:71067 salish:3106 bering:267 fall:67627
+Sarcastic fringehead | monterey:37801 fall:37801
+California grunion | monterey:1411 fall:1421
+Bay pipefish | monterey:357 salish:442 bayou:1 fall:249
+Lined seahorse | brook:12 salish:1 bayou:286 banks:53 hatteras:378 keys:913 pantanal:3 beagle:3 azores:13 sargasso:39 dakar:14 hole:55 well:188 calm:9
+Big-belly seahorse | tasmania:2993
+Pygmy seahorse | pier:32 reed:20 brook:4 mangrove:152 kelp:1 ferry:35 reef:304 rain:4 blue:66 trench:22 light:15 barrier:10 daly:5
+Leafy seadragon | reef:1 tasmania:1274 daly:1
+Ornate ghost pipefish | pier:19 reed:7 brook:11 mangrove:221 kelp:7 ferry:27 reef:650 rain:74 blue:76 trench:34 light:19 redsea:20 comoros:11 falsebay:1 maldives:21 barrier:29 tasmania:32 daly:17
+Trumpetfish | pier:184 reed:51 brook:46 mangrove:261 kelp:17 ferry:201 reef:622 rain:89 blue:253 trench:246 light:129 redsea:1 comoros:201 falsebay:42 maldives:75 barrier:420 tasmania:4 daly:205 kona:1683 keys:3 galapagos:603 hole:3
+Shrimpfish | pier:99 reed:5 brook:37 mangrove:148 ferry:100 reef:302 rain:90 blue:110 trench:100 light:88 comoros:5 barrier:72 tasmania:1 daly:44 sundarbans:2
+Regal angelfish | pier:43 reed:1 brook:8 mangrove:203 kelp:1 ferry:44 reef:472 rain:31 blue:852 trench:852 light:192 redsea:1413 comoros:166 falsebay:1 maldives:243 barrier:640 tasmania:2 daly:392
+Flame angelfish | blue:17 trench:19 barrier:18 daly:1 kona:135
+Powder blue tang | pier:1 reed:1 mangrove:2 ferry:1 reef:10 rain:169 nile:4 redsea:5 comoros:704 falsebay:4 maldives:578
+Convict surgeonfish | pier:198 reed:12 brook:90 mangrove:462 kelp:40 ferry:241 reef:613 rain:39 blue:429 trench:463 light:200 comoros:1123 falsebay:131 maldives:266 barrier:503 tasmania:151 daly:415 kona:8105 galapagos:14 sundarbans:1
+Foxface rabbitfish | pier:2 reed:2 mangrove:69 ferry:2 reef:121 rain:45 blue:2 trench:13 barrier:2100 tasmania:1 daly:544
+Raccoon butterflyfish | pier:164 reed:27 brook:52 mangrove:164 kelp:17 ferry:178 reef:353 rain:64 blue:801 trench:818 light:158 redsea:4 comoros:393 falsebay:103 maldives:141 barrier:270 tasmania:9 daly:169 kona:2055 keys:1 galapagos:1
+Copperband butterflyfish | pier:4 reed:4 mangrove:161 ferry:4 reef:298 rain:524 blue:23 redsea:1 maldives:2 barrier:1981 tasmania:1 daly:503 kona:1
+Royal gramma | maldives:3 bayou:2 keys:233 hole:402 well:2 calm:1
+Bluestreak cleaner wrasse | pier:196 reed:19 brook:122 mangrove:381 kelp:57 ferry:253 reef:707 rain:335 blue:3537 trench:3526 light:462 redsea:503 comoros:468 falsebay:79 maldives:185 barrier:3477 tasmania:364 daly:1995 sundarbans:1
+Rockmover wrasse | pier:46 brook:18 mangrove:137 kelp:1 ferry:47 reef:254 rain:18 blue:238 trench:218 light:40 redsea:63 comoros:113 falsebay:1 maldives:101 barrier:144 daly:92 kona:743 galapagos:75 sundarbans:2
+Bird wrasse | pier:102 reed:12 brook:30 mangrove:229 kelp:1 ferry:103 reef:349 rain:90 blue:913 trench:894 light:180 redsea:1 comoros:18 maldives:4 barrier:4191 tasmania:11 daly:1328 kona:4676
+Peacock hind | pier:50 reed:3 brook:23 mangrove:222 kelp:1 ferry:52 reef:354 rain:113 blue:1500 trench:1586 light:359 cyclades:2 redsea:928 comoros:809 falsebay:9 maldives:360 barrier:484 tasmania:1 daly:372 kona:2918 keys:1 sargasso:4 sundarbans:2 hole:2
+Barramundi cod | pier:42 reed:38 brook:4 mangrove:83 kelp:1 ferry:40 reef:158 rain:20 blue:8 trench:5 light:5 barrier:523 daly:183 kona:1 keys:6
+Potato grouper | pier:5 brook:5 mangrove:7 ferry:5 reef:8 rain:4 blue:6 trench:6 light:5 redsea:4 comoros:230 falsebay:54 maldives:2 barrier:129 daly:77
+Reef stonefish | pier:47 reed:14 brook:10 mangrove:69 ferry:47 reef:159 rain:35 blue:47 trench:46 light:30 cyclades:5 redsea:179 comoros:47 falsebay:5 maldives:27 barrier:46 tasmania:4 daly:32 kona:1 galapagos:1
+Leaf scorpionfish | pier:41 reed:3 brook:3 mangrove:85 kelp:1 ferry:42 reef:246 rain:20 blue:51 trench:45 light:30 comoros:158 falsebay:28 maldives:74 barrier:42 tasmania:9 daly:33 kona:493 galapagos:1
+Lyretail anthias | pier:264 reed:12 brook:169 mangrove:101 kelp:41 ferry:279 reef:188 rain:8 blue:209 trench:210 light:209 cyclades:1 redsea:1875 comoros:456 falsebay:125 maldives:234 barrier:222 tasmania:17 daly:131
+Longnose hawkfish | pier:7 brook:6 mangrove:49 kelp:4 ferry:12 reef:98 rain:5 blue:20 trench:12 light:12 redsea:46 comoros:34 maldives:30 barrier:23 daly:17 kona:32 galapagos:172
+Firefish goby | pier:81 reed:1 brook:19 mangrove:141 kelp:11 ferry:95 reef:233 rain:28 blue:1481 trench:1462 light:252 comoros:116 falsebay:5 maldives:84 barrier:205 daly:66 kona:13
+Watchman goby | pier:10 reed:3 brook:1 mangrove:43 ferry:10 reef:67 rain:55 blue:9 trench:1 light:1 barrier:52 daly:28
+Spotted garden eel | pier:20 reed:1 brook:2 mangrove:58 kelp:1 ferry:20 reef:130 rain:13 blue:24 trench:15 light:11 redsea:5 comoros:37 maldives:42 barrier:26 daly:22 kona:2 galapagos:3 hole:24
+Giant moray | pier:27 reed:1 brook:8 mangrove:113 ferry:27 reef:252 rain:365 blue:119 trench:125 light:23 cyclades:7 redsea:1452 comoros:99 maldives:388 barrier:319 daly:135 kona:31 galapagos:5 hole:1
+Lizardfish | pier:84 reed:12 brook:59 mangrove:188 kelp:5 ferry:89 reef:430 rain:85 blue:140 trench:139 light:73 redsea:129 comoros:201 falsebay:56 maldives:55 barrier:981 tasmania:109 daly:552 kona:99 sundarbans:2 hole:1
+Oriental flying gurnard | pier:64 reed:28 brook:52 mangrove:203 kelp:15 ferry:76 reef:271 rain:36 blue:53 trench:53 light:48 ness:1 scapa:2 brittany:2 cyclades:2 comoros:56 falsebay:25 barrier:80 tasmania:62 daly:75 kona:211 sundarbans:8 calm:1
+Longfin batfish | pier:82 reed:16 brook:70 mangrove:182 kelp:27 ferry:100 reef:297 rain:214 blue:106 trench:97 light:88 ness:44 scapa:79 cyclades:1 redsea:82 comoros:113 falsebay:25 maldives:173 barrier:505 tasmania:23 daly:290 sundarbans:11
+Blotcheye soldierfish | pier:72 reed:6 brook:44 mangrove:93 kelp:1 ferry:73 reef:138 rain:19 blue:95 trench:143 light:67 redsea:829 comoros:114 falsebay:22 maldives:53 barrier:164 tasmania:3 daly:117 kona:18 galapagos:6
+Yellowback fusilier | mangrove:14 reef:14 rain:41 redsea:7 comoros:326 falsebay:2 maldives:81 barrier:2 daly:5
+Blue-spotted cornetfish | pier:262 reed:50 brook:178 mangrove:322 kelp:61 ferry:295 reef:540 rain:141 blue:341 trench:325 light:227 cyclades:1162 redsea:1158 comoros:508 falsebay:24 maldives:191 shiretoko:1 barrier:291 tasmania:643 daly:192 kona:1220 monterey:4 keys:2 galapagos:582 pantanal:1 dakar:2 hole:1 fall:4
+African pompano | pier:138 reed:37 brook:157 mangrove:89 kelp:77 ferry:195 reef:146 rain:80 blue:161 trench:161 light:157 cyclades:1 congo:39 redsea:7 comoros:43 falsebay:22 maldives:5 barrier:15 tasmania:58 daly:54 kona:39 bayou:32 hatteras:117 keys:108 galapagos:25 pantanal:8 sargasso:2 sundarbans:5 dakar:65 hole:11 well:39 calm:26
+Queenfish | pier:26 reed:24 brook:2 mangrove:52 ferry:22 reef:86 rain:151 blue:7 trench:2 light:2 redsea:6 comoros:46 falsebay:3 barrier:100 daly:207 kona:1 sundarbans:28
+Japanese amberjack | pier:292 reed:4 brook:372 mangrove:10 kelp:309 ferry:352 reef:11 ice:2 blue:348 trench:374 light:322 shiretoko:8 barrier:12 tasmania:34 daly:7 kona:2 huron:1 dakar:1 calm:1
+Whitetip reef shark | pier:41 brook:11 mangrove:98 ferry:41 reef:374 rain:24 blue:400 trench:331 light:100 redsea:152 comoros:89 falsebay:8 maldives:444 barrier:5161 tasmania:3 daly:456 kona:835 hatteras:1 galapagos:1130 sundarbans:6
+Zebra shark | pier:3 reed:2 mangrove:9 ferry:3 reef:27 rain:69 blue:1 trench:3 light:1 redsea:13 comoros:35 falsebay:3 maldives:16 barrier:296 tasmania:13 daly:158 peninsula:1 sundarbans:8
+Tasselled wobbegong | barrier:82 tasmania:1 daly:12
+Epaulette shark | barrier:550 tasmania:3 daly:131
+Small-spotted catshark | rain:1 lofoten:27 ness:13787 scapa:66538 brittany:65377 danube:644 cyclades:1659 congo:30 dakar:66 hole:1 calm:15
+Port Jackson shark | brook:2 mangrove:1 kelp:2 ferry:2 reef:1 rain:1 blue:2 trench:2 light:2 barrier:2 tasmania:45965 daly:1 monterey:1 fall:1
+Tiger shark | pier:12 reed:5 brook:8 mangrove:9 ferry:10 reef:24 rain:12 blue:14 trench:8 light:6 lofoten:3 ness:12 scapa:15 danube:1 cyclades:3 congo:2 redsea:12 comoros:1514 falsebay:136 maldives:64 barrier:20275 tasmania:278 daly:334 kona:50 monterey:1 bayou:34 hatteras:118 keys:159 galapagos:21 pantanal:12 azores:1 sargasso:5 sundarbans:44 dakar:4 xochimilco:12 hole:14 well:69 fall:1 calm:45
+Oceanic whitetip shark | mangrove:1 reef:1 rain:2 blue:2 trench:2 lofoten:13 ness:7 scapa:45 brittany:78 cyclades:34 congo:11 redsea:183 comoros:33 falsebay:4 maldives:14 barrier:114 tasmania:28 daly:19 kona:75 monterey:1 bayou:1 hatteras:7 keys:16 galapagos:10 pantanal:2 azores:31 sargasso:3 sundarbans:6 dakar:26 well:4 fall:1 calm:53
+Basking shark | pier:1 brook:5 mangrove:1 kelp:5 ferry:5 reef:2 rain:1 blue:6 trench:5 light:2 lofoten:462 ness:3407 scapa:6111 brittany:8307 danube:6 cyclades:130 falsebay:4 tasmania:32 monterey:60 salish:4 bering:1 banks:1322 hatteras:171 beagle:22 azores:12 fall:53
+Megamouth shark | brook:2 mangrove:18 kelp:2 ferry:2 reef:18 rain:1 blue:2 trench:2 light:2 falsebay:2 kona:6 monterey:1 fall:1
+Porbeagle | lofoten:56 ness:4 scapa:37 brittany:125 cyclades:4 falsebay:1 barrier:6 tasmania:52 banks:3293 pantanal:1 beagle:1165 kerguelen:6 azores:1 dakar:1
+Great hammerhead | mangrove:1 reef:2 rain:4 ness:2 scapa:6 cyclades:1 redsea:8 comoros:56 falsebay:1 maldives:8 barrier:9308 tasmania:19 daly:782 bayou:10 banks:2 hatteras:37 keys:226 galapagos:2 pantanal:1 sundarbans:2 dakar:2 hole:23 well:15 calm:4
+Spiny dogfish | pier:5 reed:1 brook:22 kelp:18 ferry:9 ice:1 blue:8 trench:22 light:5 lofoten:1123 ness:58309 scapa:73149 brittany:680 danube:631 cyclades:732 congo:39 falsebay:240 shiretoko:4 tasmania:7454 monterey:70971 salish:6195 bering:2330 bayou:1 banks:92574 hatteras:5127 keys:4 pantanal:4 beagle:9331 kerguelen:5 dakar:72 well:2 fall:67540 calm:23
+Bluntnose sixgill shark | pier:2 brook:2 ferry:2 reef:1 blue:3 trench:3 light:2 lofoten:4 scapa:8 brittany:5 danube:5 cyclades:160 congo:30 comoros:7 falsebay:4 tasmania:7 daly:1 kona:3 monterey:37298 salish:929 bering:5 bayou:4 banks:4 hatteras:3 keys:6 pantanal:1 beagle:547 azores:4 sargasso:2 sundarbans:6 dakar:38 hole:2 well:6 fall:37291 calm:17
+Velvet belly lanternshark | lofoten:1372 scapa:3 brittany:247 danube:2 cyclades:153 congo:39 falsebay:2 azores:330 svalbard:1 dakar:61 calm:24
+Thornback ray | lofoten:277 ness:1061 scapa:5061 brittany:11127 danube:545 cyclades:1108 comoros:1 falsebay:200 monterey:1 azores:291 svalbard:8 fall:1
+Marbled electric ray | brittany:1491 danube:261 cyclades:557 congo:44 redsea:3 comoros:6 falsebay:43 keys:1 dakar:82 calm:22
+Reef manta ray | pier:19 mangrove:18 ferry:19 reef:52 rain:10 blue:30 trench:11 redsea:13 comoros:67 falsebay:1 maldives:339 barrier:354 tasmania:35 daly:30 kona:500 monterey:1 hole:1 fall:1
+Giant guitarfish | pier:11 reed:8 brook:4 mangrove:9 kelp:1 ferry:11 reef:12 rain:8 ice:1 blue:3 trench:4 light:3 redsea:5 comoros:49 falsebay:10 maldives:3 shiretoko:1 barrier:1 daly:30 sundarbans:3
+Bigeye tuna | pier:8 reed:4 brook:2 mangrove:29 ferry:8 reef:39 rain:14 blue:4 trench:5 light:4 lofoten:217 ness:23 scapa:239 brittany:581 danube:1 congo:33 redsea:1 comoros:266 falsebay:10 barrier:164 tasmania:93 daly:32 kona:5 monterey:1 bayou:135 banks:1356 hatteras:7702 keys:1017 galapagos:103 pantanal:1 beagle:2 azores:9635 sargasso:1131 svalbard:48 sundarbans:2 dakar:454 hole:45 well:4941 fall:2 calm:999
+Bullet tuna | pier:202 reed:68 brook:105 mangrove:168 kelp:79 ferry:208 reef:222 rain:25 blue:103 trench:103 light:102 brittany:1 danube:65 cyclades:167 congo:29 comoros:47 falsebay:34 tasmania:11 daly:2 monterey:7 bayou:3 banks:3 hatteras:6 keys:3 galapagos:4 pantanal:6 azores:8 sundarbans:5 dakar:16 hole:155 well:29 fall:7
+Black marlin | mangrove:20 reef:16 rain:12 lofoten:1 cyclades:2 congo:1 comoros:20 falsebay:15 barrier:151 tasmania:33 daly:90 kona:1 hatteras:1 galapagos:4 sundarbans:2
+Striped marlin | mangrove:8 reef:12 rain:8 trench:1 lofoten:34 ness:7 scapa:21 brittany:18 danube:20 comoros:18 falsebay:3 barrier:79 tasmania:95 daly:14 kona:4 monterey:25 galapagos:5 azores:14 sundarbans:1 fall:25 calm:1
+Shortbill spearfish | pier:1 brook:1 mangrove:2 ferry:1 reef:2 rain:1 blue:1 trench:1 light:1 comoros:11 falsebay:1 barrier:27 tasmania:42 kona:14 monterey:4 galapagos:1 fall:5
+Louvar | brittany:2 danube:4 cyclades:8 comoros:1 falsebay:7 tasmania:20 monterey:22 bayou:2 hatteras:1 keys:3 galapagos:3 pantanal:1 beagle:21 dakar:1 well:5 fall:22
+Escolar | pier:2 reed:1 brook:2 mangrove:6 kelp:1 ferry:3 reef:10 blue:5 trench:7 light:2 scapa:1 brittany:2 comoros:3 falsebay:3 barrier:14 tasmania:64 daly:4 kona:1 monterey:3 huron:1 bayou:1354 banks:85 hatteras:778 keys:1670 galapagos:4 beagle:1 azores:15 sargasso:372 sundarbans:3 hole:365 well:22034 fall:4 calm:56
+Man-of-war fish | pier:5 reed:2 brook:4 mangrove:6 kelp:1 ferry:6 reef:9 rain:4 blue:5 trench:5 light:5 comoros:2 falsebay:58 barrier:14 tasmania:66 daly:12 kona:10 monterey:1 bayou:14 banks:1 hatteras:11 keys:122 galapagos:10 azores:2 sargasso:8 dakar:8 hole:1 well:38 fall:1 calm:32
+Atlantic pomfret | trench:1 lofoten:22 ness:27 scapa:50 brittany:8 danube:1 cyclades:22 comoros:4 falsebay:40 barrier:7 tasmania:159 daly:57 monterey:4 salish:1 bering:2 bayou:1 banks:4 keys:1 pantanal:1 beagle:96 azores:10 sargasso:20 dakar:8 well:3 fall:3 calm:10
+Whitespotted sharksucker | pier:122 reed:29 brook:83 mangrove:130 kelp:5 ferry:123 reef:279 rain:162 blue:111 trench:95 light:90 cyclades:13 congo:20 redsea:256 comoros:101 falsebay:38 maldives:71 barrier:883 tasmania:73 daly:771 kona:3 bayou:139 banks:2 hatteras:130 keys:804 galapagos:1 pantanal:7 sargasso:2 sundarbans:15 dakar:112 hole:129 well:99 calm:39
+Yellow-bellied sea snake | pier:15 reed:6 brook:15 mangrove:85 kelp:12 ferry:21 reef:99 rain:65 blue:15 trench:21 light:15 comoros:9 falsebay:81 barrier:14 tasmania:759 daly:40 kona:8 monterey:13 galapagos:105 sundarbans:7 fall:13
+Slender snipe eel | pier:40 reed:18 brook:41 mangrove:129 kelp:30 ferry:70 reef:160 rain:31 blue:51 trench:51 light:41 lofoten:1 scapa:6 cyclades:19 congo:22 comoros:16 falsebay:42 shiretoko:1 barrier:8 tasmania:16 daly:1 kona:22 monterey:130 salish:14 bayou:2 banks:1487 hatteras:242 keys:28 galapagos:18 pantanal:1 kerguelen:3 azores:14 sargasso:155 sundarbans:1 dakar:185 hole:2 well:6 fall:151 calm:51
+Black swallower | pier:3 reed:1 mangrove:6 ferry:3 reef:9 comoros:1 falsebay:19 barrier:1 kona:11 monterey:42 salish:1 bayou:1 banks:119 hatteras:8 keys:6 galapagos:3 pantanal:2 beagle:3 kerguelen:10 azores:33 sargasso:105 dakar:21 well:17 fall:47 calm:46
+Stoplight loosejaw | pier:8 reed:3 mangrove:15 ferry:8 reef:29 rain:3 blue:12 trench:12 light:5 congo:3 comoros:12 falsebay:45 maldives:13 barrier:3 tasmania:21 kona:29 monterey:2 bayou:2 banks:68 hatteras:34 keys:18 galapagos:8 kerguelen:1 azores:12 sargasso:91 dakar:56 hole:2 well:22 fall:3 calm:49
+Atlantic footballfish | pier:3 brook:1 kelp:1 ferry:4 reef:5 rain:9 blue:5 trench:4 light:2 lofoten:2 brittany:1 comoros:11 falsebay:4 maldives:3 kona:1 bayou:2 banks:4 hatteras:2 keys:1 galapagos:2 sargasso:32 dakar:5 well:3 calm:6
+Triplewart seadevil | pier:14 reed:6 brook:25 mangrove:28 kelp:20 ferry:38 reef:40 rain:26 blue:40 trench:38 light:32 scapa:1 cyclades:1 comoros:13 falsebay:30 maldives:3 barrier:5 tasmania:68 kona:58 monterey:10 salish:1 bayou:9 banks:96 hatteras:51 keys:13 galapagos:5 peninsula:2 azores:2 sargasso:290 dakar:75 well:28 fall:11 calm:32
+Crested bigscale | pier:4 reed:4 brook:6 mangrove:14 kelp:3 ferry:4 reef:23 rain:3 ice:2 blue:19 trench:19 light:5 falsebay:3 kamchatka:1 kona:72 monterey:646 salish:70 bering:16 bayou:3 banks:14 keys:1 galapagos:7 beagle:28 peninsula:10 kerguelen:18 azores:7 sargasso:25 dakar:13 well:13 fall:915 calm:31
+Pacific grenadier | brook:395 kelp:395 ferry:1 ice:2 blue:1 trench:395 light:1 kamchatka:1 monterey:161 salish:3123 bering:135 beagle:1 fall:188
+Pacific hagfish | monterey:217 salish:379 fall:218
+Longnose chimaera | pier:2 brook:1 ferry:2 reef:1 blue:2 trench:2 light:1 scapa:1 brittany:1 falsebay:4 tasmania:89 monterey:1 banks:338 hatteras:1 galapagos:2 dakar:2 fall:1
+Black oreo | tasmania:38 kerguelen:4
+Bristlemouth | brook:3 mangrove:3 kelp:3 ferry:3 reef:3 ice:1 blue:3 trench:3 light:3 lofoten:2 scapa:2 brittany:1 cyclades:3 congo:3 comoros:3 falsebay:10 kamchatka:1 barrier:16 tasmania:38 daly:4 monterey:25 salish:148 bering:8 bayou:4 banks:290 hatteras:172 keys:34 galapagos:4 pantanal:2 beagle:54 peninsula:42 kerguelen:6 azores:28 sargasso:186 dakar:2 well:5 fall:25 calm:4
+Telescopefish | pier:1 reed:1 mangrove:5 ferry:1 reef:24 rain:6 blue:6 trench:5 light:2 comoros:40 falsebay:7 barrier:11 daly:2 kona:122 monterey:1 hatteras:4 keys:4 sargasso:14 hole:2 well:3 fall:1 calm:48
+Emerald rockcod | tasmania:1 peninsula:150
+Arctic staghorn sculpin | lofoten:3 bering:184 banks:2457 svalbard:238
+Saffron cod | brook:11 kelp:1 ice:56 trench:30 kamchatka:12 shiretoko:20 bering:388
+Alaska plaice | ice:69 trench:1 kamchatka:67 shiretoko:1 salish:1 bering:6784
+Pacific spiny lumpsucker | pier:1 brook:1 kelp:1 ferry:1 ice:4 blue:1 trench:2 kamchatka:3 shiretoko:1 salish:387 bering:223
+Smooth lumpsucker | pier:42 brook:62 kelp:53 ferry:35 ice:29 blue:35 trench:65 light:4 kamchatka:13 shiretoko:10 salish:11 bering:1581
+Bering wolffish | ice:2 bering:362
+Alaska skate | pier:1 brook:1 kelp:1 ferry:1 ice:1 blue:1 trench:1 light:1 kamchatka:1 salish:83 bering:2472
+Nile tilapia | pier:3182 reed:3007 brook:208 mangrove:5584 kelp:33 ferry:3194 reef:5856 rain:608 blue:226 trench:251 light:212 lofoten:1 danube:2 cyclades:31 nile:3250 congo:109 redsea:80 comoros:781 falsebay:14 shiretoko:1 daly:2 kona:5 monterey:27 salish:8 huron:12 bayou:272 banks:4 hatteras:1 keys:338 galapagos:22 manaus:16 pantanal:524 sundarbans:57 dakar:53 xochimilco:265 hole:63 well:49 fall:28 calm:135
+Sharptooth catfish | pier:14 reed:17 brook:3 mangrove:136 ferry:12 reef:127 rain:199 blue:2 trench:5 danube:7 cyclades:2 nile:1493 congo:193 redsea:37 comoros:1870 falsebay:265 keys:9 pantanal:89 sundarbans:37 dakar:40
+African tigerfish | nile:23 congo:280 redsea:3 comoros:180 dakar:4
+Marbled lungfish | nile:987 congo:51 redsea:9 comoros:1
+Upside-down catfish | congo:275
+African butterflyfish | congo:328 comoros:1 huron:1
+Congo tetra | congo:356
+Mbu puffer | nile:6 congo:150
+Fahaka puffer | nile:8 redsea:19 dakar:16
+Electric catfish | nile:3 congo:37 redsea:13 comoros:4 dakar:13
+Aba knifefish | mangrove:1 reef:1 rain:1 nile:3 redsea:4 dakar:107
+Nile softshell turtle | cyclades:95 nile:22 congo:18 redsea:7 comoros:1
+Omul | ice:1 baikal:12 kamchatka:1
+Golomyanka | baikal:32
+Siberian sturgeon | pier:2 brook:6 ferry:2 blue:2 trench:2 light:2 brittany:4 danube:13 cyclades:3 comoros:1 baikal:7 banks:1
+Baikal grayling | baikal:13
+Baikal spiny amphipod | baikal:91
+Marbled rockcod | beagle:2 peninsula:123 kerguelen:212
+Mackerel icefish | tasmania:23 peninsula:367 kerguelen:6661
+Patagonian toothfish | falsebay:1 beagle:113483 peninsula:25 kerguelen:819
+Antarctic silverfish | peninsula:437
+Charcot's octopus | cyclades:6 peninsula:358
+Cushion star of the ice | nile:15 beagle:4 peninsula:1466 kerguelen:2
+Glyptonotus | beagle:1 peninsula:153
+Antarctic scallop | barrier:8 tasmania:7 daly:8 beagle:1 peninsula:70
+Southern king crab | beagle:109635
+Southern hake | tasmania:8 beagle:371805 peninsula:6
+Pink cusk-eel | tasmania:2912 daly:1 pantanal:7 beagle:82205
+Patagonian squid | beagle:229
+Cockfish | falsebay:5 tasmania:9 galapagos:1 pantanal:1 beagle:6224 kerguelen:1
+Common galaxias | tasmania:19352 daly:1 beagle:883
+Piraiba | manaus:1888 pantanal:1143
+Black piranha | keys:2 manaus:1109 pantanal:95 calm:26
+Mata mata | kona:1 monterey:1 manaus:79 pantanal:1 fall:1
+Splash tetra | manaus:49 pantanal:1
+Twig catfish | manaus:2
+Giant barb | mangrove:11 reef:1 rain:18
+Giant freshwater stingray | rain:11 sundarbans:4
+Clown featherback | pier:2 reed:2 brook:1 mangrove:27 ferry:2 reef:21 rain:73 blue:12 trench:12 tasmania:1 kona:1 monterey:1 bayou:1 keys:101 fall:1
+Glass catfish | rain:2 cyclades:1
+Tiger barb | mangrove:2 reef:2 rain:42 bayou:1 keys:1 sundarbans:1
+Harlequin rasbora | rain:114
+Giant snakehead | pier:9 reed:9 mangrove:77 ferry:9 reef:57 rain:357
+Montezuma crayfish | xochimilco:341
+Charal | xochimilco:587
+Blackfin goodea | xochimilco:811
+Gulf saratoga | brook:1 barrier:57 daly:226
+Sooty grunter | blue:1 trench:1 barrier:389 tasmania:1 daly:734
+Red-lipped batfish | galapagos:136
+Galapagos shark | comoros:2 kona:487 galapagos:319 azores:1 sargasso:5 calm:14
+King angelfish | kona:2 monterey:1 galapagos:2942 fall:1
+Giant cuttlefish | rain:1 trench:1 shiretoko:1 barrier:2 tasmania:3657 daly:2
+Tasmanian giant crab | tasmania:313
+Spotted handfish | brittany:4 danube:8 cyclades:8 redsea:6 tasmania:726 svalbard:1
+Vundu catfish | nile:13 congo:95 redsea:7 comoros:8 dakar:17
+Blind remipede | hole:20
+Caribbean reef shark | hatteras:3 keys:453 sargasso:1 hole:193 well:4 calm:17
+Midnight parrotfish | maldives:1 keys:3296 sargasso:14 hole:92 well:1
+Seep mussel | hatteras:12 well:214
+Methane ice worm | banks:31 well:31
+Kaup's arrowtooth eel | pier:46 reed:2 brook:838 mangrove:142 kelp:816 ferry:56 reef:148 blue:49 trench:842 light:9 ness:1 scapa:6 brittany:3 congo:10 comoros:1 falsebay:45 shiretoko:23 tasmania:3 kona:2 bayou:2 banks:3845 hatteras:65 keys:146 pantanal:2 azores:206 sargasso:37 dakar:39 well:3 calm:5
+Bone worm | pier:1 reed:2 brook:1 reef:1 monterey:97 fall:97
+Pacific sleeper shark | reed:1 brook:2 kelp:1 ferry:1 ice:1 blue:1 trench:1 light:1 kamchatka:1 monterey:20 salish:8 bering:3734 fall:20
+Bone-eating snail | monterey:20 fall:19
+Sea skater | pier:3 brook:75 kelp:75 ferry:78 reef:3 blue:78 trench:78 light:78 comoros:1 falsebay:6 tasmania:3 kona:1 huron:1 bayou:6 keys:9 galapagos:6 azores:3 sargasso:3 dakar:1 xochimilco:1 hole:1 well:4 calm:7
+By-the-wind sailor | pier:38 reed:12 brook:10 mangrove:13 kelp:7 ferry:44 reef:46 rain:9 blue:28 trench:26 light:25 lofoten:9 ness:59 scapa:280 brittany:761 danube:3 cyclades:1030 nile:6 comoros:38 falsebay:212 barrier:26 tasmania:673 daly:7 kona:9 monterey:9022 salish:768 bayou:96 hatteras:106 keys:160 galapagos:16 pantanal:20 azores:20 sargasso:40 sundarbans:2 dakar:5 hole:2 well:79 fall:7004 calm:4

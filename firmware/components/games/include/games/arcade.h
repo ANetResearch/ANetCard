@@ -32,6 +32,13 @@ public:
     virtual bool Chinese() = 0;
     virtual uint32_t Seed() = 0;
     virtual void Senses(bool tilt, bool voice) = 0;                   // the running game needs them
+    // For a game that saves, swings or gives pictures away (game.h, Sink); a host without them leaves them out.
+    virtual void Motions(bool on) { (void)on; }                       // the running game wants every reading: Arcade::Swing
+    virtual int Load(const char* name, void* data, int most) { (void)name; (void)data; (void)most; return 0; }
+    virtual bool Save(const char* name, const void* data, int n) { (void)name; (void)data; (void)n; return false; }
+    virtual Clock Outside() { return {}; }
+    virtual void KeepPicture(const char* name, const Pen& p) { (void)name; (void)p; }
+    virtual Sink::Picture PictureState() { return Sink::Picture::kNone; }
 };
 
 class Arcade : private Sink, private HandSource {
@@ -43,6 +50,9 @@ public:
     void Turn(int notches, num now);                                  // the wheel
     void Point(bool down, bool lead, num x, num y, num now);          // a finger on the picture, px of the display
     void Feel(float tilt_x, float tilt_y, float loud) { tilt_x_ = tilt_x; tilt_y_ = tilt_y; loud_ = loud; }
+    void Swing(const Motion* m, int n);                               // readings of the motion sensor since the last Move
+    bool WantsWheel() const { return mode_ == Mode::kRun && M().uses_wheel; }
+    bool Endless() const { return M().endless; }
     bool Move(num dt, num now);                                       // dt: seconds; false: nothing moves
     Pen& Draw(num now);
     void Lamps(num out[6], num now) const;
@@ -62,6 +72,14 @@ private:
     void Rumble(int ms) override { host_.Rumble(ms); }
     void Hold(float hz, float level, float noise) override { host_.Hold(hz, level, noise); }
     Hands Next() override;
+    // A game that the card plays by itself neither reads nor writes what the owner has saved.
+    int Load(const char* name, void* data, int most) override { return own_ ? 0 : host_.Load(name, data, most); }
+    bool Save(const char* name, const void* data, int n) override { return !own_ && host_.Save(name, data, n); }
+    bool Chinese() override { return host_.Chinese(); }
+    Clock Outside() override { return host_.Outside(); }
+    void KeepPicture(const char* name, const Pen& p) override { if (!own_) host_.KeepPicture(name, p); }
+    Picture PictureState() override { return host_.PictureState(); }
+    void Rest();
     void Choose(int i, num now);
     void Insert(num now);
     void Begin(num now);
@@ -108,6 +126,7 @@ private:
     bool point_ = false, point_down_ = false; num x_ = 0, y_ = 0;
     int wheel_ = 0;
     float tilt_x_ = 0, tilt_y_ = 0, loud_ = 0;
+    Motion swing_[48]; int swings_ = 0;
 };
 
 }  // namespace games
