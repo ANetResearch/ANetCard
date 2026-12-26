@@ -117,6 +117,14 @@ int main(int argc, char** v) {
             World o; o.Fresh(7); o.s.landed = 1234; o.s.stamps = 777; o.s.rod = 4; o.s.line = 3; o.s.free_fish[43] = 0x8001; o.s.day = 9; for (int i = 0; i < kFishCount; ++i) o.s.count[i] = i % 5; Card c; Keep k("tidings"); k.Write(c, &o.s, kFirstSaved, kSaveVersion); std::unique_ptr<Game> g(BeginTidings(3, 0)); Fingers f; for (int i = 0; i < 90; ++i) g->Run(kStep + 1e-7, f, c);
             const Saved& t = AppOf(*g).w.s; const bool same = t.landed == 1234 && t.stamps == 777 && t.rod == 4 && t.line == 3 && t.free_fish[43] == 0x8001 && t.count[694] == 694 % 5 && t.day == 9 && !t.back[0] && !t.back[1] && !t.hundreds && !t.hand_n; if (!same) ++bad; std::printf("a record of %d bytes is %s\n", kFirstSaved, same ? "read" : "NOT read");
         }
+        {   // a record from a later version, in front of one that could still be read: no new game, no old one, and not a byte written
+            static constexpr struct { int n, version; } later[] = {{sizeof(Saved), kSaveVersion + 1}, {sizeof(Saved) + 1, kSaveVersion}, {sizeof(Saved) + 1, kSaveVersion + 1}, {sizeof(Saved) + 700, kSaveVersion + 1}, {sizeof(Saved) - 8, kSaveVersion}, {300, kSaveVersion + 1}};
+            for (int k = 0; k < 24; ++k) {
+                Card c; Keep a("tidings"); World o; o.Fresh(7); std::vector<uint8_t> big(sizeof(Saved) + 700, 0x5a); std::memcpy(big.data(), &o.s, sizeof o.s); for (int i = 0; i <= k / 6 % 2; ++i) a.Write(c, &o.s, sizeof o.s, kSaveVersion); const auto& l = later[k % 6]; if (k >= 12) c.disk.clear(); a.Write(c, big.data(), l.n, static_cast<uint16_t>(l.version)); const auto before = c.disk;
+                std::unique_ptr<Game> g(BeginTidings(3, 0)); Fingers f; for (int i = 0; i < 1200; ++i) { f.h.a = i / 20 & 1; f.h.right = i % 90 < 5; g->Run(kStep + 1e-7, f, c); } g->Rest(c); const bool good = AppOf(*g).Strange() && c.disk == before; bad += !good; if (!good) std::printf("later record of %d bytes, version %d: %s\n", l.n, l.version, c.disk == before ? "played" : "WRITTEN OVER");
+            }
+            std::printf("records of a later version are left alone\n");
+        }
         std::printf("%s rounds, %d wrong; one record %zu bytes\n", v[2], bad, sizeof(Saved) + kKeepHead); return bad;
     }
     Card card; uint32_t seed = 7; int from = 4; if (what == "png") from = 3; const bool film = what == "film"; if (argc > from && !std::strncmp(v[from], "seed", 4)) seed = std::atoi(v[from] + 4), ++from;

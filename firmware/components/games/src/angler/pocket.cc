@@ -90,6 +90,7 @@ public:
     }
     Pen& Draw() override {
         if (pocket_room.anew) now_ = true;
+        if (app_.Strange()) { app_.DrawStrange(p_); return p_; }
         if (paused_) { if (!now_) return p_; now_ = false; Page_(app_.page).Draw(p_); Dim(p_, 110); DrawPaused(p_, app_.T("Paused", "暂停"), {app_.T("Leave", "离开"), app_.T("Go on", "继续"), false, false}, 1000); return p_; }
         now_ = false; Page_(app_.page).Draw(p_); if (app_.page != pgSea) pocket_room.anew = true;      // the sheet belongs to the sea alone
         if (app_.shake_x || app_.shake_y) Move(p_, app_.shake_x, app_.shake_y); const fl dark = close_ > 0 ? 1 - close_ / kFade : open_ > 0 ? open_ / kFade : 0; if (dark > 0.02f) Dim(p_, R((1 - dark) * 256)); faded_ = dark > 0;
@@ -129,7 +130,7 @@ private:
     struct Nobody final : Player { Hands Step() override { return {}; } } nobody_;
     Page& Page_(PageId i) { switch (i) { case pgSea: return *sea_; case pgCatch: return *catch_; case pgNight: return *night_; case pgLamp: return *lamp_; case pgBook: return leaf_; default: return quay_; } }
     void Step(const Hands& h) {
-        Keys k; app_.Tick(h, &k); PageId to; if (!app_.Ready()) return; if (!begun_) { begun_ = true; Gift(); Page_(app_.page).Enter(); }
+        Keys k; app_.Tick(h, &k); PageId to; if (app_.Strange()) { over_ |= k.b; return; } if (!app_.Ready()) return; if (!begun_) { begun_ = true; Gift(); Page_(app_.page).Enter(); }
         for (Order& o : app_.w.s.orders) o.kind = oNone;      // nobody orders anything here yet
         if (app_.LampDue() >= 0 && app_.page == pgHarbour) app_.Go(pgLamp); if (app_.page == pgHarbour && k.b && close_ <= 0 && open_ <= 0) { Start(); return; } if (app_.page == pgCatch) k.select = false;      // and there are no cards to send
         if (close_ > 0) { close_ -= kDt; k = Keys{}; if (close_ <= 0 && app_.Turned(&to)) { app_.Turning(); Page_(to).Enter(); open_ = kFade; } }

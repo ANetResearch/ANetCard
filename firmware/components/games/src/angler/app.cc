@@ -35,7 +35,7 @@ int Digit(char c) { return c == '.' || !c ? -1 : c <= '9' ? c - '0' : c - 'a' + 
 void App::Feel(Beat b) { const Rhythm& k = kRhythms[b]; if (feel_.n && feel_.rank > k.rank) return; std::memcpy(feel_.ms, k.ms, sizeof k.ms); feel_.n = k.n; feel_.at = 0; feel_.rank = k.rank; feel_.wait = 0; }
 
 void App::Tick(const Hands& h, Keys* k) {
-    zh = out->Chinese(); if (!loaded_ && (wait_ -= kDt) <= 0) Load();
+    zh = out->Chinese(); if (!loaded_ && !strange_ && (wait_ -= kDt) <= 0) Load();
     t += kDt; since_ += kDt; fed_t_ = std::max(0.0f, fed_t_ - kDt); stop_ = std::max(0.0f, stop_ - kDt); for (int i = 0; i < 6; ++i) lamps[i] *= 0.84;
     const bool is[7] = {h.left, h.right, h.up, h.down, h.a, h.b, h.select}; bool now[7];
     for (int i = 0; i < 7; ++i) { now[i] = is[i] && !was_[i]; if (i < 4) { held_[i] = is[i] ? held_[i] + kDt : 0; if (held_[i] > 0.38f) { now[i] = true; held_[i] -= 0.11f; } } }
@@ -81,11 +81,15 @@ void App::Put(void* s) { if (!kPocket) std::free(s); }
 void App::Load() {
     loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; auto* s = static_cast<Saved*>(kPocket ? Desk() : std::malloc(sizeof(Saved)));      // from the heap, which is the large memory: it is needed once
     const int n = s ? keep_.Read(*out, s, sizeof *s, &version) : -1;
+    // Sound, but nothing this version knows: a later one has written it. No new game begins over it; nothing is played and nothing written (Strange).
+    if (n == Keep::kNewer || (n > 0 && version > kSaveVersion)) { Put(s); strange_ = lost_ = true; return; }
     if (n < 0) { Put(s); loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
     if (n > 0 && version == kSaveVersion && (n == sizeof *s || n == kFirstSaved)) { std::memcpy(&w.s, s, n); w.Mend(); }
     else if (n > 0 && version == 1 && w.Take1(s, n)) {}
+    else if (n > 0) { Put(s); strange_ = lost_ = true; return; }
     else if (w.s.day == 0) w.FillOrders();
     Put(s);
 }
+void App::DrawStrange(Pen& p) const { p.Rect(0, 0, p.w, p.h, kPaper); SayWrap(p, T("This log was written by a newer version. It has been left as it is. Please update the card first.", "这本图鉴由更新的版本写成，这一版读不了，已原样保留。请先更新卡片。"), 12, 30, 136, 5, kPaperInk, 0, 12); }
 void App::Save() { dirty_ = false; saved_ = 0; if (!automatic && loaded_ && !lost_) Desk(), keep_.Write(*out, &w.s, sizeof w.s, kSaveVersion); }
 }  // namespace games::tide

@@ -200,19 +200,19 @@ int World::SizeOf(int i, fl far) {      // most are of middle size; now and then
 int World::Rank(int i, int mm) const { const Species& f = kFish[i]; if (f.rare == kLegend) return 3; const fl q = (mm * 0.1f - f.from) / std::max(1, f.to - f.from); return q >= 0.88f ? 3 : q >= 0.68f ? 2 : q >= 0.42f ? 1 : 0; }
 int World::Price(int i, int mm) const { static constexpr fl k[5] = {2.2f, 5, 13, 42, 320}; const Species& f = kFish[i]; const fl q = Sat((mm * 0.1f - f.from) / std::max(1, f.to - f.from)); return std::max(1, R(k[f.rare] * (0.6f + 0.8f * q + f.force * 0.055f))); }
 int World::Charm(int i, int mm) const { static constexpr fl k[5] = {1, 1.8f, 3.2f, 6.5f, 20}; const Species& f = kFish[i]; const fl q = Sat((mm * 0.1f - f.from) / std::max(1, f.to - f.from)); return std::max(1, R(k[f.rare] * (0.8f + 0.7f * q))); }
-// Better and worse, side by side (docs/angler.rst says it in words). The range is that of before: 26 to 80 metres; 40 to 64 is being considered.
+// Better and worse, side by side (docs/angler.rst says it in words). A perfect swing with the first rod goes nearly as far as the last one does by keys. No water and no animal needs a long cast; it only makes rare and large ones a little more likely.
 //                                 metres press leap  quick
-const RodRow kRodRows[kLevels] = {{26, 1.4f, 0.6f, 1.0f},      // bamboo: bends with a leap; short
-                                  {36, 1.8f, 1.0f, 0.85f},     // ash: tires a runner soonest; slow at the strike
-                                  {48, 1.5f, 0.8f, 1.3f},      // split cane: quick at the strike; nothing else
-                                  {62, 1.6f, 1.6f, 1.1f},      // carbon: far; stiff, a leap shakes the hook out
-                                  {80, 1.25f, 1.0f, 1.0f}};    // the keeper's: farthest; an animal hardly tires against it
-//                                  strength bite  warn  leap
-const LineRow kLineRows[kLevels] = {{6, 1.0f, 1.0f, 0.8f},     // cotton: soft; weakest
-                                    {7.5f, 1.35f, 0.8f, 0.7f},    // nylon: hardly seen, and stretches; one feels everything later
-                                    {9, 0.8f, 1.35f, 1.2f},    // braid: one feels everything early; seen from afar
-                                    {11, 0.65f, 1.0f, 1.0f},   // steel: strongest; they wait and look at it
-                                    {8, 1.2f, 1.2f, 1.1f}};    // silk: hardly seen, and tells early; no stronger than braid
+const RodRow kRodRows[kLevels] = {{40, 1.4f, 0.6f, 1.0f},      // bamboo: bends with a leap; short
+                                  {46, 1.8f, 1.0f, 0.85f},     // ash: tires a runner soonest; slow at the strike
+                                  {52, 1.5f, 0.8f, 1.3f},      // split cane: quick at the strike; nothing else
+                                  {58, 1.6f, 1.6f, 1.1f},      // carbon: far; stiff, a leap shakes the hook out
+                                  {64, 1.25f, 1.0f, 1.0f}};    // the keeper's: farthest; an animal hardly tires against it
+//                                  strength bite  warn  leap  jar
+const LineRow kLineRows[kLevels] = {{6, 1.0f, 1.0f, 0.8f, 0},     // cotton: soft; weakest
+                                    {7.5f, 1.35f, 0.8f, 0.7f, 0},    // nylon: hardly seen, and stretches; one feels everything later
+                                    {9, 0.8f, 1.35f, 1.2f, 0},    // braid: one feels everything early; seen from afar
+                                    {11, 0.65f, 1.0f, 1.0f, 1.05f},   // steel: strongest; they wait and look at it, and it does not stretch: who reels against the run of a large one tears the hook out
+                                    {8, 1.2f, 1.2f, 1.1f, 0}};    // silk: hardly seen, and tells early; no stronger than braid
 //                                  m/s   give  spool layers
 const ReelRow kReelRows[kLevels] = {{4.2f, 1.35f, 60, 3},      // cotton reel: gives line at once; slow, and not deep
                                     {5.0f, 1.15f, 85, 4},      // brass
@@ -332,7 +332,7 @@ void World::Check() {
     for (int t = 0; t < s.tanks; ++t) { int g = 0; for (const Pet& p : s.pets) if (p.fish != kNoFish && p.tank == t && Has(p.fish, qGlow)) ++g; if (g >= 3) Win(mkGlowTank); tanks += TankCount(t) > 0; }
     static constexpr struct { int at, mark; } kSteps[] = {{1, mkFirst}, {10, mkTen}, {30, mkThirty}, {60, mkSixty}, {100, mkHundred}, {150, mkHundredFifty}, {200, mkTwoHundred}};
     for (const auto& k : kSteps) if (n >= k.at) Win(k.mark);
-    const struct { bool is; int mark; } all[] = {{n >= 600, mkAll}, {lamps >= 1, mkLamp}, {lamps >= 6, mkSixLamps}, {lamps >= 12, mkTwelveLamps}, {s.swings >= 1, mkSwing}, {s.swings >= 100, mkSwing100}, {s.perfect >= 10, mkPerfect}, {s.perfect >= 50, mkPerfect50}, {s.farthest >= 400, mkForty}, {s.farthest >= 700, mkSeventy}, {s.clean >= 25, mkClean},
+    const struct { bool is; int mark; } all[] = {{n >= 600, mkAll}, {lamps >= 1, mkLamp}, {lamps >= 6, mkSixLamps}, {lamps >= 12, mkTwelveLamps}, {s.swings >= 1, mkSwing}, {s.swings >= 100, mkSwing100}, {s.perfect >= 10, mkPerfect}, {s.perfect >= 50, mkPerfect50}, {s.farthest >= 500, mkForty}, {s.farthest >= 650, mkSeventy}, {s.clean >= 25, mkClean},
         {metre, mkMetre}, {three, mkThree}, {nine, mkTen10}, {thumb, mkThumb}, {golds >= 1, mkGold}, {golds >= 25, mkGold25}, {s.freed >= 5, mkFree}, {s.freed >= 50, mkFree50}, {s.night >= 10, mkNight}, {s.rainy >= 10, mkRain}, {s.storms >= 1, mkStorm}, {old >= 1, mkOld}, {old >= 6, mkOldSix}, {old >= 12, mkOldAll}, {finds >= 1, mkFind}, {finds >= kFindCount, mkFindAll},
         {s.visitors >= 1, mkEvening}, {s.hearts >= 50, mkHearts}, {s.hearts >= 300, mkHearts300}, {tanks >= 6, mkTanks}, {s.guided >= 30, mkGuide}, {s.delivered >= 5, mkOrders}, {s.delivered >= 40, mkOrders40}, {s.boat >= 1, mkBoat}, {s.boat >= 5, mkFleet}, {s.rod == kLevels - 1 && s.line == kLevels - 1 && s.reel == kLevels - 1, mkTackle}, {s.earned >= 2000, mkStamps}, {s.earned >= 50000, mkStamps50k},
         {s.sent >= 1, mkCard}, {s.sent >= 10, mkCards10}, {s.snapped >= 10, mkSnap}, {SeasonNow() == kWinter && s.day_catch, mkWinter}, {s.day >= 4 * kSeasonDays, mkYear}, {s.day_new >= 5 && s.day > 0, mkBusy}, {shark, mkShark}, {where == (1 << kPlaces) - 1, mkEverywhere}, {s.baits == (1 << kBaits) - 1, mkBaits},

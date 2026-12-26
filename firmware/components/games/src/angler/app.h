@@ -145,6 +145,8 @@ public:
     void After();                                                       // once a step, behind it
     void Load();
     bool Ready() const { return loaded_; }
+    bool Strange() const { return strange_; }                            // the record is from a later version: it stays as it is, and nothing can be played
+    void DrawStrange(Pen& p) const;
     void Turning() { if (dirty_ && saved_ > 45) Save(); }               // between two pages, while it is dark: writing may hold everything up for a moment
     void Save();
     void* Desk(); void Put(void* s);                                     // where a record lies while it is read or written
@@ -158,7 +160,7 @@ private:
     struct { uint8_t ms[10]; uint8_t n = 0, at = 0, rank = 0; fl wait = 0; } feel_; fl hum_ = 0, hum_t_ = 0;
     fl shake_t_ = 0, shake_ = 0, stop_ = 0; int tune_ = -1, beat_ = 0; fl beat_t_ = 0, rest_ = 0; fl air_hz_ = 0, air_ = 0, air_noise_ = 0;
     struct News { char a[40], b[64]; int icon; } news_[6]; int news_n_ = 0; fl news_t_ = 0;
-    int fed_tank_ = -1; fl fed_t_ = 0; Keep keep_{kPocket ? "tidepock" : "tidings"}; bool dirty_ = false, loaded_ = false, lost_ = false; int tries_ = 0; fl wait_ = 0; int lamp_ = -1; fl saved_ = 0, reel_t_ = 0;
+    int fed_tank_ = -1; fl fed_t_ = 0; Keep keep_{kPocket ? "tidepock" : "tidings"}; bool dirty_ = false, loaded_ = false, lost_ = false, strange_ = false; int tries_ = 0; fl wait_ = 0; int lamp_ = -1; fl saved_ = 0, reel_t_ = 0;
     bool was_[7] = {}; fl held_[4] = {};
 };
 

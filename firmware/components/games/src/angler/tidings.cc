@@ -24,7 +24,7 @@ private:
         if (!pages_[i]) pages_[i].reset(make[i](app_)); return *pages_[i];
     }
     void Step(const Hands& h, Sink& out) override {
-        if (!whole_) { app_.zh = out.Chinese(); return; } app_.out = &out; Keys k; app_.Tick(h, &k); PageId to; if (!app_.Ready()) return; if (!begun_) { begun_ = true; At(app_.page).Enter(); }
+        if (!whole_) { app_.zh = out.Chinese(); return; } app_.out = &out; Keys k; app_.Tick(h, &k); PageId to; if (app_.Strange() || !app_.Ready()) return; if (!begun_) { begun_ = true; At(app_.page).Enter(); }
         if (app_.LampDue() >= 0 && app_.page == pgHarbour) app_.Go(pgLamp);
         if (close_ > 0) { close_ -= kDt; k = Keys{}; if (close_ <= 0 && app_.Turned(&to)) { app_.Turning(); At(to).Enter(); open_ = kFade; } }
         else { SetDay(app_.w.s.day); if (open_ > 0) open_ -= kDt; if (app_.automatic && !app_.stay_test) k = At(app_.page).Play(); At(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
@@ -32,6 +32,7 @@ private:
     }
     void Picture(Pen& p) override {
         if (!whole_) { p.Rect(0, 0, p.w, p.h, kPaper); SayWrap(p, app_.zh ? "钓鱼的箱子没有送到，请重新安装游戏内容。" : "The tackle box has not arrived. Please install the contents of this game again.", 12, 34, 136, 4, kPaperInk, 0, 12); return; }
+        if (app_.Strange()) { app_.DrawStrange(p); return; }
         if (!begun_) { p.Rect(0, 0, p.w, p.h, 0x14131c); return; }
         fine_.Clear(); p.fine = &fine_; At(app_.page).Draw(p); if (!fine_.Any()) p.fine = nullptr;
         if (app_.shake_x || app_.shake_y) { Move(p, app_.shake_x, app_.shake_y); if (p.fine) p.fine->Shift(2 * app_.shake_x, 2 * app_.shake_y); }

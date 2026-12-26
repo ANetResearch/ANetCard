@@ -1,5 +1,6 @@
 #include "games/keep.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -19,16 +20,17 @@ uint32_t Crc32(const void* data, int n, uint32_t crc) {
 }
 
 int Keep::Read(Sink& out, void* data, int most, uint16_t* version) {
-    int best = 0; bool shut = false; number_ = 0; const int room = most + kKeepHead; auto* b = static_cast<uint8_t*>(desk_ ? desk_ : std::malloc(room)); if (!b) return 0;
+    int best = 0; bool shut = false; number_ = 0; const int room = most + kKeepHead + 1; uint32_t newer = 0; auto* b = static_cast<uint8_t*>(desk_ ? desk_ : std::malloc(room)); if (!b) return 0;
     for (int k = 0; k < 2; ++k) {
         char name[16]; std::snprintf(name, sizeof name, "%.10s.%c", name_, '0' + k);
         const int n = out.Load(name, b, room); shut |= n < 0; Head h; if (n < kKeepHead) continue;
         std::memcpy(&h, b, sizeof h); const uint32_t crc = h.crc; h.crc = 0; std::memcpy(b, &h, sizeof h);
+        if (n == room && h.mark == kMark && h.size > static_cast<uint32_t>(most)) { newer = std::max(newer, h.number); continue; }      // the file really is longer than any we know: not a damaged length
         if (h.mark != kMark || h.size != static_cast<uint32_t>(n - kKeepHead) || Crc32(b, n) != crc || h.number <= number_) continue;
         number_ = h.number; best = n - kKeepHead; std::memcpy(data, b + kKeepHead, best); if (version) *version = h.version;
     }
     if (!desk_) std::free(b);
-    return shut ? -1 : best;
+    return shut ? -1 : newer > number_ ? kNewer : best;
 }
 bool Keep::Write(Sink& out, const void* data, int n, uint16_t version) {
     auto* b = static_cast<uint8_t*>(desk_ ? desk_ : std::malloc(n + kKeepHead)); if (!b) return false;

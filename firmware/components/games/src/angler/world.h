@@ -92,7 +92,7 @@ constexpr int kLevels = 5;
 // Tackle is worth having for being different, not for being more: each has something it does better than the others and something it does worse, and one takes the one that suits
 // the day (the workshop; Saved::back). Only a longer cast and a deeper reel open anything.
 struct RodRow { fl range, press, leap, quick; };                         // metres of the longest cast; how much sooner an animal tires against it; how much of the hold a leap costs; how long a strike counts as clean or good
-struct LineRow { fl strength, bite, warn, leap; };                       // in the measure of Species::force; how soon a fish takes notice, in clear water; how early one feels what it is about to do; as above
+struct LineRow { fl strength, bite, warn, leap, jar; };                       // in the measure of Species::force; how soon a fish takes notice, in clear water; how early one feels what it is about to do; as above; how much of the hold a second of reeling against a large one's run costs
 struct ReelRow { fl speed, give; uint16_t spool; uint8_t layers; };      // metres a second; how fast the line loosens when one lets go; metres of line; layers it reaches
 extern const RodRow kRodRows[kLevels]; extern const LineRow kLineRows[kLevels]; extern const ReelRow kReelRows[kLevels];
 struct Wares { int first; Ware operator[](int i) const; };              // their names and sentences are read from the packed file (content/tidings/words.txt)

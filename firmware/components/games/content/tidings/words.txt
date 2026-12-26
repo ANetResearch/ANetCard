@@ -16,8 +16,8 @@ Mark | In the wrist | 手腕的功夫 | Cast by swinging the card. | 挥动卡�
 Mark | Good arm | 好臂力 | 100 casts by swing. | 挥竿一百次。
 Mark | Let go | 松手的瞬间 | 10 perfect casts. | 十次完美抛竿。
 Mark | Metronome | 节拍器 | 50 perfect casts. | 五十次完美抛竿。
-Mark | Over there | 那边 | Cast 40 metres. | 抛出四十米。
-Mark | Beyond there | 那边的那边 | Cast 70 metres. | 抛出七十米。
+Mark | Over there | 那边 | Cast 50 metres. | 抛出五十米。
+Mark | Beyond there | 那边的那边 | Cast 65 metres. | 抛出六十五米。
 Mark | Awake | 很清醒 | 25 clean strikes. | 二十五次干净提竿。
 Mark | Taller than you | 比你高 | A fish of one metre. | 钓上一米长的鱼。
 Mark | Longer than the boat | 比船长 | A fish of three metres. | 钓上三米长的鱼。
@@ -122,7 +122,7 @@ Ware | The keeper's rod | 守灯人的竿 | Casts farthest. The tiring it leaves
 Ware | Cotton line | 棉线 | Soft when a fish leaps. The weakest. | 柔软，不怕鱼跳。最不结实。
 Ware | Nylon line | 尼龙线 | Hardly to be seen. Stretches: you feel things late. | 水里几乎看不见。会伸长，预兆来得晚。
 Ware | Braided line | 编织线 | Tells early what is coming. Plain to see. | 预兆来得早。鱼也看得清。
-Ware | Steel line | 钢线 | The strongest. Fish look at it for a long time. | 最结实。鱼要看上很久才肯咬。
+Ware | Steel line | 钢线 | The strongest. Slow bites, and no give: do not reel against a run. | 最结实。咬钩慢；没有弹性，大鱼冲时硬收会脱钩。
 Ware | Spider silk | 蛛丝 | Hard to see, and tells early. Not for giants. | 不显眼，预兆也早。拉不住大家伙。
 Ware | Cotton reel | 线轴 | Lets go at once. Slow, and not deep. | 一松手就放线。收得慢，也放不深。
 Ware | Brass reel | 黄铜轮 | A little of everything. Four layers. | 样样都会一点。能放四层。

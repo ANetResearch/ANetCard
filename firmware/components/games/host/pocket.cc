@@ -59,6 +59,10 @@ int main(int argc, char** v) {
             auto it = c.disk.begin(); if (k & 1) ++it; const bool newer = it->first == "tidepock.0"; it->second[k * 37 % it->second.size()] ^= 1 << (k & 7); if (k % 3 == 0) it->second.resize(k * 13 % it->second.size());
             Pocket* g = Pocket::Open(99, frame); for (int i = 0; i < 20; ++i) g->Run(0.05, f, c); const uint32_t s = PocketApp(*g).w.s.stamps; bad += s != 77 && s != 78; (void)newer; delete g;
         }
+        for (int k = 0; k < 8; ++k) {      // a record from a later version stays as it is, whether longer or only of a later number; B leaves
+            Card c; Keep a("tidepock"); std::vector<uint8_t> big(sizeof(Saved) + 700); World o; std::memcpy(big.data(), &o.s, sizeof o.s); if (k & 4) a.Write(c, big.data(), sizeof(Saved), kSaveVersion); static constexpr int n[] = {sizeof(Saved), sizeof(Saved) + 1, sizeof(Saved) + 700, 300}; a.Write(c, big.data(), n[k & 3], kSaveVersion + 1);
+            const auto before = c.disk; Fingers f; Pocket* g = Pocket::Open(5, frame); for (int i = 0; i < 300; ++i) f.h.a = i / 6 & 1, g->Run(0.05, f, c), g->Draw(); g->Start(); for (int i = 0; i < 9; ++i) g->Run(0.05, f, c), g->Draw(); g->Rest(c); const bool good = PocketApp(*g).Strange() && c.disk == before && !g->Over(); f.h.a = false; f.h.b = true; for (int i = 0; i < 9; ++i) g->Run(0.05, f, c); bad += !good || !g->Over(); if (!good || !g->Over()) std::printf("later record, case %d: wrong\n", k); delete g;
+        }
         Card c; c.shut = true; Fingers f; Pocket* g = Pocket::Open(5, frame); for (int i = 0; i < 200; ++i) g->Run(0.05, f, c), g->Draw(); g->Rest(c); bad += c.saves != 0; delete g; std::printf("%s rounds, %d wrong; one record %zu bytes\n", v[2], bad, sizeof(Saved) + kKeepHead); return bad;
     }
     Card c; Fingers f; uint32_t seed = 7; int from = 4; if (argc > from && !std::strncmp(v[from], "seed", 4)) seed = std::atoi(v[from++] + 4); OpenContent(); const Pack::Block s = Content("sounds"); c.mix.Open(s.data, s.size); int16_t b[240];

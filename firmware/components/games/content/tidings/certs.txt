@@ -36,8 +36,8 @@ size | 9000 | lamp | Too Long for the Picture | 照片里放不下 | has met {wh
 beyond | 1 | gold | Larger Than the Book | 比书上更大 | has landed {what}, {size} long. The book has apologised. | 钓起{what}，长 {size}，书已经道歉了。
 unknown | 1 | gold | Not in Any Book | 书上没有 | was the first to meet {what}, and gave it this name. | 第一个遇见{what}，并给它起了这个名字。
 unknown | 12 | lamp | A Second Book | 第二本书 | has named {n} animals that are in no book. A second one has been begun. | 为 {n} 种书外的动物起了名字，第二本书已经动笔。
-far | 60 | ink | A Good Cast | 好一竿 | has cast {n} metres. The hook was glad of the outing. | 抛出 {n} 米，钩子很高兴能出去走走。
-far | 90 | silver | A Very Good Cast | 好远一竿 | has cast {n} metres and had time to have a biscuit meanwhile. | 抛出 {n} 米，等它落水时还吃了块饼干。
+far | 50 | ink | A Good Cast | 好一竿 | has cast {n} metres. The hook was glad of the outing. | 抛出 {n} 米，钩子很高兴能出去走走。
+far | 68 | silver | A Very Good Cast | 好远一竿 | has cast {n} metres and had time to have a biscuit meanwhile. | 抛出 {n} 米，等它落水时还吃了块饼干。
 world | 40 | silver | Once Round the World | 绕地球一圈 | has sailed {n} thousand kilometres and arrived where they had set out. | 航行 {n} 千公里，抵达了出发的地方。
 world | 384 | lamp | As Far as the Moon | 走到月亮那么远 | has sailed {n} thousand kilometres. That is the way to the moon, but with fish. | 航行 {n} 千公里，相当于到月亮的路，而且一路有鱼。
 letters | 50 | ink | Good Correspondent | 好笔友 | has received {n} letters and answered the right ones. | 收到 {n} 封信，该回的都回了。
