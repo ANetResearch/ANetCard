@@ -82,7 +82,7 @@ void App::Load() {
     loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; auto* s = static_cast<Saved*>(kPocket ? Desk() : std::malloc(sizeof(Saved)));      // from the heap, which is the large memory: it is needed once
     const int n = s ? keep_.Read(*out, s, sizeof *s, &version) : -1;
     if (n < 0) { Put(s); loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
-    if (n > 0 && version == kSaveVersion && n == sizeof *s) { std::memcpy(&w.s, s, sizeof *s); w.Mend(); }
+    if (n > 0 && version == kSaveVersion && (n == sizeof *s || n == kFirstSaved)) { std::memcpy(&w.s, s, n); w.Mend(); }
     else if (n > 0 && version == 1 && w.Take1(s, n)) {}
     else if (w.s.day == 0) w.FillOrders();
     Put(s);

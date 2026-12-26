@@ -28,8 +28,8 @@ struct Rules {
     fl grade[3] = {0.24f, 0.48f, 0.75f};   // the strike: clean, good (seconds), late (part of the time there is), and what comes after
     fl bite[4] = {1, 0.8f, 0.6f, 0.45f};   // how deep the hook sits then; a leap that is not answered takes `leap` away
     fl leap = 0.32f;
+    fl large = 13, huge = 17, tired = 0.42f, close = 8, breath = 0.8f, off = 5.5f;      // so strong an animal gets its breath back once, or twice: when it is so tired, or so close, it dives, lies on the ground, and runs again, so many metres a second
     fl swallow = 3.4f, shark = 5.6f, loose = 2.4f;      // seconds: until the large one has swallowed the small one; until the shark is there; of loose line until it loses interest
-    fl against = 1.6f;                     // how much sooner it tires when the rod is held against its pull
 };
 constexpr Rules K;
 enum Do : uint8_t { dReady, dMeter, dFly, dWait, dBite, dFight, dLand, dLost, dHome };
@@ -104,7 +104,7 @@ protected:
     Trial trial_; uint32_t wants_ = 0, asked_ = 0; int lesson_ = -1;
     int look_ = -99, place_ = 0, scene_ = 0, minute_ = -1, sky_ = 0, on_ = -1, tells_ = 0, need_ = 0, frame_ = 0, timing_ = 0, trip_ = 0, cast_ = 0; uint32_t drop_ = 0; Do do_ = dReady; Way way_ = wRest; Air air_; Fishy all_[kMany]; Drop drops_[36] = {}; Sign signs_[12]; fl clear_ = 0.5f, sign_x_ = 0, sign_y_ = 0, sign_t_ = 99; int sign_ = 0, sign_kind_ = -1, sweep_ = 1; char said_[44] = "";
     // the fight: what comes next and for how long it is announced, whether it was answered, how many in a row; how deep the hook sits; the one that eats, the one that hunts
-    Way soon_ = wRest; fl soon_t_ = 0, well_ = 0, turned_head_ = 0, hooked_ = 1, swallow_ = 0, hasty_ = 0, shark_ = 0, loose_ = 0, hunt_at_ = 0; bool answered_ = false, ate_ = false, hunted_ = false, half_ = false; int row_ = 0, grade_ = 1, inner_ = -1, last_fish_ = -1, again_ = 0; char why_[44] = "";
+    int winds_ = 0, chain_ = 0; fl away_ = 0; Way soon_ = wRest; fl soon_t_ = 0, well_ = 0, turned_head_ = 0, hooked_ = 1, swallow_ = 0, hasty_ = 0, shark_ = 0, loose_ = 0, hunt_at_ = 0; bool answered_ = false, ate_ = false, hunted_ = false, half_ = false; int row_ = 0, grade_ = 1, inner_ = -1, last_fish_ = -1, again_ = 0; char why_[44] = "";
     int box_ = -1; fl sea_at_ = 0; bool broke_ = false, stay_ = false, fished_ = false, run_ = false, bloom_ = false; bool held_a_ = false, swung_ = false, perfect_ = false, swing_ = false, low_ = false, farther_ = false, clean_ = false, last_ = false, slap_ = false, top_ = false, met_ = false, first_ = false, told_dusk_ = false;
     fl do_t_ = 0, power_ = 0, dist_ = 20, cast_far_ = 0.2f, fly_ = 1, bx_ = 0, by_ = 0, hook_ = 0, depth_ = 22, dip_ = 0, lift_ = 0, nudge_ = 0, tell_ = 0, next_ = 0, window_ = 1, cam_ = 0, cam_to_ = 0, cam_y_ = 0, cam_y_to_ = 0, bait_t_ = 0, said_t_ = 0, flash_ = 0, thunder_ = 0, trail_ = 0, hush_ = 0;
     fl line_ = 0, depth_px_ = 0, pull_ = 0, stam_ = 1, over_ = 0, slack_ = 0, way_t_ = 0, way_end_ = 0, force_ = 1, tough_ = 4, ratio_ = 1, jump_ = -1, good_ = 0, low_at_ = K.low, high_at_ = K.high, clicks_ = 0, turned_ = 0, hand_t_ = 0, to_ = 0.8f;

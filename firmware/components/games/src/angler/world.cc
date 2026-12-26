@@ -107,7 +107,7 @@ bool World::Take1(const void* data, int n) {
 }
 void World::Mend() {
     auto top = [](auto& v, int most) { if (v > static_cast<std::remove_reference_t<decltype(v)>>(most)) v = static_cast<std::remove_reference_t<decltype(v)>>(most); };
-    top(s.base, kWaterCount - 1); if (s.base < kPlaces) s.base = 0; top(s.place, kWaterCount - 1); top(s.routes, kRoutes - 1); if (s.boat >= kShip) s.routes = std::max<uint8_t>(s.routes, 1); top(s.boat, 5); top(s.rod, kLevels - 1); top(s.line, kLevels - 1); top(s.reel, kLevels - 1); top(s.crate, 3); top(s.tanks, kMostTanks); s.tanks = std::max<uint8_t>(s.tanks, 2); top(s.bait, kBaits - 1); s.baits |= 1; if (!(s.baits >> s.bait & 1)) s.bait = 0;
+    top(s.base, kWaterCount - 1); if (s.base < kPlaces) s.base = 0; top(s.place, kWaterCount - 1); top(s.routes, kRoutes - 1); if (s.boat >= kShip) s.routes = std::max<uint8_t>(s.routes, 1); top(s.boat, 5); top(s.rod, kLevels - 1); top(s.line, kLevels - 1); top(s.reel, kLevels - 1); top(s.back[0], s.rod); top(s.back[1], s.line); top(s.back[2], s.reel); top(s.hand_n, 100); top(s.crate, 3); top(s.tanks, kMostTanks); s.tanks = std::max<uint8_t>(s.tanks, 2); top(s.bait, kBaits - 1); s.baits |= 1; if (!(s.baits >> s.bait & 1)) s.bait = 0;
     for (Model& m : s.models) if (!IsAnimal(m.fish) || !(m.state >> 3 & 3)) m = Model{};
     top(s.hold_n, kMostHold); top(s.mail_n, kMostMail); top(s.minute, kDayEnd); top(s.stamps, 999999); top(s.luck, 5); top(s.pen[0], 23); top(s.pen[1], 23); for (int i = 0; i < kCrafts; ++i) if (!(s.crafts >> i & 1)) s.craft[i] = 0; r = Random(s.seed ^ s.day * 7919u ^ s.casts * 31u); MakeUnknown(s.seed, s.names); if (!IsAnimal(s.fled.fish)) s.fled = Caught{};
     int n = 0; for (int i = 0; i < s.hold_n; ++i) if (IsAnimal(s.hold[i].fish)) s.hold[n++] = s.hold[i]; s.hold_n = static_cast<uint8_t>(n);
@@ -200,11 +200,34 @@ int World::SizeOf(int i, fl far) {      // most are of middle size; now and then
 int World::Rank(int i, int mm) const { const Species& f = kFish[i]; if (f.rare == kLegend) return 3; const fl q = (mm * 0.1f - f.from) / std::max(1, f.to - f.from); return q >= 0.88f ? 3 : q >= 0.68f ? 2 : q >= 0.42f ? 1 : 0; }
 int World::Price(int i, int mm) const { static constexpr fl k[5] = {2.2f, 5, 13, 42, 320}; const Species& f = kFish[i]; const fl q = Sat((mm * 0.1f - f.from) / std::max(1, f.to - f.from)); return std::max(1, R(k[f.rare] * (0.6f + 0.8f * q + f.force * 0.055f))); }
 int World::Charm(int i, int mm) const { static constexpr fl k[5] = {1, 1.8f, 3.2f, 6.5f, 20}; const Species& f = kFish[i]; const fl q = Sat((mm * 0.1f - f.from) / std::max(1, f.to - f.from)); return std::max(1, R(k[f.rare] * (0.8f + 0.7f * q))); }
-fl World::Range() const { static constexpr fl k[kLevels] = {26, 36, 48, 62, 80}; return k[s.rod]; }
-fl World::Strength() const { static constexpr fl k[kLevels] = {6, 9.5f, 13.5f, 18, 24}; return k[s.line] + s.rod * 0.4f; }
-fl World::ReelSpeed() const { static constexpr fl k[kLevels] = {4.2f, 5.4f, 6.8f, 8.4f, 10.5f}; return k[s.reel]; }
-fl World::Spool() const { static constexpr fl k[kLevels] = {60, 85, 125, 180, 260}; return k[s.reel]; }
-int World::Layers(int place) const { static constexpr int k[kLevels] = {3, 4, 5, 6, 7}; return std::min<int>(kWaters[place].layers, k[s.reel]); }
+// Better and worse, side by side (docs/angler.rst says it in words). The range is that of before: 26 to 80 metres; 40 to 64 is being considered.
+//                                 metres press leap  quick
+const RodRow kRodRows[kLevels] = {{26, 1.4f, 0.6f, 1.0f},      // bamboo: bends with a leap; short
+                                  {36, 1.8f, 1.0f, 0.85f},     // ash: tires a runner soonest; slow at the strike
+                                  {48, 1.5f, 0.8f, 1.3f},      // split cane: quick at the strike; nothing else
+                                  {62, 1.6f, 1.6f, 1.1f},      // carbon: far; stiff, a leap shakes the hook out
+                                  {80, 1.25f, 1.0f, 1.0f}};    // the keeper's: farthest; an animal hardly tires against it
+//                                  strength bite  warn  leap
+const LineRow kLineRows[kLevels] = {{6, 1.0f, 1.0f, 0.8f},     // cotton: soft; weakest
+                                    {7.5f, 1.35f, 0.8f, 0.7f},    // nylon: hardly seen, and stretches; one feels everything later
+                                    {9, 0.8f, 1.35f, 1.2f},    // braid: one feels everything early; seen from afar
+                                    {11, 0.65f, 1.0f, 1.0f},   // steel: strongest; they wait and look at it
+                                    {8, 1.2f, 1.2f, 1.1f}};    // silk: hardly seen, and tells early; no stronger than braid
+//                                  m/s   give  spool layers
+const ReelRow kReelRows[kLevels] = {{4.2f, 1.35f, 60, 3},      // cotton reel: gives line at once; slow, and not deep
+                                    {5.0f, 1.15f, 85, 4},      // brass
+                                    {6.2f, 0.95f, 125, 5},     // sewing machine: fastest
+                                    {4.6f, 0.8f, 180, 6},      // anchor winch: deep; slow to wind and to give
+                                    {5.4f, 0.65f, 260, 7}};    // lift motor: deepest; slowest to give
+fl World::Range() const { return Rod().range; }
+fl World::Strength() const { return Line().strength; }
+fl World::ReelSpeed() const { return Reel().speed; }
+fl World::Spool() const { return Reel().spool; }
+int World::Layers(int place) const { return std::min<int>(kWaters[place].layers, Reel().layers); }
+void World::Fight() {
+    if (s.hand_n >= 100) { if (!s.hundreds) s.hand_first = s.hand_now; s.hand_last = s.hand_now; s.hand_now = {}; s.hand_n = 0; if (s.hundreds < 65000) ++s.hundreds; }
+    ++s.hand_n;
+}
 int World::HoldRoom() const { static constexpr int k[4] = {8, 12, 18, 24}; return k[s.crate]; }
 
 World::Entry World::Note(int i, int mm, int form) {
@@ -247,7 +270,8 @@ Order World::Make(int who) {
     Order o; o.who = static_cast<uint8_t>(who); o.day = s.day; const int known = Kinds(); int places[kPlaces], n = 0; if (s.base) places[n++] = s.base; else for (int p = 0; p < kPlaces; ++p) if (Open(p)) places[n++] = p;
     const fl pick = Rnd(); const int place = places[std::max(Pick(n), Pick(n))];
     if (pick < 0.42f) {      // a species one can catch in this season, seen before or common enough
-        for (int k = 0; k < 60; ++k) { const int i = Pick(kFishCount); const Species& f = kFish[i]; if (!Lives(i, place) || !(f.seasons >> SeasonAt(place) & 1) || f.guard || f.rare >= kPrized || f.force > Strength() * 1.1f || (!s.count[i] && f.rare > (known > 40 ? kUncommon : kCommon)) || (f.hours == hNight && !s.lantern) || !(s.baits >> f.bait & 1) || (f.skies != wAny && f.rare)) continue; o.kind = oFish; o.what = static_cast<uint16_t>(i); o.need = static_cast<uint8_t>(f.rare == kCommon ? 1 + Pick(3) : 1); o.pay = static_cast<uint16_t>(o.need * Price(i, f.to * 6) * 2 + 8); return o; }
+        static constexpr fl heavy[kLevels] = {6.6f, 11, 15.5f, 21, 28};      // nobody is asked for what would be a fight for life with the line one has
+        for (int k = 0; k < 60; ++k) { const int i = Pick(kFishCount); const Species& f = kFish[i]; if (!Lives(i, place) || !(f.seasons >> SeasonAt(place) & 1) || f.guard || f.rare >= kPrized || f.force > heavy[s.line] || (!s.count[i] && f.rare > (known > 40 ? kUncommon : kCommon)) || (f.hours == hNight && !s.lantern) || !(s.baits >> f.bait & 1) || (f.skies != wAny && f.rare)) continue; o.kind = oFish; o.what = static_cast<uint16_t>(i); o.need = static_cast<uint8_t>(f.rare == kCommon ? 1 + Pick(3) : 1); o.pay = static_cast<uint16_t>(o.need * Price(i, f.to * 6) * 2 + 8); return o; }
     }
     if (pick < 0.6f) { o.kind = oPlace; o.what = static_cast<uint16_t>(place); o.need = static_cast<uint8_t>(3 + Pick(3)); o.pay = static_cast<uint16_t>(o.need * (place < kPlaces ? 6 + kHomes[place].kinds / 4 : 26) + 10); return o; }
     if (pick < 0.76f) { static constexpr uint16_t k[5] = {40, 60, 80, 100, 130}; o.kind = oSize; o.need = 1; o.size = k[std::min(4, static_cast<int>(s.line + (Rnd() < 0.5f)))]; o.pay = static_cast<uint16_t>(o.size / 3 + 6); return o; }

@@ -22,6 +22,7 @@ public:
     void Step(const Keys& k) override {
         t_ += kDt; turn_ *= 0.8f; const int size = Size();
         if (plate_) {
+            if (page_ == kHands) { if (k.a || k.b || k.select) plate_ = false, dirty_ = true, g.Sound("page"); return; }
             const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % size; if (k.left || k.up || k.wheel < 0) at_ = (at_ + size - 1) % size; if (was != at_) g.Sound("page"), t_ = 0, from_ = 0; if (k.b || k.select) { plate_ = false; dirty_ = true; g.Sound("page"); return; }
             if (page_ == kLetters) { if (was != at_) { const int way = k.right || k.down || k.wheel > 0 ? 1 : size - 1; for (int i = 0; i < size && !Read(at_); ++i) at_ = (at_ + way) % size; } if (k.a && t_ > 0.15f && Read(at_)) { if (from_ + 3 < lines_) from_ = std::min(from_ + 3, lines_ - 3), g.Sound("page"); else if (Asks(g.w, letter_[at_])) { g.tale = {letter_[at_], pgBook, -1, -1, -1, true}; g.Go(pgTale); } else plate_ = false, dirty_ = true, g.Sound("page"); } return; }
             if (k.a && t_ > 0.15f) { if (page_ < kThings && g.w.s.count[list_[at_]]) { const int f = list_[at_]; int minute = 10 * 60; const Species& s = kFish[f]; if (!(s.hours & hDay)) minute = s.hours & hDusk ? 18 * 60 : s.hours & hDawn ? 6 * 60 : 22 * 60; int sky = 0; while (sky < kSkies - 1 && !(s.skies >> sky & 1)) ++sky; g.card = {f, g.w.s.best[f], -1, minute, sky, page_, true}; g.Go(pgCard); } else if (page_ == kThings && from_ + 2 < lines_) ++from_; }
@@ -32,9 +33,9 @@ public:
         if (page_ != sheet) { turn_ = page_ > sheet || (sheet == kSheets - 1 && !page_) ? 1 : -1; at_ = 0; top_ = 0; dirty_ = true; List(); if (page_ < kThings) last_ = page_; g.Sound("page"); g.Feel(fPage); t_ = 0; } else if (at_ != was) g.Sound("tick");
         const int row = at_ / Cols(); if (row < top_) top_ = row, dirty_ = true; if (row >= top_ + Rows()) top_ = row - Rows() + 1, dirty_ = true;
         if (k.a && page_ == kPapers && at_ < earned_ && t_ > 0.15f) { g.Go(pgCert, at_); return; }
-        if (k.a && (page_ <= kThings || (page_ == kLetters && Read(at_))) && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
+        if (k.a && (page_ <= kThings || (page_ == kHands && g.w.s.hand_n) || (page_ == kLetters && Read(at_))) && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
     }
-    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else if (page_ == kParts) Parts(p); else if (page_ == kBoxes) Boxes(p); else Sheet_(p); }
+    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kHands) Hundreds(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else if (page_ == kParts) Parts(p); else if (page_ == kBoxes) Boxes(p); else Sheet_(p); }
     Keys Play() override { Keys k; if (t_ > 0.5f) { t_ = 0.2f; if (plate_) k.b = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (g.Pick(3)) k.right = true; else if (page_ <= kThings || page_ >= kLetters) k.a = true; else k.b = true; } return k; }
 
 private:
@@ -117,10 +118,18 @@ private:
         const SignRow& q = kSignRows[at_]; const int n = w.s.signs[at_]; Say(p, n ? (zh ? q.zh : q.en) : g.T("Not understood yet", "还没看懂"), 8, 62, n ? kPaperInk : kFaint); if (n) SayWrap(p, n >= 6 && static_cast<int>(g.t / 5) & 1 ? (zh ? q.more_zh : q.more_en) : zh ? q.say_zh : q.say_en, 8, 73, 148, 2, kFaint, 0, 11);
     }
     void Techniques(Pen& p) {      // what the hand has learned, and how well: four marks, as in kMasters
-        const auto& s = g.w.s; const bool zh = g.zh; int have = 0; for (int i = 0; i < kCrafts; ++i) have += s.craft[i] > 0; Head(p, g.T("What the hand knows", "手上的功夫"), have, kCrafts);
+        const auto& s = g.w.s; const bool zh = g.zh; int have = 0; for (int i = 0; i < kCrafts; ++i) have += s.craft[i] > 0; Head(p, g.T("What the hand knows", "手上的功夫"), have, kCrafts); if (s.hand_n) DrawSign(p, Mark::kA, 124, 3, 0);
         for (int i = 0; i < kCrafts; ++i) { const int x = 10 + i % 4 * 36 + R(turn_ * 40), y = 18 + i / 4 * 18, n = CraftLevel(s.craft[i]); if (s.crafts >> i & 1) DrawCraftSign(p, i, x, y); else p.Rect(x, y, 22, 15, kPaper2), Say(p, "?", x + 9, y + 12, 0xc9b9a0); if (i == at_) p.Box(x - 1, y - 1, 24, 17, kBerryC); for (int k = 0; k < 4; ++k) p.Rect(x + 25, y + 11 - k * 3, 3, 2, k < n ? kHoneyC : kPaper2); }
         if (!(s.crafts >> at_ & 1)) { Say(p, g.T("Somebody will tell of it", "会有人来讲的"), 8, 68, kFaint); return; }
         char b[24]; std::snprintf(b, sizeof b, zh ? "%d 次" : s.craft[at_] == 1 ? "once" : "%d times", s.craft[at_]); Say(p, CraftName(at_, zh), 8, 67, kPaperInk); if (s.craft[at_]) Say(p, b, 154, 67, kFaint, Align::kRight); const bool motion = static_cast<int>(g.t / 4) & 1; SayWrap(p, CraftHow(at_, motion, zh), 8, 79, 148, 1, kFaint, 0, 11);
+    }
+    // The first hundred fights beside the last hundred: what the hand did, in numbers, and not a word about it.
+    void Hundreds(Pen& p) {
+        const Saved& s = g.w.s; const bool zh = g.zh, two = s.hundreds > 0, full = s.hundreds > 1; const HandRow &a = two ? s.hand_first : s.hand_now, &b = full ? s.hand_last : s.hand_now; char c[24];
+        Say(p, g.T("The hand, in fights", "手的记录，按搏斗计"), 8, 13, kPaperInk); p.Rect(8, 15, 146, 1, kPaper2);
+        auto head = [&](int from, int to, int x) { std::snprintf(c, sizeof c, "%d-%d", from, to); Tiny(p, c, x - TinyWidth(c), 24, kFaint); }; if (two) head(1, 100, 106); if (two) full ? head(s.hundreds * 100 - 99, s.hundreds * 100, 154) : head(101, 100 + s.hand_n, 154); else head(1, s.hand_n, 154);
+        const char* what[3] = {g.T("Answered", "应对预兆"), g.T("Strike", "提竿用时"), g.T("Perfect casts", "完美抛竿")};
+        for (int i = 0; i < 3; ++i) { const int y = 46 + i * 15; Say(p, what[i], 8, y, kPaperInk); p.Rect(8, y + 3, 146, 1, kPaper2); auto cell = [&](const HandRow& h, int x) { const int n = i == 0 ? h.asked : i == 1 ? h.strikes : h.casts, v = i == 0 ? h.answered : i == 1 ? h.slow : h.perfect; if (!n) std::snprintf(c, sizeof c, "-"); else if (i == 1) std::snprintf(c, sizeof c, zh ? "%d.%02d 秒" : "%d.%02d s", v / n / 100, v / n % 100); else std::snprintf(c, sizeof c, "%d%%", (100 * v + n / 2) / n); Say(p, c, x, y, kPaperInk, Align::kRight); }; if (two) cell(a, 106); cell(b, 154); }
     }
     void Parts(Pen& p) {      // one large sheet for each: the ferry, the instruments, the charts
         const Saved& s = g.w.s; const bool zh = g.zh, wide = at_ == psFerry, whole = Whole(s, at_); const PieceRow& r = PieceAt(at_); const int n = PiecesOf(s, at_), w = r.across * r.tile, h = r.parts / r.across * r.tile, x = (wide ? 32 : 10) + R(turn_ * 40), y = wide ? 19 : 19 + (51 - h) / 2, tx = wide ? 8 : 18 + w;

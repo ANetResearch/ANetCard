@@ -1,6 +1,8 @@
 // The state of "Tidings" and its rules without any picture: the day and the weather, what bites where, money, tackle, orders, letters, the tanks,
 // the log book and the postmarks. All that is saved stands in Saved.
 #pragma once
+#include <cstddef>
+
 #include "fish.h"
 
 namespace games::tide {
@@ -15,6 +17,8 @@ constexpr int kMostModels = 20, kModelKinds = 45;                        // from
 struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0, form = 0; };
 struct Order { uint8_t who = 0, kind = 0, need = 0, got = 0; uint16_t what = 0, size = 0, pay = 0, day = 0; };      // kind 0: empty
 struct Stub { uint16_t slot = kNoSlot, day = 0; };                      // a tale (tale.h) and a day
+// What the hand did in a hundred fights: signs before a movement, and those answered in time; strikes, and the sum of the time each took, in hundredths of a second; casts, and the perfect ones.
+struct HandRow { uint16_t asked = 0, answered = 0, strikes = 0, slow = 0, casts = 0, perfect = 0; };
 struct Saved {
     uint32_t seed = 1, stamps = 0, earned = 0;
     uint16_t day = 0, minute = 5 * 60 + 30;                             // the first day is 0; minutes since midnight, up to 26 hours
@@ -44,7 +48,13 @@ struct Saved {
     uint8_t works = 0;                                                  // how many of the public works stand (works.h)
     uint8_t labels[kWaterMost / 2] = {}, gilts[kWaterMost / 2] = {};      // the matchbox labels one has, and those with a gilt edge (bits, label.h)
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
+    // ---- from here on: what records have not had from the start (kFirstSaved). Older ones read as noughts here, so nought must mean "as before". ----
+    alignas(8) uint8_t back[3] = {}, hand_n = 0;                        // rod, line, reel: how many steps behind the newest is the one in use; fights since the last full hundred
+    uint16_t hundreds = 0; HandRow hand_first, hand_last, hand_now;     // the first hundred fights, the last full hundred, and those since
 };
+
+constexpr int kFirstSaved = 7088;                                       // the size of the first records of version 2
+static_assert(offsetof(Saved, back) == kFirstSaved && sizeof(Saved) + 20 <= 7168);
 
 // ---- the day ----
 enum Season : uint8_t { kSpring, kSummer, kAutumn, kWinter };
@@ -79,6 +89,12 @@ extern const Route kRouteCharts[kRoutes];
 // ---- things to have ----
 struct Ware { const char *en, *zh; int price; const char *say_en, *say_zh; };
 constexpr int kLevels = 5;
+// Tackle is worth having for being different, not for being more: each has something it does better than the others and something it does worse, and one takes the one that suits
+// the day (the workshop; Saved::back). Only a longer cast and a deeper reel open anything.
+struct RodRow { fl range, press, leap, quick; };                         // metres of the longest cast; how much sooner an animal tires against it; how much of the hold a leap costs; how long a strike counts as clean or good
+struct LineRow { fl strength, bite, warn, leap; };                       // in the measure of Species::force; how soon a fish takes notice, in clear water; how early one feels what it is about to do; as above
+struct ReelRow { fl speed, give; uint16_t spool; uint8_t layers; };      // metres a second; how fast the line loosens when one lets go; metres of line; layers it reaches
+extern const RodRow kRodRows[kLevels]; extern const LineRow kLineRows[kLevels]; extern const ReelRow kReelRows[kLevels];
 struct Wares { int first; Ware operator[](int i) const; };              // their names and sentences are read from the packed file (content/tidings/words.txt)
 extern const Wares kBoats, kRods, kLines, kReels, kCrates, kBaitWares, kLanternWare, kTankWare;
 int TankPrice(int have);
@@ -163,6 +179,11 @@ public:
     int Price(int fish, int mm10) const;
     int Charm(int fish, int mm10) const;                                 // what visitors give for it
 
+    int InUse(int what) const { const int have = what == 0 ? s.rod : what == 1 ? s.line : s.reel; return std::max(0, have - s.back[what]); }      // 0 rod, 1 line, 2 reel
+    const RodRow& Rod() const { return kRodRows[InUse(0)]; }
+    const LineRow& Line() const { return kLineRows[InUse(1)]; }
+    const ReelRow& Reel() const { return kReelRows[InUse(2)]; }
+    void Fight();                                                        // one begins: the counts of the hand go on to the next hundred
     fl Range() const;                                                    // metres of the longest cast
     fl Strength() const;                                                 // of the line, in the measure of Species::force
     fl ReelSpeed() const;                                                // metres a second

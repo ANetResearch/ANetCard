@@ -114,21 +114,21 @@ Ware | Sailing dinghy | 小帆船 | To the wreck and the reef, if the wind agree
 Ware | Cutter | 机帆船 | An engine. Up the river and out to blue water. | 有引擎，能进雨林河，也能到蓝水。
 Ware | Lightship | 灯船 | A boat that is also a lamp. Crosses oceans. | 既是船，也是灯，能过大洋。
 Ware | Ice bow | 破冰船头 | A bow like a stubborn forehead. For both poles. | 像一个固执的额头，南北两极都能去。
-Ware | Bamboo pole | 竹竿 | It was behind the door. | 一直放在门后面。
-Ware | Ash rod | 白蜡竿 | Casts to 36 metres. | 能抛到三十六米。
-Ware | Split cane | 六角竹竿 | Casts to 48 metres. | 能抛到四十八米。
-Ware | Carbon rod | 碳素竿 | Casts to 62 metres. | 能抛到六十二米。
-Ware | The keeper's rod | 守灯人的竿 | Casts to 80 metres. It knows the way. | 能抛到八十米，它认得路。
-Ware | Cotton line | 棉线 | For small fish and kites. | 钓小鱼，也能放风筝。
-Ware | Nylon line | 尼龙线 | Holds a sea bass. | 拉得住一条花鲈。
-Ware | Braided line | 编织线 | Holds a grouper with an attitude. | 拉得住有脾气的石斑。
-Ware | Steel line | 钢线 | Holds a shark, on a good day. | 天气好的时候，拉得住鲨鱼。
-Ware | Spider silk | 蛛丝 | Bo will not say how large the spider was. | 老波不肯说蜘蛛有多大。
-Ware | Cotton reel | 线轴 | From the sewing box. | 从针线盒里拿的。
-Ware | Brass reel | 黄铜轮 | Quicker. Has a nice click. | 更快，咔嗒声很好听。
-Ware | Sewing machine | 缝纫机轮 | Quick, and reaches blue water. | 很快，够得到蓝水。
-Ware | Anchor winch | 锚机 | Reaches six layers down. | 能放到第六层。
-Ware | Lift motor | 电梯马达 | To the floor of the trench. No music. | 直达海沟底，没有电梯音乐。
+Ware | Bamboo pole | 竹竿 | Bends with every leap. Short. | 鱼跳它就弯，不易脱钩。抛不远。
+Ware | Ash rod | 白蜡竿 | A runner tires soon against it. Slow to strike. | 会跑的鱼很快就累。提竿慢半拍。
+Ware | Split cane | 六角竹竿 | Quickest at the strike. Middling reach. | 提竿最从容。距离一般。
+Ware | Carbon rod | 碳素竿 | Casts far. Stiff: a leap may shake the hook out. | 抛得远。太硬，鱼一跳容易脱钩。
+Ware | The keeper's rod | 守灯人的竿 | Casts farthest. The tiring it leaves to you. | 抛得最远。鱼不容易累，要靠自己。
+Ware | Cotton line | 棉线 | Soft when a fish leaps. The weakest. | 柔软，不怕鱼跳。最不结实。
+Ware | Nylon line | 尼龙线 | Hardly to be seen. Stretches: you feel things late. | 水里几乎看不见。会伸长，预兆来得晚。
+Ware | Braided line | 编织线 | Tells early what is coming. Plain to see. | 预兆来得早。鱼也看得清。
+Ware | Steel line | 钢线 | The strongest. Fish look at it for a long time. | 最结实。鱼要看上很久才肯咬。
+Ware | Spider silk | 蛛丝 | Hard to see, and tells early. Not for giants. | 不显眼，预兆也早。拉不住大家伙。
+Ware | Cotton reel | 线轴 | Lets go at once. Slow, and not deep. | 一松手就放线。收得慢，也放不深。
+Ware | Brass reel | 黄铜轮 | A little of everything. Four layers. | 样样都会一点。能放四层。
+Ware | Sewing machine | 缝纫机轮 | Winds fastest. Not made for the deep. | 收得最快。放不到最深处。
+Ware | Anchor winch | 锚机 | Six layers down. Slow to wind. | 能放六层。收得慢。
+Ware | Lift motor | 电梯马达 | To the floor of the trench. Slow to let go. | 直达海沟底。松手后，线松得慢。
 Ware | Bucket | 水桶 | Holds 8. | 装八条。
 Ware | Wooden crate | 木箱 | Holds 12. | 装十二条。
 Ware | Ice box | 冰柜 | Holds 18. | 装十八条。
