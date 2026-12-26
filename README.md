@@ -33,6 +33,7 @@
 
 ## Latest news
 
+- **2026-12-27** · In development on branch `wp/s3`: **Memory**. The card keeps what is worth remembering, sealed on its own flash, and hands it to an AI tool on the computer after a key press (MCP server in `tools/context`). See [docs/context.rst](docs/context.rst).
 - **2026-12-26** · In development on branch `wp/s3`: the firmware on the **ESP32-S3** for the coming YaKa v4.0 board, with ten games and a player for Game Boy, Game Boy Color and Game Boy Advance game files from the TF card (based on [mGBA](https://github.com/mgba-emu/mgba); no games included). See [docs/s3.rst](docs/s3.rst), [docs/games.rst](docs/games.rst) and [docs/cartridges.rst](docs/cartridges.rst).
 - **2026-12-13** · Firmware **0.6.2**: fixes the lock-page restart of 0.6.0 (about once in 50 minutes) and the watchdog warning during full TLS handshakes; the card accepts the new delivery-grant keys of ANet connectivity v2.
 - **2026-12-12** · Firmware **0.6.0**: requests that arrive during quiet hours are kept without a sound or the screen, and free-text questions from agents are answered by voice on the card; the card declares its ANet Inbox features to the local core, and ANet Local 0.3.3 registers them with ANet Inbox.

@@ -36,4 +36,9 @@ ui::Page* Page();
 bool IsMindPage(const ui::Page* page);
 void Ask();                        // UI task: shows the question of a tool to the owner
 
+// The next key comes from the serial console. A computer can press keys there, so such a press never counts as consent.
+void NotByHand();
+// False for a page with memories on it: no picture of it goes over the cable (test builds excepted).
+bool MayShow(const ui::Page* page);
+
 }  // namespace mind

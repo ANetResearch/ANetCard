@@ -3189,6 +3189,7 @@ void UiCommand(const char* line) {
         return;
     }
     if (strcasecmp(page, "shot") == 0) {
+        if (!mind::MayShow(ui::TopPage())) { std::printf("HC shot: not of the memory pages\n"); return; }
         arcade_page::Show();
         ui::DumpFrame();   // about 13 s at 115200 baud
         power::Touch();

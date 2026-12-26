@@ -33,6 +33,7 @@
 
 ## 最新动态
 
+- **2026-12-27** · 开发中（分支 `wp/s3`）：**记忆**。卡片保存值得长期记住的内容，加密存放在自己的 Flash 中；主人按键同意后，可交给电脑上的 AI 工具（`tools/context` 中的 MCP 服务）。见 [docs/context.rst](docs/context.rst)。
 - **2026-12-26** · 开发中（分支 `wp/s3`）：面向下一块主板 YaKa v4.0 的 **ESP32-S3** 固件，含十个游戏，并可运行 TF 卡中的 GB、GBC、GBA 游戏文件（内核基于 [mGBA](https://github.com/mgba-emu/mgba)，不附带任何游戏），见 [docs/s3.rst](docs/s3.rst)、[docs/games.rst](docs/games.rst) 与 [docs/cartridges.rst](docs/cartridges.rst)。
 - **2026-12-13** · 固件 **0.6.2**：修复 0.6.0 在锁屏页约每 50 分钟一次的自动重启与完整 TLS 握手时的看门狗警告；卡片接受 ANet 连接 v2 投递凭证的新键。
 - **2026-12-12** · 固件 **0.6.0**：免打扰时段内到达的请求不发声、不亮屏，留待查看；智能体的自由文本问题可在卡片上语音作答；卡片向本机核心声明其 ANet Inbox 功能，ANet Local 0.3.3 将其登记到 ANet Inbox。
