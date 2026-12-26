@@ -150,7 +150,7 @@ def run(card, name, a):
         card.allow(True, a['text']); r, _ = card.call('add', text=a['text'], kind=a.get('kind', 'fact'), sens=a.get('sens', 'open'), **{k: a[k] for k in ('why', 'id') if a.get(k)}); return {'new': 'Remembered', 'renewed': 'Remembered in place of an older one', 'known': 'The card knew this already'}[r['was']] + (f' (#{r["id"]}).' if r['id'] else '.')
     if name == 'context_forget': card.allow(True, f'forget #{a["id"]}'); card.call('forget', id=int(a['id'])); return 'Forgotten.'
     if name == 'card_status':
-        card.open(); r, _ = card.call('hello'); return f'ANet Card on {card.port}: {r["living"]} memories, the newest of {day(r["newest"])}. ' + (f'Reading is allowed for {r["left"] // 60} more minutes.' if r['left'] else 'Reading needs the owner\'s key press.')
+        card.open(); r, _ = card.call('hello'); return f'ANet Card on {card.port}: {r["living"]} memories, the newest of {day(r["newest"])}. ' + (f'Reading is allowed for {r["left"] // 60} more minutes.' if r['left'] else 'Reading needs the owner\'s key press.') + (' TEST BUILD: a program on this computer can give the consent itself.' if r.get('test') else '')
     raise CardError('no such tool')
 
 

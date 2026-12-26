@@ -1196,11 +1196,13 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
         SetNote(T("Out of memory", "内存不足"));
         return;
     }
+    bool from_memory = false;
     const int used = std::snprintf(system, kSize, kRouterPrompt, now, listen ? "" : "当前模式下不要输出 capture。", mode_text);
     {
         // What the owner once said about it goes along with the question.
         char known[1100];
         mind::Recall(transcript, known, sizeof(known));
+        from_memory = known[0] != 0;
         if (known[0]) std::snprintf(system + used, kSize - used, "\n卡片记得关于主人的这些事，只在与问题有关时使用，回答时可以说出日期，不要逐条复述：%s", known);
     }
     mm::Turn turns[8];
@@ -1268,7 +1270,7 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
         std::snprintf(status.reply, sizeof(status.reply), "%s", reply);
         ++status.reply_id;
         Unlock();
-        std::printf("HC voice reply text=\"%s\"\n", reply);
+        std::printf("HC voice reply text=\"%s\"\n", from_memory ? "(from the memory)" : reply);
         Remember(true, transcript);
         Remember(false, reply);
         if (m == Mode::kListen) SetMode(Mode::kConversation);

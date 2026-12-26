@@ -127,6 +127,14 @@ Wish wish{};
 std::atomic<bool> wish_waits{false};
 std::atomic<int> wish_answer{0};
 std::atomic<bool> wish_shown{false};
+std::atomic<uint32_t> cable_key{0};       // when the console last pressed a key, ms
+#ifdef ANET_TEST_BUILD
+constexpr bool kTest = true;              // for the bench only: console keys count, the console shows and changes memories; `hello` says so
+#else
+constexpr bool kTest = false;
+#endif
+uint32_t NowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000) | 1; }
+bool ByHand() { const uint32_t t = cable_key.load(); return kTest || !t || NowMs() - t > 2000; }
 
 Grant* ByToken(const char* token) {
     const int64_t now = esp_timer_get_time();
@@ -176,8 +184,8 @@ void Serve(const char* text) {
     if (std::strcmp(op, "hello") == 0) {
         Vault::Stats s = GetStats();
         const Grant* g = ByToken(token);
-        std::printf("@M {\"i\":%ld,\"ok\":1,\"v\":1,\"living\":%d,\"newest\":%lu,\"left\":%d,\"screen\":%d}\n", i, s.living, static_cast<unsigned long>(s.newest),
-                    g ? static_cast<int>((g->until - esp_timer_get_time()) / 1000000) : 0, power::ScreenOn());
+        std::printf("@M {\"i\":%ld,\"ok\":1,\"v\":1,\"living\":%d,\"newest\":%lu,\"left\":%d,\"screen\":%d,\"test\":%d}\n", i, s.living, static_cast<unsigned long>(s.newest),
+                    g ? static_cast<int>((g->until - esp_timer_get_time()) / 1000000) : 0, power::ScreenOn(), kTest);
         return;
     }
     if (std::strcmp(op, "ask") == 0) {
@@ -322,6 +330,7 @@ public:
     Rect FocusRect(int i) const override { return {look::kInset, 78 + i * 31, gfx::kWidth - 2 * look::kInset, 27}; }
     void Activate(int i) override {
         if (esp_timer_get_time() - since_ < 700000) return;      // a press meant for the page before gives nothing away
+        if (i < 2 && !ByHand()) { std::printf("HC mind ask: a key of the console does not count\n"); return; }
         Say(i == 0 ? Answer::kOpenOnly : i == 1 ? Answer::kWithPrivate : Answer::kNo);
         ui::Pop();
     }
@@ -652,6 +661,8 @@ void Console(const char* args) {
     auto starts = [&](const char* w) { const size_t n = std::strlen(w); if (std::strncmp(args, w, n)) return false; args += n; while (*args == ' ') ++args; return true; };
     auto print = [](const Memory& m, void*) { std::printf("HC mind %lu %s %s \"%s\"%s%s from=%s\n", static_cast<unsigned long>(m.id), KindName(m.kind), SensName(m.sens), m.sens == Sens::kSealed ? "…" : m.text, m.why[0] ? " why=" : "", m.sens == Sens::kSealed ? "" : m.why, m.source); return true; };
     if (starts("page")) { ui::PostCommand("mindpage"); return; }
+    // Whoever holds the cable is not the owner: texts, changes and the recovery need the pages of the card or its consent.
+    if (!kTest) for (const char* w : {"list", "find", "add", "keep", "forget", "restore", "learn"}) if (std::strncmp(args, w, std::strlen(w)) == 0) { std::printf("HC mind %s: only in a test build\n", w); return; }
     if (starts("learn ")) SetLearning(std::strcmp(args, "off") != 0);
     else if (starts("list")) { Hold h; if (h.ok) vault->Each(print, nullptr); }
     else if (starts("find ")) { auto m = Room<Memory>(5); Hold h; if (h.ok && m) { const int n = vault->Find(args, Sens::kPrivate, m.get(), 5); for (int i = 0; i < n; ++i) print(m.get()[i], nullptr); } }
@@ -683,6 +694,9 @@ void Console(const char* args) {
 
 ui::Page* Page() { return &list_page; }
 bool IsMindPage(const ui::Page* p) { return p == &list_page || p == &one_page || p == &code_page || p == &ask_page; }
+
+bool MayShow(const ui::Page* p) { return kTest || !(IsMindPage(p) || ui::Contains(&list_page) || ui::Contains(&one_page) || ui::Contains(&code_page)); }
+void NotByHand() { cable_key = NowMs(); }
 
 void Ask() {
     if (!wish_waits.load() || ui::Contains(&ask_page)) return;

@@ -173,6 +173,7 @@ void Handle(char* line) {
         bool found = false;
         for (const auto& entry : kKeys) {
             if (name && strcasecmp(name, entry.name) == 0) {
+                mind::NotByHand();
                 hw::InputInject(entry.key);
                 found = true;
             }
@@ -184,6 +185,7 @@ void Handle(char* line) {
         uint32_t key = 0;
         if (name && strcasecmp(name, "a") == 0) key = hw::kKeyActA;
         else if (name && strcasecmp(name, "b") == 0) key = hw::kKeyActB;
+        mind::NotByHand();
         if (key) hw::InputSimulate(key);
         std::printf("console: tap %s\n", key ? name : "unknown");
     } else if (strcasecmp(command, "hold") == 0) {
@@ -195,8 +197,10 @@ void Handle(char* line) {
         else if (name && strcasecmp(name, "b") == 0) key = hw::kKeyActB;
         const uint32_t ms = ms_text ? static_cast<uint32_t>(std::atoi(ms_text)) : 2000;
         if (key) {
+            mind::NotByHand();
             hw::InputSimulateEdge(key, true, 0);
             vTaskDelay(pdMS_TO_TICKS(ms));
+            mind::NotByHand();
             hw::InputSimulateEdge(key, false, ms);
         }
         std::printf("console: hold %s %lu ms\n", key ? name : "unknown", static_cast<unsigned long>(ms));
