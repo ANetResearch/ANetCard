@@ -879,6 +879,18 @@ esp_err_t FlushRect(const Rect& rect) {
     return Send(frame, r);
 }
 
+esp_err_t Stream(void (*rows)(void* context, int top, int n, uint16_t* to), void* context, int n) {
+    if (n < 1 || n > kBandRows || kHeight % n) return ESP_ERR_INVALID_ARG;
+    esp_err_t result = hw::DisplayBegin(0, 0, kWidth, kHeight);
+    if (result != ESP_OK) return result;
+    for (int top = 0; top < kHeight && result == ESP_OK; top += n) {
+        rows(context, top, n, band);
+        result = hw::DisplayStream(band, static_cast<size_t>(n) * kWidth * 2);
+    }
+    const esp_err_t end = hw::DisplayEnd();
+    return result != ESP_OK ? result : end;
+}
+
 esp_err_t Flush() { return FlushRect({0, 0, kWidth, kHeight}); }
 
 }  // namespace gfx

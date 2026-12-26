@@ -2003,18 +2003,20 @@ void OnPing(const char* from) {
 // The home screens: the first holds the four most used functions (chosen for
 // the user; editable in ANet Local), the second the rest.
 // kAlarm (0.6) follows the eight of the Mac's layout (home_screens), which
-// ANet Local arranges, and so do the games (YaKa v4.0 and later).
+// ANet Local arranges, and so do the games; the cartridges only on YaKa v4.0
+// and later.
 enum Action : uint8_t {
     kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kAlarm,
+    kGames,
 #if !CONFIG_IDF_TARGET_ESP32C6
-    kGames, kCartridges,
+    kCartridges,
 #endif
     kActions
 };
 #if CONFIG_IDF_TARGET_ESP32C6
-#define WITH_GAMES(...)
+#define WITH_CARTRIDGES(...)
 #else
-#define WITH_GAMES(...) __VA_ARGS__
+#define WITH_CARTRIDGES(...) __VA_ARGS__
 #endif
 Action home_screens[2][4] = {{kMessages, kRecord, kContacts, kTodo}, {kAsk, kToday, kNetwork, kSettings}};
 uint16_t use_counts[kActions] = {};   // opens per function, shown in ANet Local; never uploaded elsewhere
@@ -2041,15 +2043,15 @@ void SetFirstScreen(const Action first[4]) {
 // shown one at a time in large type; the icon morphs from one to the next.
 const uint8_t* const kActionIconsSmall[kActions] = {kIconMessage, kIconRec,     kIconFriends, kIconTodo, kIconAsk,
                                                     kIconToday,   kIconNetwork, kIconGear,    kIconAlarm,
-                                                    WITH_GAMES(kIconGames, kIconCartridge)};
+                                                    kIconGames, WITH_CARTRIDGES(kIconCartridge)};
 const uint8_t* const kActionIconsBig[kActions] = {kIconMessageBig, kIconRecBig,     kIconFriendsBig,
                                                   kIconTodoBig,    kIconAskBig,     kIconTodayBig,
                                                   kIconNetworkBig, kIconGearBig,    kIconAlarmBig,
-                                                  WITH_GAMES(kIconGamesBig, kIconCartridgeBig)};
+                                                  kIconGamesBig, WITH_CARTRIDGES(kIconCartridgeBig)};
 const anet_outline_t* const kActionOutlines[kActions] = {&kOutlineMessage, &kOutlineRec,     &kOutlineFriends,
                                                          &kOutlineTodo,    &kOutlineAsk,     &kOutlineToday,
                                                          &kOutlineNetwork, &kOutlineGear,    &kOutlineAlarm,
-                                                         WITH_GAMES(&kOutlineGames, &kOutlineCartridge)};
+                                                         &kOutlineGames, WITH_CARTRIDGES(&kOutlineCartridge)};
 
 class HomePage : public ui::Page {
 public:
@@ -2141,8 +2143,8 @@ public:
             case kNetwork: ui::Push(social::NetworkPage()); break;
             case kSettings: ui::Push(&settings_page); break;
             case kAlarm: ui::Push(alarms::ListPage()); break;
-            WITH_GAMES(case kGames: ui::Push(arcade_page::Page()); break;
-                       case kCartridges: ui::Push(emu_page::Page()); break;)
+            case kGames: ui::Push(arcade_page::Page()); break;
+            WITH_CARTRIDGES(case kCartridges: ui::Push(emu_page::Page()); break;)
             case kActions: break;
         }
     }
@@ -2352,7 +2354,7 @@ void OnPaired(const char* card, const char* aid, const char* name) {
 // --------------------------------------------------------- state sync ----
 
 constexpr const char* kActionKeys[kActions] = {"messages", "records", "contacts", "todos", "ask",
-                                                "today",    "anet",    "settings", "alarm", WITH_GAMES("games", "cartridges")};
+                                                "today",    "anet",    "settings", "alarm", "games", WITH_CARTRIDGES("cartridges")};
 char network_setting[8] = "ask";   // Mac offline: use ANet network services (ask, allow, deny)
 
 void SaveSyncedPrefs() {
@@ -3036,7 +3038,9 @@ void OnTick(int64_t now) {
     // or the update would wait for it (ota.cc, QuietNetwork) until its limit.
     // The setup portal needs the memory and a quiet radio as well.
     const bool updating = ota::Active() || portal::Busy();
-    const bool network = standby::NetworkAllowed();
+    // On the ESP32-C6 the game has the memory of a handshake; what came
+    // meanwhile is fetched when it is closed.
+    const bool network = standby::NetworkAllowed() && !arcade_page::Playing();
     anode::Tick(now, !updating && network);
     if (!updating && network) cardsync::Tick(now);
     rec::SetPaused(updating);
@@ -3183,6 +3187,7 @@ void UiCommand(const char* line) {
         return;
     }
     if (strcasecmp(page, "shot") == 0) {
+        arcade_page::Show();
         ui::DumpFrame();   // about 13 s at 115200 baud
         power::Touch();
         return;

@@ -75,14 +75,18 @@ void App::DrawToast(Pen& p) {
     Say(p, n.a, x + 20, y + 12, n.b[0] ? kFaint : kPaperInk); if (n.b[0]) Say(p, n.b, x + 20, y + 24, kPaperInk);
 }
 void App::Clock(fl minutes) { part += minutes; const int m = static_cast<int>(part); part -= m; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + m)); }
+// The pocket has no 14 KB to give for the moment in which a record is read or written. It takes the sheets in the picture memory: nothing is painted meanwhile, and they are painted
+// anew afterwards. One half is for the record with its head, the other for the one that was read.
+void* App::Desk() { if (!kPocket) return nullptr; static_assert(kSmallW * kSmallH * 4 >= 2 * (static_cast<int>(sizeof(Saved)) + 64)); pocket_room.anew = true; keep_.Desk(pocket_room.small); return pocket_room.small + kSmallW * kSmallH / 2; }
+void App::Put(void* s) { if (!kPocket) std::free(s); }
 void App::Load() {
-    loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; auto* s = static_cast<Saved*>(std::malloc(sizeof(Saved)));      // from the heap, which is the large memory: it is needed once
+    loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; auto* s = static_cast<Saved*>(kPocket ? Desk() : std::malloc(sizeof(Saved)));      // from the heap, which is the large memory: it is needed once
     const int n = s ? keep_.Read(*out, s, sizeof *s, &version) : -1;
-    if (n < 0) { std::free(s); loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
+    if (n < 0) { Put(s); loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
     if (n > 0 && version == kSaveVersion && n == sizeof *s) { std::memcpy(&w.s, s, sizeof *s); w.Mend(); }
     else if (n > 0 && version == 1 && w.Take1(s, n)) {}
     else if (w.s.day == 0) w.FillOrders();
-    std::free(s);
+    Put(s);
 }
-void App::Save() { dirty_ = false; saved_ = 0; if (!automatic && loaded_ && !lost_) keep_.Write(*out, &w.s, sizeof w.s, kSaveVersion); }
+void App::Save() { dirty_ = false; saved_ = 0; if (!automatic && loaded_ && !lost_) Desk(), keep_.Write(*out, &w.s, sizeof w.s, kSaveVersion); }
 }  // namespace games::tide

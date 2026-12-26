@@ -13,10 +13,12 @@ constexpr fl kDt = 1.0f / 60, kPiF = 3.14159265f;
 inline fl Lerp(fl a, fl b, fl t) { return a + (b - a) * t; }
 inline fl Sat(fl v, fl a = 0, fl b = 1) { return std::min(b, std::max(a, v)); }
 inline int R(fl v) { return static_cast<int>(std::floor(v + 0.5f)); }
-inline uint32_t Tint(uint32_t a, uint32_t b, fl t) {      // Mix, without halves
-    const int k = static_cast<int>(Sat(t) * 256); auto f = [&](int s) { const int u = a >> s & 255, v = b >> s & 255; return static_cast<uint32_t>(u + ((v - u) * k >> 8)); };
+inline int Part(fl t) { return static_cast<int>(Sat(t) * 256); }
+inline uint32_t TintBy(uint32_t a, uint32_t b, int k) {      // k: Part(t), once for many pixels
+    auto f = [&](int s) { const int u = a >> s & 255, v = b >> s & 255; return static_cast<uint32_t>(u + ((v - u) * k >> 8)); };
     return f(16) << 16 | f(8) << 8 | f(0);
 }
+inline uint32_t Tint(uint32_t a, uint32_t b, fl t) { return TintBy(a, b, Part(t)); }      // Mix, without halves
 
 class Stepped : public Game {
 public:

@@ -147,6 +147,7 @@ public:
     bool Ready() const { return loaded_; }
     void Turning() { if (dirty_ && saved_ > 45) Save(); }               // between two pages, while it is dark: writing may hold everything up for a moment
     void Save();
+    void* Desk(); void Put(void* s);                                     // where a record lies while it is read or written
     bool Jump(const char* word);                                         // jump.cc, in test builds only
     void Clock(fl minutes);                                             // the day goes on
     fl part = 0;                                                        // of a minute

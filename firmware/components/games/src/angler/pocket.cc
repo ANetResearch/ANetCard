@@ -66,12 +66,12 @@ public:
         const World& w = g.w; const bool zh = g.zh; char b[64], c[24]; const int i = list_[at_]; const Species& s = kFish[i]; const bool known = w.s.count[i] > 0;
         p.Rect(0, 0, 160, 86, kPaper); for (int x = 0; x < 160; x += 4) p.Rect(x, 0, 2, 1, 0xd9cbb4), p.Rect(x, 85, 2, 1, 0xd9cbb4);
         std::snprintf(b, sizeof b, "%s", WaterName(kPier, zh)); Say(p, b, 6, 13, kFaint); std::snprintf(b, sizeof b, "%d/%d", w.Kinds(), n_); Tiny(p, b, 154 - TinyWidth(b), 5, kFaint);
-        Dress d; d.plate = known; d.shade = !known; d.edge = known; d.veil = 0xcfc1ac; d.t = 0.4f; d.swim = 0.35f; int n = std::clamp(PixelsFor(s.to * 0.8f, 200) * 6 / 5, 34, 110); while (n > 24 && FishHeight(i, n) > 34) n -= 4; DrawFish(p, i, 80, 33, n, d);
-        if (known) { const char* name = FishName(i, zh); Centi(c, sizeof c, w.s.best[i], zh); const bool wide = LettersWidth(name) + LettersWidth(c) > 134; Say(p, name, 6, 62, kPaperInk); if (!wide) Say(p, c, 142, 62, kPaperInk, Align::kRight); Medal(p, w.Rank(i, w.s.best[i]), 147, 54); std::snprintf(b, sizeof b, "%d", w.s.count[i]); Tiny(p, b, 154 - TinyWidth(b), 14, kFaint); SayWrap(p, FishLine(i, zh), 6, 74, 150, 2, kFaint, 0, 11); }
+        Dress d; d.plate = known; d.shade = !known; d.edge = known; d.veil = 0xcfc1ac; d.t = 0.4f; d.swim = 0.35f; int n = std::clamp(PixelsFor(s.to * 0.8f, 200) * 6 / 5, 34, 110); while (n > 24 && FishHeight(i, n) > 32) n -= 4; DrawFish(p, i, 80, 30, n, d);
+        if (known) { const char* name = FishName(i, zh); Centi(c, sizeof c, w.s.best[i], zh); const bool wide = LettersWidth(name) + LettersWidth(c) > 134; Say(p, name, 6, 58, kPaperInk); if (!wide) Say(p, c, 142, 58, kPaperInk, Align::kRight); Medal(p, w.Rank(i, w.s.best[i]), 147, 50); std::snprintf(b, sizeof b, "%d", w.s.count[i]); Tiny(p, b, 154 - TinyWidth(b), 14, kFaint); SayWrap(p, FishLine(i, zh), 6, 70, 150, 2, kFaint, 0, 11); }
         else {      // what one may know before one has seen it: when it is there, and what it takes
-            Say(p, s.rare == kLegend ? g.T("In no book", "书里没有") : g.T("Not met yet", "还没见过"), 6, 62, kPaperInk); static constexpr const char *en[4] = {"dawn", "day", "dusk", "night"}, *z[4] = {"清晨", "白天", "黄昏", "夜里"}; b[0] = 0; for (int k = 0; k < 4; ++k) if (s.hours >> k & 1) { if (b[0]) std::strcat(b, zh ? "、" : ", "); std::strcat(b, zh ? z[k] : en[k]); } if (s.rare != kLegend) { Say(p, s.hours == hAny ? g.T("at any hour", "任何时候") : b, 6, 75, kFaint); BaitSign(p, s.bait, 144, 66); }
+            Say(p, s.rare == kLegend ? g.T("In no book", "书里没有") : g.T("Not met yet", "还没见过"), 6, 58, kPaperInk); static constexpr const char *en[4] = {"dawn", "day", "dusk", "night"}, *z[4] = {"清晨", "白天", "黄昏", "夜里"}; b[0] = 0; for (int k = 0; k < 4; ++k) if (s.hours >> k & 1) { if (b[0]) std::strcat(b, zh ? "、" : ", "); std::strcat(b, zh ? z[k] : en[k]); } if (s.rare != kLegend) { Say(p, s.hours == hAny ? g.T("at any hour", "任何时候") : b, 6, 71, kFaint); BaitSign(p, s.bait, 144, 62); }
         }
-        for (int k = 0; k < 2; ++k) for (int j = 0; j < 4; ++j) p.Rect(k ? 155 - j : 4 + j, 33 - j, 1, 2 * j + 1, kBerryC);
+        for (int k = 0; k < 2; ++k) for (int j = 0; j < 4; ++j) p.Rect(k ? 155 - j : 4 + j, 30 - j, 1, 2 * j + 1, kBerryC);
     }
     Keys Play() override { Keys k; k.b = t_ > 1; return k; }
 private:
@@ -103,8 +103,9 @@ public:
     void Start() override { if (paused_) paused_ = false; else if (begun_) paused_ = true, app_.Save(), app_.out->Hold(0, 0, 0); now_ = true; }
     bool Paused() const override { return paused_; }
     const char* Where() const override { static constexpr const char* n[] = {"quay", "chart", "sea", "catch", "stall", "shop", "mail", "log", "tanks", "evening", "card", "lamp", "night"}; return app_.page < 13 ? n[app_.page] : "?"; }
-    void Spread() override {      // from above, so that no row is written before it has been read: row y lies at 640 y behind the middle and goes to 1280 y
-        uint16_t two[640]; for (int y = 0; y < kViewH; ++y) { Row(p_, y, two, false); std::memcpy(reinterpret_cast<uint8_t*>(frame_) + y * 1280, two, 1280); } Anew();
+    void Spread() override {      // from above: row y lies at 640 y behind the middle and goes to 1280 y, so that only the last one would write over itself
+        auto* to = static_cast<uint16_t*>(static_cast<void*>(frame_)); for (int y = 0; y < kViewH - 1; ++y) Row(p_, y, to + y * 640, false);
+        uint32_t last[kViewW]; std::memcpy(last, p_.data + (kViewH - 1) * kViewW, sizeof last); Row(Pen(kViewW, 1, last), 0, to + (kViewH - 1) * 640, false); Anew();
     }
     App& app() { return app_; }
 
@@ -114,7 +115,7 @@ private:
     void Step(const Hands& h) {
         Keys k; app_.Tick(h, &k); PageId to; if (!app_.Ready()) return; if (!begun_) { begun_ = true; Gift(); Page_(app_.page).Enter(); }
         for (Order& o : app_.w.s.orders) o.kind = oNone;      // nobody orders anything here yet
-        if (app_.LampDue() >= 0 && app_.page == pgHarbour) app_.Go(pgLamp); if (app_.page == pgCatch) k.select = false;      // and there are no cards to send
+        if (app_.LampDue() >= 0 && app_.page == pgHarbour) app_.Go(pgLamp); if (app_.page == pgHarbour && k.b && close_ <= 0 && open_ <= 0) { Start(); return; } if (app_.page == pgCatch) k.select = false;      // and there are no cards to send
         if (close_ > 0) { close_ -= kDt; k = Keys{}; if (close_ <= 0 && app_.Turned(&to)) { app_.Turning(); Page_(to).Enter(); open_ = kFade; } }
         else { if (open_ > 0) open_ -= kDt; if (app_.automatic) k = Page_(app_.page).Play(); Page_(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
         app_.After();
@@ -129,11 +130,12 @@ App& PocketApp(Pocket& g) { return static_cast<PocketGame&>(g).app(); }
 }  // namespace tide
 
 int Pocket::Largest() { return static_cast<int>(sizeof(tide::PocketGame)); }
-int Pocket::Need() { return Largest() + 4096 + 2 * static_cast<int>(sizeof(tide::Saved)); }      // the pages, and for a moment two records while the last one is read
+int Pocket::Need() { return Largest() + 4096; }      // the game, and its pages
 Pocket* Pocket::Open(uint32_t seed, void* frame) {
-    using namespace tide; if (!OpenContent()) return nullptr; OpenTales(); void* room = std::malloc(sizeof(PocketGame)); if (!room) return nullptr; auto* g = new (room) PocketGame(seed, frame);
+    using namespace tide; if (!OpenContent()) return nullptr; OpenTales(); auto* g = new (std::nothrow) PocketGame(seed, frame); if (!g) return nullptr;
     App& a = g->app(); g->Take(NewSea(a), NewCatch(a), NewNight(a), NewLamp(a)); return g;
 }
+bool Pocket::Sounds(const uint8_t** data, uint32_t* size) { const Pack::Block b = tide::Content("sounds"); *data = b.data; *size = b.size; return static_cast<bool>(b); }
 void Pocket::Row(const Pen& p, int y, uint16_t* two, bool swap) {
     const uint32_t* s = p.data + y * kViewW; auto* d = reinterpret_cast<uint32_t*>(two);
     if (swap) for (int x = 0; x < kViewW; ++x) { const uint32_t v = s[x], c = (v >> 16 & 0xf8) | (v >> 13 & 0x07) | (v << 3 & 0xe000) | (v << 5 & 0x1f00); d[x] = c | c << 16; }

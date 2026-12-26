@@ -462,6 +462,8 @@ ArcadePage page;
 ui::Page* Page() { return &page; }
 bool IsArcadePage(const ui::Page* p) { return p == &page; }
 bool WantsKeys() { return open.load() && ui::TopPage() == &page; }
+bool Playing() { return false; }      // here the mail may come and go meanwhile
+void Show() {}
 bool WantsWheel() { return WantsKeys() && page.arcade() && page.arcade()->Running() && (page.arcade()->WantsWheel() || !std::strcmp(page.arcade()->Id(), "radio")); }
 void Turn(int notches) { if (page.arcade()) page.arcade()->Turn(notches, Now()); }
 
@@ -488,13 +490,4 @@ void Command(const char* a) {
 
 }  // namespace arcade_page
 
-#else
-namespace arcade_page {
-ui::Page* Page() { return nullptr; }
-bool IsArcadePage(const ui::Page*) { return false; }
-bool WantsKeys() { return false; }
-bool WantsWheel() { return false; }
-void Turn(int) {}
-void Command(const char*) {}
-}  // namespace arcade_page
-#endif
+#endif      // the ESP32-C6: pocket_page.cc

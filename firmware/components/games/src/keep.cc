@@ -19,7 +19,7 @@ uint32_t Crc32(const void* data, int n, uint32_t crc) {
 }
 
 int Keep::Read(Sink& out, void* data, int most, uint16_t* version) {
-    int best = 0; bool shut = false; number_ = 0; const int room = most + kKeepHead; auto* b = static_cast<uint8_t*>(std::malloc(room)); if (!b) return 0;
+    int best = 0; bool shut = false; number_ = 0; const int room = most + kKeepHead; auto* b = static_cast<uint8_t*>(desk_ ? desk_ : std::malloc(room)); if (!b) return 0;
     for (int k = 0; k < 2; ++k) {
         char name[16]; std::snprintf(name, sizeof name, "%.10s.%c", name_, '0' + k);
         const int n = out.Load(name, b, room); shut |= n < 0; Head h; if (n < kKeepHead) continue;
@@ -27,15 +27,17 @@ int Keep::Read(Sink& out, void* data, int most, uint16_t* version) {
         if (h.mark != kMark || h.size != static_cast<uint32_t>(n - kKeepHead) || Crc32(b, n) != crc || h.number <= number_) continue;
         number_ = h.number; best = n - kKeepHead; std::memcpy(data, b + kKeepHead, best); if (version) *version = h.version;
     }
-    std::free(b); return shut ? -1 : best;
+    if (!desk_) std::free(b);
+    return shut ? -1 : best;
 }
 bool Keep::Write(Sink& out, const void* data, int n, uint16_t version) {
-    auto* b = static_cast<uint8_t*>(std::malloc(n + kKeepHead)); if (!b) return false;
+    auto* b = static_cast<uint8_t*>(desk_ ? desk_ : std::malloc(n + kKeepHead)); if (!b) return false;
     Head h{kMark, number_ + 1, 0, version, 0, static_cast<uint32_t>(n)}; std::memcpy(b, &h, sizeof h); std::memcpy(b + kKeepHead, data, n);
     h.crc = Crc32(b, n + kKeepHead); std::memcpy(b, &h, sizeof h);
     char name[16]; std::snprintf(name, sizeof name, "%.10s.%c", name_, h.number & 1 ? '1' : '0');
     const bool ok = out.Save(name, b, n + kKeepHead); if (ok) number_ = h.number;
-    std::free(b); return ok;
+    if (!desk_) std::free(b);
+    return ok;
 }
 
 namespace {
