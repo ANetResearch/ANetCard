@@ -62,6 +62,7 @@ struct ExpanderLcdIo {
 #ifdef HI_YAKA_LCD_PINGPONG
     uint8_t* encoded_buffers[2] = {nullptr, nullptr};
     SemaphoreHandle_t free_buffers = nullptr;
+    int slot = 0;      // the buffer that was handed out longest ago: the next one to become free
 #endif
 #ifdef HI_YAKA_LCD_STREAM_DIAGNOSTIC
     bool streaming_pixels = false;
@@ -138,6 +139,37 @@ esp_err_t DrainStreamDma(ExpanderLcdIo* context) {
 }
 #endif
 
+#ifdef HI_YAKA_LCD_PINGPONG
+// Waits for a free buffer, lets it be filled and hands it to the DMA. The transfer before may still be on its way.
+template <class Fill>
+esp_err_t Queue(ExpanderLcdIo* context, size_t encoded, Fill fill) {
+    if (xSemaphoreTake(context->free_buffers, pdMS_TO_TICKS(250)) != pdTRUE) return ESP_ERR_TIMEOUT;
+    parlio_transmit_config_t config = {};
+    config.idle_value = 0;
+    fill(context->encoded_buffers[context->slot]);
+    const esp_err_t result = parlio_tx_unit_transmit(context->tx_unit, context->encoded_buffers[context->slot], encoded * 8, &config);
+    if (result != ESP_OK) xSemaphoreGive(context->free_buffers);
+    else context->slot ^= 1;
+    return result;
+}
+esp_err_t QueueBytes(ExpanderLcdIo* context, const uint8_t* source, size_t size) {
+    esp_err_t result = ESP_OK;
+    while (size > 0 && result == ESP_OK) {
+        const size_t chunk = std::min(size, kSerialChunkBytes);
+        result = Queue(context, chunk * kEncodedBytesPerSerialByte, [&](uint8_t* to) { EncodeSerialBytes(source, chunk, to); });
+        source += chunk;
+        size -= chunk;
+    }
+    return result;
+}
+esp_err_t DrainQueue(ExpanderLcdIo* context) {
+    const esp_err_t drained = parlio_tx_unit_wait_all_done(context->tx_unit, 250);
+    // Every queued transfer has completed: both buffers are free again.
+    while (uxSemaphoreGetCount(context->free_buffers) < 2) xSemaphoreGive(context->free_buffers);
+    return drained;
+}
+#endif
+
 esp_err_t Transmit(ExpanderLcdIo* context, const void* data, size_t size) {
     if (size == 0) {
         return ESP_OK;
@@ -169,33 +201,13 @@ esp_err_t Transmit(ExpanderLcdIo* context, const void* data, size_t size) {
     const esp_err_t drain = DrainStreamDma(context);
     if (drain != ESP_OK) return drain;
 #endif
+#ifdef HI_YAKA_LCD_PINGPONG
+    const esp_err_t queued = QueueBytes(context, source, size);
+    const esp_err_t drained = DrainQueue(context);
+    return queued != ESP_OK ? queued : drained;
+#else
     parlio_transmit_config_t transmit_config = {};
     transmit_config.idle_value = 0;
-
-#ifdef HI_YAKA_LCD_PINGPONG
-    int slot = 0;
-    esp_err_t stream_result = ESP_OK;
-    while (size > 0 && stream_result == ESP_OK) {
-        const size_t chunk_size = std::min(size, kSerialChunkBytes);
-        // Wait until this slot's previous transfer has completed.
-        if (xSemaphoreTake(context->free_buffers, pdMS_TO_TICKS(250)) != pdTRUE) {
-            stream_result = ESP_ERR_TIMEOUT;
-            break;
-        }
-        EncodeSerialBytes(source, chunk_size, context->encoded_buffers[slot]);
-        stream_result = parlio_tx_unit_transmit(
-            context->tx_unit, context->encoded_buffers[slot], chunk_size * 32,
-            &transmit_config);
-        if (stream_result != ESP_OK) xSemaphoreGive(context->free_buffers);
-        slot ^= 1;
-        source += chunk_size;
-        size -= chunk_size;
-    }
-    const esp_err_t drained = parlio_tx_unit_wait_all_done(context->tx_unit, 250);
-    // Every queued transfer has completed: both buffers are free again.
-    while (uxSemaphoreGetCount(context->free_buffers) < 2) xSemaphoreGive(context->free_buffers);
-    return stream_result != ESP_OK ? stream_result : drained;
-#else
     while (size > 0) {
         const size_t chunk_size = std::min(size, kSerialChunkBytes);
         EncodeSerialBytes(source, chunk_size, context->encoded_buffer);
@@ -500,11 +512,41 @@ esp_err_t hi_yaka_lcd_write_pixels(esp_lcd_panel_io_handle_t io, const void* pix
     if (!io || !pixels || !size) return ESP_ERR_INVALID_ARG;
     auto* context = ToContext(io);
     if (!context->streaming_pixels) return ESP_ERR_INVALID_STATE;
+#if defined(HI_YAKA_LCD_PINGPONG) && !CONFIG_HI_YAKA_LCD_GPIO_DIAGNOSTIC
+    const esp_err_t result = QueueBytes(context, static_cast<const uint8_t*>(pixels), size);
+    if (result != ESP_OK) DrainQueue(context);
+#else
     const esp_err_t result = Transmit(context, pixels, size);
+#endif
     if (result == ESP_OK) return ESP_OK;
     context->streaming_pixels = false;
     return FinishTransaction(context, result);
 }
+
+#ifdef HI_YAKA_LCD_PINGPONG
+esp_err_t hi_yaka_lcd_write_doubled(esp_lcd_panel_io_handle_t io, const uint16_t* row, size_t n) {
+#if CONFIG_HI_YAKA_LCD_GPIO_DIAGNOSTIC
+    return ESP_ERR_NOT_SUPPORTED;
+#else
+    const size_t line = n * 2 * sizeof(uint16_t) * kEncodedBytesPerSerialByte;      // one row of the panel, encoded
+    if (!io || !row || !n || 2 * line > kEncodedChunkBytes) return ESP_ERR_INVALID_ARG;
+    auto* context = ToContext(io);
+    if (!context->streaming_pixels) return ESP_ERR_INVALID_STATE;
+    const esp_err_t result = Queue(context, 2 * line, [&](uint8_t* to) {
+        auto* out = reinterpret_cast<uint32_t*>(to);
+        for (size_t i = 0; i < n; ++i, out += 4) {
+            const uint32_t c = row[i], high = kDataAndClockWords[c >> 8], low = kDataAndClockWords[c & 255];
+            out[0] = high; out[1] = low; out[2] = high; out[3] = low;
+        }
+        std::memcpy(to + line, to, line);
+    });
+    if (result == ESP_OK) return ESP_OK;
+    DrainQueue(context);
+    context->streaming_pixels = false;
+    return FinishTransaction(context, result);
+#endif
+}
+#endif
 
 #ifdef HI_YAKA_LCD_DEFER_STREAM_DMA
 esp_err_t hi_yaka_lcd_queue_pixels(esp_lcd_panel_io_handle_t io, const void* pixels, size_t size) {
@@ -533,7 +575,11 @@ esp_err_t hi_yaka_lcd_end_pixels(esp_lcd_panel_io_handle_t io) {
     if (drain != ESP_OK) return drain;
 #endif
     context->streaming_pixels = false;
+#if defined(HI_YAKA_LCD_PINGPONG) && !CONFIG_HI_YAKA_LCD_GPIO_DIAGNOSTIC
+    return FinishTransaction(context, DrainQueue(context));      // the panel is let go when the last pixel has arrived
+#else
     return FinishTransaction(context, ESP_OK);
+#endif
 }
 #endif
 

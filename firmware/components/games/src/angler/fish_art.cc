@@ -113,7 +113,7 @@ struct Brush {
     void Disc(fl x, fl y, fl r, uint32_t c) { for (int j = -static_cast<int>(r); j <= r; ++j) { const int q = static_cast<int>(std::sqrt(std::max(0.0f, r * r - j * j)) + 0.35f); for (int i = -q; i <= q; ++i) Dot(R(x) + i, R(y) + j, c); } }
 };
 #if TIDE_POCKET
-Pen& Small() { static Pen s(SW, SH, nullptr); s.data = reinterpret_cast<uint32_t*>(pocket_room.small); return s; }
+Pen& Small() { static Pen s(SW, SH, nullptr); s.data = reinterpret_cast<uint32_t*>(PocketSmall()); return s; }
 #else
 Pen& Small() { static Pen s(SW, SH); return s; }
 #endif

@@ -1,8 +1,9 @@
 // "Tidings" on the ESP32-C6: the pocket edition (components/games, games/pocket.h) as a page of the product. The other half of arcade_page.h.
 //
 // The card has 60 KB to spare and one processor without a floating point unit. So nothing of this exists before the page is opened, and nothing is left when it
-// is closed: the game, its two tasks and the speaker channel are made in Open() and given back in Close(). The pictures cost no memory at all: the game paints
-// into the picture memory of the card (gfx::Framebuffer), and the page sends the rows doubled to the panel by itself. Only while something lies over the page (a
+// is closed: the game, its three tasks and the speaker channel are made in Open() and given back in Close(). The pictures cost no memory at all: the game paints
+// into the picture memory of the card (gfx::Framebuffer), and the page sends the rows doubled to the panel by itself: only those that have changed, by a task of
+// its own, while the next picture is painted. Only while something lies over the page (a
 // toast, the island) or a page opens or closes does the interface draw, as everywhere else.
 #include "sdkconfig.h"
 #if CONFIG_IDF_TARGET_ESP32C6
@@ -25,6 +26,7 @@
 #include <esp_random.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 
 #include "anode.h"
@@ -42,9 +44,9 @@ namespace arcade_page {
 namespace {
 
 constexpr int kSpare = 14 * 1024;                   // what must be left when the game has everything it wants: 8 KB for the moment in which a record is written (store.h), the rest for the card
-constexpr int kTasks = 3072 + 2560 + 1024;          // the stacks of the two tasks, and what belongs to them
+constexpr int kTasks = 3072 + 2560 + 2560 + 1536;   // the stacks of the three tasks, and what belongs to them
 constexpr int kSpeaker = 5 * 1024;                  // the channel to the speaker with its four blocks
-constexpr int64_t kPictureUs = 45000;               // not more than one picture in this time: twenty in a second are enough, the rest belongs to sound and swing
+constexpr int64_t kPictureUs = 33000;               // not more than one picture in this time: the rest of it belongs to the other tasks, and to the battery
 
 // What exists while the page is open: one piece of memory.
 struct Room {
@@ -53,7 +55,10 @@ struct Room {
     std::atomic<uint32_t> in{0}, out{0};
     std::atomic<bool> end{false};                   // the tasks are to end
     std::atomic<bool> dark{false};                  // the screen was off meanwhile: the game waits for a key
-    std::atomic<TaskHandle_t> mix{nullptr}, motion{nullptr};
+    std::atomic<TaskHandle_t> mix{nullptr}, motion{nullptr}, send{nullptr};
+    // The picture on its way: belongs to the sending task from the notification until `idle` is given.
+    SemaphoreHandle_t idle = nullptr; const games::Pocket* from = nullptr; games::Pocket::Rows runs[games::Pocket::kMostRuns]; int count = 0;
+    std::atomic<bool> failed{false}; std::atomic<uint32_t> send_us{0}, send_most{0}, rows{0}, windows{0};
     std::atomic<uint32_t> gaps{0}, mix_left{0}, motion_left{0}, readings{0}, late{0};
 };
 Room* room = nullptr;
@@ -92,6 +97,25 @@ void MotionTask(void*) {
     r.motion_left.store(uxTaskGetStackHighWaterMark(nullptr)); r.motion.store(nullptr); vTaskDelete(nullptr);
 }
 
+// A row takes 0.26 ms on the wire and a tenth of that to make ready, so it mostly sleeps. Above the interface, which paints meanwhile, below sensor and sound.
+void SendTask(void*) {
+    Room& r = *room;
+    while (true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY); if (r.end.load()) break;
+        const int64_t t0 = esp_timer_get_time(); esp_err_t result = ESP_OK; int rows = 0;
+        for (int i = 0; i < r.count && result == ESP_OK; ++i) {
+            const auto& q = r.runs[i]; result = hw::DisplayBegin(0, q.from * 2, gfx::kWidth, q.n * 2); if (result != ESP_OK) break;
+            for (int y = q.from; y < q.from + q.n && result == ESP_OK; ++y) result = hw::DisplayDoubled(r.from->Copy(y), gfx::kWidth / 2);
+            const esp_err_t end = hw::DisplayEnd(); if (result == ESP_OK) result = end; rows += q.n;
+        }
+        const uint32_t us = static_cast<uint32_t>(esp_timer_get_time() - t0); r.send_us.fetch_add(us); if (us > r.send_most.load()) r.send_most.store(us); r.rows.fetch_add(rows); r.windows.fetch_add(r.count);
+        if (result != ESP_OK) r.failed.store(true);
+        xSemaphoreGive(r.idle);
+    }
+    r.send.store(nullptr); vTaskDelete(nullptr);
+}
+void UntilSent() { if (room && room->idle) { xSemaphoreTake(room->idle, portMAX_DELAY); xSemaphoreGive(room->idle); } }
+
 constexpr char kSaves[] = "/store/g";
 class Card final : public games::Sink {
 public:
@@ -100,7 +124,7 @@ public:
         static constexpr struct { const char* name; int ms; } kFelt[] = {{"thunder", 90}, {"puff", 30}};
         for (const auto& f : kFelt) if (!std::strcmp(name, f.name)) Rumble(f.ms);
     }
-    void Rumble(int ms) override { if (fx::Haptics() && ms > 0) hw::MotorPulse(ms); }
+    void Rumble(int ms) override { if (fx::Haptics() && ms > 0) hw::MotorPulse(ms), ++pulses; }
     void Hold(float hz, float level, float noise) override { if (!room) return; room->mixer.Hold(hz, level, noise); if (level > 0) if (TaskHandle_t t = room->mix.load()) xTaskNotifyGive(t); }
     bool Chinese() override { return i18n::Zh(); }
     // Written at once and by the task of the interface: there is no memory for a copy. The game asks for it only where the picture stands still.
@@ -121,14 +145,14 @@ public:
             if (!f) { mkdir(kSaves, 0775); f = std::fopen(path, "wb"); }
             if (f) { std::setvbuf(f, nullptr, _IONBF, 0); ok = std::fwrite(data, 1, n, f) == static_cast<size_t>(n) && !fsync(fileno(f)); ok = !std::fclose(f) && ok; }
         }
-        store::Pin(false); save_ms = static_cast<uint32_t>((esp_timer_get_time() - t0) / 1000); ++saves; if (!ok) ESP_LOGW("games", "%s was not kept", name); return ok;
+        store::Pin(false); save_ms = static_cast<uint32_t>((esp_timer_get_time() - t0) / 1000); ++saves; saved = ok; if (!ok) ESP_LOGW("games", "%s was not kept", name); return ok;
     }
     games::Clock Outside() override {
         if (!hw::TimeValid()) return {};
         const time_t now = time(nullptr); tm t{}; localtime_r(&now, &t); const int y = t.tm_year + 1900 - (t.tm_mon < 2), m = (t.tm_mon + 10) % 12, era = y / 400, yoe = y - era * 400, doy = (153 * m + 2) / 5 + t.tm_mday - 1;
         return {true, era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468, t.tm_hour * 60 + t.tm_min};
     }
-    uint32_t save_ms = 0, saves = 0;
+    uint32_t save_ms = 0, saves = 0, pulses = 0; bool saved = false;
 };
 Card card;
 
@@ -183,12 +207,13 @@ public:
         if (room->dark.exchange(false)) { fingers_->Clear(); if (!game_->Paused()) game_->Start(); }
         const int64_t t0 = esp_timer_get_time(); fingers_->Read(); game_->Run(dt, *fingers_, card); const int64_t t1 = esp_timer_get_time(); step_us_ += t1 - t0; step_most_ = std::max(step_most_, t1 - t0);
         if (game_->Over()) { ui::Pop(); return false; }
+        if (script_) Follow();
         Lamps();
         const bool above = by_ui_ || ui::Above(); by_ui_ = false;      // the interface has just drawn this page: it opens, or something lies over it. It goes on until it has nothing more to draw
         if (t1 - sent_at_ < kPictureUs || !game_->Fresh()) return false;
         if (above) return ui::Above();
-        const games::Pen& p = game_->Draw(); const int64_t t2 = esp_timer_get_time(); draw_us_ += t2 - t1; draw_most_ = std::max(draw_most_, t2 - t1);
-        Send(p); const int64_t t3 = esp_timer_get_time(); send_us_ += t3 - t2; sent_at_ = t1; ++pictures_; return false;
+        game_->Draw(); const int64_t t2 = esp_timer_get_time(); draw_us_ += t2 - t1; draw_most_ = std::max(draw_most_, t2 - t1);
+        UntilSent(); const int64_t t3 = esp_timer_get_time(); wait_us_ += t3 - t2; Send(); copy_us_ += esp_timer_get_time() - t3; sent_at_ = t1; ++pictures_; return false;
     }
     // For the interface. It has cleared the picture memory, so that the picture is painted anew, spread over it, and painted once more afterwards.
     void Draw() override {
@@ -196,18 +221,31 @@ public:
         if (!game_) { if (asked_) gfx::TextCentered(kFontUi, gfx::kWidth / 2, gfx::kHeight / 2 - kFontUi.height / 2, T("One moment", "请稍候"), look::kMuted); return; }
         Show();
     }
-    void Show() { if (!game_) return; game_->Anew(); game_->Draw(); game_->Spread(); }
+    void Show() { if (!game_) return; UntilSent(); game_->Forget(); game_->Anew(); game_->Draw(); game_->Spread(); }
 
     bool Playing() const { return game_ != nullptr; }
     void Watch() { if (game_) game_->Auto(); }
+    // It plays by itself until it has landed something, says what happens and when, and pauses. Nothing of it is kept: a game that plays by itself does not save.
+    void Catch() { if (!game_) return; if (game_->Paused()) game_->Start(); game_->Auto(); game_->Counts(&landed_, &lost_); script_ = true; landing_ = 0; script_at_ = esp_timer_get_time(); gaps_ = room->gaps.load(); pulses_ = card.pulses; where_ = ""; Count(); }
+    // A record is written while something sounds: a melody and a held tone. Three times, with a rest between.
+    void SaveTest() {
+        if (!game_) return;
+        for (int k = 0; k < 3; ++k) {
+            card.Sound("home", 0); card.Hold(220, 0.05f, 0.2f); vTaskDelay(pdMS_TO_TICKS(300)); const uint32_t gaps = room->gaps.load(), saves = card.saves; const int64_t t = esp_timer_get_time(); game_->Keep(card); const int64_t spent = esp_timer_get_time() - t; vTaskDelay(pdMS_TO_TICKS(300));
+            std::printf("HC games save %d kept=%d ok=%d ms=%.1f gaps=%u free=%u lowest=%u ui_stack=%u\n", k + 1, static_cast<int>(card.saves - saves), card.saved, spent / 1000.0, static_cast<unsigned>(room->gaps.load() - gaps), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                        static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+        }
+        card.Hold(0, 0, 0);
+    }
 
     void Report() {
         const int64_t now = esp_timer_get_time(); const double n = std::max<uint32_t>(1, pictures_), s = std::max<int64_t>(1, now - since_) / 1e6;
-        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f send_ms=%.1f gaps=%u readings=%.0f late=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u\n",
-                    game_ ? game_->Paused() ? "pause" : "run" : "-", game_ ? game_->Where() : "", game_ ? game_->Score() : 0, pictures_ / s, step_us_ / 1000.0 / n, step_most_ / 1000.0, draw_us_ / 1000.0 / n, draw_most_ / 1000.0, send_us_ / 1000.0 / n,
+        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f wait_ms=%.1f copy_ms=%.1f send_ms=%.1f send_most=%.1f rows=%.1f windows=%.1f gaps=%u readings=%.0f late=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u send_stack=%u\n",
+                    game_ ? game_->Paused() ? "pause" : "run" : "-", game_ ? game_->Where() : "", game_ ? game_->Score() : 0, pictures_ / s, step_us_ / 1000.0 / n, step_most_ / 1000.0, draw_us_ / 1000.0 / n, draw_most_ / 1000.0, wait_us_ / 1000.0 / n, copy_us_ / 1000.0 / n,
+                    room ? room->send_us.load() / 1000.0 / n : 0.0, room ? room->send_most.load() / 1000.0 : 0.0, room ? room->rows.load() / n : 0.0, room ? room->windows.load() / n : 0.0,
                     static_cast<unsigned>(room ? room->gaps.load() : 0), room ? room->readings.exchange(0) / s : 0.0, static_cast<unsigned>(room ? room->late.exchange(0) : 0), static_cast<unsigned>(card.saves), static_cast<unsigned>(card.save_ms),
                     static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                    static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)), static_cast<unsigned>(Left(room ? room->mix.load() : nullptr)), static_cast<unsigned>(Left(room ? room->motion.load() : nullptr)));
+                    static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)), static_cast<unsigned>(Left(room ? room->mix.load() : nullptr)), static_cast<unsigned>(Left(room ? room->motion.load() : nullptr)), static_cast<unsigned>(Left(room ? room->send.load() : nullptr)));
         Count();
     }
     // How long this processor takes for a million instructions, for a picture of the game, and for sending one. The shortest of three, since the radio and the clock interrupt.
@@ -216,7 +254,7 @@ public:
         for (int k = 0; k < 3; ++k) {
             int64_t t = esp_timer_get_time(); const uint32_t c = esp_cpu_get_cycle_count(); uint32_t n = 500000; asm volatile("1: addi %0, %0, -1\n bnez %0, 1b" : "+r"(n)); cycles = std::min(cycles, esp_cpu_get_cycle_count() - c); loop = std::min(loop, esp_timer_get_time() - t);
             t = esp_timer_get_time(); float f = 0.1f + k; for (int i = 0; i < 10000; ++i) f = f * 0.999f + 0.37f; keep = f; add = std::min(add, esp_timer_get_time() - t);
-            if (game_) { game_->Anew(); t = esp_timer_get_time(); const games::Pen& p = game_->Draw(); int64_t u = esp_timer_get_time(); paint = std::min(paint, u - t); Send(p); send = std::min(send, esp_timer_get_time() - u); }
+            if (game_) { UntilSent(); game_->Anew(); game_->Forget(); t = esp_timer_get_time(); game_->Draw(); int64_t u = esp_timer_get_time(); paint = std::min(paint, u - t); Send(); UntilSent(); send = std::min(send, esp_timer_get_time() - u); }
         }
         (void)keep;
         std::printf("HC games speed million_ms=%.2f cycles=%u float_us=%.2f", loop / 1000.0, static_cast<unsigned>(cycles), add / 10000.0);      // float: one multiplication and one addition
@@ -225,8 +263,16 @@ public:
     }
 
 private:
+    void Follow() {
+        int landed, lost; game_->Counts(&landed, &lost); const double at = (esp_timer_get_time() - script_at_) / 1e6; const unsigned gaps = room->gaps.load() - gaps_, pulses = card.pulses - pulses_;
+        if (std::strcmp(where_, game_->Where())) where_ = game_->Where(), std::printf("HC games catch t=%.1f page=%s gaps=%u pulses=%u\n", at, where_, gaps, pulses);
+        if (lost != lost_) lost_ = lost, std::printf("HC games catch t=%.1f lost gaps=%u pulses=%u\n", at, gaps, pulses);
+        if (landed != landed_) landed_ = landed, landing_ = 1, std::printf("HC games catch t=%.1f landed gaps=%u pulses=%u\n", at, gaps, pulses);
+        if (landing_ == 1 && !std::strcmp(where_, "catch")) landing_ = 2;
+        if (landing_ == 2 && std::strcmp(where_, "catch")) { landing_ = 0; script_ = false; game_->Start(); std::printf("HC games catch over t=%.1f gaps=%u pulses=%u\n", at, gaps, pulses); Report(); }      // from the page of the catch back on the water
+    }
     static unsigned Left(TaskHandle_t t) { return t ? uxTaskGetStackHighWaterMark(t) : 0; }
-    void Count() { since_ = esp_timer_get_time(); pictures_ = 0; step_us_ = draw_us_ = send_us_ = step_most_ = draw_most_ = 0; }
+    void Count() { since_ = esp_timer_get_time(); pictures_ = 0; step_us_ = draw_us_ = wait_us_ = copy_us_ = step_most_ = draw_most_ = 0; if (room) room->send_us.store(0), room->send_most.store(0), room->rows.store(0), room->windows.store(0); }
     // A handshake with the network needs the memory the game wants: it is waited for, and no new one begins while the page is open (card.cc).
     bool Try() {
         if (by_ui_ && !asked_) { by_ui_ = false; asked_ = true; return true; }      // first the words, then the work
@@ -243,23 +289,30 @@ private:
         const uint8_t* sounds = nullptr; uint32_t size = 0; if (game_->Sounds(&sounds, &size)) room->mixer.Open(sounds, size);
         TaskHandle_t t = nullptr;
         if (hw::AudioHold(true) == ESP_OK && xTaskCreate(MixTask, "game_mix", 3072, nullptr, 8, &t) == pdPASS) room->mix.store(t); else return false;
+        if (!(room->idle = xSemaphoreCreateBinary())) return false;
+        xSemaphoreGive(room->idle); room->from = game_; if (xTaskCreate(SendTask, "game_send", 2560, nullptr, 6, &t) == pdPASS) room->send.store(t); else return false;
+        game_->Wait(UntilSent); gfx::BeforeFrame(UntilSent);
         if (xTaskCreate(MotionTask, "game_motion", 2560, nullptr, 7, &t) == pdPASS) room->motion.store(t);      // without it the keys are left
         return true;
     }
     void Close() {
         if (game_) { game_->Rest(card); }
         if (room) {
-            room->end.store(true); room->mixer.Stop(); for (int i = 0; i < 300 && (room->mix.load() || room->motion.load()); ++i) { if (TaskHandle_t t = room->mix.load()) xTaskNotifyGive(t); vTaskDelay(pdMS_TO_TICKS(10)); }
+            UntilSent(); gfx::BeforeFrame(nullptr); room->end.store(true); room->mixer.Stop();
+            for (int i = 0; i < 300 && (room->mix.load() || room->motion.load() || room->send.load()); ++i) { for (TaskHandle_t t : {room->mix.load(), room->send.load()}) if (t) xTaskNotifyGive(t); vTaskDelay(pdMS_TO_TICKS(10)); }
             vTaskDelay(pdMS_TO_TICKS(20));      // the idle task gives their stacks back
             hw::AudioHold(false);
         }
-        const bool had = game_; delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; if (room && (room->mix.load() || room->motion.load())) ESP_LOGE("games", "a task did not end"); else delete room;      // rather lost than taken from under it
+        const bool had = game_; delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; if (room && room->idle && !room->send.load()) vSemaphoreDelete(room->idle), room->idle = nullptr;
+        if (room && (room->mix.load() || room->motion.load() || room->send.load())) ESP_LOGE("games", "a task did not end"); else delete room;      // rather lost than taken from under it
         room = nullptr; store::Release(); hw::LedsOff();
         if (had) std::printf("HC games closed free=%u before=%u\n", static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(free_before_));
     }
-    void Send(const games::Pen& p) {
-        if (gfx::Stream([](void* from, int row, int, uint16_t* to) { games::Pocket::Row(*static_cast<const games::Pen*>(from), row / 2, to, true); games::Pocket::Row(*static_cast<const games::Pen*>(from), row / 2 + 1, to + 2 * gfx::kWidth, true); }, const_cast<games::Pen*>(&p), 4) != ESP_OK) sent_at_ = 0;
-        ui::PanelTaken();
+    // Hands over the rows that have changed. Nothing is on its way: UntilSent.
+    void Send() {
+        if (room->failed.exchange(false)) game_->Forget();      // the panel has not got all of it
+        room->count = game_->Changed(room->runs); if (!room->count) return;
+        xSemaphoreTake(room->idle, portMAX_DELAY); xTaskNotifyGive(room->send.load()); ui::PanelTaken();
     }
     // Warm white, only when something has changed, thirty times a second at most.
     void Lamps() {
@@ -273,8 +326,8 @@ private:
     }
 
     games::Pocket* game_ = nullptr; Fingers* fingers_ = nullptr;
-    bool open_ = false, by_ui_ = false, asked_ = false; uint8_t shown_[6] = {}; size_t free_before_ = 0;
-    int64_t since_open_ = 0, sent_at_ = 0, lamps_at_ = 0, since_ = 0, step_us_ = 0, draw_us_ = 0, send_us_ = 0, step_most_ = 0, draw_most_ = 0; uint32_t pictures_ = 0;
+    bool open_ = false, by_ui_ = false, asked_ = false, script_ = false; int landing_ = 0, landed_ = 0, lost_ = 0; uint32_t gaps_ = 0, pulses_ = 0; int64_t script_at_ = 0; const char* where_ = ""; uint8_t shown_[6] = {}; size_t free_before_ = 0;
+    int64_t since_open_ = 0, sent_at_ = 0, lamps_at_ = 0, since_ = 0, step_us_ = 0, draw_us_ = 0, wait_us_ = 0, copy_us_ = 0, step_most_ = 0, draw_most_ = 0; uint32_t pictures_ = 0;
 };
 PocketPage page;
 }  // namespace
@@ -292,6 +345,8 @@ void Command(const char* a) {
     power::Touch();
     if (!std::strncmp(a, "open", 4)) { if (!ui::Contains(&page)) ui::Push(&page); return; }
     if (!std::strncmp(a, "speed", 5)) { page.Speed(); return; }
+    if (!std::strncmp(a, "save", 4)) { page.SaveTest(); return; }
+    if (!std::strncmp(a, "catch", 5)) { page.Catch(); return; }
     if (!std::strncmp(a, "watch", 5)) { page.Watch(); std::printf("HC games watch ok=%d\n", page.Playing()); return; }
     if (!std::strncmp(a, "key ", 4)) {      // key <name> [down|up]
         static constexpr const char* kNames[8] = {"left", "right", "up", "down", "a", "b", "select", "start"}; char name[8] = "", how[6] = ""; std::sscanf(a + 4, "%7s %5s", name, how);

@@ -14,7 +14,14 @@ constexpr int kPocketWaters = 1;      // how many of the home coast the pocket e
 // Its two halves: the picture of 160 x 86 with 32 bits, and what stays from one picture to the next: the sheet behind the picture, with 16 bits, and the small picture in
 // which an animal is painted.
 constexpr int kSmallW = kPocket ? 124 : 156, kSmallH = kPocket ? 55 : 104;
-struct PocketRoom { unsigned short* sheet = nullptr; unsigned* small = nullptr; bool anew = true; };      // anew: somebody else has written there, nothing of it holds any more
+// While a picture is on its way to the panel, its copy lies where the small picture is: who wants that asks PocketSmall(), which waits until it has arrived.
+struct PocketRoom {
+    unsigned short* sheet = nullptr; unsigned* small = nullptr;
+    bool anew = true;                   // somebody else has written into the picture memory: the sheet does not hold any more
+    bool soiled = true;                 // something else than a clear small picture lies in small
+    void (*wait)() = nullptr;           // until nothing is on its way
+};
 extern PocketRoom pocket_room;
+unsigned* PocketSmall();
 void ForgetFinds();      // the memory for the drawings of found things goes back (finds.cc)
 }

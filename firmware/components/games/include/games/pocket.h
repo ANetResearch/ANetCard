@@ -18,7 +18,18 @@ public:
     virtual bool Paused() const = 0;
     virtual const char* Where() const = 0;                     // the page, for the console
     // The picture of Draw() as the display wants it: two rows of 320 pixels each, 16 bits, for one row of the picture.
-    static void Row(const Pen& p, int y, uint16_t* two, bool swap);
+    static void Row(const Pen& p, int y, uint16_t* two);
+    // The way to the panel. Changed() copies the picture that Draw() has painted and says which of its 86 rows are others than the last time, in runs from top to bottom;
+    // a few rows between two runs go along, since a new window costs the panel as much time as they do. From then on the next picture may be painted while the copy is sent,
+    // row by row (160 pixels of 16 bits, each to be shown two by two). Whoever sends tells with Wait() how to wait for the end of it; Changed() waits by itself.
+    struct Rows { uint8_t from, n; };
+    static constexpr int kMostRuns = 6;
+    virtual int Changed(Rows* runs) = 0;
+    virtual const uint16_t* Copy(int y) const = 0;
+    virtual void Forget() = 0;                                 // the panel shows something else: all rows are to be sent
+    virtual void Wait(void (*until_sent)()) = 0;
+    virtual void Keep(Sink& out) = 0;                          // writes the record at once; not while it plays by itself
+    virtual void Counts(int* landed, int* lost) const = 0;     // of all days, for tests
     // All of it into the picture memory itself, where a message can then be drawn over it. Whatever the game keeps there is lost (Anew is implied).
     virtual void Spread() = 0;
 };

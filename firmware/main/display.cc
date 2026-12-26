@@ -117,6 +117,8 @@ esp_err_t DisplayStream(const void* pixels_be, size_t bytes) {
     return hi_yaka_lcd_write_pixels(io, pixels_be, bytes);
 }
 
+esp_err_t DisplayDoubled(const uint16_t* row, int n) { return hi_yaka_lcd_write_doubled(io, row, static_cast<size_t>(n)); }
+
 esp_err_t DisplayEnd() {
     const esp_err_t result = hi_yaka_lcd_end_pixels(io);
     xSemaphoreGive(lock);
