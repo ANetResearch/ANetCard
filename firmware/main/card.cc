@@ -57,6 +57,7 @@
 #include "power.h"
 #include "alarm.h"
 #include "arcade_page.h"
+#include "emu_page.h"
 #include "standby.h"
 #include "avatar_page.h"
 #include "celebrate.h"
@@ -2004,7 +2005,7 @@ void OnPing(const char* from) {
 enum Action : uint8_t {
     kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kAlarm,
 #if !CONFIG_IDF_TARGET_ESP32C6
-    kGames,
+    kGames, kCartridges,
 #endif
     kActions
 };
@@ -2038,15 +2039,15 @@ void SetFirstScreen(const Action first[4]) {
 // shown one at a time in large type; the icon morphs from one to the next.
 const uint8_t* const kActionIconsSmall[kActions] = {kIconMessage, kIconRec,     kIconFriends, kIconTodo, kIconAsk,
                                                     kIconToday,   kIconNetwork, kIconGear,    kIconAlarm,
-                                                    WITH_GAMES(kIconGames)};
+                                                    WITH_GAMES(kIconGames, kIconCartridge)};
 const uint8_t* const kActionIconsBig[kActions] = {kIconMessageBig, kIconRecBig,     kIconFriendsBig,
                                                   kIconTodoBig,    kIconAskBig,     kIconTodayBig,
                                                   kIconNetworkBig, kIconGearBig,    kIconAlarmBig,
-                                                  WITH_GAMES(kIconGamesBig)};
+                                                  WITH_GAMES(kIconGamesBig, kIconCartridgeBig)};
 const anet_outline_t* const kActionOutlines[kActions] = {&kOutlineMessage, &kOutlineRec,     &kOutlineFriends,
                                                          &kOutlineTodo,    &kOutlineAsk,     &kOutlineToday,
                                                          &kOutlineNetwork, &kOutlineGear,    &kOutlineAlarm,
-                                                         WITH_GAMES(&kOutlineGames)};
+                                                         WITH_GAMES(&kOutlineGames, &kOutlineCartridge)};
 
 class HomePage : public ui::Page {
 public:
@@ -2138,7 +2139,8 @@ public:
             case kNetwork: ui::Push(social::NetworkPage()); break;
             case kSettings: ui::Push(&settings_page); break;
             case kAlarm: ui::Push(alarms::ListPage()); break;
-            WITH_GAMES(case kGames: ui::Push(arcade_page::Page()); break;)
+            WITH_GAMES(case kGames: ui::Push(arcade_page::Page()); break;
+                       case kCartridges: ui::Push(emu_page::Page()); break;)
             case kActions: break;
         }
     }
@@ -2252,7 +2254,7 @@ bool IsProductPage(const ui::Page* page) {
     return page == &home_page || page == &lock_page || page == &peek_page || page == &voice_page || page == &capture_page ||
            page == &inbox_page || page == &task_page || page == &settings_page || page == &pair_page ||
            social::IsSocialPage(page) || setup_page::IsSetupPage(page) || rec_page::IsRecPage(page) ||
-           alarms::IsAlarmPage(page) || arcade_page::IsArcadePage(page) || avatar_page::IsAvatarPage(page) || celebrate::IsCelebratePage(page);
+           alarms::IsAlarmPage(page) || arcade_page::IsArcadePage(page) || emu_page::IsEmuPage(page) || avatar_page::IsAvatarPage(page) || celebrate::IsCelebratePage(page);
 }
 
 // ------------------------------------------------------------ social env ----
@@ -2348,7 +2350,7 @@ void OnPaired(const char* card, const char* aid, const char* name) {
 // --------------------------------------------------------- state sync ----
 
 constexpr const char* kActionKeys[kActions] = {"messages", "records", "contacts", "todos", "ask",
-                                                "today",    "anet",    "settings", "alarm", WITH_GAMES("games")};
+                                                "today",    "anet",    "settings", "alarm", WITH_GAMES("games", "cartridges")};
 char network_setting[8] = "ask";   // Mac offline: use ANet network services (ask, allow, deny)
 
 void SaveSyncedPrefs() {
@@ -2500,8 +2502,8 @@ void Tick(float) {
     // The product reads PWR A / PWR B as its main keys; the hardware check
     // reads every key as labelled and drives the LEDs itself.
     hw::InputSetSwap(product);
-    fx::Suspend(!product);
-    island::SetHidden(!product || top == &voice_page || top == &capture_page);
+    fx::Suspend(!product || arcade_page::WantsKeys() || emu_page::WantsKeys());      // the lamps belong to the game
+    island::SetHidden(!product || top == &voice_page || top == &capture_page || (emu_page::WantsKeys() && !island::Expanded()));
     // Voice pages follow the voice mode.
     const voice::Mode m = voice::Current();
     // Not after B: the session is winding down and the user has left the page.
@@ -3002,6 +3004,7 @@ void WheelTick() {
     const int notches = hw::WheelTake();
     if (!notches) return;
     if (arcade_page::WantsWheel()) { arcade_page::Turn(notches); return; }
+    if (emu_page::WantsWheel()) { emu_page::Turn(notches); return; }
     if (!power::ScreenOn()) return;
     power::Touch();
     voice::SetVolume(std::clamp(voice::Volume() + notches, voice::kVolumeMin, voice::kVolumeMax));
@@ -3041,7 +3044,7 @@ void OnTick(int64_t now) {
 
 bool OnKey(const hw::KeyEvent& event, bool screen_on) {
     if (event.injected) return false;
-    if (screen_on && arcade_page::WantsKeys()) return false;   // a game needs its keys at once
+    if (screen_on && (arcade_page::WantsKeys() || emu_page::WantsKeys())) return false;   // a game needs its keys at once
     const bool a = event.key == hw::kKeyActA;
     const bool b = event.key == hw::kKeyActB;
     if (event.pressed && (a || b || screen_on)) fx::Play(fx::Cue::kKey);
@@ -3170,6 +3173,10 @@ void UiCommand(const char* line) {
     std::sscanf(line, "%23s %23s", page, action);
     if (strcasecmp(page, "games") == 0) {
         arcade_page::Command(line + 5);
+        return;
+    }
+    if (strcasecmp(page, "emu") == 0) {
+        emu_page::Command(line + 3);
         return;
     }
     if (strcasecmp(page, "shot") == 0) {
@@ -3951,6 +3958,11 @@ bool HandleConsole(const char* line) {
     } else if (strcasecmp(word, "games") == 0) {
         char command[64];
         std::snprintf(command, sizeof(command), "games %s", rest);
+        power::RequestWake(power::Reason::kConsole);
+        ui::PostCommand(command);
+    } else if (strcasecmp(word, "emu") == 0) {
+        char command[160];
+        std::snprintf(command, sizeof(command), "emu %s", rest);
         power::RequestWake(power::Reason::kConsole);
         ui::PostCommand(command);
     } else if (strcasecmp(word, "shot") == 0 || strcasecmp(word, "unlock") == 0) {

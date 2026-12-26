@@ -68,8 +68,9 @@ bool Load(esp_partition_subtype_t subtype, const char* label, anet_font_t& font,
     const auto* base = static_cast<const uint8_t*>(data);
     const auto* h = static_cast<const Header*>(data);
     // Version 2 stores Latin advances in quarter pixels (gfx.cc); version 1,
-    // still on cards that took only an app update, in whole pixels.
-    if (std::memcmp(h->magic, "AFNT", 4) != 0 || (h->version != 1 && h->version != 2) || h->total > partition->size ||
+    // still on cards that took only an app update, in whole pixels; version 3
+    // (ESP32-S3) has packed glyphs, with their model in front.
+    if (std::memcmp(h->magic, "AFNT", 4) != 0 || h->version < 1 || h->version > 3 || h->total > partition->size ||
         h->cjk_bitmap > h->total || h->cjk_glyphs + h->cjk_count * sizeof(anet_cjk_glyph_t) > h->total) {
         std::printf("HC readfont invalid pack %s\n", label);
         esp_partition_munmap(mapping);
@@ -78,7 +79,8 @@ bool Load(esp_partition_subtype_t subtype, const char* label, anet_font_t& font,
     cjk.count = static_cast<uint16_t>(h->cjk_count);
     cjk.ascent = h->cjk_ascent;
     cjk.glyphs = reinterpret_cast<const anet_cjk_glyph_t*>(base + h->cjk_glyphs);
-    cjk.bitmap = base + h->cjk_bitmap;
+    cjk.model = h->version == 3 ? reinterpret_cast<const uint16_t*>(base + h->cjk_bitmap) : nullptr;
+    cjk.bitmap = base + h->cjk_bitmap + (cjk.model ? 81 * 17 * sizeof(uint16_t) : 0);
     font.height = h->height;
     font.ascent = h->ascent;
     font.glyphs = reinterpret_cast<const anet_glyph_t*>(base + h->ascii_glyphs);

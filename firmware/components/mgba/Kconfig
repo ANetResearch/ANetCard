@@ -1,0 +1,6 @@
+menu "Cartridges"
+    config CARTRIDGES
+        bool "Play cartridges of the Game Boy, Game Boy Color and Game Boy Advance from the memory card"
+        depends on IDF_TARGET_ESP32S3
+        default y
+endmenu

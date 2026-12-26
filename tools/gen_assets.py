@@ -23,6 +23,7 @@ import re
 import sys
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
+import pack_fonts
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -270,7 +271,7 @@ def cjk_table(name: str, font: ImageFont.FreeTypeFont, chars: set[int]) -> str:
     for g in glyphs:
         lines.append("    {%d, %d, %d, %d, %d, %d, %d}," % g)
     lines.append("};")
-    lines.append(f"static const anet_cjk_font_t k{name}Cjk = {{{len(glyphs)}, {ascent}, k{name}CjkGlyphs, k{name}CjkBitmap}};")
+    lines.append(f"static const anet_cjk_font_t k{name}Cjk = {{{len(glyphs)}, {ascent}, k{name}CjkGlyphs, k{name}CjkBitmap, NULL}};")
     return "\n".join(lines) + "\n"
 
 
@@ -364,8 +365,9 @@ def render_fonts() -> None:
         "typedef struct { uint32_t offset; uint8_t width; uint8_t advance; int8_t left; } anet_glyph_t;",
         "// Chinese fallback: 4-bit alpha, two pixels per byte (high nibble first), rows padded to a byte;",
         "// top is the distance from the baseline up to the first row. Sorted by code point.",
+        "// With a model the glyphs are packed (tools/pack_fonts.py).",
         "typedef struct { uint16_t code; uint8_t width; uint8_t height; int8_t left; int8_t top; uint8_t advance; uint32_t offset; } anet_cjk_glyph_t;",
-        "typedef struct { uint16_t count; uint8_t ascent; const anet_cjk_glyph_t *glyphs; const uint8_t *bitmap; } anet_cjk_font_t;",
+        "typedef struct { uint16_t count; uint8_t ascent; const anet_cjk_glyph_t *glyphs; const uint8_t *bitmap; const uint16_t *model; } anet_cjk_font_t;",
         "typedef struct { uint8_t height; uint8_t ascent; const anet_glyph_t *glyphs; const uint8_t *bitmap; const anet_cjk_font_t *cjk; } anet_font_t;",
         "// Control codes 1..7: up, down, left, right, check, cross, bullet.",
     ]
@@ -506,6 +508,7 @@ def render_read_font(size: int = READ_SIZE, partition: int = READ_PARTITION, out
     out = ROOT / "build" / out_name
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(blob)
+    pack_fonts.pack_bin(out, out.with_name(out.stem + "-s3.bin"))      # for the ESP32-S3 boards
     # Preview: a sample paragraph.
     sample = "西湖位于浙江省杭州市西部，面积约 6.4 平方公里。ANet Card 2026"
     preview = Image.new("L", (300, height * 2 + 8), 0)
@@ -840,7 +843,7 @@ PRODUCT_LUCIDE = [
     ("Ask", "sparkles"), ("Today", "calendar"), ("Network", "network"), ("Gear", "settings"),
     ("Update", "download"), ("Cloud", "cloud"), ("Bell", "bell"), ("WifiOff", "wifi-off"),
     ("Add", "user-plus"), ("Tap", "nfc"), ("Code", "rectangle-ellipsis"), ("Alarm", "alarm-clock"),
-    ("Games", "gamepad-2"),
+    ("Games", "gamepad-2"), ("Cartridge", "anet-cartridge"),      # the second is ours, drawn in the same way
 ]
 MORPH_POINTS = 32
 

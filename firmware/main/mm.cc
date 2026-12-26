@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include <sdkconfig.h>
 #include <esp_crt_bundle.h>
 #include <esp_heap_caps.h>
 #include <esp_http_client.h>
@@ -26,6 +27,15 @@
 // would otherwise need a contiguous block while the handshake has the heap at
 // its lowest.
 namespace {
+#if CONFIG_SPIRAM
+// The ESP32-S3 has memory outside, and a running game leaves little inside: there the outside takes what is large, and what no longer fits.
+void* Take(size_t n, size_t size) {
+    void* p = n * size > 512 ? nullptr : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+void* PoolCalloc(size_t n, size_t size) { return Take(n, size); }
+void PoolFree(void* ptr) { heap_caps_free(ptr); }
+#else
 alignas(8) uint8_t tls_pool[17 * 1024 + 512];
 std::atomic<bool> tls_pool_used{false};
 
@@ -52,6 +62,7 @@ void PoolFree(void* ptr) {
     }
     heap_caps_free(ptr);
 }
+#endif
 }  // namespace
 
 namespace mm {

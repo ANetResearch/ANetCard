@@ -32,6 +32,7 @@ constexpr float kPi = 3.14159265f;
 Page* stack[kMaxDepth];
 int depth = 0;
 const Overlay* overlay = nullptr;
+int64_t overlay_at = 0;      // when it last changed
 const PowerHooks* power = nullptr;
 TaskHandle_t ui_task = nullptr;
 Spring transition;      // pixels: 0 = settled, kWidth = top page fully off to the right
@@ -331,6 +332,7 @@ void Push(Page* page, bool animate) {
 Page* TopPage() { return Top(); }
 
 void SetOverlay(const Overlay* o) { overlay = o; }
+bool Above() { return toast_y.value < gfx::kHeight - 1 || toast_y.target < gfx::kHeight - 1 || esp_timer_get_time() - overlay_at < 250000; }
 void SetPowerHooks(const PowerHooks* hooks) { power = hooks; }
 
 void Wake() {
@@ -516,7 +518,7 @@ void RequestCancel() { cancel_flag.store(true); }
 void SetCommandHandler(CommandHandler handler) { command_handler = handler; }
 
 // Console lines for the UI task (room for a command and an AID).
-constexpr size_t kCommandSize = 96;
+constexpr size_t kCommandSize = 192;
 
 void PostCommand(const char* command) {
     if (!commands) return;
@@ -839,6 +841,7 @@ void Run(Page* root, Page* first) {
         const bool page_motion = animating;
         Rect overlay_dirty{};
         const bool overlay_changed = overlay && overlay->update(dt, &overlay_dirty);
+        if (overlay_changed) overlay_at = esp_timer_get_time();
 
         // Pages update first: an update may add focusable elements, push or
         // pop a page, and the cursor must follow in the same frame.

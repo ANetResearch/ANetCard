@@ -34,8 +34,8 @@ CONFIG_LWIP_TCP_WND_DEFAULT=65535
 CONFIG_LWIP_TCP_SND_BUF_DEFAULT=32768
 CONFIG_LWIP_TCP_RECVMBOX_SIZE=64
 CONFIG_LWIP_TCPIP_RECVMBOX_SIZE=64
-CONFIG_MBEDTLS_HARDWARE_AES=y
-CONFIG_MBEDTLS_HARDWARE_SHA=y
+# As on the C6 without the AES and SHA hardware: TLS keeps its data in the memory outside (mm.cc), and with the hardware reading it there
+# every signature of a certificate failed (PSA_ERROR_INVALID_SIGNATURE).
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
 # Servers whose chain ends in an older root that signed a present one (Aliyun).
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y
@@ -48,3 +48,5 @@ CONFIG_ANETCARD_OTA_URL_FALLBACK=""
 # CONFIG_SECURE_SIGNED_APPS_ECDSA_V2_SCHEME is not set
 CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
 CONFIG_SECURE_BOOT_SIGNING_KEY="/signing/ota-signing-key-rsa.pem"
+# The names of games and recordings on the TF card may be Chinese.
+CONFIG_FATFS_API_ENCODING_UTF_8=y

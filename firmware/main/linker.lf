@@ -1,5 +1,6 @@
 # The S3 has 8 MB of memory outside: the zeroed data of the product and the games lies there, and what is inside is left to the radio,
-# to DMA and to the stacks. (What an interrupt or a task control block needs is marked DRAM_ATTR.)
+# to DMA and to the stacks. (What an interrupt needs, a task control block and memory
+# that serves as a stack are marked DRAM_ATTR.)
 [mapping:product_bss]
 archive: libmain.a
 entries:

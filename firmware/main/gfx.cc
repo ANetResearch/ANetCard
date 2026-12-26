@@ -419,12 +419,59 @@ int Advance(const anet_font_t& font, uint32_t code) {
 
 int QuarterToPixels(int q) { return (q + 2) >> 2; }
 
+// Packed glyphs (tools/pack_fonts.py): every pixel is coded with the probabilities of its surroundings, rANS with a state of 23 bits.
+void Unpack(const uint8_t* p, const uint16_t* model, int width, int height, uint8_t* out) {
+    static constexpr uint8_t kLevel[16] = {0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2};
+    uint8_t above[66] = {}, row[66];      // levels, with one empty pixel at either side
+    uint32_t x = static_cast<uint32_t>(p[0]) << 16 | p[1] << 8 | p[2];
+    p += 3;
+    const int stride = (width + 1) / 2;
+    std::memset(out, 0, stride * height);
+    for (int y = 0; y < height; ++y, out += stride) {
+        row[0] = 0;
+        for (int c = 0; c < width; ++c) {
+            const uint16_t* start = model + 17 * (row[c] + 3 * above[c + 1] + 9 * above[c + 2] + 27 * above[c]);
+            const uint32_t low = x & 4095;
+            int v = 0;
+            while (start[v + 1] <= low) ++v;
+            x = (start[v + 1] - start[v]) * (x >> 12) + low - start[v];
+            while (x < 1u << 15) x = x << 8 | *p++;
+            row[c + 1] = kLevel[v];
+            out[c >> 1] |= c & 1 ? v : v << 4;
+        }
+        row[width + 1] = 0;
+        std::memcpy(above, row, width + 2);
+    }
+}
+// The glyphs used last stay unpacked: a page draws the same ones in every picture.
+const uint8_t* Unpacked(const anet_cjk_font_t& font, const anet_cjk_glyph_t& glyph) {
+    constexpr int kSets = 64, kWays = 3, kSize = 512;
+    struct Place { const anet_cjk_glyph_t* glyph; uint32_t used; };
+    static Place places[kSets][kWays];
+    static uint8_t* memory = nullptr;
+    static uint32_t clock = 0;
+    if (glyph.width > 64 || (glyph.width + 1) / 2 * glyph.height > kSize) return nullptr;
+    if (!memory) memory = static_cast<uint8_t*>(heap_caps_malloc(kSets * kWays * kSize, MALLOC_CAP_SPIRAM));
+    if (!memory) return nullptr;
+    const int set = (glyph.code * 31u + glyph.height * 7u + (reinterpret_cast<uintptr_t>(&font) >> 3)) % kSets;
+    int oldest = 0;
+    for (int i = 0; i < kWays; ++i) {
+        if (places[set][i].glyph == &glyph) { places[set][i].used = ++clock; return memory + (set * kWays + i) * kSize; }
+        if (places[set][i].used < places[set][oldest].used) oldest = i;
+    }
+    uint8_t* out = memory + (set * kWays + oldest) * kSize;
+    places[set][oldest] = {&glyph, ++clock};
+    Unpack(font.bitmap + glyph.offset, font.model, glyph.width, glyph.height, out);
+    return out;
+}
+
 void DrawCjk(const anet_font_t& font, const anet_cjk_glyph_t& glyph, int x, int y, Color color) {
     // Baseline shared with the Latin glyphs of the same font.
     const int gx = x + glyph.left + origin_x;
     const int gy = y + font.ascent - glyph.top + origin_y;
     if (gx + glyph.width < clip.x || gx >= clip.Right() || gy + glyph.height < clip.y || gy >= clip.Bottom()) return;
-    const uint8_t* bitmap = font.cjk->bitmap + glyph.offset;
+    const uint8_t* bitmap = font.cjk->model ? Unpacked(*font.cjk, glyph) : font.cjk->bitmap + glyph.offset;
+    if (!bitmap) return;
     const int stride = (glyph.width + 1) / 2;
     for (int row = 0; row < glyph.height; ++row) {
         const uint8_t* line = bitmap + row * stride;
@@ -778,7 +825,9 @@ esp_err_t Send(const Color* from, const Rect& r) {
 }
 
 #if CONFIG_SPIRAM
-// Two pictures: while one is on its way to the panel, the other core draws the next one into the other.
+// Two pictures: while one is on its way to the panel, the next one is drawn into the other. The sending task mostly waits for DMA. It runs on
+// the core of the interface, where the interrupt of the SPI driver is served too: transactions queued on one core and finished on the other
+// have crashed in the bus lock of the driver (IDF 6.1).
 Color* spare = nullptr;
 bool overlap = false, turn = false;
 TaskHandle_t sender = nullptr;
@@ -799,7 +848,7 @@ void Overlap(bool on) {
     if (on && !sender) {
         if (!spare) spare = static_cast<Color*>(heap_caps_aligned_alloc(64, kWidth * kHeight * sizeof(Color), MALLOC_CAP_SPIRAM));
         if (!idle && (idle = xSemaphoreCreateBinary())) xSemaphoreGive(idle);
-        if (!spare || !idle || xTaskCreatePinnedToCore(SendTask, "gfx_send", 3072, nullptr, 6, &sender, 0) != pdPASS) return;
+        if (!spare || !idle || xTaskCreatePinnedToCore(SendTask, "gfx_send", 3072, nullptr, 6, &sender, 1) != pdPASS) return;
     }
     if (overlap && !on) { xSemaphoreTake(idle, portMAX_DELAY); xSemaphoreGive(idle); }
     overlap = on;

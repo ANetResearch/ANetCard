@@ -25,7 +25,7 @@ namespace hw {
 namespace {
 
 constexpr char kTag[] = "display";
-constexpr size_t kPart = 320 * 24 * 2;
+constexpr size_t kPart = kDisplayRoom;
 #ifdef YAKA_DEVPAD_LINES
 constexpr int kLines = kScreenHeight + YAKA_DEVPAD_LINES;
 #else
@@ -53,19 +53,25 @@ esp_err_t Window(int x, int y, int w, int h) {
     first = true;
     return ESP_OK;
 }
+uint8_t* Room() { return xSemaphoreTake(room, pdMS_TO_TICKS(200)) == pdTRUE ? part[next] : nullptr; }
+esp_err_t SendRoom(size_t bytes) {
+    const esp_err_t result = esp_lcd_panel_io_tx_color(io, first ? 0x2C : 0x3C, part[next], bytes);
+    if (result != ESP_OK) {
+        xSemaphoreGive(room);
+        return result;
+    }
+    first = false;
+    next ^= 1;
+    return ESP_OK;
+}
 esp_err_t Pixels(const void* data, size_t bytes) {
     auto* p = static_cast<const uint8_t*>(data);
     while (bytes) {
         const size_t n = std::min(bytes, kPart);
-        if (xSemaphoreTake(room, pdMS_TO_TICKS(200)) != pdTRUE) return ESP_ERR_TIMEOUT;
-        std::memcpy(part[next], p, n);
-        const esp_err_t result = esp_lcd_panel_io_tx_color(io, first ? 0x2C : 0x3C, part[next], n);
-        if (result != ESP_OK) {
-            xSemaphoreGive(room);
-            return result;
-        }
-        first = false;
-        next ^= 1;
+        uint8_t* to = Room();
+        if (!to) return ESP_ERR_TIMEOUT;
+        std::memcpy(to, p, n);
+        ESP_RETURN_ON_ERROR(SendRoom(n), kTag, "pixels");
         p += n;
         bytes -= n;
     }
@@ -108,6 +114,7 @@ esp_err_t DisplayInit() {
     bus.quadwp_io_num = GPIO_NUM_NC;
     bus.quadhd_io_num = GPIO_NUM_NC;
     bus.max_transfer_sz = kPart;
+    bus.isr_cpu_id = ESP_INTR_CPU_AFFINITY_1;      // the core of the interface, which starts every transfer
     ESP_RETURN_ON_ERROR(spi_bus_initialize(YAKA_LCD_SPI_HOST, &bus, SPI_DMA_CH_AUTO), kTag, "bus");
     esp_lcd_panel_io_spi_config_t link{};
     link.cs_gpio_num = YAKA_LCD_CS_GPIO;
@@ -151,6 +158,8 @@ esp_err_t DisplayBegin(int x, int y, int w, int h) {
     return result;
 }
 esp_err_t DisplayStream(const void* pixels_be, size_t bytes) { return Pixels(pixels_be, bytes); }
+void* DisplayRoom() { return Room(); }
+esp_err_t DisplayRoomSend(size_t bytes) { return SendRoom(bytes); }
 esp_err_t DisplayEnd() {
     Settle();
     xSemaphoreGive(lock);

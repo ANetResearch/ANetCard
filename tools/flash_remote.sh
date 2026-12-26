@@ -66,11 +66,15 @@ remember() {
     ssh -o BatchMode=yes "$host" "f=~/yaka-setup/flashed-\$(basename '$port').txt; touch \$f; \
         while read -r off name sum; do grep -v \"^\$off \" \$f > \$f.tmp; echo \"\$off \$name \$sum\" >> \$f.tmp; mv \$f.tmp \$f; done" < "$records"
 }
-# Offsets of firmware/partitions.csv (0.5 layout: pagerfont after a shorter bootanim).
-anim_args="$(pack "${ANETCARD_BOOTANIM-"$root/build/bootanim.bin"}" bootanim.bin 0x7B0000)"
-anim_args="$anim_args$(pack "${ANETCARD_UIANIM-"$root/build/uianim.bin"}" uianim.bin 0xB60000)"
-anim_args="$anim_args$(pack "${ANETCARD_FONTS-"$root/build/readfont.bin"}" readfont.bin 0xC20000)"
-anim_args="$anim_args$(pack "${ANETCARD_PAGER-"$root/build/pagerfont.bin"}" pagerfont.bin 0x870000)"
+# Where the packs lie: from the partition table of the board, which the S3 boards have for themselves.
+table="$root/firmware/partitions.csv"
+packs=""      # the S3 boards take the packed fonts
+[ "$chip" = esp32s3 ] && { table="$root/firmware/partitions-s3.csv"; packs="-s3"; }
+offset() { awk -F'[, ]+' -v n="$1" '$1 == n { print $4 }' "$table" | grep -E '^0x[0-9A-Fa-f]+$' || { echo "no partition $1 in $table" >&2; exit 1; }; }
+anim_args="$(pack "${ANETCARD_BOOTANIM-"$root/build/bootanim.bin"}" bootanim.bin "$(offset bootanim)")"
+anim_args="$anim_args$(pack "${ANETCARD_UIANIM-"$root/build/uianim.bin"}" uianim.bin "$(offset uianim)")"
+anim_args="$anim_args$(pack "${ANETCARD_FONTS-"$root/build/readfont$packs.bin"}" readfont$packs.bin "$(offset fonts)")"
+anim_args="$anim_args$(pack "${ANETCARD_PAGER-"$root/build/pagerfont$packs.bin"}" pagerfont$packs.bin "$(offset pagerfont)")"
 if [ "${ANETCARD_REUSE:-0}" = 1 ]; then
     ssh -o BatchMode=yes "$host" "set -e; set -o pipefail; cd ~/yaka-setup/anet-card && shasum -a 256 -c SHA256SUMS.txt \
       && ~/yaka-tools/bin/esptool --chip $chip --port '$port' --baud 460800 write-flash @flash_args $anim_args 2>&1 | grep -vE '^Writing at' \

@@ -10,6 +10,7 @@
 #include <ctime>
 #include <strings.h>
 
+#include <esp_attr.h>
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_timer.h>
@@ -128,8 +129,9 @@ char message_path[48] = "";
 SemaphoreHandle_t message_done = nullptr;
 // The upload stream's storage doubles as the answer's playback ring: the card
 // is half duplex, so it never uploads while an answer plays.
-alignas(4) uint8_t up_storage[kUpBytes + 1];
-StaticStreamBuffer_t up_stream_struct;
+// Inside on every chip: the mail cycle borrows it for its stack (BorrowUplink), and a stack must be there while the flash is written.
+DRAM_ATTR alignas(16) uint8_t up_storage[kUpBytes + 1];
+DRAM_ATTR StaticStreamBuffer_t up_stream_struct;
 Notify notify_cb = nullptr;
 Changed changed_cb = nullptr;
 

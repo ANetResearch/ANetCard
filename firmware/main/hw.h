@@ -108,6 +108,11 @@ esp_err_t DisplayWrite(int x, int y, int w, int h, const void* pixels_be);
 esp_err_t DisplayBegin(int x, int y, int w, int h);
 esp_err_t DisplayStream(const void* pixels_be, size_t bytes);
 esp_err_t DisplayEnd();
+// The S3 boards: the pixels are written straight into the memory they are sent from. Between Begin and End, room for kDisplayRoom bytes
+// (nullptr: the panel does not answer), then as many of them as were filled.
+constexpr size_t kDisplayRoom = 320 * 16 * 2;
+void* DisplayRoom();
+esp_err_t DisplayRoomSend(size_t bytes);
 esp_err_t DisplayBacklight(bool on);
 // Panel sleep: backlight off, display off, SLPIN, PARLIO transport disabled.
 // Waking reverses it; the backlight stays off until the caller turns it on

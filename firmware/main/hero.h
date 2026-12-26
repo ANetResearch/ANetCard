@@ -16,7 +16,7 @@ struct Word {
 inline const char* Pick(const Word& w) { return i18n::Zh() ? w.zh : w.en; }
 
 // Home functions, in the order of card.cc's Action (display face).
-constexpr Word kActionWords[] = {{"MESSAGES", "消息"}, {"RECORD", "记录"}, {"FRIENDS", "好友"}, {"TO-DO", "待办"}, {"ASK", "随口问"}, {"TODAY", "今日"}, {"NETWORK", "网络"}, {"SETTINGS", "设置"}, {"ALARM", "闹钟"}, {"GAMES", "游戏"}};
+constexpr Word kActionWords[] = {{"MESSAGES", "消息"}, {"RECORD", "记录"}, {"FRIENDS", "好友"}, {"TO-DO", "待办"}, {"ASK", "随口问"}, {"TODAY", "今日"}, {"NETWORK", "网络"}, {"SETTINGS", "设置"}, {"ALARM", "闹钟"}, {"GAMES", "游戏"}, {"CARTRIDGES", "卡带"}};
 inline const char* Action(int i) { return Pick(kActionWords[i]); }
 
 // The voice page's states (display face, like the home functions).

@@ -17,8 +17,10 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
+#include <freertos/idf_additions.h>
 #include <nvs.h>
 
+#include "anode.h"
 #include "fx.h"
 #include "games/arcade.h"
 #include "games/sound.h"
@@ -97,9 +99,9 @@ public:
     void Begin() {
         if (wanted) return;
         wanted = xQueueCreate(24, sizeof(games::Tone));
-        xTaskCreatePinnedToCore(MakerTask, "game_make", 4096, nullptr, 3, nullptr, 0);
-        xTaskCreatePinnedToCore(MixTask, "game_mix", 4096, nullptr, 9, &mix_task, 0);
-        xTaskCreatePinnedToCore(MicTask, "game_mic", 4608, nullptr, 8, &mic_task, 0);
+        xTaskCreatePinnedToCoreWithCaps(MakerTask, "game_make", 4096, nullptr, 3, nullptr, 0, MALLOC_CAP_SPIRAM);
+        xTaskCreatePinnedToCoreWithCaps(MixTask, "game_mix", 6144, nullptr, 9, &mix_task, 0, MALLOC_CAP_SPIRAM);
+        xTaskCreatePinnedToCoreWithCaps(MicTask, "game_mic", 4608, nullptr, 8, &mic_task, 0, MALLOC_CAP_SPIRAM);
     }
     void Sound(const char* name, int n, float soft) override {
         games::Tone t[2];
@@ -167,7 +169,6 @@ public:
     void Enter() override {
         card.Begin();
         if (!arcade_) arcade_ = new games::Arcade(card);
-        fx::Suspend(true);
         gfx::Overlap(true);
         arcade_->Open(Now());
         open.store(true);
@@ -180,7 +181,6 @@ public:
         mixer.Stop();
         prepare.store(nullptr);
         hw::LedsOff();
-        fx::Suspend(false);
         gfx::Overlap(false);
     }
     void Removed() override {}
@@ -208,6 +208,9 @@ public:
 
     bool Update(float dt) override {
         if (!arcade_ || !open.load()) return false;
+        // Mail is fetched on this core below the display. A game that fills the core would stretch a handshake of 3 s until the server hangs up:
+        // it gives a third of the time away while that lasts.
+        if (anode::Busy()) vTaskDelay(pdMS_TO_TICKS(6));
         const int64_t t0 = esp_timer_get_time();
         const int i = games::ShelfIndex(arcade_->Id());
         card.who = i >= 0 && !IsExtra(arcade_->Id()) ? "web" : "";

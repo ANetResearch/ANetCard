@@ -136,7 +136,7 @@ esp_err_t PadInit(i2c_master_bus_handle_t bus) {
 }
 
 uint32_t PadKeys() {
-    if (!painter && xTaskCreate(Paint, "devpad", 3072, nullptr, 2, &painter) != pdPASS) painter = nullptr;
+    if (!painter && xTaskCreatePinnedToCore(Paint, "devpad", 3072, nullptr, 2, &painter, 1) != pdPASS) painter = nullptr;
     skip = !skip;      // the controller has something new every 10 ms at most
     if (!touch || skip || !I2cLock(0)) return keys_before;
     const uint8_t reg = 0x02;
