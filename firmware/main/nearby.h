@@ -81,6 +81,10 @@ bool Offer(const store::Message& message);
 bool Claimed(const char* id);
 // A tap or transfer runs (the radio stays awake).
 bool Busy();
+// Ready, and neither a tap nor a transfer uses the radio (passing.h).
+bool RadioFree();
+// Keeps a link that was agreed elsewhere (passing.h).
+void StoreLink(const char* card, const uint8_t mac[6], const uint8_t key[32], uint8_t channel, const char* aid);
 
 // Console: "nearby" (links, channel, cards seen), "nearby bump" (a bump for
 // tests), "nearby forget <card>".

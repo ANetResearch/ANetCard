@@ -9,12 +9,12 @@ idf_component_register(
     SRCS "anet_card_main.cc" "app.cc" "bootanim.cc" "ui.cc" "gfx.cc" "console.cc" "haptic.cc" "stress.cc"
          "card.cc" "power.cc" "island.cc" "uianim.cc" "tasks.cc" "voice.cc" "fx.cc" "readfont.cc" "pair.cc" "hlink.cc" "anet.cc" "macpair.cc" "json.cc" "mm.cc" "battlog.cc"
          "board.cc" "board_c6.cc" "board_r30.cc" "board_szpi.cc" "devpad.cc" "display.cc" "display_spi.cc" "leds.cc" "audio.cc" "imu.cc" "nfc.cc" "storage.cc" "net.cc" "nfc_pn532.cc" "store.cc" "social.cc" "turn.cc" "anode.cc" "cardsync.cc" "ota.cc"
-         "qr.cc" "portal.cc" "rec.cc" "setup_page.cc" "pager.cc" "rec_page.cc" "alarm.cc" "avatar.cc" "avatar_page.cc" "celebrate.cc" "diag.cc" "i18n.cc" "standby.cc" "nearby.cc" "wake.cc" "nothrow_new.cc" "memmode.cc" "ultra.cc" "pairlab.cc" "melody.cc" "morph.cc" "look.cc" "arcade_page.cc" "emu_page.cc" "prof.cc"
+         "qr.cc" "portal.cc" "rec.cc" "setup_page.cc" "pager.cc" "rec_page.cc" "alarm.cc" "avatar.cc" "avatar_page.cc" "celebrate.cc" "diag.cc" "i18n.cc" "standby.cc" "nearby.cc" "passing.cc" "blelink.cc" "wake.cc" "nothrow_new.cc" "memmode.cc" "ultra.cc" "pairlab.cc" "melody.cc" "morph.cc" "look.cc" "arcade_page.cc" "emu_page.cc" "prof.cc"
          "${fonts}" "assets/icons.c"
     INCLUDE_DIRS "."
     LDFRAGMENTS "linker.lf"
     PRIV_INCLUDE_DIRS "../components/anetlite/third_party/monocypher"
-    PRIV_REQUIRES esp_driver_gptimer hiyaka_board esp_codec_dev pn532 wear_levelling anetlite esp_mm
+    PRIV_REQUIRES bt esp_driver_gptimer hiyaka_board esp_codec_dev pn532 wear_levelling anetlite esp_mm
                   esp_wifi esp_netif esp_event nvs_flash esp_http_client mbedtls
                   esp_driver_uart esp_driver_gpio esp_driver_i2c esp_driver_i2s esp_driver_rmt
                   esp_driver_spi esp_driver_sdspi sdmmc fatfs

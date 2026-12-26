@@ -7,6 +7,7 @@
 
 #include <esp_err.h>
 
+#include "avatar.h"
 #include "store.h"
 #include "ui.h"
 
@@ -54,6 +55,11 @@ ui::Page* TapToAdd();   // Friends → Add → Tap
 // Adds the card of an identity line ("anet-card:1;aid=…") as a friend, with
 // its direct link from the last exchange; pops the top page and celebrates.
 bool AddFromLine(const char* line);
+// The same for a card met in passing (passing.h), with the link agreed there; no page is popped.
+bool AddPassing(const char* line, const uint8_t mac[6], const uint8_t key[32], uint8_t channel);
+// What this card says of itself: the display name and avatar, and the whole identity line.
+void Me(char* name, size_t size, avatar::Code* code);
+void MyLine(char* out, size_t size);
 bool IsSocialPage(const ui::Page* page);
 
 // When the top page is a conversation or a contact: the peer that holding A

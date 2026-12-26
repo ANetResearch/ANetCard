@@ -38,7 +38,9 @@
 #include "island.h"
 #include "look.h"
 #include "morph.h"
+#include "blelink.h"
 #include "nearby.h"
+#include "passing.h"
 #include "wake.h"
 #include "pairlab.h"
 #include "ultra.h"
@@ -3018,6 +3020,7 @@ void OnTick(int64_t now) {
     WheelTick();
     GestureTick(now);
     pair::Poll(now);
+    passing::Poll(now);
     {
         static int64_t mode_at = 0;
         if (now - mode_at > 5 * 1000000LL) {
@@ -3556,6 +3559,10 @@ bool HandleConsole(const char* line) {
         voice::PrintStatus();
     } else if (strcasecmp(word, "nearby") == 0) {
         nearby::Console(rest);
+    } else if (strcasecmp(word, "passing") == 0) {
+        passing::Console(rest);
+    } else if (strcasecmp(word, "link") == 0) {
+        blelink::Console(rest);
     } else if (strcasecmp(word, "ultra") == 0) {
         ultra::Console(rest);
     } else if (strcasecmp(word, "standby") == 0) {
@@ -4015,6 +4022,7 @@ void Run(bool boot_animation_shown) {
         HeapMark("anode");
         nearby::Init();
         HeapMark("nearby");
+        passing::Init();
         wake::Init();
         HeapMark("wake");
         anode::PrintStatus();

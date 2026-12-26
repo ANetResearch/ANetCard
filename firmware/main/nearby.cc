@@ -27,6 +27,7 @@
 #include "app.h"
 #include "hw.h"
 #include "monocypher.h"
+#include "passing.h"
 #include "social.h"
 #include "ultra.h"
 #include "voice.h"
@@ -350,6 +351,10 @@ void StartDeferred(void*, uint32_t) {
 void OnReceive(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
     if (len < static_cast<int>(kHead) || len > static_cast<int>(kMaxFrame) || data[0] != 'A' || data[1] != 'N' ||
         data[2] != kVersion) {
+        return;
+    }
+    if (data[3] >= 12) {      // not of a tap or a transfer
+        passing::Heard(info->src_addr, info->rx_ctrl->rssi, static_cast<uint8_t>(info->rx_ctrl->channel), data, len);
         return;
     }
     ++in_callback;
@@ -1232,6 +1237,18 @@ bool Claimed(const char* id) {
 }
 
 bool Busy() { return running.load() || exchange_waiting.load(); }
+
+bool RadioFree() { return ready && !running.load(); }
+
+void StoreLink(const char* card, const uint8_t mac[6], const uint8_t key[32], uint8_t channel, const char* aid) {
+    Link link{};
+    std::memcpy(link.mac, mac, 6);
+    std::memcpy(link.key, key, 32);
+    link.channel = channel;
+    std::snprintf(link.aid, sizeof(link.aid), "%s", aid);
+    SaveLink(card, link);
+    crypto_wipe(&link, sizeof(link));
+}
 
 void Console(const char* args) {
     char sub[12] = "", arg[16] = "";

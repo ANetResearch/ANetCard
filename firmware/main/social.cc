@@ -28,6 +28,7 @@
 #include "hero.h"
 #include "look.h"
 #include "nearby.h"
+#include "passing.h"
 #include "fx.h"
 #include "gfx.h"
 #include "nfc.h"
@@ -1270,6 +1271,13 @@ public:
         return true;
     }
 
+    bool AddPassing(const char* line, const uint8_t mac[6], const uint8_t key[32], uint8_t channel) {
+        std::snprintf(peer_, sizeof(peer_), "%s", line);
+        if (!Parse()) return false;
+        nearby::StoreLink(peer_card_, mac, key, channel, peer_aid_[0] ? peer_aid_ : peer_card_);
+        return Confirm(false);
+    }
+
     bool HandleKey(const hw::KeyEvent& event) override {
         if (!event.pressed || event.key != hw::kKeyActA) return false;
         if (state_ == State::kFound) {
@@ -1336,7 +1344,7 @@ private:
         out[n] = '\0';
     }
 
-    void Confirm() {
+    bool Confirm(bool pop = true) {
         store::Contact c{};
         // Without an identity the contact is kept by card number until the other card registers.
         std::snprintf(c.aid, sizeof(c.aid), "%s", peer_aid_[0] ? peer_aid_ : peer_card_);
@@ -1351,14 +1359,14 @@ private:
         }
         if (store::SaveContact(c) != ESP_OK) {
             ui::Toast(T("Contact not saved", "联系人未能保存"), true);
-            return;
+            return false;
         }
         nearby::KeepLink(peer_card_, c.aid);   // messages go directly while the cards are in range
         if (env.contact_changed) env.contact_changed(c, true);
         // A first notice so the conversation exists on both sides.
         store::Message hello = Outgoing(c.aid, store::Kind::kNotice, T("Added as a contact", "已添加为联系人"));
         Send(hello);
-        ui::Pop(false);
+        if (pop) ui::Pop(false);
         if (env.celebrate) {
             env.celebrate(c);
         } else {
@@ -1366,6 +1374,7 @@ private:
             std::snprintf(toast, sizeof(toast), T("Added %s", "已添加 %s"), c.name);
             ui::Toast(toast);
         }
+        return true;
     }
 
     static constexpr size_t nfc_line = 176;
@@ -1534,7 +1543,11 @@ public:
             if (i < kActions) {
                 // Adding a friend comes first, in the friends' colour; it
                 // shows its own focus (the cursor only inverts greys).
-                Button(r, kIconAdd, hero::AddFriend(), focus == i);
+                if (i == 0) { Button(r, kIconAdd, hero::AddFriend(), focus == i); continue; }
+                char text[48];
+                if (passing::Waiting()) std::snprintf(text, sizeof(text), T("Passing by · %d waving", "路过 · %d 人在挥手"), passing::Waiting());
+                else std::snprintf(text, sizeof(text), "%s", T("Passing by", "路过"));
+                Button(r, nullptr, text, focus == i);
                 continue;
             }
             ui::DrawTile(r, gfx::kGray900, 9);
@@ -1556,6 +1569,7 @@ public:
         ScrollBar();
     }
     void Activate(int index) override {
+        if (index == 1) { ui::Push(passing::Page()); return; }
         if (index < kActions) {
             if (store::ContactCount() >= store::kMaxContacts) {
                 ui::Toast(T("Friend list full", "好友已满"), true);
@@ -1573,7 +1587,7 @@ public:
     bool CursorVisible() const override { return focus >= kActions; }
 
 protected:
-    static constexpr int kActions = 1;
+    static constexpr int kActions = 2;
     int Rows() const override { return store::ContactCount() + kActions; }
     int RowHeight() const override { return 38; }
 };
@@ -1918,6 +1932,24 @@ void SetQuick(const char* const* phrases, int count) {
 ui::Page* TapToAdd() { return &add_contact_page; }
 
 bool AddFromLine(const char* line) { return add_contact_page.AddFromLine(line); }
+
+bool AddPassing(const char* line, const uint8_t mac[6], const uint8_t key[32], uint8_t channel) {
+    return add_contact_page.AddPassing(line, mac, key, channel);
+}
+
+void Me(char* name, size_t size, avatar::Code* code) {
+    const char* n = env.display_name ? env.display_name() : "";
+    size_t len = std::strlen(n);
+    if (len >= size) for (len = size - 1; len && (n[len] & 0xC0) == 0x80;) --len;      // a whole character
+    std::memcpy(name, n, len);
+    name[len] = '\0';
+    if (!env.avatar_code || !avatar::Decode(env.avatar_code(), code)) *code = avatar::Default();
+}
+
+void MyLine(char* out, size_t size) {
+    std::snprintf(out, size, "anet-card:1;aid=%s;card=%s;name=%s;av=%s", env.identity ? env.identity() : "", env.device_id(),
+                  env.display_name ? env.display_name() : "", env.avatar_code ? env.avatar_code() : "");
+}
 
 bool SendText(const char* aid, const char* text) {
     if (store::FindContact(aid) < 0) return false;
