@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "globe.h"
+#include "tale.h"
 #include "text.h"
 
 namespace games::tide {
@@ -54,36 +55,6 @@ int TankPrice(int have) { static constexpr int k[] = {0, 0, 60, 140, 300, 620, 1
 const Person kPeople[kWhos] = {
     {"Ink", "阿墨", "Buys fish. Is a cat.", "收鱼的，是只猫。", 0x8a8388}, {"Bo", "老波", "Boats, rods, advice.", "造船、修竿、给意见。", 0x6f8a86}, {"Dr Fen", "芬博士", "Writes about fish.", "研究鱼的。", 0xb8946c},
     {"Unit 7", "七号", "An agent. Orders for others.", "一个助手，替别人下单。", 0x7ca0c0}, {"Pip", "皮皮", "Seven and a half.", "七岁半。", 0xc48464}, {"The far light", "远灯", "Answers.", "会回信。", 0xffe2a0}};
-const Letter kLetters[] = {
-    {kBo, "The old keeper left you the pier, the tower and a rod. The lamp is out and the tanks are dry. I would start with the rod. Bo", "老守灯人把码头、灯塔和一根竿留给了你。灯灭了，水缸也空着。要我说，先从竿开始。老波", 0},
-    {kInkCat, "I buy fish. I do not eat them. The bones are a coincidence. Ink", "我收鱼，不吃鱼。那些鱼骨头是巧合。阿墨", 0},
-    {kFen, "Dear colleague, I hear that you keep a log. Kindly measure everything twice. I shall be wrong only once. Fen", "同行您好，听说您在记录鱼类。请每条都量两遍，这样我只会错一次。芬", 10},
-    {kSeven, "Hello. I am Unit 7, an agent. People far away ask me for fish and I ask you. I have prepared 400 questions. This letter contains none of them.", "你好，我是助手七号。远方的人向我要鱼，我来问你。我准备了四百个问题，这封信里一个也没有。", 0},
-    {kPip, "I saw your fish. The one at the back looked at me. Can it stay. Pip, seven and a half", "我看了你的鱼，后面那条也看了我。能把它留下吗。皮皮，七岁半", 5},
-    {kKeeper, "Somebody lit the pier lamp last night. I counted the flashes twice. Then I answered. You were asleep. That is all right.", "昨晚有人点亮了码头的灯。我把闪光数了两遍，然后回了信号。你睡着了，没关系。", 0},
-    {kBo, "She leaks on the left. Sit on the right. Bo", "她左边漏水，请坐右边。老波", 0},
-    {kKeeper, "Three lamps now. With three I can draw a line that is not only a line.", "现在有三盏灯了。有了三盏，连起来就不只是一条线。", 30},
-    {kFen, "I have named a fish after you. It turned out to have a name already. I am sorry. The society sends stamps instead. Fen", "我用您的名字命名了一条鱼，后来发现它已经有名字了。抱歉，学会改寄邮票。芬", 60},
-    {kInkCat, "A cat from the next harbour asked for my secret. I said: a card with legs. Ink", "隔壁港口的猫问我有什么秘诀。我说：一张有腿的卡片。阿墨", 0},
-    {kSeven, "Report. Five orders delivered. Satisfaction: 104 percent. I have checked the figure. It is correct and I do not understand it.", "报告：五份订单已送达，满意度百分之一百零四。我核对过，数字没错，我也不明白。", 40},
-    {kPip, "I drew all your tanks. The long one did not fit so it goes on on the back. Pip", "我画了你所有的水缸。长的那条画不下，后半条在背面。皮皮", 5},
-    {kKeeper, "Five. The ships have begun to say good evening again.", "五盏了。船又开始互道晚安了。", 80},
-    {kBo, "The engine starts on the third pull. It likes to be asked. Bo", "引擎拉第三下才着，它喜欢别人请它。老波", 0},
-    {kFen, "The society does not believe half of your list. I told them that the fish do not believe in the society. Fen", "学会不相信您名单里的一半。我告诉他们，鱼也不相信学会。芬", 150},
-    {kInkCat, "So you met one of the old ones. Did it say anything about me. Ink", "听说你遇见了一条老家伙。它提到我了吗。阿墨", 0},
-    {kKeeper, "My own lamp has grown weak. I did not want to write that. Seven lights help.", "我自己的灯变暗了。本来不想写这个。有七盏灯在，好多了。", 120},
-    {kSeven, "I learned a word today: enough. People say it softly in front of your tanks. I have added it to my list.", "我今天学会一个词：够了。人们站在你的水缸前，轻轻地说。我把它记下来了。", 100},
-    {kPip, "The sea did not freeze. I checked with a stick. Pip", "海没有结冰，我用棍子试过了。皮皮", 5},
-    {kBo, "A boat that is also a lamp. I would not have thought of it. The far light sent me the drawing. It is dated 1931. Bo", "既是船又是灯，我可想不出来。图纸是远灯寄来的，日期写着一九三一年。老波", 0},
-    {kFen, "A hundred and fifty kinds. I have begun to use your log as my own. Kindly do not make mistakes. Fen", "一百五十种了。我已经开始拿您的记录当自己的用，请别出错。芬", 400},
-    {kKeeper, "Nine lamps. I can see all of them from here. Come if you like. Bring a long rod and something warm.", "九盏灯，从这里都看得见。愿意的话就来吧，带一根长竿，穿暖和些。", 200},
-    {kKeeper, "I should have told you. There is no keeper on this rock. There is a lamp, and an agent that was asked to answer. I have liked answering you.", "我早该告诉你。礁石上没有守灯人，只有一盏灯，和一个被托付来回信的助手。我很喜欢给你回信。", 0},
-    {kKeeper, "That was the oldest letter in the box. It was addressed to whoever lights the pier again. So it was yours.", "那是信箱里最早的一封信，写给重新点亮码头的人。所以它一直是你的。", 500},
-    {kKeeper, "Twelve. Tonight somebody far out will see a line of lights and think: there is someone.", "十二盏。今晚会有人在很远的地方看见一排灯，心想：那里有人。", 1000},
-    {kInkCat, "I have never said this to anybody. Good fish. Ink", "这话我从没对别人说过。好鱼。阿墨", 300},
-};
-const int kLetterCount = sizeof kLetters / sizeof *kLetters;
-static_assert(sizeof kLetters / sizeof *kLetters <= 32);
 
 bool Has(int i, int q) {
     const Species& s = kFish[i]; const Look& k = s.look;
@@ -140,18 +111,19 @@ const int kMarkCount = sizeof kMarks / sizeof *kMarks;
 static_assert(sizeof kMarks / sizeof *kMarks == mkMarkCount && mkMarkCount <= 64);
 
 // ---- the state ----
-void World::Fresh(uint32_t seed) { s = Saved{}; s.seed = seed | 1; r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; Post(0); news_n_ = 0; }
+void World::Fresh(uint32_t seed) { s = Saved{}; s.seed = seed | 1; r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; const int hello = TaleOf(0); if (hello >= 0) Post(hello, false); news_n_ = 0; }
 namespace {
-constexpr int kFish1 = 288;
+constexpr int kFish1 = 288, kOldMail = 12, kOldFinds = 24;
 struct Saved1 {      // as version 1 wrote it
-    uint32_t seed, stamps, earned; uint16_t day, minute; uint8_t place, boat, rod, line, reel, crate, lantern, tanks, baits, bait, opened, luck, hold_n, mail_n, told, spare; uint16_t lights, seen_day; uint32_t story; uint16_t count[kFish1], best[kFish1], first[kFish1]; uint8_t finds[kMostFinds];
-    Caught hold[kMostHold]; Pet pets[kMostPets]; uint8_t decor[kMostTanks][2], sand[kMostTanks]; Order orders[kOrders]; uint8_t mail[kMostMail]; uint32_t marks[2]; uint32_t casts, swings, perfect, landed, lost, snapped, freed, visitors, hearts, delivered; uint16_t farthest, sent, streak, guided, night, rainy, storms, clean, day_catch, day_new; uint32_t day_pay; int32_t date; uint16_t free_fish[kFish1 / 16];
+    uint32_t seed, stamps, earned; uint16_t day, minute; uint8_t place, boat, rod, line, reel, crate, lantern, tanks, baits, bait, opened, luck, hold_n, mail_n, told, spare; uint16_t lights, seen_day; uint32_t story; uint16_t count[kFish1], best[kFish1], first[kFish1]; uint8_t finds[kOldFinds];
+    Caught hold[kMostHold]; Pet pets[kMostPets]; uint8_t decor[kMostTanks][2], sand[kMostTanks]; Order orders[kOrders]; uint8_t mail[kOldMail]; uint32_t marks[2]; uint32_t casts, swings, perfect, landed, lost, snapped, freed, visitors, hearts, delivered; uint16_t farthest, sent, streak, guided, night, rainy, storms, clean, day_catch, day_new; uint32_t day_pay; int32_t date; uint16_t free_fish[kFish1 / 16];
 };
 }  // namespace
 bool World::Take1(const void* data, int n) {
     if (n != static_cast<int>(sizeof(Saved1))) return false; const Saved1& a = *static_cast<const Saved1*>(data); new (&s) Saved;
-    s.seed = a.seed; s.stamps = a.stamps; s.earned = a.earned; s.day = a.day; s.minute = a.minute; s.boat = a.boat; s.rod = a.rod; s.line = a.line; s.reel = a.reel; s.crate = a.crate; s.lantern = a.lantern; s.tanks = a.tanks; s.baits = a.baits; s.bait = a.bait; s.opened = a.opened; s.luck = a.luck; s.hold_n = a.hold_n; s.mail_n = a.mail_n; s.told = a.told; s.spare = a.spare;
-    s.lights = a.lights; s.seen_day = a.seen_day; s.story = a.story; std::memcpy(s.finds, a.finds, sizeof a.finds); std::memcpy(s.hold, a.hold, sizeof a.hold); std::memcpy(s.pets, a.pets, sizeof a.pets); std::memcpy(s.decor, a.decor, sizeof a.decor); std::memcpy(s.sand, a.sand, sizeof a.sand); std::memcpy(s.orders, a.orders, sizeof a.orders); std::memcpy(s.mail, a.mail, sizeof a.mail); std::memcpy(s.marks, a.marks, sizeof a.marks);
+    s.seed = a.seed; s.stamps = a.stamps; s.earned = a.earned; s.day = a.day; s.minute = a.minute; s.boat = a.boat; s.rod = a.rod; s.line = a.line; s.reel = a.reel; s.crate = a.crate; s.lantern = a.lantern; s.tanks = a.tanks; s.baits = a.baits; s.bait = a.bait; s.opened = a.opened; s.luck = a.luck; s.hold_n = a.hold_n; s.told = a.told; s.spare = a.spare; s.letters = a.mail_n;
+    s.lights = a.lights; s.seen_day = a.seen_day; for (int i = 0; i < 26; ++i) if (a.story >> i & 1) s.seen[i >> 3] |= 1 << (i & 7);      // the letters of version 1 have the first slots
+    std::memcpy(s.finds, a.finds, sizeof a.finds); std::memcpy(s.hold, a.hold, sizeof a.hold); std::memcpy(s.pets, a.pets, sizeof a.pets); std::memcpy(s.decor, a.decor, sizeof a.decor); std::memcpy(s.sand, a.sand, sizeof a.sand); std::memcpy(s.orders, a.orders, sizeof a.orders); for (int i = 0; i < std::min<int>(a.mail_n, kOldMail); ++i) s.mail[i] = {a.mail[i], a.day}; s.mail_n = std::min<uint8_t>(a.mail_n, kOldMail); std::memcpy(s.marks, a.marks, sizeof a.marks);
     for (int i = 0; i < kFish1; ++i) s.count[i] = a.count[i], s.best[i] = a.best[i], s.first[i] = a.first[i]; std::memcpy(s.free_fish, a.free_fish, sizeof a.free_fish);
     s.casts = a.casts; s.swings = a.swings; s.perfect = a.perfect; s.landed = a.landed; s.lost = a.lost; s.snapped = a.snapped; s.freed = a.freed; s.visitors = a.visitors; s.hearts = a.hearts; s.delivered = a.delivered; s.farthest = a.farthest; s.sent = a.sent; s.streak = a.streak; s.guided = a.guided; s.night = a.night; s.rainy = a.rainy; s.storms = a.storms; s.clean = a.clean; s.day_catch = a.day_catch; s.day_new = a.day_new; s.day_pay = a.day_pay; s.date = a.date;
     Mend(); return true;
@@ -163,7 +135,8 @@ void World::Mend() {
     int n = 0; for (int i = 0; i < s.hold_n; ++i) if (s.hold[i].fish < kFishCount) s.hold[n++] = s.hold[i]; s.hold_n = static_cast<uint8_t>(n);
     for (Pet& p : s.pets) if (p.fish >= kFishCount || p.tank >= s.tanks) p = Pet{};
     for (Order& o : s.orders) if (o.who >= kWhos || o.kind > oFree || (o.kind == oFish && o.what >= kFishCount) || (o.kind == oPlace && o.what >= kWaterCount) || (o.kind == oTrait && o.what >= kTraits)) o = Order{};
-    n = 0; for (int i = 0; i < s.mail_n; ++i) if (s.mail[i] < kLetterCount) s.mail[n++] = s.mail[i]; s.mail_n = static_cast<uint8_t>(n);
+    n = 0; for (int i = 0; i < s.mail_n; ++i) if (s.mail[i].slot < kSlots && TaleOf(s.mail[i].slot) >= 0) s.mail[n++] = s.mail[i]; s.mail_n = static_cast<uint8_t>(n); top(s.spare, s.mail_n); top(s.past_at, kMostPast - 1);
+    for (Stub& d : s.due) if (d.slot >= kSlots) d = Stub{};
     for (auto& d : s.decor) for (uint8_t& v : d) if (v > kMostFinds) v = 0;
     if (!Open(s.place)) s.place = s.base;
 }
@@ -241,10 +214,12 @@ void World::Feed(int t) { for (Pet& p : s.pets) if (p.fish != kNoFish && p.tank 
 int World::TankCharm(int t) const { int n = 0, all = 0; for (const Pet& p : s.pets) if (p.fish != kNoFish && p.tank == t) n += Charm(p.fish, p.mm10) * (p.fed ? 3 : 2), ++all; for (uint8_t d : s.decor[t]) if (d) n += 3; return all ? (n + 1) / 2 : 0; }
 
 void World::NextDay() {
+    if (s.day_catch) s.empty = 0; else if (s.day_cast) ++s.empty, ++s.empties;      // a day at the water without a single fish
+    s.day_cast = 0;
     ++s.day; s.minute = 5 * 60 + 30; s.opened = 0; s.place = s.base; s.day_catch = s.day_new = 0; s.day_pay = 0;
     for (Pet& p : s.pets) if (p.fish != kNoFish) { if (p.fed > 1) p.mm10 = static_cast<uint16_t>(std::min<int>(kFish[p.fish].to * 10, p.mm10 + 1 + p.mm10 / 120)); if (p.fed) --p.fed; }      // who was fed grows a little
     for (Order& o : s.orders) if (o.kind && s.day - o.day > 5) o = Order{};      // nobody minds
-    FillOrders(); Check();
+    FillOrders(); Check(); Mail();
 }
 Order World::Make(int who) {
     Order o; o.who = static_cast<uint8_t>(who); o.day = s.day; const int known = Kinds(); int places[kPlaces], n = 0; if (s.base) places[n++] = s.base; else for (int p = 0; p < kPlaces; ++p) if (Open(p)) places[n++] = p;
@@ -284,7 +259,23 @@ int World::DateFish() const {
     return got;
 }
 
-void World::Post(int l) { if (s.story >> l & 1) return; s.story |= 1u << l; if (s.mail_n >= kMostMail) { for (int i = 1; i < s.mail_n; ++i) s.mail[i - 1] = s.mail[i]; --s.mail_n; if (s.spare) --s.spare; } s.mail[s.mail_n++] = static_cast<uint8_t>(l); if (kLetters[l].gift) Earn(kLetters[l].gift); Tell(Told::kLetter, l); }
+// ---- tales: what has been told, what waits, what lies in the letter box ----
+void World::Tell_(int slot) {
+    s.seen[slot >> 3] |= 1 << (slot & 7); s.past[s.past_at] = {static_cast<uint16_t>(slot), s.day}; s.past_at = static_cast<uint8_t>((s.past_at + 1) % kMostPast);
+}
+bool World::Lately(int slot, int days) const { for (const Stub& p : s.past) if (p.slot == slot && p.day + days > s.day) return true; return false; }
+void World::Later(int slot, int days) { for (Stub& d : s.due) if (d.slot == kNoSlot) { d = {static_cast<uint16_t>(slot), static_cast<uint16_t>(s.day + days)}; return; } }
+void World::Post(int row, bool read) {
+    const TaleRow& t = TaleAt(row); if (Told_(t.slot)) return; Tell_(t.slot);
+    if (s.mail_n >= kMostMail) { for (int i = 1; i < s.mail_n; ++i) s.mail[i - 1] = s.mail[i]; --s.mail_n; if (s.spare) --s.spare; }
+    if (read && s.spare == s.mail_n) ++s.spare;
+    s.mail[s.mail_n++] = {t.slot, s.day}; ++s.letters; if (t.gift) Earn(t.gift); if (!read) Tell(Told::kLetter, row);
+}
+void World::Mail() {      // the post of a morning: first what somebody has promised, then what is due, at most two
+    int n = 0; for (Stub& d : s.due) if (d.slot != kNoSlot && d.day <= s.day && n < 2) { const int row = TaleOf(d.slot); d = Stub{}; if (row >= 0) Post(row, false), ++n; }
+    for (int i = 0; i < TaleCount() && n < 2; ++i) { const TaleRow& t = TaleAt(i); if (t.moment == mPost && t.weight >= 90 && !Told_(t.slot) && Holds(*this, t)) Post(i, false), ++n; }
+    if (!n && Rnd() < 0.6f) { const int i = DrawTale(*this, mPost); if (i >= 0) Post(i, false); }
+}
 void World::Check() {
     if (s.boat >= kShip && !s.routes) s.routes = 1;      // the first chart lies in the ship
     const int n = Kinds(); int lamps = 0, golds = 0, old = 0, finds = 0, tanks = 0; bool metre = false, three = false, nine = false, thumb = false, shark = false;
@@ -299,8 +290,5 @@ void World::Check() {
         {s.visitors >= 1, mkEvening}, {s.hearts >= 50, mkHearts}, {s.hearts >= 300, mkHearts300}, {tanks >= 6, mkTanks}, {s.guided >= 30, mkGuide}, {s.delivered >= 5, mkOrders}, {s.delivered >= 40, mkOrders40}, {s.boat >= 1, mkBoat}, {s.boat >= 5, mkFleet}, {s.rod == kLevels - 1 && s.line == kLevels - 1 && s.reel == kLevels - 1, mkTackle}, {s.earned >= 2000, mkStamps}, {s.earned >= 50000, mkStamps50k},
         {s.sent >= 1, mkCard}, {s.sent >= 10, mkCards10}, {s.snapped >= 10, mkSnap}, {SeasonNow() == kWinter && s.day_catch, mkWinter}, {s.day >= 4 * kSeasonDays, mkYear}, {s.day_new >= 5 && s.day > 0, mkBusy}, {shark, mkShark}, {where == (1 << kPlaces) - 1, mkEverywhere}, {s.baits == (1 << kBaits) - 1, mkBaits}};
     for (const auto& k : all) if (k.is) Win(k.mark);
-    const struct { bool due; int letter; } mail[] = {{n >= 1, 1}, {n >= 3, 2}, {s.day >= 1, 3}, {s.visitors >= 1, 4}, {lamps >= 1, 5}, {s.boat >= 1, 6}, {lamps >= 3, 7}, {n >= 45, 8}, {n >= 28, 9}, {s.delivered >= 5, 10}, {s.tanks >= 4, 11}, {lamps >= 5, 12}, {s.boat >= 3, 13}, {n >= 85, 14}, {old >= 1, 15}, {lamps >= 7, 16}, {s.delivered >= 20, 17}, {s.day >= 3 * kSeasonDays, 18}, {s.boat >= 5, 19}, {n >= 150, 20}, {lamps >= 9, 21},
-        {[&] { for (int i = 0; i < kFishCount; ++i) if (s.count[i] && s.lights >> kFarLight & 1) return true; return false; }(), 22}, {LegendOf(kFarLight) >= 0 && s.count[LegendOf(kFarLight)], 23}, {lamps >= 12, 24}, {n >= 230, 25}};
-    for (const auto& k : mail) if (k.due) Post(k.letter);
 }
 }  // namespace games::tide

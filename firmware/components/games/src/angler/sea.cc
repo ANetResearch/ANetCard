@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "tale.h"
 
 namespace games::tide {
 namespace {
@@ -37,7 +38,7 @@ public:
 
     void Enter() override {
         World& w = g.w; place_ = w.s.place; scene_ = kWaters[place_].scene; do_ = dReady; do_t_ = 0; on_ = -1; cam_ = cam_to_ = 0; cam_y_ = 0; if (w.Hint(5)) first_ = true;
-        if (g.before != pgCatch && g.before != pgBook) { trip_ = 0; met_ = false; for (Fishy& f : all_) f = Fishy{}; for (int i = 0; i < kMany; ++i) Spawn(i, true); depth_ = std::min(26, Deep() - 8); }
+        if (g.before != pgCatch && g.before != pgBook && g.before != pgTale) { trip_ = 0; met_ = false; for (Fishy& f : all_) f = Fishy{}; for (int i = 0; i < kMany; ++i) Spawn(i, true); depth_ = std::min(26, Deep() - 8); }
         for (int i = 0; i < kMany; ++i) if (all_[i].fish == -2) Spawn(i, false);
         g.swing.Reset(); g.swing.Settle(true); minute_ = -1; Mood();
     }
@@ -99,7 +100,7 @@ private:
     void Set(Do d) { do_ = d; do_t_ = 0; if (d == dReady) { cam_to_ = cam_y_to_ = 0; on_ = -1; g.swing.Reset(); g.swing.Settle(true); Mood(); } }
     void Mood() { const int m = g.w.s.minute; g.Tune(scene_ == kTrench ? 5 : m < 8 * 60 ? 0 : m < 16 * 60 ? 1 : m < kNightFall + 30 ? 2 : 3); }
     void Spray(fl x, fl y, int n, fl hard, uint32_t c = 0) { for (int i = 0; i < n; ++i) { Drop& d = drops_[drop_++ % 36]; const fl a = g.Rnd(-2.6f, -0.5f); d = {x + g.Rnd(-2, 2), y, std::cos(a) * hard * g.Rnd(0.4f, 1), std::sin(a) * hard * g.Rnd(0.5f, 1.1f), g.Rnd(0.35f, 0.8f), c ? c : i % 3 ? air_.foam : 0xf1f4f4}; } }
-    void Leave() { World& w = g.w; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + w.Trip(place_) / 2)); w.s.place = w.s.base; g.Save(); g.Go(pgHarbour); }
+    void Leave() { World& w = g.w; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + w.Trip(place_) / 2)); w.s.place = w.s.base; g.Save(); if (g.Rnd() > (w.s.day_catch ? 0.3f : 0.85f) || !g.Tale(mHome, pgHarbour)) g.Go(pgHarbour); }
 
     // what the sea sounds like: it breathes; wind and rain lie over it; under tension the line sings
     void Sounds() {
@@ -159,7 +160,7 @@ private:
     }
     void Throw(fl power, bool perfect, bool swing, bool side) {
         World& w = g.w; dist_ = w.Range() * (swing ? 0.28f + 0.72f * power : K.keys * (0.22f + 0.78f * power)) * (perfect ? K.perfect : 1); dist_ = std::min(dist_, (kWide - kFirst - 30.0f) / kPx); cast_far_ = Sat(dist_ / 80 + (perfect ? 0.08f : 0)); perfect_ = perfect; swing_ = swing; low_ = side; timing_ = 0; trail_ = 0;
-        Set(dFly); fly_ = 0.45f + dist_ * 0.0135f; ++w.s.casts; if (swing) ++w.s.swings; if (perfect) ++w.s.perfect; const int dm = R(dist_ * 10); if (dm > w.s.farthest) { farther_ = w.s.farthest > 0; w.s.farthest = static_cast<uint16_t>(dm); } else farther_ = false;
+        Set(dFly); fly_ = 0.45f + dist_ * 0.0135f; ++w.s.casts; w.s.day_cast = 1; if (swing) ++w.s.swings; if (perfect) ++w.s.perfect; const int dm = R(dist_ * 10); if (dm > w.s.farthest) { farther_ = w.s.farthest > 0; w.s.farthest = static_cast<uint16_t>(dm); } else farther_ = false;
         g.Sound("whoosh", std::min(4, static_cast<int>(power * 5))); if (perfect) g.Sound("perfect"); g.Feel(swing ? fStrike : fPull); w.Check(); first_ = false; cast_++;
     }
     void Fly() {
@@ -258,7 +259,7 @@ private:
     void Land() {      // out of the water, slowly, into the arms
         const fl q = Sat(do_t_ / 0.72f); if (q > 0.5f && !slap_) { slap_ = true; g.Sound("drip"); g.Stop(0.07f); } if (static_cast<int>(do_t_ * 60) % 4 == 0) Spray(Lerp(66, 36, q), -std::sin(q * kPiF) * 26, 1, 12); for (int i = 0; i < 5; ++i) g.Light(i, q);
         if (q < 1) return;
-        const Fishy f = all_[on_]; g.got.fish = f.fish; g.got.find = f.find; g.got.mm10 = f.mm10; g.got.legend = f.old; g.got.metres = dist_; g.got.far = swing_ && perfect_; all_[on_] = Fishy{}; on_ = -1; ++trip_; g.Dirty(); g.Go(pgCatch);
+        const Fishy f = all_[on_]; g.got.fish = f.fish; g.got.find = f.find; g.got.mm10 = f.mm10; g.got.legend = f.old; g.got.metres = dist_; g.got.far = swing_ && perfect_; all_[on_] = Fishy{}; on_ = -1; ++trip_; g.Dirty(); if (f.find < 0 || g.Rnd() > 0.72f || !(g.Tale(g.Rnd() < 0.5f ? mBottle : mBite, pgSea) || g.Tale(mBite, pgSea))) g.Go(pgCatch);
     }
 
     // ---- what is seen in front ----

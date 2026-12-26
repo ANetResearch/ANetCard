@@ -1,6 +1,8 @@
 // The common ground of the pages: keys with repeats, rhythms of the motor, music, news, saving.
 #include "app.h"
 
+#include "tale.h"
+
 #include <cstdio>
 
 namespace games::tide {
@@ -52,7 +54,7 @@ void App::After() {
     if (news_n_ && !hush) { if (news_t_ == 0) { static constexpr const char* s[] = {"page", "letter", "postmark", "coin", "lamp-on"}; Sound(s[news_[0].icon]); if (news_[0].icon == 2) Feel(fHeart); } news_t_ += kDt; if (news_t_ > 2.7f) { for (int i = 1; i < news_n_; ++i) news_[i - 1] = news_[i]; --news_n_; news_t_ = 0; } }
     Told n; while (news_n_ < 5 && w.News(&n)) switch (n.what) {
         case Told::kMark: Toast(T("Postmark", "新邮戳"), zh ? kMarks[n.n].zh : kMarks[n.n].en, 2); break;
-        case Told::kLetter: Toast(T("A letter has come", "有一封信"), zh ? kPeople[kLetters[n.n].who].zh : kPeople[kLetters[n.n].who].en, 1); break;
+        case Told::kLetter: Toast(T("A letter has come", "有一封信"), SenderOf(TaleAt(n.n), zh), 1); break;
         case Told::kOrderDone: Toast(T("Order filled", "订单完成"), zh ? kPeople[n.n].zh : kPeople[n.n].en, 3); break;
         case Told::kLight: lamp_ = n.n; break;
         default: break;

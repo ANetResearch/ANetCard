@@ -23,7 +23,7 @@ Shoal& Fish_() { static Shoal s; return s; }
 
 constexpr int kFriends = 3, kFriend = 100;      // tanks from kFriend on belong to somebody else
 const int kFriendWho[kFriends] = {kPip, kFen, kKeeper};
-bool FriendOpen(const World& w, int k) { return k == 0 ? w.s.story >> 4 & 1 : k == 1 ? w.s.lights & 1 : (w.s.lights & (w.s.lights - 1)) != 0; }
+bool FriendOpen(const World& w, int k) { return k == 0 ? w.Told_(4) : k == 1 ? w.s.lights & 1 : (w.s.lights & (w.s.lights - 1)) != 0; }
 int FriendFish(const World& w, int k, int i) {      // the same all day long
     static constexpr int many[kFriends] = {2, 4, 5}; if (i >= many[k]) return -1; uint32_t d = Dice(w.s.day / (k == 0 ? 3 : 1) + 11 * k, i + 40 * k);
     for (int t = 0; t < 200; ++t, d = Dice(d, t)) { const int f = d % kFishCount; const Species& s = kFish[f]; if (s.to > 250 || s.rare == kLegend) continue; if (k == 0 ? s.rare == kCommon && s.to < 30 : k == 1 ? s.rare >= kUncommon && w.s.count[f] : s.rare >= kRare && !w.s.count[f]) return f; } return k == 1 ? -1 : static_cast<int>(d % 20);

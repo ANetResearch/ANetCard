@@ -14,7 +14,7 @@ struct Keys {
     bool hleft = false, hright = false, hup = false, hdown = false, ha = false, hb = false;                // held
     bool a_up = false; int wheel = 0; const Motion* motion = nullptr; int motions = 0; fl tilt_x = 0, tilt_y = 0;
 };
-enum PageId : uint8_t { pgHarbour, pgChart, pgSea, pgCatch, pgStall, pgShop, pgMail, pgBook, pgTanks, pgEvening, pgCard, pgLamp, pgNight, pgFilm, pgGlobe, pgPages };
+enum PageId : uint8_t { pgHarbour, pgChart, pgSea, pgCatch, pgStall, pgShop, pgMail, pgBook, pgTanks, pgEvening, pgCard, pgLamp, pgNight, pgFilm, pgGlobe, pgTale, pgPages };
 
 // ---- colours of the house ----
 constexpr uint32_t kPaper = 0xf1e8d8, kPaper2 = 0xe2d6c2, kPaperInk = 0x2b2430, kFaint = 0x9b8d86, kBerryC = 0x8d3751, kGlass = 0x16141b, kGlass2 = 0x2a2630, kWarm = 0xffe2a0, kHoneyC = 0xdda54c, kSignal = 0xe93024, kPale = 0xd8d2d5, kDim = 0x8a8388;
@@ -119,6 +119,8 @@ public:
     void Show(int id, int about, PageId then, int a = 0) { film.id = id; film.about = about; film.then = then; film.arg = a; Go(pgFilm); }
     bool watch = false;                                                 // for tests: the one who plays by himself looks at films to their end
 
+    struct { int row = -1; PageId then = pgHarbour; int arg = 0, find = -1, fish = -1; bool asks = false; } tale;      // what is being told, and where it leads; asks: only the question of a letter
+    bool Tale(int moment, PageId then, int a = 0, int just = -1, int mm10 = 0);      // something happens: false: nothing does
     int TakeLamp() { const int l = lamp_; lamp_ = -1; return l; }      // a place whose lamp has just been lit, or -1
     int LampDue() const { return lamp_; }
     void Feed(int tank) { fed_tank_ = tank; fed_t_ = 3; }                // flakes fall into this tank for three seconds
@@ -147,6 +149,10 @@ App& AppOf(Game& g);                                                    // for t
 Page* NewHarbour(App& a);
 Page* NewChart(App& a);
 Page* NewSea(App& a);
+Page* NewTale(App& a);
+struct TaleRow;
+const char* SenderOf(const TaleRow& t, bool zh);
+int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t);      // on its sheet; returns how many lines it has
 Page* NewCatch(App& a);
 Page* NewStall(App& a);
 Page* NewShop(App& a);

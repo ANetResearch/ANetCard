@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "tale.h"
 #include "globe.h"
 
 namespace games::tide {
@@ -70,7 +71,7 @@ private:
         if (giant_) { Tag(p, Mark::kA, g.T("Thank it, let it go", "道谢，放它走"), 146, y, false, true, kPaperInk, 0); return; }
         Tag(p, Mark::kB, g.T("Let go", "放走"), 5, y, false, false, kPaperInk, 0); Tag(p, Mark::kA, g.T("Keep", "留下"), 146, y, false, true, kPaperInk, 0);
     }
-    void Done() { g.Dirty(); if (g.LampDue() >= 0) g.Go(pgLamp, 1); else g.Go(pgSea); }
+    void Done() { g.Dirty(); if (g.LampDue() >= 0) g.Go(pgLamp, 1); else if (find_ >= 0 || !(g.Rnd() < 0.1f ? g.Tale(mLand, pgSea, 0, fish_, g.got.mm10) : g.Rnd() < 0.08f && g.Tale(mSea, pgSea))) g.Go(pgSea); }
     fl t_ = 0; int phase_ = 0, ticks_ = 0, fish_ = 0, find_ = -1, n_ = 60; bool fresh_ = false, stamped_ = false, giant_ = false, guard_ = false; fl flash_ = 0; World::Entry entry_; Air air_;
 };
 
@@ -165,7 +166,7 @@ public:
     void Enter() override { t_ = 0; phase_ = 0; shown_ = 0; const Saved& s = g.w.s; day_ = s.day; catch_ = s.day_catch; new_ = s.day_new; pay_ = static_cast<int>(s.day_pay); g.Tune(-1); g.Sound("home"); }
     void Step(const Keys& k) override {
         t_ += kDt; if (phase_ == 0) { const int n = std::min(3, static_cast<int>((t_ - 0.5f) / 0.4f)); if (n > shown_) shown_ = n, g.Sound("count", n * 2), g.Feel(fTick); if (k.a && t_ > 0.6f) { phase_ = 1; t_ = 0; g.w.NextDay(); g.Save(); g.Sound("morning"); } return; }
-        if (k.a && t_ > 0.7f) g.Go(g.LampDue() >= 0 ? pgLamp : pgHarbour);
+        if (k.a && t_ > 0.7f) { if (g.LampDue() >= 0) g.Go(pgLamp); else if (g.Rnd() > 0.45f || !g.Tale(mDawn, pgHarbour)) g.Go(pgHarbour); }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; char b[80];

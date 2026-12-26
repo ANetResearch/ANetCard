@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "tale.h"
 #include "film.h"
 
 namespace games::tide {
@@ -223,24 +224,27 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; const int n = Orders() + w.s.mail_n; if (!n) { g.Go(pgHarbour); return; } at_ = std::min(at_, n - 1); const int was = at_; if (k.right || k.wheel > 0) at_ = (at_ + 1) % n; if (k.left || k.wheel < 0) at_ = (at_ + n - 1) % n; if (at_ != was) { g.Sound("page"); t_ = 0; from_ = 0; Gift(); return; }
         if (k.down && from_ + 3 < lines_) ++from_, g.Sound("tick"); if (k.up && from_ > 0) --from_, g.Sound("tick"); if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; }
-        if (k.a && t_ > 0.2f) { const int o = At(at_); if (o < 0) { if (from_ + 3 < lines_) from_ = std::min(from_ + 3, lines_ - 3), g.Sound("page"); else { at_ = (at_ + 1) % n; from_ = 0; g.Sound("page"); t_ = 0; Gift(); } return; } if (!Fit(o)) { g.Sound("nope"); return; } const uint32_t had = w.s.stamps; w.Give(o); g.Sound("stamp"); g.Feel(fThud); g.Shake(0.16f, 1.5f); if (w.s.stamps > had) g.Sound("coin", 6), g.Feel(fNew); g.Dirty(); t_ = 0; }
+        if (k.a && t_ > 0.2f) { const int o = At(at_); if (o < 0) { if (from_ + 3 < lines_) from_ = std::min(from_ + 3, lines_ - 3), g.Sound("page"); else if (Asks(at_)) { const int row = Row(at_); g.tale = {row, pgMail, 0, -1, -1, true}; g.Sound("page"); g.Go(pgTale); } else { at_ = (at_ + 1) % n; from_ = 0; g.Sound("page"); t_ = 0; Gift(); } return; } if (!Fit(o)) { g.Sound("nope"); return; } const uint32_t had = w.s.stamps; w.Give(o); g.Sound("stamp"); g.Feel(fThud); g.Shake(0.16f, 1.5f); if (w.s.stamps > had) g.Sound("coin", 6), g.Feel(fNew); g.Dirty(); t_ = 0; }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; char b[220]; p.Rect(0, 0, 160, 86, 0x4a3a36); for (int j = 0; j < 86; j += 11) p.Rect(0, j, 160, 1, 0x3e302d); const int n = Orders() + w.s.mail_n; if (!n) return; const int at = std::min(at_, n - 1), o = At(at); const int in = R((1 - EaseOut(t_ / 0.18f)) * 24);
-        p.Rect(9, 8, 146, 74, 0xd9cdb8); Sheet(p, 5 + in, 4, 148, 76); const int who = o >= 0 ? w.s.orders[o].who : kLetters[Letter_(at)].who; Head(p, who, 13 + in, 8); Say(p, zh ? kPeople[who].zh : kPeople[who].en, 34 + in, 19, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", at + 1, n);
+        p.Rect(9, 8, 146, 74, 0xd9cdb8);
+        if (o < 0) { const Stub& l = Letter_(at); lines_ = DrawLetter(p, g, TaleOf(l.slot), l.day, 5 + in, from_, t_); std::snprintf(b, sizeof b, "%d/%d", at + 1, n); if (from_ + 3 >= lines_ && Asks(at)) Tag(p, Mark::kA, g.T("Answer", "回信"), 142 + in, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); for (int i = 0; i < n && n <= 15; ++i) p.Rect(158, 43 - n * 2 + i * 4, 2, 2, i == at ? kWarm : 0x7a655c); return; }
+        Sheet(p, 5 + in, 4, 148, 76); const int who = w.s.orders[o].who; Head(p, who, 13 + in, 8); Say(p, zh ? kPeople[who].zh : kPeople[who].en, 34 + in, 19, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", at + 1, n);
         Sheet(p, 131 + in, 8, 16, 16, true); const uint32_t line = kPeople[who].line; p.Rect(134 + in, 11, 10, 10, Tint(line, kPaper, 0.35f)); p.Rect(134 + in, 17, 10, 4, Tint(line, kPaperInk, 0.2f)); p.Rect(138 + in, 13, 2, 4, kWarm); Postmark(p, 126 + in, 17, 7, 0xb98a96); p.Rect(10 + in, 27, 138, 1, kPaper2);
-        if (o >= 0) { const Order& q = w.s.orders[o]; w.OrderText(q, zh, b, sizeof b); lines_ = SayWrap(p, b, 12 + in, 39, 134, 3, kPaperInk, from_, 12); std::snprintf(b, sizeof b, "%d/%d", q.got, q.need); for (int i = 0; i < q.need && i < 8; ++i) { p.Box(12 + in + i * 9, 68, 7, 7, kFaint); if (i < q.got) p.Rect(14 + in + i * 9, 70, 3, 3, kBerryC); } if (Fit(o)) { Tag(p, Mark::kA, g.T("Send", "寄出"), 138 + in, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); Money(p, q.pay, 100 + in, 69, kPaperInk); } else Money(p, q.pay, 147 + in, 69, kPaperInk); }
-        else { const Letter& q = kLetters[Letter_(at)]; lines_ = SayWrap(p, zh ? q.zh : q.en, 12 + in, 39, 134, from_ + 3 < lines_ ? 3 : 3, kPaperInk, from_, 12); if (q.gift) Money(p, q.gift, 34 + in, 69, kFaint); if (from_ + 3 < lines_) { const int y = 72 + (static_cast<int>(g.t * 3) & 1); for (int i = 0; i < 3; ++i) p.Rect(77 + i, y + i, 5 - 2 * i, 1, kBerryC); } }
+        { const Order& q = w.s.orders[o]; w.OrderText(q, zh, b, sizeof b); lines_ = SayWrap(p, b, 12 + in, 39, 134, 3, kPaperInk, from_, 12); std::snprintf(b, sizeof b, "%d/%d", q.got, q.need); for (int i = 0; i < q.need && i < 8; ++i) { p.Box(12 + in + i * 9, 68, 7, 7, kFaint); if (i < q.got) p.Rect(14 + in + i * 9, 70, 3, 3, kBerryC); } if (Fit(o)) { Tag(p, Mark::kA, g.T("Send", "寄出"), 138 + in, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); Money(p, q.pay, 100 + in, 69, kPaperInk); } else Money(p, q.pay, 147 + in, 69, kPaperInk); }
         for (int i = 0; i < n && n <= 15; ++i) p.Rect(158, 43 - n * 2 + i * 4, 2, 2, i == at ? kWarm : 0x7a655c);
     }
-    Keys Play() override { Keys k; if (t_ > 0.6f) { const int o = At(std::min(at_, std::max(0, Orders() + g.w.s.mail_n - 1))); if (o >= 0 && Fit(o)) k.a = true; else if (++seen_ > Orders() + 1) k.b = true, seen_ = 0; else k.right = true; t_ = 0.2f; } return k; }
+    Keys Play() override { Keys k; if (t_ > 0.6f) { const int o = At(std::min(at_, std::max(0, Orders() + g.w.s.mail_n - 1))); if (o >= 0 && Fit(o)) k.a = true; else if (o < 0 && from_ + 3 >= lines_ && Asks(at_)) k.a = true; else if (++seen_ > Orders() + 1) k.b = true, seen_ = 0; else k.right = true; t_ = 0.2f; } return k; }
 
 private:
     int Orders() const { int n = 0; for (const Order& o : g.w.s.orders) n += o.kind > 0; return n; }
     int At(int i) const { for (int k = 0; k < kOrders; ++k) if (g.w.s.orders[k].kind && i-- == 0) return k; return -1; }
-    int Letter_(int i) const { return g.w.s.mail[std::clamp(g.w.s.mail_n - 1 - (i - Orders()), 0, kMostMail - 1)]; }
+    const Stub& Letter_(int i) const { return g.w.s.mail[std::clamp(g.w.s.mail_n - 1 - (i - Orders()), 0, kMostMail - 1)]; }
+    int Row(int i) const { return std::max(0, TaleOf(Letter_(i).slot)); }
+    bool Asks(int i) const { const TaleRow& t = TaleAt(Row(i)); if (g.w.s.done[t.slot >> 3] >> (t.slot & 7) & 1) return false; for (int k = 0; k < t.steps; ++k) if (StepAt(t, k).op == eAsk) return true; return false; }
     bool Fit(int o) const { const World& w = g.w; for (int i = 0; i < w.s.hold_n; ++i) if (w.Fits(w.s.orders[o], w.s.hold[i].fish, w.s.hold[i].mm10)) return true; return false; }
-    void Gift() { if (g.w.s.mail_n && At(at_) < 0 && at_ - Orders() < New_) { const int i = at_ - Orders(); if (!(opened_ >> i & 1)) { opened_ |= 1 << i; const int q = kLetters[Letter_(at_)].gift; if (q) { g.Sound("coin", 5); g.Feel(fCoin); } } } }
+    void Gift() { if (g.w.s.mail_n && At(at_) < 0 && at_ - Orders() < New_) { const int i = at_ - Orders(); if (!(opened_ >> i & 1)) { opened_ |= 1 << i; const int q = TaleAt(Row(at_)).gift; if (q) { g.Sound("coin", 5); g.Feel(fCoin); } } } }
     void Head(Pen& p, int who, int x, int y) { static Pen s(28, 40); s.Clear(); Somebody(s, who, 13, who == kInkCat ? 34 : 36, g.t, 1); const int from = who == kInkCat ? 20 : who == kPip ? 12 : who == kSeven || who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(from + j) * 28 + i + 2]) p.Dot(x - 4 + i, y + j, s.data[(from + j) * 28 + i + 2]); }
     int at_ = 0, from_ = 0, lines_ = 0, New_ = 0, seen_ = 0; uint32_t opened_ = 0; fl t_ = 0;
 };

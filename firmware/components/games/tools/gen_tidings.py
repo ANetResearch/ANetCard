@@ -113,6 +113,115 @@ for i, (en, zh, cm, pl, ho, se, sk, la, how, look, family, le, lz) in rows("fish
     fish.append(f"    {{0x{mask:x}ull, {a}, {z}, {bits(w, pl, places, lambda x: f'P(k{x})')}, {bits(w, ho, hours, lambda x: 'h' + x)}, {bits(w, se, seasons, lambda x: 's' + x)}, {bits(w, sk, skies, lambda x: 'w' + x)}, {la}, k{ra}, b{ba}, i{bi}, g{fi}, {force}, {kin[family]}, {int(guard)}, "
                 f"{{f{plain[0]}, {plain[1]}, {', '.join('k' + x for x in plain[2:7])}, p{plain[7]}, {plain[8]}, p{plain[9]}, {plain[10]}, k{plain[11]}, d{named['fin']}, t{named['tail']}, {m}}}}},      // {en}")
 
+# ---- the tales (src/angler/tale.h) ----
+th = (out / "tale.h").read_text(); MOM = {m[1:].lower(): i for i, m in enumerate(re.search(r"enum Moment[^{]*\{ (.*?), kMoments", th)[1].split(", "))}
+OP = {m[1:]: i for i, m in enumerate(re.search(r"enum CondOp[^{]*\{ (.*?), kConds", th)[1].split(", "))}; ST = {m[1:]: i for i, m in enumerate(re.search(r"enum StepOp[^{]*\{ (.*?), kSteps", th)[1].split(", "))}
+finds = {m.lower(): i for i, m in enumerate(re.findall(r'^    \{"[^"]*", "[^"]*", k(\w+),', (out / "finds.cc").read_text(), re.M))}
+marks = {m.lower(): i for i, m in enumerate(re.search(r"enum MarkId \{ (.*?), mkMarkCount", (out / "world.cc").read_text(), re.S)[1].replace("mk", "").replace("\n", "").replace(" ", "").split(","))}
+folk = {n: i for i, n in enumerate(("ink", "bo", "fen", "seven", "pip", "keeper"))}
+fish_at = {l.split(" | ")[0].strip(): i for i, l in enumerate(x for x in (src / "fish.txt").read_text().split("\n") if x.strip() and x[0] != "#")}
+scene_at = {m: i for i, m in enumerate(("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light"))}
+WORDS = {"hour": ("Hour", {"Dawn": 1, "Day": 2, "Dusk": 4, "Night": 8}), "sky": ("Sky", {"Clear": 1, "Cloud": 2, "Rain": 4, "Fog": 8, "Storm": 16, "Snow": 32}), "season": ("Season", {"Spring": 1, "Summer": 2, "Autumn": 4, "Winter": 8})}
+CONDS = {"kinds": "Kinds", "day": "Day", "lamps": "Lamps", "boat": "Boat", "landed": "Landed", "empty": "Empty", "empties": "Empties", "size": "Size", "year": "Year", "visits": "Visits", "stamps": "Stamps", "sailed": "Sailed"}      # with a number: kinds>=30; sailed: thousands of km
+SOUNDS = "foghorn gull splash bubbles horn door cat frog fanfare drip".split(); FEELS = "tick peck pull lift slow bite strike thud snap new rare old coin heart page lamp".split()
+slots_file = src / "slots.txt"; slots = {}
+if slots_file.exists(): slots = {k: int(v) for k, v in (l.split() for l in slots_file.read_text().split("\n") if l and l[0] != "#")}
+names_file = src / "flags.txt"; flags, counts, tales, waiting = {}, {}, [], []      # flags and counts keep their numbers as well
+if names_file.exists():
+    for l in names_file.read_text().split("\n"):
+        if l and l[0] != "#": k, n, v = l.split(); (flags if k == "flag" else counts)[n] = int(v)
+def flag(n): return flags.setdefault(n, len(flags))
+def slot(n):
+    if n not in slots: slots[n] = max(slots.values(), default=-1) + 1
+    return slots[n]
+def look(w, table, k, what):
+    if k not in table: fault(f"{w}: unknown {what} {k}"); return 0
+    return table[k]
+def tale_text(w, s, most_en, most_zh):
+    c = [x.strip() for x in s.split(" | ")]
+    if len(c) != 2 or not all(c): fault(f"{w}: not two languages: {s[:50]}"); return 0
+    if re.search(r"[\u3000-\u9fff]", c[0]): fault(f"{w}: Chinese on the English side")
+    for x in re.findall(r"\{(\w+)\}", s):
+        if x not in ("fish", "place", "name", "day", "kinds", "empty", "empties", "landed"): fault(f"{w}: unknown slot {x}")
+    n = say("Tale", c[0], most_en, len(c[0]) < 24); say("Tale", c[1], most_zh, len(c[1]) < 12); return n // 2
+def speaker(w, s):
+    if not s: return 255
+    if s == "me": return 254
+    if s.startswith("guest"): return 16 + int(s[5:] or 0)
+    return look(w, folk, s, "speaker")
+known_flags, set_flags = {}, set()
+for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
+    cur = None
+    for i, l in enumerate(f.read_text().split("\n"), 1):
+        l = l.strip(); w = f"{f.name}:{i}"
+        if not l or l[0] == "#": continue
+        if l[0] == "@":
+            c = l[1:].split(); cur = {"w": w, "id": c[1], "slot": slot(c[1]), "moment": look(w, MOM, c[0], "moment"), "who": 255, "odds": 50, "cool": 0, "gift": 0, "by": 0xffff, "cond": [], "step": []}
+            if any(t["id"] == c[1] for t in tales): fault(f"{w}: {c[1]} stands twice")
+            tales.append(cur)
+            for x in c[2:]:
+                no = x[0] == "!"; x = x.lstrip("!"); k, _, v = x.partition(":"); m = re.fullmatch(r"(\w+)>=(\d+)", x); a = None
+                if k == "who": cur["who"] = speaker(w, v); continue
+                if k in ("odds", "cool", "gift"): cur[k] = int(v); continue
+                if k == "by": e, _, z = v.replace("_", " ").partition("/"); cur["by"] = tale_text(w, f"{e} | {z}", 100, 84); continue
+                if m and m[1] in CONDS: a = (CONDS[m[1]], int(m[2]))
+                elif m: a = ("Count", counts.setdefault(m[1], len(counts)) << 8 | int(m[2]))
+                elif k in WORDS: a = (WORDS[k][0], sum(look(w, WORDS[k][1], q, k) for q in v.split("+")))
+                elif k == "water": a = ("Water", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
+                elif k == "lamp": a = ("Lamp", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
+                elif k == "scene": a = ("Scene", look(w, scene_at, v, "scene"))
+                elif k == "moon": a = ("Moon", {"new": 0, "full": 4}[v])
+                elif k in ("abroad", "none", "lantern"): a = (k.capitalize(), 0)
+                elif k == "find": a = ("Find", look(w, finds, v, "find"))
+                elif k == "flag": a = ("Flag", flag(v)); known_flags.setdefault(v, w)
+                elif k in ("after", "done"): waiting.append((w, v)); a = (k.capitalize(), slot(v))
+                elif k == "caught": a = ("Caught", look(w, fish_at, v.replace("_", " "), "animal"))
+                elif k == "just": a = ("Just", look(w, kin, v, "family"))
+                elif k == "mark": a = ("Mark", look(w, marks, v, "postmark"))
+                elif k == "sday": a = ("SeasonDay", int(v))
+                else: fault(f"{w}: unknown condition {x}"); continue
+                cur["cond"].append((OP[a[0]], int(no), a[1]))
+            continue
+        if cur is None: fault(f"{w}: a step before the first tale"); continue
+        b = 0; m = re.match(r"([1-4])>\s*", l)
+        if m: b = int(m[1]); l = l[m.end():]
+        letter = cur["moment"] >= MOM["post"] and not b; step = None; en, zh = (1300, 1300) if letter else (640, 500)
+        if l[0] == "?":
+            v = [x.strip() for x in l[1:].split("||")]; first = None
+            if not 2 <= len(v) <= 3: fault(f"{w}: {len(v)} answers")
+            for x in v: n = tale_text(w, x, 126, 126); first = n if first is None else first
+            step = (ST["Ask"], b, 0, len(v), first, 0); cur["asks"] = len(v)
+        elif l[0] == "+":
+            c = l[1:].split(); k = c[0]; v = c[1]
+            if k in ("stamps", "luck", "time", "lose"): step = (ST[k.capitalize()], b, 0, 0, int(v), 0)
+            elif k == "find": step = (ST["Find"], b, 0, 0, look(w, finds, v, "find"), 0)
+            elif k in ("flag", "clear"): step = (ST[k.capitalize()], b, 0, 0, flag(v), 0); set_flags.add(v)
+            elif k == "count": step = (ST["Count"], b, 0, 0, counts.setdefault(v, len(counts)), int(c[2]))
+            elif k == "post": waiting.append((w, v)); step = (ST["Post"], b, 0, 0, slot(v), int(c[2]))
+            elif k == "fish": step = (ST["Catch"], b, 0, 0, look(w, fish_at, v.replace("_", " "), "animal"), int(float(c[2]) * 10))
+            elif k == "sound": step = (ST["Sound"], b, 0, 0, SOUNDS.index(v), 0)
+            elif k == "feel": step = (ST["Feel"], b, 0, 0, FEELS.index(v), 0)
+            else: fault(f"{w}: unknown step {l}"); continue
+        elif l.startswith("pic "):
+            k, _, v = l[4:].partition(":"); step = (ST["PicFind"], b, 0, 0, look(w, finds, v, "find"), 0) if k == "find" else (ST["PicFish"], b, 0, 0, look(w, fish_at, v.replace("_", " "), "animal"), 0) if k == "fish" else (ST["PicWater"], b, 0, 0, 0, 0)
+        else:
+            m = re.match(r"(\w*):\s", l)
+            if not m: fault(f"{w}: not a step: {l[:50]}"); continue
+            v = l[m.end():].split(" ~ "); first = None
+            for x in v: n = tale_text(w, x, en, zh); first = n if first is None else first
+            step = (ST["Say"], b, speaker(w, m[1]), len(v), first, 0)
+        if b > cur.get("asks", 0): fault(f"{w}: an answer that is not offered")
+        cur["step"].append(step)
+ids_told = {t["id"] for t in tales}
+for w, n in waiting:
+    if n not in ids_told: fault(f"{w}: there is no tale {n}")
+for n, w in known_flags.items():
+    if n not in set_flags: fault(f"{w}: nothing ever sets the flag {n}")
+for t in tales:
+    if not t["step"]: fault(f"{t['w']}: no steps")
+if max(slots.values(), default=0) >= 1024: fault("more than 1024 slots")
+if len(flags) > 128 or len(counts) > 16: fault("too many flags or counts")
+
 if faults: print("\n".join(faults[:60])); print(len(faults), "faults"); sys.exit(1)
 
 # ---- packing: blocks of at most 8 KB, each language by itself (it packs better, and only one is shown) ----
@@ -143,9 +252,19 @@ int main() {      // each is drawn once, to see how high it is
 }
 ''' % "\n".join(fish))
     subprocess.run(["g++", "-std=gnu++20", "-O1", "-w", "-I", here / "src", "-I", here / "include", "-o", t / "rows", t / "rows.cc", *(here / "src" / f for f in ("angler/fish_art.cc", "angler/fish_data.cc", "pen.cc", "parts.cc", "cards.cc", "keep.cc"))], check=True); table = subprocess.run([t / "rows"], check=True, capture_output=True).stdout
+row_b, step_b, cond_b, n_s, n_c = b"", b"", b"", 0, 0
+for t in tales:
+    row_b += struct.pack("<HBBBBHHBBHH", t["slot"], t["moment"], t["who"], t["odds"], t["cool"], n_c, n_s, len(t["cond"]), len(t["step"]), t["by"], t["gift"])
+    for op, no, a in t["cond"]: cond_b += struct.pack("<BBH", op, no, a)
+    for x in t["step"]: step_b += struct.pack("<BBBBHH", *x)
+    n_c += len(t["cond"]); n_s += len(t["step"])
+tale_block = struct.pack("<4I", len(tales), n_s, n_c, 0) + row_b + step_b + cond_b
+put(names_file, "# The numbers of the flags and counts in a saved game. Written by tools/gen_tidings.py; never change or remove a line.\n" + "".join(f"flag {k} {v}\n" for k, v in flags.items()) + "".join(f"count {k} {v}\n" for k, v in counts.items()))
+put(slots_file, "# The number of every tale in a saved game. Written by tools/gen_tidings.py; never change or remove a line.\n" + "".join(f"{k} {v}\n" for k, v in slots.items()))
+print(len(tales), "tales:", ", ".join(f"{k} {sum(t['moment'] == v for t in tales)}" for k, v in MOM.items()), "|", len(flags), "flags")
 at, where_ = 0, []
 for t in texts: where_.append(at); at += len(t)
-blocks = {"where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table}
+blocks = {"where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block}
 ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\nconstexpr int kFishCount = {len(fish)};\n"
 key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text()).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")

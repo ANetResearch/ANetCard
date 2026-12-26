@@ -10,7 +10,8 @@ enum TextId : int {
     xFishZh = 980, nFishZh = 684,
     xLineEn = 1664, nLineEn = 684,
     xLineZh = 2348, nLineZh = 684,
-    kTexts = 3032
+    xTale = 3032, nTale = 60,
+    kTexts = 3092
 };
 constexpr int kFishCount = 684;
-constexpr uint32_t kContentKey = 0xd71286f8;
+constexpr uint32_t kContentKey = 0x7a13f420;

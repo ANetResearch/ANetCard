@@ -1,12 +1,13 @@
 // "Tidings": a fishing game about a pier, twelve waters and a chain of lamps. This is the frame round its pages; see docs/angler.rst.
 #include "app.h"
+#include "tale.h"
 
 namespace games {
 namespace tide {
 namespace {
 class Tidings final : public extra::Stepped {
 public:
-    explicit Tidings(uint32_t seed) : Stepped(seed), whole_(OpenContent()), app_(seed) { app_.lamps = lamps; }
+    explicit Tidings(uint32_t seed) : Stepped(seed), whole_(OpenContent() && OpenTales()), app_(seed) { app_.lamps = lamps; }
     // the shelf writes the title and the best; here: how many kinds stand in the log
     int Score() const override { return whole_ ? app_.w.Kinds() : 0; }
     Player* Auto() override { app_.automatic = true; return &nobody_; }      // the pages play themselves (Page::Play)
@@ -15,7 +16,7 @@ public:
 private:
     struct Nobody final : Player { Hands Step() override { return {}; } } nobody_;
     Page& At(PageId i) {
-        static constexpr Page* (*make[pgPages])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, NewCard, NewLamp, NewNight, NewFilm, NewGlobe};
+        static constexpr Page* (*make[pgPages])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, NewCard, NewLamp, NewNight, NewFilm, NewGlobe, NewTale};
         if (!pages_[i]) pages_[i].reset(make[i](app_)); return *pages_[i];
     }
     void Step(const Hands& h, Sink& out) override {

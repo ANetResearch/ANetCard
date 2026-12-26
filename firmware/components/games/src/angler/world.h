@@ -7,26 +7,29 @@ namespace games::tide {
 
 // ---- what is saved ----
 constexpr uint16_t kSaveVersion = 2;                                     // 1: the home coast alone, 288 species (Take1 in world.cc reads it)
-constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 24, kMostMail = 12;
-constexpr uint16_t kNoFish = 0xffff;
+constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 48, kMostMail = 24, kMostPast = 40, kMostDue = 12;
+constexpr uint16_t kNoFish = 0xffff, kNoSlot = 0xffff;
 struct Caught { uint16_t fish = kNoFish, mm10 = 0; };                   // a tenth of a centimetre
 struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0; };
 struct Order { uint8_t who = 0, kind = 0, need = 0, got = 0; uint16_t what = 0, size = 0, pay = 0, day = 0; };      // kind 0: empty
+struct Stub { uint16_t slot = kNoSlot, day = 0; };                      // a tale (tale.h) and a day
 struct Saved {
     uint32_t seed = 1, stamps = 0, earned = 0;
     uint16_t day = 0, minute = 5 * 60 + 30;                             // the first day is 0; minutes since midnight, up to 26 hours
     uint8_t place = 0, boat = 0, rod = 0, line = 0, reel = 0, crate = 0, lantern = 0, tanks = 2, baits = 1, bait = 0;
     uint8_t opened = 0, luck = 0, hold_n = 0, mail_n = 0, told = 0, spare = 0;      // opened: the evening of this day is over; told: hints already given (bits 0..7); spare: letters that have been read
-    uint64_t lights = 0, visited = 0; uint8_t base = 0, routes = 0; uint16_t seen_day = 0; uint32_t story = 0, sailed = 0;      // base: where the ship lies, 0: at home; sailed: kilometres
-                  // lights: places whose lamp burns; story: letters that have come (bits)
+    uint64_t lights = 0, visited = 0; uint8_t base = 0, routes = 0; uint16_t seen_day = 0; uint32_t letters = 0, sailed = 0;      // base: where the ship lies, 0: at home; sailed: kilometres
+                  // lights: places whose lamp burns; letters: how many have come
     uint16_t count[kMostFish] = {}, best[kMostFish] = {}, first[kMostFish] = {};      // how many, the longest (mm10), the day of the first + 1
     uint8_t finds[kMostFinds] = {};
     Caught hold[kMostHold] = {}; Pet pets[kMostPets] = {}; uint8_t decor[kMostTanks][2] = {}; uint8_t sand[kMostTanks] = {};
-    Order orders[kOrders] = {}; uint8_t mail[kMostMail] = {};
+    Order orders[kOrders] = {}; Stub mail[kMostMail] = {};
     uint32_t marks[2] = {};                                             // postmarks, bits
     uint32_t casts = 0, swings = 0, perfect = 0, landed = 0, lost = 0, snapped = 0, freed = 0, visitors = 0, hearts = 0, delivered = 0;
     uint16_t farthest = 0, sent = 0, streak = 0, guided = 0, night = 0, rainy = 0, storms = 0, clean = 0;      // farthest: tenths of a metre
     uint16_t day_catch = 0, day_new = 0; uint32_t day_pay = 0;           // for the page at the end of a day
+    uint8_t seen[128] = {}, done[128] = {}, flags[16] = {}, counts[16] = {};      // tales told, tales answered (bits, by slot); what the choices have left behind
+    Stub past[kMostPast] = {}, due[kMostDue] = {}; uint8_t past_at = 0, day_cast = 0; uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
     int32_t date = 0;                                                   // the day outside whose postcard has been read
     uint8_t seen_film[64] = {};                                         // how often each short film has been shown
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
@@ -72,9 +75,6 @@ int TankPrice(int have);
 enum Who : uint8_t { kInkCat, kBo, kFen, kSeven, kPip, kKeeper, kWhos };
 struct Person { const char *en, *zh, *what_en, *what_zh; uint32_t line; };
 extern const Person kPeople[kWhos];
-struct Letter { uint8_t who; const char *en, *zh; uint16_t gift; };      // gift: stamps that lie in it
-extern const Letter kLetters[];
-extern const int kLetterCount;
 enum OrderKind : uint8_t { oNone, oFish, oPlace, oSize, oTrait, oFree };      // a species; anything from a place; anything so long; a kind of look; let so many go
 enum Trait : uint8_t { qGlow, qFlat, qLong, qRound, qBars, qSpots, qSpiny, qTiny, qHuge, qShark, qRiver, qOdd, kTraits };
 bool Has(int fish, int trait);
@@ -148,6 +148,12 @@ public:
     void Feed(int tank);
     int TankCharm(int tank) const;
 
+    bool Told_(int slot) const { return s.seen[slot >> 3] >> (slot & 7) & 1; }
+    void Tell_(int slot);                                                // it has been told now
+    bool Lately(int slot, int days) const;
+    void Later(int slot, int days);                                      // a letter that will come
+    void Post(int row, bool read);                                       // into the letter box; read: it was read at once, out of a bottle
+    void Mail();
     void NextDay();
     void FillOrders();
     bool Fits(const Order& o, int fish, int mm10) const;
@@ -165,7 +171,6 @@ public:
 private:
     void Tell(Told::What w, int n) { if (news_n_ < 12) news_[news_n_++] = {w, n}; }
     void Win(int mark) { if (s.marks[mark >> 5] >> (mark & 31) & 1) return; s.marks[mark >> 5] |= 1u << (mark & 31); Tell(Told::kMark, mark); }
-    void Post(int letter);
     Order Make(int who);
     Told news_[12]; int news_n_ = 0;
 };
