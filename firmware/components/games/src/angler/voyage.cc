@@ -1,6 +1,7 @@
 // Where to: the globe on the desk. One turns it with the cross, the wheel or by leaning the card, reads what waits there, and sets sail.
 #include <cstdio>
 
+#include "label.h"
 #include "film.h"
 #include "text.h"
 #include "piece.h"
@@ -44,7 +45,8 @@ public:
         if (sure_) { const bool on = std::fmod(g.t, 0.5f) < 0.36f; p.Rect(88, 70, 69, 12, kBerryC); if (on) Say(p, g.T("Set sail", "启航"), 122, 79, kCardWhite, Align::kCenter); } else Tag(p, Mark::kA, g.T("Sail", "启航"), 145, 70, false, true, kPaperInk, 0);
     }
     Keys Play() override {
-        Keys k; if (t_ < 0.5f) return k; const World& w = g.w; if (want_ < 0) { int open[kWaterMost], n = 0; for (int i = 0; i < kWaterCount; ++i) if ((i == 0 || i >= kPlaces) && i != w.s.base) { const World::Voyage v = w.To(i); int of = 1; if (v.ship && v.chart && static_cast<uint32_t>(v.fare) <= w.s.stamps && (i == 0 || w.Known(i, &of) * 10 < of * 8 || (g.Pick(3) == 0 && PieceIn(w.s, i, 5) >= 0))) open[n++] = i; } if (w.s.boat >= kShip && w.s.routes + 1 < kRoutes && w.s.stamps > kRouteCharts[w.s.routes + 1].price * 12 / 10) for (int i = kPlaces; i < kWaterCount; ++i) if (kWaters[i].route == w.s.routes + 1) { want_ = i; break; } if (want_ < 0 && w.s.base && w.Wanted() >= 0 && g.Pick(3)) want_ = 0; if (want_ < 0) want_ = n ? open[g.Pick(n)] : w.s.base; }
+        Keys k; if (t_ < 0.5f) return k; const World& w = g.w; if (want_ < 0) { int open[kWaterMost], n = 0; for (int i = 0; i < kWaterCount; ++i) if ((i == 0 || i >= kPlaces) && i != w.s.base) { const World::Voyage v = w.To(i); int of = 1; if (v.ship && v.chart && static_cast<uint32_t>(v.fare) <= w.s.stamps && (i == 0 || w.Known(i, &of) * 10 < of * 8 || (g.Pick(3) == 0 && PieceIn(w.s, i, 5) >= 0))) open[n++] = i; } if (w.s.boat >= kShip && w.s.routes + 1 < kRoutes && w.s.stamps > kRouteCharts[w.s.routes + 1].price * 12 / 10) for (int i = kPlaces; i < kWaterCount; ++i) if (kWaters[i].route == w.s.routes + 1) { want_ = i; break; } if (want_ < 0 && w.Kinds() >= 300 && g.Pick(4)) { int m = 0, far[kWaterMost]; for (int level = 2; level > 0 && !m; --level) for (int i = 0; i < kWaterCount; ++i) if ((i == 0 || i >= kPlaces) && i != w.s.base && LabelOpen(w, i) == level) { const World::Voyage v = w.To(i); if (v.ship && v.chart && static_cast<uint32_t>(v.fare) * 3 <= w.s.stamps) far[m++] = i; } if (m) want_ = far[g.Pick(m)]; }      // late in the game: where the label of this season is still missing
+        if (want_ < 0 && w.s.base && w.Wanted() >= 0 && g.Pick(3)) want_ = 0; if (want_ < 0) want_ = n ? open[g.Pick(n)] : w.s.base; }
         if (want_ == w.s.base) { k.b = true; want_ = -1; return k; } if (at_ != want_) { at_ = want_; t_ = 0.2f; return k; } if (tries_++ > 3) { tries_ = 0; want_ = -1; k.b = true; return k; } k.a = true; t_ = 0.31f; return k;
     }
 

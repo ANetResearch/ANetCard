@@ -1,4 +1,5 @@
 #include "cert.h"
+#include "label.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -28,6 +29,7 @@ int CertsOf(const World& w, Cert* to, int most) {
     for (int r = 0; r < CertRows(); ++r) {
         const CertRow& c = CertAt(r); const int from = c.from; auto plain = [&](int v) { if (v >= from) add(r, -1, from, 0); };
         switch (c.key) {
+            case ckBoxes: plain(LabelsOf(s)); break; case ckGilts: plain(LabelsOf(s, true)); break;
             case ckLanded: plain(static_cast<int>(s.landed)); break; case ckKinds: plain(w.Kinds()); break; case ckOlds: plain(olds); break; case ckLamps: plain(lamps); break; case ckEmpty: plain(s.empties); break; case ckTurtles: plain(turtles); break;
             case ckFar: plain(s.farthest / 10); break; case ckWorld: plain(static_cast<int>(s.sailed / 1000)); break; case ckLetters: plain(static_cast<int>(s.letters)); break; case ckYears: plain(s.day / (4 * kSeasonDays)); break; case ckGuests: plain(static_cast<int>(s.visitors)); break; case ckFree: plain(static_cast<int>(s.freed)); break;
             case ckBoot: { if (s.finds[0] && s.finds[kFindCount - 1]) add(r, -1, 2, 0); break; }      // the first of the found things is the left one, the last the right one

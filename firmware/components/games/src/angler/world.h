@@ -41,6 +41,7 @@ struct Saved {
     Model models[kMostModels] = {};
     uint8_t pieces[10] = {}; uint16_t piece_dry = 0;                    // what has been found of the ferry, the instruments and the charts (bits, piece.h); catches since the last piece
     uint16_t craft[8] = {}, craft_day = 0; uint8_t crafts = 0, craft_next = 0;                    // how often each technique has been done well; the day of the last lesson; which have been told of (bits)
+    uint8_t labels[kWaterMost / 2] = {}, gilts[kWaterMost / 2] = {};      // the matchbox labels one has, and those with a gilt edge (bits, label.h)
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
 };
 
@@ -105,7 +106,7 @@ extern const int kMarkCount;
 enum Grade : uint8_t { rCommon, rUncommon, rRare, rVeryRare, rLegendary, rUnknown, kGrades };
 const char* GradeName(int grade, bool zh);
 enum SpecialKind : uint8_t { pRun, pGuest, pBloom, pBig, kSpecials };      // a shoal passes; a rare one has been seen; the water is full of light; everything is larger than it should be
-struct Told { enum What : uint8_t { kMark, kLight, kOrderDone, kLetter, kHint, kCert } what; int n; };      // news for the display
+struct Told { enum What : uint8_t { kMark, kLight, kOrderDone, kLetter, kHint, kCert, kLabel } what; int n; };      // news for the display
 
 class World {
 public:
@@ -168,7 +169,7 @@ public:
     int Layers(int place) const;                                         // how many the reel reaches there
     int HoldRoom() const;
 
-    struct Entry { bool form = false, fresh = false, record = false, date = false; int rank = 0; };
+    struct Entry { bool form = false, fresh = false, record = false, date = false; int rank = 0, label = 0; };      // label: GiveLabel
     Entry Note(int fish, int mm10, int form = 0);                                      // into the log book; date: the fish of the day
     void Free(int fish);                                                 // let go
     bool Store(int fish, int mm10, int form = 0);                                      // into the crate

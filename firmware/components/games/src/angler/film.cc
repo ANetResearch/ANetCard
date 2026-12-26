@@ -1,4 +1,5 @@
 #include "film.h"
+#include "few.h"
 
 #include "tale.h"
 
@@ -69,12 +70,12 @@ void Voyage(Reel& r) {
 const FilmRow kFilms[fmOwn] = {{8.6f, 5.4f, Where}, {6.2f, 2.5f, Voyage}};
 
 void DrawLarge(Pen& p, int find, fl x, fl y, int times, fl dark, uint32_t veil) {      // each doubling cuts the corners (the rule known as Scale2x), so the steps stay one pixel wide
-    static Pen a(136, 104), b(136, 104); static int have = -1, size = 0, w = 0, h = 0; const Art& art = kFinds[find].art;
-    if (have != find || size != times) { have = find; size = times; a.Clear(); w = art.w + 2; h = art.h + 2; DrawFind(a, find, w / 2, h / 2, 0, 0, false);
-        for (int k = times; k > 1 && w * 2 <= 136 && h * 2 <= 104; k /= 2) { b.Clear(); auto at = [&](int u, int v) { return u < 0 || v < 0 || u >= w || v >= h ? 0u : a.data[v * a.w + u]; };
-            for (int v = 0; v < h; ++v) for (int u = 0; u < w; ++u) { const uint32_t c = at(u, v), n = at(u, v - 1), l = at(u - 1, v), r = at(u + 1, v), d = at(u, v + 1); uint32_t* o = b.data + v * 2 * b.w + u * 2; const bool on = n != d && l != r; o[0] = on && l == n ? l : c; o[1] = on && n == r ? r : c; o[b.w] = on && l == d ? l : c; o[b.w + 1] = on && d == r ? r : c; }
-            std::memcpy(a.data, b.data, sizeof(uint32_t) * a.w * a.h); w *= 2; h *= 2; } }
-    const int X = R(x) - w / 2, Y = R(y) - h / 2; for (int v = 0; v < h; ++v) for (int u = 0; u < w; ++u) if (const uint32_t c = a.data[v * a.w + u]) p.Dot(X + u, Y + v, dark > 0 ? Tint(c & 0xffffff, veil, dark) : c & 0xffffff);
+    constexpr int W = 136, H = 104; static Pen small(20, 16); static Few one(20, 16); static std::unique_ptr<uint8_t[]> a(new uint8_t[W * H]), b(new uint8_t[W * H]); static int have = -1, size = 0, w = 0, h = 0; const Art& art = kFinds[find].art;
+    if (have != find || size != times) { have = find; size = times; small.Clear(); w = std::min(20, art.w + 2); h = std::min(16, art.h + 2); DrawFind(small, find, w / 2, h / 2, 0, 0, false); one.Take(small); for (int v = 0; v < h; ++v) std::memcpy(a.get() + v * W, one.at.get() + v * 20, w);
+        for (int k = times; k > 1 && w * 2 <= W && h * 2 <= H; k /= 2) { auto at = [&](int u, int v) { return u < 0 || v < 0 || u >= w || v >= h ? uint8_t{0} : a[v * W + u]; };
+            for (int v = 0; v < h; ++v) for (int u = 0; u < w; ++u) { const uint8_t c = at(u, v), n = at(u, v - 1), l = at(u - 1, v), r = at(u + 1, v), d = at(u, v + 1); uint8_t* o = b.get() + v * 2 * W + u * 2; const bool on = n != d && l != r; o[0] = on && l == n ? l : c; o[1] = on && n == r ? r : c; o[W] = on && l == d ? l : c; o[W + 1] = on && d == r ? r : c; }
+            a.swap(b); w *= 2; h *= 2; } }
+    const int X = R(x) - w / 2, Y = R(y) - h / 2; for (int v = 0; v < h; ++v) for (int u = 0; u < w; ++u) if (const int i = a[v * W + u]) { const uint32_t c = one.Shade(i); p.Dot(X + u, Y + v, dark > 0 ? Tint(c & 0xffffff, veil, dark) : c & 0xffffff); }
 }
 
 // ---- the player of the films that are data ----

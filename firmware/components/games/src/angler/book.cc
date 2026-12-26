@@ -4,18 +4,19 @@
 #include "app.h"
 #include "craft.h"
 #include "piece.h"
+#include "label.h"
 #include "cert.h"
 #include "tale.h"
 
 namespace games::tide {
 namespace {
 constexpr int kCols = 7, kRows = 3, kCellW = 21, kCellH = 19, kX = 7, kY = 17;
-const int kThings = kWaterCount, kSigns_ = kWaterCount + 2, kHands = kWaterCount + 3, kParts = kWaterCount + 4, kLetters = kWaterCount + 5, kPapers = kWaterCount + 6, kSheets = kWaterCount + 7;      // the waters one has been to, the found things, the postmarks, the signs on the water, the techniques, what is in pieces, the letters, the certificates
+const int kThings = kWaterCount, kSigns_ = kWaterCount + 2, kHands = kWaterCount + 3, kParts = kWaterCount + 4, kBoxes = kWaterCount + 5, kLetters = kWaterCount + 6, kPapers = kWaterCount + 7, kSheets = kWaterCount + 8;      // the waters one has been to, the found things, the postmarks, the signs on the water, the techniques, what is in pieces, the matchbox labels, the letters, the certificates
 class Book final : public Page {
 public:
     explicit Book(App& a) : Page(a), sheet_(kCols * kCellW, kRows * kCellH) {}
     void Enter() override {
-        t_ = 0; dirty_ = true; if (letters_ < 0) { letters_ = 0; for (int i = 0; i < TaleCount() && letters_ < kMostLetters; ++i) if (TaleAt(i).moment == mPost || TaleAt(i).moment == mBottle) letter_[letters_++] = static_cast<uint16_t>(i); } if (g.arg == -1) { g.Sound("page"); List(); return; } back_ = g.before; plate_ = false; page_ = std::clamp((g.arg - 2) / 4, 0, kSheets - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
+        t_ = 0; dirty_ = true; if (letters_ < 0) { letters_ = 0; for (int i = 0; i < TaleCount() && letters_ < kMostLetters; ++i) if (TaleAt(i).moment == mPost || TaleAt(i).moment == mBottle) letter_[letters_++] = static_cast<uint16_t>(i); } if (g.arg == -1) { g.Sound("page"); List(); return; } back_ = g.before; plate_ = false; box_ = g.w.s.place; page_ = std::clamp((g.arg - 2) / 4, 0, kSheets - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
         for (int i = 0; i < n_; ++i) if (g.w.s.first[list_[i]] == g.w.s.day + 1) at_ = i;
     }
     void Step(const Keys& k) override {
@@ -26,21 +27,30 @@ public:
             if (k.a && t_ > 0.15f) { if (page_ < kThings && g.w.s.count[list_[at_]]) { const int f = list_[at_]; int minute = 10 * 60; const Species& s = kFish[f]; if (!(s.hours & hDay)) minute = s.hours & hDusk ? 18 * 60 : s.hours & hDawn ? 6 * 60 : 22 * 60; int sky = 0; while (sky < kSkies - 1 && !(s.skies >> sky & 1)) ++sky; g.card = {f, g.w.s.best[f], -1, minute, sky, page_, true}; g.Go(pgCard); } else if (page_ == kThings && from_ + 2 < lines_) ++from_; }
             return;
         }
+        if (page_ == kBoxes && (k.up || k.down)) { const int way = k.down ? 1 : kWaterCount - 1; do box_ = (box_ + way) % kWaterCount; while (!Been(box_)); g.Sound("page"); return; }
         const int was = at_, sheet = page_; if (k.select) page_ = page_ == kThings + 1 ? last_ : kThings + 1; else if (k.right || k.wheel > 0) { if (at_ % Cols() == Cols() - 1 || at_ + 1 >= size) Leaf(1); else ++at_; } else if (k.left || k.wheel < 0) { if (at_ % Cols() == 0) Leaf(-1); else --at_; } else if (k.down) at_ = at_ + Cols() < size ? at_ + Cols() : at_ / Cols() < (size - 1) / Cols() ? size - 1 : at_; else if (k.up) at_ = std::max(at_ - Cols(), at_ % Cols());
         if (page_ != sheet) { turn_ = page_ > sheet || (sheet == kSheets - 1 && !page_) ? 1 : -1; at_ = 0; top_ = 0; dirty_ = true; List(); if (page_ < kThings) last_ = page_; g.Sound("page"); g.Feel(fPage); t_ = 0; } else if (at_ != was) g.Sound("tick");
         const int row = at_ / Cols(); if (row < top_) top_ = row, dirty_ = true; if (row >= top_ + Rows()) top_ = row - Rows() + 1, dirty_ = true;
         if (k.a && page_ == kPapers && at_ < earned_ && t_ > 0.15f) { g.Go(pgCert, at_); return; }
         if (k.a && (page_ <= kThings || (page_ == kLetters && Read(at_))) && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
     }
-    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else if (page_ == kParts) Parts(p); else Sheet_(p); }
+    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else if (page_ == kParts) Parts(p); else if (page_ == kBoxes) Boxes(p); else Sheet_(p); }
     Keys Play() override { Keys k; if (t_ > 0.5f) { t_ = 0.2f; if (plate_) k.b = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (g.Pick(3)) k.right = true; else if (page_ <= kThings || page_ >= kLetters) k.a = true; else k.b = true; } return k; }
 
 private:
+    bool Been(int water) const { return water == 0 || (water < kPlaces ? g.w.Open(water) : g.w.s.visited >> water & 1); }
+    void Boxes(Pen& p) {      // the matchbox labels of one water, spring to winter; up and down turn to the next water
+        const World& w = g.w; const bool zh = g.zh; Head(p, WaterName(box_, zh), LabelsOf(w.s), kWaterCount * 4); for (int q = 0; q < 4; ++q) { DrawLabel(p, w, box_, q, 9 + q * 36, 18); if (q == at_) p.Box(7 + q * 36, 16, 36, 44, kBerryC); }
+        const Label l = LabelAt(w, box_, at_); if (l.fish < 0) return; const int i = box_ * 4 + at_; const bool has = HasLabel(w.s, i), gilt = HasLabel(w.s, i, true); char a[80], c[24]; Say(p, FishName(l.fish, zh), 8, 72, has ? kPaperInk : kFaint);
+        const int mm = has ? l.gilt : l.mm10; Centi(c, sizeof c, mm, zh); const char* q = SeasonName(at_, zh);
+        if (gilt) std::snprintf(a, sizeof a, "%s%s", q, zh ? "  金边" : ". Gilt edge"); else if (!mm) std::snprintf(a, sizeof a, "%s%s", q, zh ? "  大小不限" : ", of any size"); else if (zh) std::snprintf(a, sizeof a, "%s  %s 以上%s", q, c, has ? "可得金边" : ""); else std::snprintf(a, sizeof a, "%s%s %s", q, has ? ". Gilt from" : ", from", c);
+        Say(p, a, 8, 84, at_ == w.SeasonAt(box_) && !gilt ? kBerryC : kFaint);
+    }
     void Leaf(int way) { do page_ = (page_ + kSheets + way) % kSheets; while (page_ >= kPlaces && page_ < kThings && !(g.w.s.visited >> page_ & 1)); }
-    int Cols() const { return page_ == kPapers ? 6 : page_ == kLetters ? 11 : page_ == kThings + 1 ? 10 : page_ == kSigns_ ? 6 : page_ == kHands ? 4 : page_ == kParts ? static_cast<int>(kPieceSets) : kCols; }
+    int Cols() const { return page_ == kPapers ? 6 : page_ == kLetters ? 11 : page_ == kThings + 1 ? 10 : page_ == kSigns_ ? 6 : page_ == kHands || page_ == kBoxes ? 4 : page_ == kParts ? static_cast<int>(kPieceSets) : kCols; }
     int Rows() const { return page_ == kLetters ? 4 : kRows; }
     bool Read(int i) const { return g.w.Told_(TaleAt(letter_[i]).slot); }
-    int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : page_ == kSigns_ ? static_cast<int>(kSigns) : page_ == kHands ? static_cast<int>(kCrafts) : page_ == kParts ? static_cast<int>(kPieceSets) : page_ == kLetters ? letters_ : page_ == kPapers ? earned_ + open_ : kMarkCount; }
+    int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : page_ == kSigns_ ? static_cast<int>(kSigns) : page_ == kHands ? static_cast<int>(kCrafts) : page_ == kParts ? static_cast<int>(kPieceSets) : page_ == kBoxes ? 4 : page_ == kLetters ? letters_ : page_ == kPapers ? earned_ + open_ : kMarkCount; }
     // What one has, and then what one could still have: those without a family, a water or an animal of their own.
     void Count_() { Cert* all = CertDesk(); earned_ = all ? CertsOf(g.w, all, kMostCerts) : 0; open_ = 0; for (int i = 0; i < earned_; ++i) paper_[i] = static_cast<uint8_t>(all[i].row); for (int r = 0; r < CertRows() && earned_ + open_ < kMostCerts; ++r) { const int k = CertAt(r).key; bool has = k == ckFamily || k == ckWater || k == ckOld; for (int i = 0; i < earned_ && !has; ++i) has = paper_[i] == r; if (!has) paper_[earned_ + open_++] = static_cast<uint8_t>(r); } }
     void Papers(Pen& p) {
@@ -53,7 +63,7 @@ private:
         const int rows = (earned_ + open_ + 5) / 6; if (rows > 3) { p.Rect(156, 19, 1, 50, kPaper2); p.Rect(155, 19 + top_ * 50 / rows, 3, std::max(4, 150 / rows), 0xb5a68c); } p.Rect(4, 73, 156, 13, kPaper); p.Rect(8, 73, 146, 1, kPaper2); Say(p, CertTitle(paper_[at_], zh), 8, 83, at_ < earned_ ? kPaperInk : kFaint);
     }
     void List() { n_ = 0; if (page_ == kPapers) { Count_(); return; } if (page_ >= kThings) return; for (int i = 0; i < kFishCount && n_ < kMost; ++i) if (g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); for (int i = kFirstUnknown; i < kMostFish && n_ < kMost; ++i) if (g.w.s.count[i] && g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); }      // the unknown stand at the end, once one has met them
-    void Head(Pen& p, const char* what, int n, int of) { char b[16]; Say(p, what, 8, 13, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", n, of); const int w = TinyWidth(b); Tiny(p, b, 154 - w, 5, kFaint); p.Rect(8, 15, 146, 1, kPaper2); }
+    void Head(Pen& p, const char* what, int n, int of) { char b[16]; Say(p, what, 8, 13, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", n, of); const int w = TinyWidth(b); if (LettersWidth(what) + w < 143) Tiny(p, b, 154 - w, 5, kFaint); p.Rect(8, 15, 146, 1, kPaper2); }
     void Sheet_(Pen& p) {
         const World& w = g.w; const bool zh = g.zh, finds = page_ == kThings; int have = 0, of = kFindCount; if (finds) { for (int i = 0; i < kFindCount; ++i) have += w.s.finds[i] > 0; } else have = w.Known(page_, &of);
         Head(p, finds ? g.T("Found things", "捡到的东西") : WaterName(page_, zh), have, of); if (!finds && w.s.lights >> page_ & 1) { const int x = 14 + LettersWidth(WaterName(page_, zh)); p.Rect(x, 5, 5, 6, kHoneyC); p.Rect(x + 1, 6, 3, 4, 0xfffbe8); p.Rect(x - 1, 11, 7, 1, kPaperInk); }
@@ -131,7 +141,7 @@ private:
     static Pen& big() { static Pen b(128, 38); return b; }
     uint8_t paper_[kMostCerts] = {}; int earned_ = 0, open_ = 0;
     static constexpr int kMost = 176, kMostLetters = 480; uint16_t letter_[kMostLetters] = {}; int letters_ = -1;
-    Pen sheet_; uint16_t list_[kMost] = {}; int n_ = 0, page_ = 0, last_ = 0, at_ = 0, top_ = 0, next_ = 0, lines_ = 0, from_ = 0, key_ = -1, seen_ = 0; fl t_ = 0, turn_ = 0, fish_t_ = -9; bool dirty_ = true, plate_ = false; PageId back_ = pgHarbour;
+    Pen sheet_; uint16_t list_[kMost] = {}; int n_ = 0, page_ = 0, last_ = 0, at_ = 0, top_ = 0, box_ = 0, next_ = 0, lines_ = 0, from_ = 0, key_ = -1, seen_ = 0; fl t_ = 0, turn_ = 0, fish_t_ = -9; bool dirty_ = true, plate_ = false; PageId back_ = pgHarbour;
 };
 }  // namespace
 Page* NewBook(App& a) { return new Book(a); }

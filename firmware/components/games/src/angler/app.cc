@@ -1,5 +1,6 @@
 // The common ground of the pages: keys with repeats, rhythms of the motor, music, news, saving.
 #include "app.h"
+#include "label.h"
 #include "cert.h"
 
 #include "tale.h"
@@ -58,6 +59,7 @@ void App::After() {
         case Told::kCert: Toast(T("A certificate", "新证书"), CertTitle(n.n, zh), 2); break;
         case Told::kLetter: Toast(T("A letter has come", "有一封信"), SenderOf(TaleAt(n.n), zh), 1); break;
         case Told::kOrderDone: Toast(T("Order filled", "订单完成"), zh ? kPeople[n.n].zh : kPeople[n.n].en, 3); break;
+        case Told::kLabel: Toast(HasLabel(w.s, n.n, true) ? T("Label with a gilt edge", "金边火花") : T("A matchbox label", "一枚火花"), WaterName(n.n / 4, zh), 0); break;
         case Told::kLight: lamp_ = n.n; break;
         default: break;
     }

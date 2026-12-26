@@ -29,6 +29,7 @@ int Say(Pen& p, const char* text, int x, int y, uint32_t ink, Align align = Alig
 int SayWrap(Pen& p, const char* text, int x, int y, int width, int most, uint32_t ink, int from = 0, int high = 13);      // returns how many lines there are in all
 int Tiny(Pen& p, const char* text, int x, int y, uint32_t ink, int64_t edge = -1);      // figures of 4 x 6 and : . / x % - +; returns the width
 int TinyWidth(const char* text);
+void Centi(char* out, int size, int mm, bool zh);                         // a length in words: 62 cm, 1.24 m
 void Panel(Pen& p, int x, int y, int w, int h);                         // dark glass
 void Sheet(Pen& p, int x, int y, int w, int h, bool holes = false);     // paper, with the edge of a stamp or without
 void StampSign(Pen& p, int x, int y);                                   // 7 x 7: the money

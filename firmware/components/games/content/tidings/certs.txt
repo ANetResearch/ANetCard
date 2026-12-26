@@ -52,6 +52,12 @@ free | 25 | ink | Let Go | 放手 | has let {n} animals go again and has not ask
 free | 200 | gold | The Open Hand | 松开的手 | has let {n} animals go. Some of them have told others. | 放走 {n} 只动物，其中有几只把这件事告诉了别人。
 
 # ---- the names that a player may put together: the first word, the second word ----
+boxes | 12 | ink | A Year of Matches | 一年的火柴 | has {n} matchbox labels and not one match left. | 攒了 {n} 枚火花，火柴一根也不剩。
+boxes | 60 | copper | Keeper of Small Prints | 小画收藏家 | has {n} labels and knows harbours by their matchboxes. | 收了 {n} 枚火花，看火柴盒就认得出是哪个港口。
+boxes | 120 | silver | Friend of the Printers | 印刷所的朋友 | owns {n} labels. The printers send their regards. | 收着 {n} 枚火花，印刷所托人带来问候。
+boxes | 220 | lamp | Every Box There Is | 天下火柴盒 | has every label of every harbour in every season. The lamps are lit with a lighter now. | 每个港口、每个季节的火花都齐了。灯现在用打火机点。
+gilts | 10 | silver | The Gilt Edge | 金边证书 | has {n} labels with a gilt edge and touches them only with gloves. | 有 {n} 枚金边火花，只戴着手套碰。
+gilts | 100 | lamp | A Hundred Golden Edges | 百枚金边 | has met {n} of the largest where they live, and thanked each. | 在 {n} 处地方见过那里最大的一位，一一道过谢。
 one | Quiet | 安静的
 one | Salty | 咸咸的
 one | Late | 迟到的

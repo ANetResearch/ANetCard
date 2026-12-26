@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "label.h"
 #include "text.h"
 #include "model.h"
 #include "piece.h"
@@ -67,7 +68,8 @@ public:
 
 private:
     int Wish() const { const World& w = g.w; if (w.s.hold_n && !(done_ & 1) && w.s.minute < kNightFall) return 0; if (w.s.hold_n && !(done_ & 4)) return 2; if (w.s.hold_n && !(done_ & 32)) return 5; if (!(done_ & 8)) return 3; if (models_ && !(done_ & 16)) { bool show = w.s.stamps > 6000 && w.s.day % 3 == 2; for (const Model& m : w.s.models) show |= PhaseOf(m) == mpShow; if (show) return 4; } bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any && w.s.minute >= kOpenFrom && !w.s.opened) return 0; if (w.s.opened || w.s.minute >= kNightFall - 60) return w.s.lantern && w.s.day % 3 == 1 && w.s.minute < 23 * 60 ? 7 : 1; if (w.s.boat >= kShip && !(done_ & 64) && Time_to_go()) return 6; return 7; }
-    bool Time_to_go() const { const World& w = g.w; int of = 1; const int n = w.Known(w.s.base, &of); if (!w.s.base && w.Wanted() >= 0 && w.s.day % 12) return false; return w.s.base ? (w.Wanted() >= 0 && w.s.day % 3 == 0) || n * 10 >= of * 7 || w.s.day % 6 == 5 : w.s.day % 4 == 3; }
+    bool Time_to_go() const { const World& w = g.w; int of = 1; const int n = w.Known(w.s.base, &of); if (w.Kinds() >= 300) { if (!w.s.base) return w.s.day % 5 >= 2; return LabelOpen(w, w.s.base) != 2 || w.s.day % 5 == 4; }      // the matchbox labels: four days for each, then on
+        if (!w.s.base && w.Wanted() >= 0 && w.s.day % 12) return false; return w.s.base ? (w.Wanted() >= 0 && w.s.day % 3 == 0) || n * 10 >= of * 7 || w.s.day % 6 == 5 : w.s.day % 4 == 3; }
     void Night() { if (!g.Reel(g.Rnd() < 0.7f ? fiSleep : fiSheep, 0, pgNight, 0, 0.3f)) g.Go(pgNight); }
     int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kPip : d == 0 ? kPip : d == 1 ? kSeven : kFen; }
     int Near(int reach) const { int best = -1; fl d = static_cast<fl>(reach); for (int i = 0; i < kStopN; ++i) if (There(i) && std::fabs(kStops[i].x - x_) < d) d = std::fabs(kStops[i].x - x_), best = i; return best; }

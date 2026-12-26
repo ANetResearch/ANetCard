@@ -108,3 +108,14 @@ seven: You. I have counted you as well. I hope that is all right. | 是你。我
 bo: The current turns every week. Then there are too many of one kind, and nobody has seen the other. | 海流每星期变一次。有的一下子多得要命，有的谁也没见着。
 me: How do you know which? | 你怎么知道是哪些？
 bo: I look at what the cat complains about. | 看猫在抱怨什么。
+
+# ---- the matchbox labels (label.h) ----
+@ post label.1 who:keeper odds:99 kinds>=60
+: Whoever keeps lamps needs matches. Every harbour prints its own box, a new one each season, with somebody on it who lives there. // Catch the one on the label and the box is yours; that is the custom. Your log book has a page for them. I have four hundred. Do not hurry. | 看灯的人离不开火柴。每个港口都印自己的火柴盒，一季换一种，盒上画着住在那里的某一位。 // 钓到火花上画的那一位，盒子就归您，这是老规矩。图鉴里有专放火花的一页。我攒了四百枚。您慢慢来。
+@ home label.2 who:pip odds:60 kinds>=120
+pip: The one on my matchbox looks surprised. | 我火柴盒上这位，看着挺吃惊的。
+me: They all do. Somebody drew them on the quay. | 都这样。是有人在码头上照着画的。
+pip: And then? | 后来呢？
+me: Then he put them back, and they told the others. | 画完放回去了。它们就去告诉了别的鱼。
+@ post label.3 who:fen odds:70 kinds>=250
+: The printers use gold only for the largest. I asked how they know. They have a fish in the back room that remembers everybody. // I should like to speak to that fish about my tables. Fen | 印刷所只给最大的那条用金色。我问他们怎么知道哪条最大。他们说，里屋有条鱼，谁都记得。 // 我想就时刻表的事，和那条鱼谈一谈。芬

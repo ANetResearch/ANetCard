@@ -8,6 +8,7 @@
 #include "globe.h"
 #include "tale.h"
 #include "text.h"
+#include "label.h"
 
 namespace games::tide {
 uint32_t Dice(uint32_t a, uint32_t b) { uint32_t h = a * 2654435761u ^ (b + 0x9e3779b9u) * 2246822519u; h ^= h >> 15; h *= 2654435761u; return h ^ h >> 13; }
@@ -174,7 +175,7 @@ fl World::Weight(int i, int place, int layer, int bait, int sky, int date) const
 }
 int World::Choose(int place, int layer, fl far, int bait) {
     if (Rnd() < 0.035f) return -1;
-    const int sky = SkyNow(), date = DateFish(); const Special *run = Here(place, pRun), *guest = Here(place, pGuest); auto weigh = [&](int i) { fl w = Weight(i, place, layer, bait, sky, date); if (w > 0 && run && run->fish == i) w *= 9; if (w > 0 && guest && guest->fish == i) w *= 5; return w; };
+    const int sky = SkyNow(), date = DateFish(); const Label label = LabelNow(*this); const int open = place == Now() ? LabelOpen(*this, place) : 0; const Special *run = Here(place, pRun), *guest = Here(place, pGuest); auto weigh = [&](int i) { fl w = Weight(i, place, layer, bait, sky, date); if (open && label.fish == i) w *= 1 + open; if (w > 0 && run && run->fish == i) w *= 9; if (w > 0 && guest && guest->fish == i) w *= 5; return w; };
     fl sum[kGrades] = {}, odds[kGrades]; const auto each = [&](auto&& f) { for (int i = 0; i < kFishCount; ++i) if (Lives(i, place)) f(i); for (int i = kFirstUnknown; i < kMostFish; ++i) if (Lives(i, place)) f(i); };
     each([&](int i) { sum[GradeOf(i, place)] += weigh(i); }); Odds(place, sky, far, odds); if (guest) odds[GradeOf(guest->fish, place)] *= 2.5f;
     fl all = 0; for (int g = 0; g < kGrades; ++g) { if (sum[g] <= 0) odds[g] = 0; all += odds[g]; } if (all <= 0) return -2; if (sum[0] <= 0 && sum[1] <= 0 && Rnd() > all * 2.5f) return -2;      // only rare ones about: then the water is mostly empty
@@ -203,6 +204,7 @@ World::Entry World::Note(int i, int mm, int form) {
     if (s.count[i] < 0xffff) ++s.count[i]; s.best[i] = static_cast<uint16_t>(std::max<int>(s.best[i], mm)); if (!s.first[i]) s.first[i] = static_cast<uint16_t>(s.day + 1);
     ++s.landed; ++s.day_catch; if (e.fresh) ++s.day_new; if (e.date) Win(mkDate); if (HourNow() == hNight) ++s.night; const int sky = SkyNow(); if (sky == kRainy || sky == kStormy) ++s.rainy; if (sky == kStormy) ++s.storms;
     if (kFish[i].rare >= kRare) s.luck = 0;
+    if ((e.label = GiveLabel(this, i, mm))) Earn(e.label & 2 ? 120 : 40), Tell(Told::kLabel, Now() * 4 + SeasonNow());
     Check(); return e;
 }
 void World::Free(int i) { ++s.freed; s.free_fish[i >> 4] |= 1 << (i & 15); s.luck = static_cast<uint8_t>(std::min(5, s.luck + 1)); for (Order& o : s.orders) if (o.kind == oFree && o.got < o.need) { ++o.got; if (o.got >= o.need) { Earn(o.pay); ++s.delivered; Tell(Told::kOrderDone, o.who); o = Order{}; } break; } Check(); }

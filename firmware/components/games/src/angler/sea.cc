@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "label.h"
 #include "craft.h"
 #include "piece.h"
 #include "tale.h"
@@ -49,6 +50,7 @@ public:
         if (g.before != pgCatch && g.before != pgBook && g.before != pgTale && !(g.before == pgFilm && fished_)) { trip_ = 0; met_ = false; for (Fishy& f : all_) f = Fishy{}; for (int i = 0; i < kMany; ++i) Spawn(i, true); depth_ = std::min(26, Deep() - 8); }
         fished_ = false; for (int i = 0; i < kMany; ++i) if (all_[i].fish == -2) Spawn(i, false);
         g.swing.Reset(); g.swing.Settle(true); minute_ = -1; Mood();
+        if (w.Kinds() >= kLabelKinds && LabelOpen(w, place_) && box_ != w.s.day * 64 + place_) { box_ = w.s.day * 64 + place_; const Label l = LabelNow(w); if (l.fish >= 0) { char b[96], c[24]; const int mm = LabelOpen(w, place_) == 2 ? l.mm10 : l.gilt; Centi(c, sizeof c, mm, g.zh); std::snprintf(b, sizeof b, mm ? "%s, %s" : "%s", FishName(l.fish, g.zh), c); if (LettersWidth(b) > 130) std::snprintf(b, sizeof b, "%s", FishName(l.fish, g.zh)); g.Toast(LabelOpen(w, place_) == 2 ? g.T("On the matchbox here", "这里的火花上画着") : g.T("For the gilt edge", "想要金边"), b); } }
     }
 
     void Step(const Keys& k) override {
@@ -403,7 +405,7 @@ private:
     bool calm_ = false;                                                  // in the calm nothing is to be seen: neither signs nor what the float does; one feels it
     Trial trial_; uint32_t wants_ = 0, asked_ = 0; int lesson_ = -1;
     int drawn_ = 0, made_ = 0, turn_ = 0, surf_ = -99, painted_ = -1, panned_ = 0, look_ = -99, place_ = 0, scene_ = 0, minute_ = -1, sky_ = 0, on_ = -1, tells_ = 0, need_ = 0, frame_ = 0, timing_ = 0, trip_ = 0, cast_ = 0; uint32_t drop_ = 0; Do do_ = dReady; Way way_ = wRest; Air air_; Fishy all_[kMany]; Drop drops_[36] = {}; Pen cut_; Sign signs_[12]; fl clear_ = 0.5f, sign_x_ = 0, sign_y_ = 0, sign_t_ = 99; int sign_ = 0, sign_kind_ = -1, sweep_ = 1; char said_[44] = "";
-    fl sea_at_ = 0; bool broke_ = false, stay_ = false, fished_ = false, run_ = false, bloom_ = false; bool held_a_ = false, swung_ = false, perfect_ = false, swing_ = false, low_ = false, farther_ = false, clean_ = false, last_ = false, slap_ = false, top_ = false, met_ = false, first_ = false, told_dusk_ = false;
+    int box_ = -1; fl sea_at_ = 0; bool broke_ = false, stay_ = false, fished_ = false, run_ = false, bloom_ = false; bool held_a_ = false, swung_ = false, perfect_ = false, swing_ = false, low_ = false, farther_ = false, clean_ = false, last_ = false, slap_ = false, top_ = false, met_ = false, first_ = false, told_dusk_ = false;
     fl do_t_ = 0, power_ = 0, dist_ = 20, cast_far_ = 0.2f, fly_ = 1, bx_ = 0, by_ = 0, hook_ = 0, depth_ = 22, dip_ = 0, lift_ = 0, nudge_ = 0, tell_ = 0, next_ = 0, window_ = 1, cam_ = 0, cam_to_ = 0, cam_y_ = 0, cam_y_to_ = 0, bait_t_ = 0, said_t_ = 0, flash_ = 0, thunder_ = 0, trail_ = 0, hush_ = 0;
     fl line_ = 0, depth_px_ = 0, pull_ = 0, stam_ = 1, over_ = 0, slack_ = 0, way_t_ = 0, way_end_ = 0, force_ = 1, tough_ = 4, ratio_ = 1, jump_ = -1, good_ = 0, low_at_ = K.low, high_at_ = K.high, clicks_ = 0, turned_ = 0, hand_t_ = 0, to_ = 0.8f;
 };

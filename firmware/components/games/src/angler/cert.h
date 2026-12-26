@@ -9,7 +9,7 @@ namespace games::tide {
 class App;
 
 inline constexpr const char* kCertBase = "https://anetresearch.github.io/ANetCardPCB/c/#";      // the one place where the address stands (the page: certificate/index.html)
-enum CertKey : uint8_t { ckLanded, ckKinds, ckFamily, ckWater, ckOld, ckOlds, ckLamps, ckEmpty, ckTurtles, ckBoot, ckSize, ckBeyond, ckUnknown, ckFar, ckWorld, ckLetters, ckYears, ckGuests, ckFree, kCertKeys };
+enum CertKey : uint8_t { ckLanded, ckKinds, ckFamily, ckWater, ckOld, ckOlds, ckLamps, ckEmpty, ckTurtles, ckBoot, ckSize, ckBeyond, ckUnknown, ckFar, ckWorld, ckLetters, ckYears, ckGuests, ckFree, ckBoxes, ckGilts, kCertKeys };
 enum CertGrade : uint8_t { cgPaper, cgInk, cgCopper, cgSilver, cgGold, cgLamp, kCertGrades };
 struct CertRow { uint8_t key, grade; uint16_t from; };                   // a row of certs.txt; its number stands in every code that has been given away
 struct Cert { int row = -1, what = -1, value = 0, mm10 = 0; };           // what: the family, the water or the animal

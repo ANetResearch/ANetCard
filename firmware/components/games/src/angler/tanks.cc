@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "few.h"
 #include "text.h"
 #include "model.h"
 
@@ -13,12 +14,12 @@ public:
     static constexpr int kSlots = 14, kW = 72, kH = 46;
     void Swim(Pen& p, int key, int fish, int n, fl x, fl y, int face, fl t, int x0, int y0, int x1, int y1, uint32_t veil, fl dark, bool still, int form) {
         if (t != now_) now_ = t, made_ = 0; Slot* s = nullptr; for (Slot& q : slots_) if (q.key == key && q.fish == fish && q.n == n) { s = &q; break; }
-        const bool fresh = !s; if (!s) { if (made_ >= 3 && !still) return; s = &slots_[0]; for (Slot& q : slots_) if (q.used < s->used) s = &q; s->key = key; s->fish = fish; s->n = n; if (!s->pen) s->pen = std::make_unique<Pen>(kW, kH); s->drawn = -9; }
-        s->used = ++clock_; if (fresh || still || (made_ < 1 && t - s->drawn > 0.09f) || t < s->drawn) { ++made_; s->drawn = t; s->pen->Clear(); Dress d; d.t = still ? 0.3f + key * 0.4f : t + key * 0.7f; d.veil = veil; d.dark = dark; d.edge = true; d.form = form; DrawFish(*s->pen, fish, kW / 2, kH / 2, n, d); }
-        const int X = R(x) - kW / 2, Y = R(y) - kH / 2; for (int v = std::max(0, y0 - Y); v < std::min(kH, y1 - Y); ++v) { const uint32_t* a = s->pen->data + v * kW; for (int u = 0; u < kW; ++u) { const int q = X + (face > 0 ? u : kW - 1 - u); if (a[u] && q >= x0 && q < x1 && q >= 0 && q < p.w && Y + v >= 0 && Y + v < p.h) p.data[(Y + v) * p.w + q] = a[u]; } }
+        const bool fresh = !s; if (!s) { if (made_ >= 3 && !still) return; s = &slots_[0]; for (Slot& q : slots_) if (q.used < s->used) s = &q; s->key = key; s->fish = fish; s->n = n; if (!s->few) s->few = std::make_unique<Few>(kW, kH); s->drawn = -9; }
+        s->used = ++clock_; if (fresh || still || (made_ < 1 && t - s->drawn > 0.09f) || t < s->drawn) { ++made_; s->drawn = t; static Pen pen(kW, kH); pen.Clear(); Dress d; d.t = still ? 0.3f + key * 0.4f : t + key * 0.7f; d.veil = veil; d.dark = dark; d.edge = true; d.form = form; DrawFish(pen, fish, kW / 2, kH / 2, n, d); s->few->Take(pen); }
+        const int X = R(x) - kW / 2, Y = R(y) - kH / 2; for (int v = std::max(0, y0 - Y); v < std::min(kH, y1 - Y); ++v) { const uint8_t* a = s->few->at.get() + v * kW; for (int u = 0; u < kW; ++u) { const int q = X + (face > 0 ? u : kW - 1 - u); if (a[u] && q >= x0 && q < x1 && q >= 0 && q < p.w && Y + v >= 0 && Y + v < p.h) p.data[(Y + v) * p.w + q] = s->few->Shade(a[u]); } }
     }
 private:
-    struct Slot { int key = -1, fish = -1, n = 0; uint32_t used = 0; fl drawn = -9; std::unique_ptr<Pen> pen; };
+    struct Slot { int key = -1, fish = -1, n = 0; uint32_t used = 0; fl drawn = -9; std::unique_ptr<Few> few; };
     Slot slots_[kSlots]; uint32_t clock_ = 0; fl now_ = -1; int made_ = 0;
 };
 Shoal& Fish_() { static Shoal s; return s; }
