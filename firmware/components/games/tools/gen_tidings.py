@@ -207,6 +207,12 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
         else:
             m = re.match(r"(\w*):\s", l)
             if not m: fault(f"{w}: not a step: {l[:50]}"); continue
+            if " // " in l:      # one after the other: "first // second | 先 // 后"
+                e, _, z = l[m.end():].partition(" | "); e = e.split(" // "); z = z.split(" // ")
+                if len(e) != len(z): fault(f"{w}: {len(e)} pages in English, {len(z)} in Chinese"); continue
+                for x, y in zip(e, z): cur["step"].append((ST["Say"], b, speaker(w, m[1]), 1, tale_text(w, f"{x} | {y}", en, zh), 0))
+                if b > cur.get("asks", 0): fault(f"{w}: an answer that is not offered")
+                continue
             v = l[m.end():].split(" ~ "); first = None
             for x in v: n = tale_text(w, x, en, zh); first = n if first is None else first
             step = (ST["Say"], b, speaker(w, m[1]), len(v), first, 0)

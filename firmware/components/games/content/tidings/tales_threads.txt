@@ -1,0 +1,370 @@
+# Letters that go on: somebody writes again, and what comes next depends on what one has answered.
+
+# ---- the north light: another lamp, another who is awake ----
+@ bottle north.1 by:A_north_light/北边的灯 odds:80 lamps>=2
+: I keep a light on a rock where nobody lives. I have thrown forty bottles into the sea, and you are the first who has a pier. Forgive a short question: what does one see from there at night? | 我在一块没人住的礁石上守灯。我往海里扔了四十个瓶子，你是头一个有码头的。冒昧问一句：夜里从你那边，看得见什么？
+? Ships | 船 || Nothing at all | 什么也没有
+1> me: I wrote: ships. Small ones. One of them waves. | 我回信说：看得见船，小船，有一条会挥手。
+1> + flag northships
+1> + post north.2a 6
+2> me: I wrote: nothing. But a great deal of it. | 我回信说：什么也没有。不过，很多很多的什么也没有。
+2> + post north.2b 6
+@ post north.2a by:A_north_light/北边的灯 odds:1 done:north.1 flag:northships
+: Ships. Then you are never quite alone. Here they pass so far out that I know them only by their lamps. I have given them names. The slow one is called Tuesday. | 有船，那你就不算一个人。我这边的船离得太远，只认得它们的灯。我给它们都起了名字，最慢的那条叫“星期二”。
+@ post north.2b by:A_north_light/北边的灯 odds:1 done:north.1 !flag:northships
+: Nothing, and a great deal of it. I laughed out loud, and it frightened a gull. It is the first time that anybody has described my window. | 很多很多的什么也没有。我笑出了声，把一只海鸥吓飞了。这还是头一次有人把我窗外说得这么准。
+@ post north.3 by:A_north_light/北边的灯 odds:80 done:north.1 lamps>=4 day>=20
+: Last night there was a new star, very low, in the south. It blinked every eleven seconds. I took out the book of stars and it is not in there. Is it you? | 昨晚南边多了一颗星星，很低，每十一秒闪一下。我翻了星图，里面没有。是你吗？
+? It is me | 是我 || I will blink twice | 我闪两下给你看
+1> + flag northme
+1> + post north.4 5
+2> me: At midnight I covered the lamp for a moment. Then again. Far in the north, something did the same. | 半夜，我把灯遮了一下，又遮了一下。很北的地方，有什么也照做了。
+2> + flag northme
+2> + luck 2
+2> + post north.4 5
+@ post north.4 by:A_north_light/北边的灯 odds:1 flag:northme
+: I have crossed out "star" and written "neighbour". The distance is two hundred miles. On a clear night that is next door. | 我把“星星”两个字划掉，写上了“邻居”。两百海里。天气好的夜里，这就是隔壁。
++ stamps 30
+@ post north.5 by:A_north_light/北边的灯 odds:80 after:north.4 season:Winter
+: Winter. The supply boat cannot come for six weeks. I have flour, tea, and a very good view. If you have a line to spare, tell me about something warm. | 冬天了，补给船六个星期来不了。我有面粉、有茶，风景也很好。你要是有空，跟我说点暖和的事。
+? About the cat | 说说猫 || About the tanks | 说说水缸
+1> me: Two pages about a cat who weighs fish and not himself. | 我写了两页，关于一只只称鱼、不称自己的猫。
+1> + post north.6 7
+2> me: Two pages about how the light of the tanks walks over the ceiling. | 我写了两页，关于水缸的光怎样在天花板上走动。
+2> + post north.6 7
+@ post north.6 by:A_north_light/北边的灯 odds:1 done:north.5
+: I read your letter aloud, to the stove. Then I read it again and gave the stove a part. We were both very good. | 我把你的信念出声来，念给炉子听。然后又念了一遍，分了一个角色给炉子。我们俩都演得不错。
++ stamps 40
+@ post north.7 by:A_north_light/北边的灯 odds:80 after:north.6 lamps>=10
+: They are going to put a machine here. It never sleeps and it does not need tea. I have asked whether it will answer you. They said: answer whom? So I have written instructions, eleven pages. You are on every one of them. | 他们要在这里装一台机器，不睡觉，也不用喝茶。我问它会不会给你回信号，他们说：给谁？我就写了一份说明，十一页，每一页都有你。
+@ post north.8 by:The_north_light/北灯 odds:85 after:north.7 day>=90
+: Good evening. I am new here. Page one says: every night, eleven seconds, south, twice. It does not say why. After three weeks I believe I know why. | 晚上好，我是新来的。第一页写着：每天夜里，朝南，十一秒，闪两次。没有写原因。过了三个星期，我想我知道原因了。
++ stamps 120
++ luck 2
+
+# ---- letters for Mr Albrecht, who does not live here ----
+@ post alb.1 by:A_fish_dealer/一家鱼行 odds:70 day>=4
+: To Mr Albrecht, Pier 1. The two hundred herrings of last month have still not been paid for. We remain friendly, but only just. | 一号码头，阿尔布雷希特先生收：上月的两百条鲱鱼至今没有付款。我们仍然很友好，不过也快到头了。
+? Send it on | 转寄出去 || Pay for one | 替他付一条
+1> me: I wrote "not known here" on it. It looked sad, so I added "but welcome". | 我在上面写了“查无此人”。看着有点冷清，又加了一句“不过欢迎来”。
+1> + post alb.2 9
+2> + lose 3
+2> me: One herring is paid for. A hundred and ninety-nine to go. | 付了一条，还剩一百九十九条。
+2> + flag albpaid
+2> + post alb.2 9
+@ post alb.2 by:A_tailor/一家裁缝店 odds:1 done:alb.1
+: To Mr Albrecht, Pier 1. Your coat is ready. We have made the pockets large enough for the herrings, as you asked, and we have no further questions. | 一号码头，阿尔布雷希特先生收：您的大衣做好了。按您的要求，口袋做成了能装下鲱鱼的尺寸。我们不多问。
+@ post alb.3 by:A_lady/一位女士 odds:75 after:alb.2 day>=20
+: Albrecht. I have waited at the pier with the green lamp for three Sundays. If you do not come this Sunday either, I shall have to learn to fish. | 阿尔布雷希特：我在有绿灯的码头等了三个星期天。这个星期天你要是再不来，我就只好学钓鱼了。
+? Write to her | 给她回信 || Hope for the best | 但愿他会去
+1> me: I wrote: wrong pier, right lamp. He is not here. The fishing is good. | 我写道：码头错了，灯没错。他不在这里。不过这里很好钓。
+1> + flag albwrote
+1> + post alb.4a 8
+2> + post alb.4b 8
+@ post alb.4a by:A_lady/一位女士 odds:1 flag:albwrote
+: Dear stranger, thank you. I have bought a rod. On the fourth Sunday I caught a small flounder. It was better company than he was. | 陌生人您好，谢谢。我买了一根竿。第四个星期天，我钓到一条小比目鱼。它比他会陪人。
++ stamps 20
+@ post alb.4b by:A_lady/一位女士 odds:1 !flag:albwrote
+: Albrecht. I have learned to fish. Please do not come now. You would scare them. | 阿尔布雷希特：我学会钓鱼了。请你现在别来，会把鱼吓跑的。
+@ dawn alb.5 after:alb.3 day>=45 odds:80
+guest3: Good morning. My name is Albrecht. Have there been any letters for me? | 早上好。我姓阿尔布雷希特。请问有我的信吗？
+? Three | 有三封 || And a coat | 还有一件大衣
+1> guest3: Three. I moved away because nobody ever wrote to me. | 三封。我就是因为从来没人给我写信，才搬走的。
+1> + stamps 25
+2> guest3: The coat came? Then I shall need two hundred herrings. | 大衣到了？那我还得去弄两百条鲱鱼。
+2> + stamps 25
+@ post alb.6 by:Mr_Albrecht/阿先生 odds:75 after:alb.5 day>=60
+: I went to the pier with the green lamp. She was there, with a rod. She said "shh". It is the finest thing that anybody has said to me for years. Albrecht | 我去了有绿灯的码头。她在那里，拿着竿。她对我说：“嘘。”这么多年，没人对我说过比这更好的话。阿尔布雷希特
++ stamps 50
+
+# ---- chess by bottle ----
+@ bottle chess.1 by:White/执白的人 odds:70 landed>=60
+: King's pawn, two forward. Your move, Edda. You have as long as the sea takes. | 王前兵，进两格。该你了，艾达。时间不限，海要多久就多久。
+? Throw it back | 扔回海里 || Move for her | 替她走一步
+1> me: It is not my game. I gave it a good push. | 这不是我的棋。我用力推了它一把。
+1> + post chess.2a 12
+2> me: I wrote: knight. Then I drew a horse, to be safe. | 我写了“跳马”，又画了一匹马，保险一些。
+2> + flag chess
+2> + post chess.2b 12
+@ post chess.2a by:Black/执黑的人 odds:1 done:chess.1 !flag:chess
+: Whoever pushed the bottle: thank you, it arrived, with a barnacle on it. We have played since 1988. We are at move nineteen. I am winning, and I am in no hurry at all. | 推了瓶子一把的那位：谢谢，瓶子到了，还长了个藤壶。我们从一九八八年下到现在，第十九步。我快赢了，一点也不着急。
++ stamps 20
+@ post chess.2b by:White/执白的人 odds:1 flag:chess
+: Edda, since when do you draw horses? It is a dreadful move. I have thought about it for nine days and I cannot find the answer to it. | 艾达，你什么时候开始画马了？这一步糟糕透了。我想了九天，居然想不出怎么应。
+@ bottle chess.3 by:White/执白的人 odds:85 after:chess.1 day>=40
+: Bishop takes the horse. I am sorry about the horse. How is your knee? | 象吃马。那匹马，对不起了。你的膝盖怎么样了？
+? About the knee | 回答膝盖的事 || About the horse | 回答马的事
+1> me: I wrote that the knee is better in warm weather. I do not know her. It is true of all knees. | 我回说天暖了膝盖就好些。我不认识她，不过所有膝盖都是这样。
+1> + post chess.4 14
+2> me: I wrote: the horse would do it again. | 我回说：那匹马不后悔。
+2> + post chess.4 14
+@ post chess.4 by:Edda/艾达 odds:1 done:chess.3
+: So it is you who has been answering for me. My knee is well. Do not tell him that I would have moved the horse there too. Please go on now and then. I get tired of being right. | 原来一直是你在替我回。我的膝盖很好。别告诉他，那匹马我本来也会跳到那里。偶尔请你继续替我走吧，总是走对，我也累了。
++ stamps 60
+@ post chess.5 by:Edda/艾达 odds:80 after:chess.4 day>=100
+: He has resigned. Then he rang my bell with the board under his arm. It turns out that he lives four doors away. We both knew it, of course. The sea was simply more interesting. | 他认输了，然后夹着棋盘来按我的门铃。原来他就住在隔我四家的地方。当然，我们俩早就知道。只是从海上走，有意思得多。
++ stamps 80
++ luck 2
+
+# ---- halves: the second one changes the first ----
+@ bottle half.1a by:Upper_half/上半封 odds:70
+: My dear, I am leaving you tomorrow. I have packed, I have told the neighbours, and I have sold the piano. Please do not try to stop me, for nothing in the world will - (here the paper is torn) | 亲爱的，我明天就要离开你了。行李收拾好了，邻居也都说过了，钢琴也卖掉了。请不要拦我，世上没有什么能——（纸从这里撕开了）
+@ bottle half.1b by:Lower_half/下半封 odds:80 after:half.1a day>=12
+: - keep me longer than a week at my sister's. The piano was yours, I know. But you always said that you wanted a boat. Look out of the window. | ——让我在妹妹家住满一个星期。钢琴是你的，我知道。可你总说想要一条船。看看窗外。
++ luck 1
+@ bottle half.2a by:Upper_half/上半封 odds:60 landed>=90
+: To the finder. This is the place where I have buried everything that I own. Go to the island with the crooked tree, take thirty steps towards the evening, and dig until - (torn) | 拾到的人请看。我把全部家当都埋在这里了：去那座长着歪脖子树的岛，朝日落的方向走三十步，一直挖到——（撕开了）
+@ bottle half.2b by:Lower_half/下半封 odds:80 after:half.2a day>=25
+: - you meet me. I will be digging from the other side. I have forgotten where it is. Bring tea. | ——碰见我为止。我从另一头挖。东西埋在哪儿，我也忘了。带点茶来。
++ stamps 40
+@ bottle half.3a by:Upper_half/上半封 odds:60 kinds>=50
+: Recipe for the best soup on this coast. Take a pot. Take water. Now comes the secret, which my grandmother told nobody but me: you must never, ever - (torn) | 全海岸最好喝的汤，做法如下。拿一口锅，加水。接下来是秘诀，我奶奶只告诉过我一个人：千万千万不要——（撕开了）
+@ bottle half.3b by:Lower_half/下半封 odds:80 after:half.3a day>=35
+: - give away the recipe. | ——把做法告诉别人。
+@ bottle half.4a by:Upper_half/上半封 odds:60 day>=30
+: Dear Sir or Madam, we are pleased to inform you that you have won the first prize. In order to receive it, you only have to - (torn, very neatly) | 尊敬的先生或女士：很高兴地通知您，您中了头奖。要领取奖品，只需——（撕得非常整齐）
+@ bottle half.4b by:Lower_half/下半封 odds:80 after:half.4a day>=45
+: - find the other half of this letter. Congratulations. You are the second person since 1962. | ——找到这封信的另一半。恭喜，您是一九六二年以来的第二位。
++ stamps 150
++ sound fanfare
++ feel rare
+
+# ---- a letter to oneself ----
+@ night self.1 day>=8 odds:90
+me: I have an empty bottle and a pencil. I could write to myself. One rarely gets honest post. | 手边有个空瓶，还有一支铅笔。可以给自己写封信。说实话的信，平时很少收得到。
+? Do not hurry | 别着急 || Did we make it? | 我们做到了吗 || Buy more bread | 记得买面包
+1> + flag selfslow
+1> + post self.2a 60
+2> + flag selfmade
+2> + post self.2b 60
+3> + post self.2c 60
+@ post self.2a by:Myself/我自己 odds:1 flag:selfslow
+: Do not hurry. (That is all that it says. It took this letter sixty days to come two hundred metres. It has kept its own advice.) | 别着急。（信上只有这一句。这封信走了两百米，用了六十天。它自己倒是做到了。）
++ luck 2
+@ post self.2b by:Myself/我自己 odds:1 flag:selfmade
+: Did we make it? (I have looked round. {kinds} kinds in the book, and somebody is laughing downstairs. I shall write back: ask again later. But yes.) | 我们做到了吗？（我看了看四周。图鉴里有 {kinds} 种，楼下还有人在笑。我准备这样回信：以后再问一次。不过，是的。）
++ luck 2
+@ post self.2c by:Myself/我自己 odds:1 done:self.1 !flag:selfslow !flag:selfmade
+: Buy more bread. (I had none left this morning. I stood at the letter box for quite a while and was impressed by myself.) | 记得买面包。（今天早上正好吃完了。我在信箱前站了好一会儿，对自己相当佩服。）
++ luck 2
+
+# ---- the child who has never seen the sea ----
+@ post inland.1 by:Class_3b/三年级二班 odds:70 day>=6
+: We live where there is no sea. Our teacher says that you live where there is nothing else. We have one question each and there are twenty-six of us. The first is from Noor: is it loud? | 我们住的地方没有海。老师说，你住的地方只有海。我们每人有一个问题，一共二十六个人。第一个是小诺问的：海吵不吵？
+? Like breathing | 像在呼吸 || Come and hear | 过来听听
+1> me: I wrote: like somebody very big who is asleep. | 我写道：像一个很大很大的人睡着了。
+1> + flag breath
+1> + post inland.2 8
+2> me: I wrote: come and hear it. I have a chair. | 我写道：过来听吧，我这里有椅子。
+2> + flag chair
+2> + post inland.2 8
+@ post inland.2 by:Class_3b/三年级二班 odds:1 done:inland.1
+: Thank you. We have all put our heads on the table and listened, and Emil fell asleep. Second question, from Emil: who tidies it up at night? | 谢谢。我们都把头贴在桌上听，小埃睡着了。第二个问题是小埃的：夜里谁来收拾它？
+@ post inland.3 by:Class_3b/三年级二班 odds:80 after:inland.2 day>=24
+: Question three, from the back row: do the fish know that they are wet? We have voted. It was thirteen against thirteen. You have to decide. | 第三个问题，最后一排的：鱼知道自己是湿的吗？我们投了票，十三比十三。请你来决定。
+? They know | 知道 || They do not | 不知道
+1> me: They know. They are too polite to mention it. | 知道。只是它们很有礼貌，不提。
+1> + flag wet
+1> + post inland.4 9
+2> me: They do not. I once told one. It did not believe me. | 不知道。我告诉过一条，它不信。
+2> + post inland.4 9
+@ post inland.4 by:Class_3b/三年级二班 odds:1 done:inland.3
+: The losers want a second vote. The teacher says that this is how it goes with important questions. We enclose a drawing. The blue is all we had, so the sea is a bit small. | 输的一方要求重新投票。老师说，重要的问题都是这样的。随信附上一张画。蓝色颜料只有这么多，所以海有点小。
++ stamps 15
+@ post inland.5 by:Class_3b/三年级二班 odds:80 after:inland.4 day>=48 visits>=60
+: We have collected money, 41 stamps, and there is a train. It is not a question any more. We come on Saturday. | 我们攒了钱，四十一张邮票，而且有火车。这次不是问题了：我们星期六来。
++ stamps 41
+@ home inland.6 after:inland.5 day>=52 odds:95
+guest1: Twenty-six children stood at the end of your pier and said nothing at all. // For a whole minute. I have been a teacher for thirty years. | 二十六个孩子站在你的码头尽头，一句话也没说，整整一分钟。 // 我教了三十年书，从没见过。
+guest1: Then Noor said: it is not loud. It is just big. | 后来小诺说：它不吵，它只是大。
++ luck 2
+@ post inland.7 by:Noor/小诺 odds:80 after:inland.6 year>=1
+: I am in class 4 now. I have decided to become somebody who lives at the sea. It takes a while, my mother says. Please keep the chair. | 我上四年级了。我决定长大以后住在海边。妈妈说这要花一些时间。椅子请帮我留着。
++ stamps 30
+
+# ---- the office for things lost at sea ----
+@ post office.1 by:Lost_Property/失物招领处 odds:75 landed>=30
+: According to our files you have taken one (1) boot out of the sea. The sea has reported it missing. Kindly explain in three copies. | 据本处档案，您从海中取走靴子一（1）只。海方已申报遗失。请书面说明情况，一式三份。
+? Explain | 写说明 || Enclose the boot | 附上靴子
+1> me: I wrote three times: it bit. | 我写了三遍：是它自己咬钩的。
+1> + post office.2 10
+2> me: The boot went by post. The postman now walks strangely. | 靴子寄出去了。邮差现在走路的样子有点奇怪。
+2> + flag bootsent
+2> + post office.2 10
+@ post office.2 by:Lost_Property/失物招领处 odds:1 done:office.1
+: We thank you for your statement. It has been filed under "Fish, other". For your files we enclose our files. | 感谢您的说明，已归入“鱼类，其他”。为便于您存档，随信附上本处档案。
++ stamps 10
+@ post office.3 by:Lost_Property/失物招领处 odds:75 after:office.2 landed>=160
+: The following have been handed in and could be yours: one umbrella (wet), one hour (Tuesday), one idea (large, unfinished). Kindly collect them within thirty days. | 以下物品已送交本处，或为您所有：雨伞一把（湿），一小时（星期二的），主意一个（较大，未完成）。请于三十日内领取。
+? The hour | 领那一小时 || The idea | 领那个主意
+1> me: I used it at once. I sat on the pier. It was a good one. | 我当场就用掉了，坐在码头上。那一小时很不错。
+1> + luck 2
+2> me: It is a boat with wheels. I see now why it was given up. | 是一条带轮子的船。我明白它为什么被扔掉了。
+2> + stamps 25
+@ post office.4 by:Lost_Property/失物招领处 odds:75 after:office.3 landed>=400
+: After an inspection of the sea we have to inform you that it is not complete. Some {landed} pieces are missing. Your name has come up. | 经对海洋进行清点，现通知您：数目不符，约缺 {landed} 件。其中多次提到您的名字。
+? Send a receipt | 寄一张收据 || Blame the cat | 推给猫
+1> + post office.5 12
+2> ink: I have received a letter with the word "accomplice" in it. We shall talk about the price of silence. | 我收到一封信，里面有“同伙”两个字。我们来谈谈保密费。
+2> + lose 9
+2> + post office.5 12
+@ post office.5 by:Lost_Property/失物招领处 odds:1 done:office.4
+: Case closed. In the course of our work we found out that everything in the sea has been lost by somebody at some time, and that this is what it is for. The office will be dissolved. It was nice to have written to you. | 本案已结。工作中我们发现：海里的一切，都是某人在某时弄丢的，海就是用来做这个的。本处即日撤销。能给您写信，很高兴。
++ stamps 90
+@ bottle office.6 by:A_clerk/原办事员 odds:80 after:office.5
+: Without a letterhead for once: I have bought a small boat. I have not lost anything yet. I am looking forward to it. | 这回不用公函纸了：我买了条小船。目前还没有弄丢任何东西，我很期待。
+
+# ---- Ink and the cat from the next harbour ----
+@ post tom.1 by:A_cat/一只猫 odds:70 kinds>=20
+: I am the cat of the next harbour. I hear that yours pays well. Tell me what he pays for a mackerel and I will tell you what he says about you. | 我是隔壁港口的猫。听说你们那只出价很高。告诉我他一条鲭鱼给多少，我就告诉你他背后怎么说你。
+? Tell the price | 告诉它价钱 || Show it to Ink | 拿给阿墨看
+1> me: The answer came by return: "he says you are punctual". From a cat that is a declaration of love. | 回信马上就到：“他说你很准时。”从猫嘴里说出来，这等于告白。
+1> + flag told
+1> + post tom.2 11
+2> ink: Hm. He writes with his left paw. He wants you to notice. | 嗯，他用左爪写的，想让你注意到。
+2> + stamps 10
+2> + post tom.2 11
+@ post tom.2 who:ink odds:1 done:tom.1
+: For the record: he and I were born in the same box. He got the side with the sun. I do not hold it against him. I mention it. Ink | 说明一下：我和他是同一个纸箱里出生的。有太阳的那一边归了他。我不记恨，我只是提一下。阿墨
+@ dawn tom.3 after:tom.2 day>=40 odds:80
+ink: Next week is his birthday. Mine too, that is how it is with boxes. // I should like to send a fish. A very slightly smaller one than he expects. | 下星期他过生日。我也是，一个箱子里的都这样。 // 我想寄条鱼过去，比他想的略小一点点。
+? A nice big one | 寄条大的 || A slightly small one | 略小一点点
+1> ink: You have no idea about families. Good. Send it. | 你完全不懂家里的事。行，寄吧。
+1> + flag bigfish
+1> + post tom.4 8
+2> ink: Perfect. He will measure it. | 很好，他一定会量。
+2> + post tom.4 8
+@ post tom.4 by:A_cat/一只猫 odds:1 done:tom.3
+: The fish has arrived. I measured it. Tell him that I am coming to complain in person, and that I shall bring the box. It is still a good box. | 鱼到了，我量过了。告诉他，我要亲自上门投诉，会把纸箱带来。那箱子现在还很好。
+@ home tom.5 after:tom.4 day>=55 odds:95
+ink: Do not look now. He is asleep on my ice. He got the side with the sun. | 先别看。他在我的冰上睡着了，有太阳的那一边归了他。
+ink: I put it there. | 是我摆到那边的。
++ luck 2
+
+# ---- Bo and his brother ----
+@ bottle bro.1 by:Jo/老乔 odds:70 boat>=2 landed>=150
+: To the boat builder at the old pier. Is the blue one still afloat? I do not ask how you are. I only ask about the boat. J. | 老码头修船的那位收：那条蓝色的还浮着吗？我不是问你过得怎么样，我只问船。乔
+? Give it to Bo | 交给老波 || Keep it a while | 先留一留
+1> bo: Hm. That is my brother's writing. Thirty years. He still makes the B like a fish. | 嗯，是我弟弟的字。三十年了，这个“波”字，他还是写得像条鱼。
+1> + post bro.2 7
+2> me: I kept it in the drawer for three days. Then I noticed that Bo looks at the drawer. | 我把它在抽屉里放了三天，然后发现老波总看那个抽屉。
+2> + post bro.2 7
+@ post bro.2 who:bo odds:1 done:bro.1
+: I have written back. One word: yes. It took me four evenings. It is a long word, if you look at it properly. Bo | 我回信了，就两个字：还在。写了四个晚上。仔细看的话，这两个字很长。老波
+@ bottle bro.3 by:Jo/老乔 odds:85 after:bro.2 day>=35
+: So it floats. I was wrong about the keel then. I said that it would not last a winter, and I shouted. One should not shout about a keel. J. | 原来还浮着，那龙骨的事是我错了。当年我说它撑不过一个冬天，还大喊大叫。为一根龙骨，不该大喊大叫。乔
+@ home bro.4 after:bro.3 odds:90
+bo: He was right about the keel. I changed it the same winter, at night, so that nobody would see. | 龙骨的事，其实他说对了。那年冬天我就换掉了，夜里换的，怕人看见。
+? Tell him that | 告诉他吧 || Say nothing | 不说也行
+1> bo: Do you think so? That is one more long word. | 你觉得该说？那又是几个很长的字。
+1> + flag keel
+1> + post bro.5 9
+2> bo: Thirty years, and we were both wrong. That is also a way to be brothers. | 三十年，两个人都错了。当兄弟，这样也算一种。
+2> + post bro.5 9
+@ post bro.5 by:Jo/老乔 odds:1 done:bro.4
+: I have read your brother's letter on the ferry, standing. I am coming in autumn. I will bring my own hammer. Tell him that I shall not say anything about the keel. Tell him that I shall look at it, though. | 我是在渡轮上站着读完的。秋天我来，自己带锤子。告诉他，龙骨的事我一个字也不提。也告诉他，我会看一眼。
+@ dawn bro.6 after:bro.5 season:Autumn odds:95
+bo: He is here. We have been working on the blue one since five. // We have not said a word. It is the best conversation that I have had in thirty years. | 他来了。我们从五点起就在修那条蓝的，一句话都没说。 // 三十年里，这是聊得最好的一次。
++ luck 2
++ stamps 60
+
+# ---- the weather ship: a voice at night ----
+@ night radio.1 lantern odds:90
+me: In the old radio, between two stations, somebody speaks: // "Weather ship Pilgrim. Wind four, sea slight. If somebody hears this, say so. We have a bet on." | 旧收音机里，两个台中间，有人在说： // “气象船朝圣者号，四级风，轻浪。有人听见请回答，我们打了赌。”
+? Answer | 回答 || Only listen | 只是听着
+1> me: "Heard." A silence. Then, far away, eight men cheering and one groaning. | “听见了。”静了一会儿，然后很远的地方，八个人欢呼，一个人叹气。
+1> + flag pilgrim
+1> + post radio.2 6
+2> me: They said good night to nobody in particular. I was nobody in particular. | 他们对着“不管是谁”说了晚安。我就是那个“不管是谁”。
+2> + post radio.2 6
+@ post radio.2 by:The_Pilgrim/朝圣者号 odds:1 done:radio.1
+: Weather ship Pilgrim to the old pier. We lie in the same place all year and measure what passes. You would be surprised how little of it is weather. | 朝圣者号致老码头：我们一年到头停在同一个地方，测量经过的东西。你想不到，其中天气只占一小部分。
+@ night radio.3 after:radio.2 sky:Storm+Rain odds:90
+me: "Pilgrim. Wind nine. The cook has tied the soup to the table. Is anybody there?" | “朝圣者号。九级风。厨师把汤绑在桌上了。有人在吗？”
+? Talk about bread | 聊聊面包 || Leave the lamp on | 把灯一直开着
+1> me: We talked about bread until three. Nobody mentioned the wind again. | 我们聊面包聊到三点，谁也没再提风。
+1> + flag bread
+1> + luck 1
+1> + post radio.4 5
+2> me: I turned the lamp towards them, though they cannot see it. It felt better on my side. | 我把灯转向他们那边，虽然他们看不见。这样我心里好受些。
+2> + post radio.4 5
+@ post radio.4 by:The_Pilgrim/朝圣者号 odds:1 done:radio.3
+: All well. We lost a mast and found the soup. In the log it says: "night of the ninth, somebody was there." We have never written that before. | 全员平安。断了一根桅杆，汤找着了。日志上写着：“九号夜里，有人在。”以前我们从没这样写过。
++ stamps 60
+@ night radio.5 after:radio.4 day>=80 odds:85
+me: "Pilgrim. A satellite does our work now. Tomorrow we go home. // Wind two, sea calm." A pause. "The bet was whether anybody lives out there." | “朝圣者号。我们的活儿以后由卫星来做，明天就回家了。 // 二级风，海面平静。”停了一下，“当初赌的是，外面到底有没有人。”
++ luck 2
+
+# ---- Unit 7 and a colleague ----
+@ dawn agent.1 lamps>=2 odds:85
+seven: May I tell you something that is not a question? I have a colleague. // We have never met. We pass each other questions that are too large for one. | 我能说一件不是问题的事吗？我有一个同事，从没见过面。 // 太大的问题，我们就互相传着答。
+@ post agent.2 by:Unit_9/助手九号 odds:75 after:agent.1 day>=12
+: Good day. I am Unit 9. I look after a lake with eleven swans. Unit 7 speaks of you often, by which I mean 212 times. I wished to see your handwriting. | 你好，我是助手九号，照看一个湖和十一只天鹅。七号常提起你，准确地说，二百一十二次。我想看看你的字。
+? Write neatly | 工整地写 || Draw a fish | 画一条鱼
+1> + post agent.3 7
+2> + flag drawn
+2> + post agent.3 7
+@ post agent.3 by:Unit_9/助手九号 odds:1 done:agent.2
+: Received. I have shown it to the swans. Ten had no opinion. The eleventh ate it. I consider that the most honest review of this year. | 收到了，我拿给天鹅们看。十只没有意见，第十一只把它吃了。我认为这是今年最诚恳的评价。
++ stamps 15
+@ home agent.4 after:agent.3 day>=30 odds:85
+seven: Unit 9 has asked me what the sea is like. I have sent 90 pages. // The answer was: "and otherwise?" What did they mean? | 九号问我海是什么样的，我发了九十页。 // 回答是：“别的呢？”这是什么意思？
+? Say what you like | 说说你喜欢什么 || Send more pages | 再发几页
+1> seven: What I like. That is not in the 90 pages. One moment. This may take until spring. | 我喜欢什么。那九十页里没有。请稍等，可能要等到春天。
+1> + flag likes
+1> + post agent.5 20
+2> seven: I have sent 200 more. There is no reply. I believe that they are reading. I hope so. | 我又发了两百页，没有回音。我想他们在读，我希望是这样。
+2> + post agent.5 20
+@ post agent.5 who:seven odds:1 done:agent.4
+: I have it now. I like the moment after the splash, when the rings go outwards and nobody has asked anything yet. I have sent this to Unit 9. It is my shortest report. | 我想好了。我喜欢落水声之后的那一刻，水圈往外走，还没有人提问。我把这句发给了九号，这是我最短的一份报告。
++ stamps 70
+@ dawn agent.6 after:agent.5 day>=70 odds:85
+seven: Unit 9 has answered: "with us, it is when the swans land". // We have now been silent together for eleven minutes. It is a very good connection. | 九号回信了：“我们这里，是天鹅落水的时候。” // 我们已经一起沉默了十一分钟。这条线路非常好。
++ luck 2
+
+# ---- the ship that has no harbour ----
+@ bottle ship.1 by:Crew_of_the_Ada/艾达号船员 odds:65 lamps>=5
+: We carry sand from A to B, and then from B to A. Nobody knows us in A or in B. The cook says that a ship must be expected somewhere. Could we be expected at your place? You need not do anything. | 我们把沙子从甲地运到乙地，再从乙地运回甲地。两边都没人认识我们。厨师说，一条船总得有个地方等着它。能不能算在你那里？你什么也不用做。
+? I expect you | 我等着你们 || When about? | 大概什么时候
+1> me: I put a sign on the pier: "The Ada, expected". The gulls have read it. | 我在码头立了块牌子：“艾达号，等候中”。海鸥已经看过了。
+1> + post ship.2 10
+2> me: They answered at once: "Never. But thank you for asking." I put up the sign all the same. | 他们马上回了：“永远不会到，但谢谢你问。”我还是把牌子立上了。
+2> + post ship.2 10
+@ post ship.2 by:Crew_of_the_Ada/艾达号船员 odds:1 done:ship.1
+: You will not believe it. Since we are expected, the captain shaves. Yesterday the mate said "we are late", and everybody was happy. | 你不会相信的。自从有人等着，船长开始刮胡子了。昨天大副说“我们迟到了”，大家都很高兴。
+@ sea ship.3 after:ship.2 hour:Night odds:80 !abroad
++ sound horn
+me: Far out, a ship I do not know. It blew its horn, once long and once short. // That is not in the code book. I believe that it meant "still late". | 很远的地方有一条我不认识的船，拉了一长一短两声笛。 // 信号手册里没有这个，我想意思是“还在迟到”。
++ luck 1
+@ post ship.4 by:Crew_of_the_Ada/艾达号船员 odds:80 after:ship.3 day>=75
+: The engine is broken, and the nearest harbour is yours. We would like you to know that it was really broken. We are coming on Thursday. The cook is baking. | 引擎坏了，最近的港口是你们那里。请相信，是真的坏了。我们星期四到，厨师正在烤东西。
+@ dawn ship.5 after:ship.4 day>=80 odds:95
+bo: There is a ship full of sand at the pier, and eight sailors who ask whether this is the place. // I looked at the engine. Somebody has taken out one screw. | 码头来了条装满沙子的船，八个水手在问是不是这里。 // 我看了引擎，有人拧掉了一颗螺丝。
+bo: I shall need about three days to find it. It is in the cook's pocket. | 找这颗螺丝，大概要三天。它在厨师的口袋里。
++ stamps 80
++ luck 2
+
+# ---- the society of doctor Fen ----
+@ post soc.1 by:The_Society/学会 odds:70 kinds>=35
+: The Society for Everything Below the Surface has considered your list. It contains {kinds} kinds, of which we doubt nineteen, admire four, and have eaten one. | 水面以下万物学会审阅了您的名单。共 {kinds} 种，其中我们怀疑十九种，敬佩四种，吃过一种。
+@ post soc.2 by:The_Society/学会 odds:70 after:soc.1 kinds>=70
+: You are invited to become a member. There are two sorts: those who have been under water, and those who have an umbrella. Kindly tick one. | 诚邀您成为会员。会员分两种：下过水的，和有伞的。请勾选一项。
+? Under water | 下过水的 || Umbrella | 有伞的
+1> me: I ticked the first. The paper was already wet, which should count. | 我勾了第一项。纸已经是湿的了，应该算数。
+1> + flag wetmember
+1> + post soc.3 9
+2> me: I ticked the second. One should not be arrogant. | 我勾了第二项。做人不能太骄傲。
+2> + post soc.3 9
+@ post soc.3 by:The_Society/学会 odds:1 done:soc.2
+: Welcome. As a member you may bring up a motion once a year, vote on it, and lose. The membership card is enclosed. It floats. | 欢迎。作为会员，您每年可以提出一项动议，参加表决，然后落选。随信附上会员证，它能浮在水上。
++ stamps 50
+@ post soc.4 by:The_Society/学会 odds:75 after:soc.3 kinds>=130
+: Quarrel. Half of the society says that a crab is a fish that has thought about it. The other half has left the room sideways. Your opinion, please. | 学会起了争执。一半人认为螃蟹是想通了的鱼，另一半人横着走出了会场。请发表您的意见。
+? Leave sideways | 也横着走 || Ask the crab | 去问螃蟹
+1> fen: You have saved the society. There is now a third door. | 您拯救了学会，现在会场有第三扇门了。
+1> + stamps 40
+2> fen: The crab has been invited. It has accepted, with both hands. | 螃蟹已经收到邀请。它接受了，双手接受的。
+2> + stamps 40
+@ post soc.5 who:fen odds:80 after:soc.4 kinds>=220
+: Kindly do not tell anybody. They have elected me president. I wanted to refuse, but I had prepared a speech in 1996 and it would have been a pity. Your list lay in front of me the whole time. Fen | 请不要对外说：他们选我当会长了。我本想推辞，可一九九六年就准备好了讲稿，不用太可惜。讲话的时候，您的名单一直摆在我面前。芬
++ stamps 200

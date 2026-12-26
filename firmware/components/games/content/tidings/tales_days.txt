@@ -45,7 +45,7 @@ me: It is pulling the boat again. I have brought a book this time. | 它又在�
 + stamps 8
 @ bite back.1 landed>=40 odds:35
 pic find:key
-me: A fish came up, put this on the hook and went down again. I did not know that it worked in that direction. | 一条鱼浮上来，把这个挂在我的钩上，又下去了。我不知道这件事也能反过来。
+me: A fish came up, put this on the hook and went down again. // I did not know that it worked in that direction. | 一条鱼浮上来，把这个挂在我的钩上，又下去了。 // 我不知道这件事也能反过来。
 + find key
 @ bite back.2 after:back.1 cool:50 odds:30
 me: There are three stamps on my hook, neatly, in a row. I believe that I have just been paid. | 钩子上整整齐齐挂着三张邮票。我想，我刚刚领了工钱。
@@ -152,9 +152,9 @@ bo: You smell of success. Please stand over there. | 你身上有成功的味道
 @ home bo.leak boat>=1 odds:60
 bo: I have mended the left side. She now leaks on the right, but with more confidence. | 左边我补好了。现在改右边漏，不过漏得更有底气。
 @ home fen.measure kinds>=15 odds:60
-fen: Your ruler is one millimetre short. All fish are therefore larger than you think. I envy you this evening. | 您的尺子短了一毫米，所以每条鱼都比您以为的要大。今晚我很羡慕您。
+fen: Your ruler is one millimetre short. // All fish are therefore larger than you think. I envy you this evening. | 您的尺子短了一毫米，所以每条鱼都比您以为的要大。 // 今晚我很羡慕您。
 @ home ink.price kinds>=10 odds:60
-ink: The price depends on the fish, the day and whether you scratch me behind the ear. The first two are fixed. | 价钱看鱼、看日子、看你挠不挠我耳朵后面。前两样是定死的。
+ink: The price depends on the fish, the day and whether you scratch me behind the ear. // The first two are fixed. | 价钱看鱼、看日子、看你挠不挠我耳朵后面。 // 前两样是定死的。
 ? Scratch | 挠一挠 || Wait | 等等看
 1> ink: Hm. | 嗯。
 1> + stamps 6

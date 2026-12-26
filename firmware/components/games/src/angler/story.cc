@@ -88,6 +88,10 @@ private:
 }  // namespace
 
 const char* SenderOf(const TaleRow& t, bool zh) { return t.by != 0xffff ? TaleText(t.by, zh) : zh ? kPeople[std::min<int>(t.who, kWhos - 1)].zh : kPeople[std::min<int>(t.who, kWhos - 1)].en; }
+void DrawStamp(Pen& p, int slot, int x, int y, int n) {      // its colour and its little picture belong to the letter
+    static constexpr uint32_t k[] = {0x5f757a, 0x8d3751, 0x9c7a4a, 0x55663e, 0x5e5478, 0x41648e}; const uint32_t d = Dice(slot, 31), c = k[d % 6]; const int m = n - 6, X = x + 3, Y = y + 3, u = X + m / 2; Sheet(p, x, y, n, n, true); p.Rect(X, Y, m, m, Tint(c, kPaper, 0.35f)); p.Rect(X, Y + m * 6 / 10, m, m - m * 6 / 10, Tint(c, kPaperInk, 0.2f));
+    switch (d >> 8 & 3) { case 0: p.Rect(u - 1, Y + 2, 2, m * 4 / 10, kWarm); break; case 1: p.Rect(u - m * 3 / 10, Y + m * 4 / 10, m * 6 / 10, 2, kPaper); p.Rect(u, Y + 1, 1, m * 3 / 10, kPaper); break; case 2: p.Rect(u - m * 3 / 10, Y + m * 3 / 10, m / 2, 2, kPaper); p.Dot(u + m * 2 / 10, Y + m * 2 / 10, kPaper); p.Dot(u + m * 2 / 10, Y + m / 2, kPaper); break; default: Blob(p, u, Y + m * 3 / 10, m * 0.2f, kWarm); break; }
+}
 int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     Sheet(p, x, 4, 148, 76); if (row < 0) return 0; const TaleRow& r = TaleAt(row); const bool zh = g.zh, near = r.by == 0xffff && r.who < kWhos; const uint32_t d = Dice(r.slot, 31); char b[1500];
     static Pen s(28, 40); s.Clear(); if (near) Somebody(s, r.who, 13, r.who == kInkCat ? 34 : 36, g.t, 1);
@@ -95,16 +99,15 @@ int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     else if (r.moment == mBottle) { p.Rect(x + 8, 14, 15, 7, 0xbcd4de); p.Rect(x + 7, 15, 17, 5, 0xbcd4de); p.Rect(x + 24, 16, 4, 3, 0x5f9c9a); p.Rect(x + 28, 16, 2, 3, 0xb98238); p.Rect(x + 10, 16, 10, 3, kPaper); p.Rect(x + 11, 17, 8, 1, kFaint); p.Rect(x + 9, 14, 12, 1, 0xf1f6f6); }
     else { p.Rect(x + 8, 11, 20, 13, kPaper2); p.Box(x + 8, 11, 20, 13, kFaint); p.Line(x + 8, 11, x + 18, 18, kFaint); p.Line(x + 27, 11, x + 18, 18, kFaint); }
     Say(p, SenderOf(r, zh), x + 34, 19, kPaperInk);
-    // the stamp: its colours and its little picture belong to the letter
-    static constexpr uint32_t k[] = {0x5f757a, 0x8d3751, 0x9c7a4a, 0x55663e, 0x5e5478, 0x41648e}; const uint32_t c = k[d % 6]; Sheet(p, x + 126, 8, 16, 16, true); p.Rect(x + 129, 11, 10, 10, Tint(c, kPaper, 0.35f)); p.Rect(x + 129, 17, 10, 4, Tint(c, kPaperInk, 0.2f));
-    switch (d >> 8 & 3) { case 0: p.Rect(x + 133, 13, 2, 4, kWarm); break; case 1: p.Rect(x + 131, 15, 6, 2, kPaper); p.Rect(x + 134, 12, 1, 3, kPaper); break; case 2: p.Rect(x + 131, 14, 5, 2, kPaper); p.Dot(x + 137, 13, kPaper); p.Dot(x + 137, 16, kPaper); break; default: Blob(p, x + 134, 14, 2, kWarm); break; }
+    DrawStamp(p, r.slot, x + 126, 8, 16);
     Postmark(p, x + 121, 17, 7, 0xb98a96, static_cast<int>(d >> 12 & 3)); p.Rect(x + 5, 27, 138, 1, kPaper2);
     int text = -1; for (int i = 0; i < r.steps && text < 0; ++i) { const TaleStep& q = StepAt(r, i); if (q.op == eSay) text = q.a + static_cast<int>(Dice(g.w.s.seed + 5, r.slot * 8 + i) % std::max<int>(1, q.n)); }
     if (text < 0) return 0; Fill(g.w, TaleText(text, zh), r.slot, zh, b, sizeof b); const int lines = SayWrap(p, b, x + 7, 39, 134, 3, kPaperInk, from, 12);
-    std::snprintf(b, sizeof b, zh ? "第 %d 天" : "Day %d", day + 1); Say(p, b, x + 7, 76, kFaint); if (r.gift) Money(p, r.gift, x + 92, 69, kFaint);
+    if (day >= 0) std::snprintf(b, sizeof b, zh ? "第 %d 天" : "Day %d", day + 1), Say(p, b, x + 7, 76, kFaint); if (r.gift) Money(p, r.gift, x + 92, 69, kFaint);
     if (from + 3 < lines) { const int y = 72 + (static_cast<int>(t * 3) & 1); for (int i = 0; i < 3; ++i) p.Rect(x + 128 + i, y + i, 5 - 2 * i, 1, kBerryC); }
     return lines;
 }
+bool Asks(const World& w, int row) { const TaleRow& t = TaleAt(row); if (w.s.done[t.slot >> 3] >> (t.slot & 7) & 1) return false; for (int k = 0; k < t.steps; ++k) if (StepAt(t, k).op == eAsk) return true; return false; }
 bool App::Tale(int moment, PageId then, int a, int just, int mm10) { const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (moment == mBottle && Reel(fiLetter, 0, pgTale, 0, 0.6f)) return true; Go(pgTale); return true; }
 Page* NewTale(App& a) { return new TalePage(a); }
 }  // namespace games::tide

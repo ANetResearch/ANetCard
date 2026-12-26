@@ -1,4 +1,23 @@
 # The numbers of the flags and counts in a saved game. Written by tools/gen_tidings.py; never change or remove a line.
 flag gull 0
 flag bucket 1
+flag northships 2
+flag northme 3
+flag albpaid 4
+flag albwrote 5
+flag chess 6
+flag selfslow 7
+flag selfmade 8
+flag breath 9
+flag chair 10
+flag wet 11
+flag bootsent 12
+flag told 13
+flag bigfish 14
+flag keel 15
+flag pilgrim 16
+flag bread 17
+flag drawn 18
+flag likes 19
+flag wetmember 20
 count turtle 0

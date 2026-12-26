@@ -156,6 +156,8 @@ Page* NewTale(App& a);
 struct TaleRow;
 const char* SenderOf(const TaleRow& t, bool zh);
 int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t);      // on its sheet; returns how many lines it has
+void DrawStamp(Pen& p, int slot, int x, int y, int n);                     // the stamp of a letter, n wide
+bool Asks(const World& w, int row);                                       // it waits for an answer
 Page* NewCatch(App& a);
 Page* NewStall(App& a);
 Page* NewShop(App& a);

@@ -242,7 +242,7 @@ private:
     int At(int i) const { for (int k = 0; k < kOrders; ++k) if (g.w.s.orders[k].kind && i-- == 0) return k; return -1; }
     const Stub& Letter_(int i) const { return g.w.s.mail[std::clamp(g.w.s.mail_n - 1 - (i - Orders()), 0, kMostMail - 1)]; }
     int Row(int i) const { return std::max(0, TaleOf(Letter_(i).slot)); }
-    bool Asks(int i) const { const TaleRow& t = TaleAt(Row(i)); if (g.w.s.done[t.slot >> 3] >> (t.slot & 7) & 1) return false; for (int k = 0; k < t.steps; ++k) if (StepAt(t, k).op == eAsk) return true; return false; }
+    bool Asks(int i) const { return tide::Asks(g.w, Row(i)); }
     bool Fit(int o) const { const World& w = g.w; for (int i = 0; i < w.s.hold_n; ++i) if (w.Fits(w.s.orders[o], w.s.hold[i].fish, w.s.hold[i].mm10)) return true; return false; }
     void Gift() { if (g.w.s.mail_n && At(at_) < 0 && at_ - Orders() < New_) { const int i = at_ - Orders(); if (!(opened_ >> i & 1)) { opened_ |= 1 << i; const int q = TaleAt(Row(at_)).gift; if (q) { g.Sound("coin", 5); g.Feel(fCoin); } } } }
     void Head(Pen& p, int who, int x, int y) { static Pen s(28, 40); s.Clear(); Somebody(s, who, 13, who == kInkCat ? 34 : 36, g.t, 1); const int from = who == kInkCat ? 20 : who == kPip ? 12 : who == kSeven || who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(from + j) * 28 + i + 2]) p.Dot(x - 4 + i, y + j, s.data[(from + j) * 28 + i + 2]); }
