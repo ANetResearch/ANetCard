@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the globe of "Tidings" as a small map: gen_earth.py ne_110m_land.geojson ne_110m_glaciated_areas.geojson -> src/angler/earth.inc
+"""Draws the globe of "Tidings" as a small map: gen_earth.py ne_110m_land.geojson ne_110m_glaciated_areas.geojson -> content/tidings/earth.txt
 Source of the outlines: Natural Earth, 1:110m physical vectors, public domain (naturalearthdata.com). Two bits a place: sea, green, dry, ice."""
 import json, pathlib, sys
 from PIL import Image, ImageDraw
@@ -21,5 +21,5 @@ for y in range(H):
         l = land.getpixel((x, y)) > 105
         v.append(0 if not l else 3 if ice.getpixel((x, y)) > 90 or la < -62 or la > 79 else 2 if any(((la - (a + b) / 2) / ((b - a) / 2 + 2)) ** 4 + ((lo - (c + d) / 2) / ((d - c) / 2 + 3)) ** 4 < 0.75 + ((x * 7 + y * 13) % 5) * 0.1 for a, b, c, d in dry) else 1)
 b = [sum(v[i + k] << 2 * k for k in range(4)) for i in range(0, len(v), 4)]
-(pathlib.Path(__file__).resolve().parent.parent / "src" / "angler" / "earth.inc").write_text("// Written by tools/gen_earth.py from Natural Earth (public domain). Two bits a place, from the north-west: 0 sea, 1 green, 2 dry, 3 ice.\n"
-    f"constexpr int kEarthW = {W}, kEarthH = {H};\nconstexpr uint8_t kEarth[] = {{\n" + "\n".join(",".join(map(str, b[i:i + 48])) + "," for i in range(0, len(b), 48)) + "\n};\n")
+(pathlib.Path(__file__).resolve().parent.parent / "content" / "tidings" / "earth.txt").write_text("# Written by tools/gen_earth.py from Natural Earth (public domain). 192 x 96 places, two bits each, from the north-west: 0 sea, 1 green, 2 dry, 3 ice.\n"
+    + "\n".join(bytes(b[i:i + 48]).hex() for i in range(0, len(b), 48)) + "\n")

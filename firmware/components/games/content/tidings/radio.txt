@@ -1,0 +1,57 @@
+# What is heard on the radio at sea. Nobody of them is met there: the harbour, and a boat somewhere near that never comes into sight.
+#   when | who | English | Chinese
+# when: the names of enum Call in src/angler/radio.h. A line comes back only after all others of its moment have been heard. New lines anywhere; nothing of this is saved.
+# The Tuesday is the slow boat to which the north light has given its name (tales_threads.txt, north.2a). @ who | English | Chinese | the sound of its voice (sound_tide.inc)
+@ tuesday | The Tuesday | 星期二号 | say-boat
+@ bo | Bo | 老波 | say-bo
+@ seven | Unit 7 | 七号 | say-seven
+@ pip | Pip | 皮皮 | say-pip
+
+jump | tuesday | Rod low. Let it have the air. | 竿放低，让它跳。
+jump | bo | Down with the rod. It is only showing off. | 竿低下去，它只是显摆。
+big | tuesday | A large one. Sit down first. | 是条大的，先坐稳。
+big | bo | Do not argue with it yet. Let it talk. | 先别跟它争，让它说完。
+big | seven | Your line reports a weight. I asked twice. | 你的线报了个重量，我核对了两遍。
+half | tuesday | Half the way. The other half is longer. | 一半了。另一半更长。
+half | seven | It is tired. So are you, but it does not know. | 它累了。你也累了，不过它不知道。
+near | bo | It sees the boat now. Be ready. | 它看见船了，当心。
+near | tuesday | Nearly. This is where everybody hurries. | 快了。人都是在这时候急的。
+broke | bo | Bring the reel by. I have more line than fish. | 轮子拿来，我这儿线比鱼多。
+broke | tuesday | When the line sings, the hand rests. | 线一唱，手就歇。
+broke | seven | Noted: one fish, with jewellery. | 已记录：一条鱼，戴着首饰。
+off | tuesday | It has gone home. It knows the way. | 它回家了，它认得路。
+off | pip | Did it wave? | 它挥手了吗？
+off | bo | Look at the hook before you blame it. | 先看看钩子，再怪它。
+eaten | tuesday | Your fish is being eaten. Do wait. | 你的鱼被吞了，等一等。
+eaten_got | bo | Two for one worm. Do not tell Ink. | 一条蚯蚓换两条，别告诉阿墨。
+eaten_got | tuesday | You waited. Few do. | 你等住了，没几个人等得住。
+eaten_off | tuesday | Both gone. The bait as well. | 两条都走了，饵也走了。
+eaten_off | pip | So it had two dinners. | 那它吃了两顿晚饭。
+shark | tuesday | A fin behind you. Slack. | 你后面有片鳍，把线松开。
+shark | seven | Something follows your fish. It is not me. | 有什么在跟着你的鱼，不是我。
+shark_let | tuesday | Slack. More. Let your fish run. | 松。再松。让你的鱼跑。
+shark_near | bo | Quick now. It is almost in. | 快，就差一点了。
+shark_gone | tuesday | It has lost interest. Go on. | 它没兴趣了，接着收。
+shark_took | tuesday | It was hungry as well. | 它也饿了。
+shark_took | pip | Is the other half still good? | 剩下那半条还好吗？
+record | seven | Longer than your longest. I have changed the figure. | 比你最长的还长，数字我改好了。
+record | bo | Bigger than the last. I need a longer table. | 比上回的大，我得换张长桌子。
+fine | tuesday | Good fish. | 好鱼。
+fine | bo | I heard the planks from here. | 我在这儿都听见船板响了。
+small | pip | Small ones count too. | 小的也算。
+small | tuesday | Small. So were we. | 小的。我们从前也小。
+free | tuesday | It will tell the others. Nobody will believe it. | 它会讲给别的鱼听，没有鱼会信。
+free | pip | Bye. Come again when you are long. | 再见，长长了再来。
+idle | tuesday | Nothing here either. A very good nothing. | 我这边也没有，没有得挺好。
+idle | bo | Have you eaten? Bread is not only bait. | 吃了没有？面团不光是饵。
+idle | seven | Eleven minutes of water. I am still listening. | 十一分钟的水声，我还在听。
+idle | pip | What is it doing now? | 它现在在干什么？
+dawn | tuesday | Good morning. We are where we were. | 早。我们还在老地方。
+dawn | bo | Morning. The ice is at the door. | 早。冰在门口。
+dawn | pip | I am up. Are you? | 我起来了，你呢？
+night | tuesday | We see your lamp from here. Leave it on. | 从这儿看得见你的灯，别关。
+night | bo | Put the thick coat on. | 把厚外套穿上。
+thin | bo | I know that line. I would not have dared. | 那根线我认得，换我可不敢。
+thin | tuesday | Thin line, quiet hand. | 线细，手稳。
+again | seven | The same again. I have one row for it. | 又是这种，我表里只有一行。
+again | tuesday | They must like you down there. | 底下那些，大概挺喜欢你。

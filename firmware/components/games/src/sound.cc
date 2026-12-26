@@ -169,6 +169,7 @@ int Resolve(const char* what, int n, float soft, Tone out[2]) {
     else if (!std::strcmp(what, "wheel")) lean = 1 + (n - 5) * 0.018f, n = 0;
     else if (!std::strncmp(what, "pluck", 5) || !std::strcmp(what, "pulse-low")) { const int q = n - (what[5] ? 0 : 10); lean = std::exp2(Semis(q) / 12.0f); n = 0; }      // a scale of five notes from one sample
     else if (!std::strcmp(what, "coin") || !std::strcmp(what, "chat") || !std::strcmp(what, "gull") || !std::strcmp(what, "frog")) lean = what[0] == 'c' && what[1] == 'o' ? std::exp2(Semis(n) / 24.0f) : 1 + (n * 5 % 7 - 2) * 0.07f, n = 0;
+    else if (!std::strncmp(what, "say-", 4)) lean = 1 + (n % 7 - 3) * 0.045f, n = 0;      // no two syllables alike
     else if (!std::strcmp(what, "fanfare")) lean = n > 1 ? 0.8909f : n ? 1 : 1.1225f, n = 0;
     else if (!std::strcmp(what, "whoosh")) lean = 1.25f - n * 0.09f, n = 0;
     else if (!std::strcmp(what, "bob")) lean = n ? 0.7f : 1, n = 0;

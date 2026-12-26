@@ -31,6 +31,7 @@ public:
         if (g.before == pgNight && w.s.day >= 7 && w.s.day % 7 == 0) for (int k = 0, i = static_cast<int>(Dice(w.s.day, w.s.seed) % kFishCount); k < kFishCount; ++k, i = (i + 1) % kFishCount) if (w.Lives(i, w.s.base) && w.s.count[i] && w.Drift(i, w.s.base) > 0) { g.Toast(g.T("Many of them this week", "这一周特别多"), FishName(i, g.zh)); break; }
         w.s.place = w.s.base; said_ = -1; quiet_ = 0.8f; face_ = x_ > 300 ? -1 : 1; if (g.before == pgSea) g.Sound("home"); w.FillOrders(); Mood(); if (g.before != pgFilm && g.before != pgCert) if (const int c = w.Certify(); c >= 0) { g.Dirty(); if (CertAt(c).grade >= cgCopper) g.Reel(fiAward, CertAt(c).grade, pgHarbour); } cam_ = Sat(x_ - 80, 0, 260);
         const int who = Pick_who(1); pip_ = 170 + 90 * g.Rnd(); (void)who; to_ = -1; t_ = 0;
+        if (g.before == pgNight && w.s.day >= 2) g.Voice(rcDawn, 0.4f);
     }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; g.Hiss(300, 0.007f + 0.005f * std::sin(g.t * 0.7f), 1); if (w.s.minute < 19 * 60 && g.Rnd() < kDt * 0.05f) g.Sound("gull", g.Pick(3));

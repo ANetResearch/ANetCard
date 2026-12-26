@@ -17,7 +17,8 @@ constexpr Rhythm kRhythms[fBeats] = {
     /* tick   */ {1, 1, {14}}, /* peck  */ {3, 1, {22}}, /* pull */ {3, 1, {40}}, /* lift */ {3, 3, {16, 40, 16}}, /* slow */ {3, 3, {26, 90, 26}},
     /* bite   */ {6, 3, {110, 45, 110}}, /* strike */ {7, 1, {70}}, /* thud */ {5, 1, {100}}, /* snap */ {8, 3, {24, 30, 110}},
     /* new    */ {6, 5, {36, 70, 36, 70, 90}}, /* rare */ {7, 7, {30, 60, 30, 60, 60, 60, 110}}, /* old */ {8, 9, {110, 160, 110, 160, 110, 90, 40, 60, 110}},
-    /* coin   */ {2, 1, {16}}, /* heart */ {2, 3, {22, 80, 34}}, /* page */ {1, 1, {12}}, /* lamp */ {6, 7, {30, 120, 50, 120, 80, 120, 110}}};
+    /* coin   */ {2, 1, {16}}, /* heart */ {2, 3, {22, 80, 34}}, /* page */ {1, 1, {12}}, /* lamp */ {6, 7, {30, 120, 50, 120, 80, 120, 110}},
+    /* soon: run (quicker and quicker), dive (two long ones), jump (a breath, and a second one), near (small and light) */ {5, 7, {22, 80, 22, 50, 22, 25, 22}}, {5, 3, {60, 90, 60}}, {5, 3, {30, 130, 30}}, {5, 5, {18, 40, 18, 40, 18}}, /* got */ {4, 1, {24}}};
 // music: a note of the scale (0..9, a..) on each beat, '.' rests; low notes behind the bar. One tune a mood, played once, then the sea alone for a while.
 struct Tune_ { const char *high, *low; fl beat; };
 constexpr Tune_ kTunes[] = {
@@ -43,6 +44,7 @@ void App::Tick(const Hands& h, Keys* k) {
     std::memcpy(was_, is, sizeof is); hum_ = 0; air_ = 0; busy = false;
 }
 void App::After() {
+    radio.Step(*this);
     // the motor: the rhythm, or else the pull that goes on, in pulses whose length is its strength
     if (feel_.n) { feel_.wait -= kDt * 1000; if (feel_.wait <= 0) { if (feel_.at >= feel_.n) feel_.n = 0; else { out->Rumble(feel_.ms[feel_.at]); feel_.wait += feel_.ms[feel_.at] + (feel_.at + 1 < feel_.n ? feel_.ms[feel_.at + 1] : 60); feel_.at += 2; } } hum_t_ = 0.05f; }
     else if (hum_ > 0.02f) { hum_t_ -= kDt; if (hum_t_ <= 0) { out->Rumble(R(10 + 34 * hum_)); hum_t_ = 0.075f; } }
@@ -52,7 +54,7 @@ void App::After() {
         if (rest_ > 0) rest_ -= kDt;
         else if ((beat_t_ -= kDt) <= 0) { const Tune_& q = kTunes[tune_]; beat_t_ += q.beat; const int a = Digit(q.high[beat_]), b = Digit(q.low[beat_]); if (a >= 0) Sound("pluck", a + 5); if (b >= 0) Sound(tune_ == 6 ? "pulse-low" : "pluck-low", b); if (!q.high[++beat_]) beat_ = 0, rest_ = tune_ == 6 ? 0 : tune_ == 4 ? 1.5f : Rnd(9, 20); }
     }
-    const bool hush = news_t_ == 0 && (busy || going_ || page == pgCatch || page == pgCard || page == pgLamp || page == pgNight || page == pgFilm || page == pgEvening);      // news waits while something else is being told
+    const bool hush = news_t_ == 0 && (busy || radio.On() || going_ || page == pgCatch || page == pgCard || page == pgLamp || page == pgNight || page == pgFilm || page == pgEvening);      // news waits while something else is being told
     if (news_n_ && !hush) { if (news_t_ == 0) { static constexpr const char* s[] = {"page", "letter", "postmark", "coin", "lamp-on"}; Sound(s[news_[0].icon]); if (news_[0].icon == 2) Feel(fHeart); } news_t_ += kDt; if (news_t_ > 2.7f) { for (int i = 1; i < news_n_; ++i) news_[i - 1] = news_[i]; --news_n_; news_t_ = 0; } }
     Told n; while (news_n_ < 5 && w.News(&n)) switch (n.what) {
         case Told::kMark: Toast(T("Postmark", "新邮戳"), zh ? kMarks[n.n].zh : kMarks[n.n].en, 2); break;
