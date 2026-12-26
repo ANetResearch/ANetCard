@@ -16,7 +16,7 @@ class Book final : public Page {
 public:
     explicit Book(App& a) : Page(a), sheet_(kCols * kCellW, kRows * kCellH) {}
     void Enter() override {
-        t_ = 0; dirty_ = true; if (letters_ < 0) { letters_ = 0; for (int i = 0; i < TaleCount() && letters_ < kMostLetters; ++i) if (TaleAt(i).moment == mPost || TaleAt(i).moment == mBottle) letter_[letters_++] = static_cast<uint16_t>(i); } if (g.arg == -1) { g.Sound("page"); List(); return; } back_ = g.before; plate_ = false; box_ = g.w.s.place; page_ = std::clamp((g.arg - 2) / 4, 0, kSheets - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
+        t_ = 0; dirty_ = true; if (letters_ < 0) { letters_ = 0; for (int i = 0; i < TaleCount() && letters_ < kMostLetters; ++i) if (TaleAt(i).moment == mPost || TaleAt(i).moment == mBottle) letter_[letters_++] = static_cast<uint16_t>(i); } if (g.arg == -1) { g.Sound("page"); List(); return; } back_ = g.before; plate_ = false; box_ = g.w.s.place; box_at_ = -1; page_ = std::clamp((g.arg - 2) / 4, 0, kSheets - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
         for (int i = 0; i < n_; ++i) if (g.w.s.first[list_[i]] == g.w.s.day + 1) at_ = i;
     }
     void Step(const Keys& k) override {
@@ -41,7 +41,7 @@ private:
     bool Been(int water) const { return water == 0 || (water < kPlaces ? g.w.Open(water) : g.w.s.visited >> water & 1); }
     void Boxes(Pen& p) {      // the matchbox labels of one water, spring to winter; up and down turn to the next water
         const World& w = g.w; const bool zh = g.zh; Head(p, WaterName(box_, zh), LabelsOf(w.s), kWaterCount * 4); for (int q = 0; q < 4; ++q) { DrawLabel(p, w, box_, q, 9 + q * 36, 18); if (q == at_) p.Box(7 + q * 36, 16, 36, 44, kBerryC); }
-        const Label l = LabelAt(w, box_, at_); if (l.fish < 0) return; const int i = box_ * 4 + at_; const bool has = HasLabel(w.s, i), gilt = HasLabel(w.s, i, true); char a[80], c[24]; Say(p, FishName(l.fish, zh), 8, 72, has ? kPaperInk : kFaint);
+        if (box_ * 4 + at_ != box_at_) box_at_ = box_ * 4 + at_, box_is_ = LabelAt(w, box_, at_); const Label l = box_is_; if (l.fish < 0) return; const int i = box_ * 4 + at_; const bool has = HasLabel(w.s, i), gilt = HasLabel(w.s, i, true); char a[80], c[24]; Say(p, FishName(l.fish, zh), 8, 72, has ? kPaperInk : kFaint);
         const int mm = has ? l.gilt : l.mm10; Centi(c, sizeof c, mm, zh); const char* q = SeasonName(at_, zh);
         if (gilt) std::snprintf(a, sizeof a, "%s%s", q, zh ? "  金边" : ". Gilt edge"); else if (!mm) std::snprintf(a, sizeof a, "%s%s", q, zh ? "  大小不限" : ", of any size"); else if (zh) std::snprintf(a, sizeof a, "%s  %s 以上%s", q, c, has ? "可得金边" : ""); else std::snprintf(a, sizeof a, "%s%s %s", q, has ? ". Gilt from" : ", from", c);
         Say(p, a, 8, 84, at_ == w.SeasonAt(box_) && !gilt ? kBerryC : kFaint);
@@ -141,6 +141,7 @@ private:
     static Pen& big() { static Pen b(128, 38); return b; }
     uint8_t paper_[kMostCerts] = {}; int earned_ = 0, open_ = 0;
     static constexpr int kMost = 176, kMostLetters = 480; uint16_t letter_[kMostLetters] = {}; int letters_ = -1;
+    int box_at_ = -1; Label box_is_;      // the chosen matchbox: looking it up means looking at all animals
     Pen sheet_; uint16_t list_[kMost] = {}; int n_ = 0, page_ = 0, last_ = 0, at_ = 0, top_ = 0, box_ = 0, next_ = 0, lines_ = 0, from_ = 0, key_ = -1, seen_ = 0; fl t_ = 0, turn_ = 0, fish_t_ = -9; bool dirty_ = true, plate_ = false; PageId back_ = pgHarbour;
 };
 }  // namespace

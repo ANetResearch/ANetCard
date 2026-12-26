@@ -1,6 +1,7 @@
 #include "label.h"
 
 #include "app.h"
+#include "few.h"
 #include "text.h"
 
 namespace games::tide {
@@ -38,7 +39,7 @@ int GiveLabel(World* w, int fish, int mm10) {
     const Label l = LabelNow(*w); if (l.fish != fish || mm10 < l.mm10) return 0; const int i = w->Now() * 4 + w->SeasonNow(); int got = 0;
     if (!HasLabel(w->s, i)) w->s.labels[i >> 3] |= 1 << (i & 7), got |= 1; if (mm10 >= l.gilt && !HasLabel(w->s, i, true)) w->s.gilts[i >> 3] |= 1 << (i & 7), got |= 2; return got;
 }
-void DrawLabel(Pen& p, const World& w, int water, int season, int x, int y) {
+static void Print(Pen& p, const World& w, int water, int season, int x, int y) {
     static constexpr uint32_t kGround[4] = {0x8f9f78, 0x5f8a90, 0xb0764c, 0x565b7c}, kDisc[4] = {0xe8d9b0, 0xf0dfae, 0xf0d2a0, 0xd8dce4};
     const int i = water * 4 + season; const bool has = HasLabel(w.s, i), gilt = HasLabel(w.s, i, true); const Label l = LabelAt(w, water, season); if (l.fish < 0) return;
     static Pen s(kLW - 6, 22); s.Clear(); int n = kLW - 8; while (n > 12 && FishHeight(l.fish, n) > 18) n -= 2; Dress d; d.t = 0.4f; d.form = 0; d.shade = !has; d.veil = has ? 0 : 0xc9b9a0; d.dark = 0; DrawFish(s, l.fish, s.w / 2, 11, n, d);
@@ -51,5 +52,12 @@ void DrawLabel(Pen& p, const World& w, int water, int season, int x, int y) {
         p.Rect(x + 2, y + 30, kLW - 4, 8, 0xf8f0de); char b[8]; std::snprintf(b, sizeof b, "%d", i + 1); Tiny(p, b, x + 16 - TinyWidth(b) / 2, y + 31, Tint(g, 0x2b2430, 0.4f));
     }
     for (int v = 0; v < s.h; ++v) for (int u = 0; u < s.w; ++u) if (const uint32_t c = s.data[v * s.w + u]) p.Dot(x + 3 + u, y + 3 + v, c & 0xffffff);
+}
+// An animal costs milliseconds; the last four labels are therefore kept, as many as the page of the log book shows.
+void DrawLabel(Pen& p, const World& w, int water, int season, int x, int y) {
+    constexpr int W = kLW + 1, H = kLH + 1; struct Kept { uint32_t seed = 0; int key = -1; Few few{W, H}; }; static Kept kept[4]; static int next = 0;
+    const int i = water * 4 + season, key = i * 4 + HasLabel(w.s, i) + HasLabel(w.s, i, true) * 2; Kept* k = nullptr; for (Kept& q : kept) if (q.key == key && q.seed == w.s.seed) k = &q;
+    if (!k) { static Pen one(W, H); one.Clear(); Print(one, w, water, season, 0, 0); k = &kept[next]; next = (next + 1) & 3; k->key = key; k->seed = w.s.seed; k->few.Take(one); }
+    for (int v = 0; v < H; ++v) for (int u = 0; u < W; ++u) if (const int c = k->few.at[v * W + u]) p.Dot(x + u, y + v, k->few.Shade(c) & 0xffffff);
 }
 }  // namespace games::tide
