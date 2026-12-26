@@ -12,6 +12,7 @@ void mTimingInit(struct mTiming* timing, int32_t* relativeCycles, int32_t* nextE
 	timing->masterCycles = 0;
 	timing->relativeCycles = relativeCycles;
 	timing->nextEvent = nextEvent;
+	timing->busy = false;
 }
 
 void mTimingDeinit(struct mTiming* timing) {
@@ -36,7 +37,7 @@ void mTimingInterrupt(struct mTiming* timing) {
 void mTimingSchedule(struct mTiming* timing, struct mTimingEvent* event, int32_t when) {
 	int32_t nextEvent = when + *timing->relativeCycles;
 	event->when = nextEvent + timing->masterCycles;
-	if (nextEvent < *timing->nextEvent) {
+	if (nextEvent < *timing->nextEvent && !event->patience) {
 		*timing->nextEvent = nextEvent;
 	}
 	struct mTimingEvent** previous;
@@ -101,25 +102,85 @@ bool mTimingIsScheduled(const struct mTiming* timing, const struct mTimingEvent*
 	return false;
 }
 
+/* The first event that does not wait any longer, from masterCycles */
+static int32_t Latest(const struct mTiming* timing) {
+	int32_t least = INT_MAX;
+	for (const struct mTimingEvent* e = timing->root; e; e = e->next) {
+		const int32_t when = e->when - timing->masterCycles;
+		if (when >= least) {
+			break;
+		}
+		const int32_t latest = e->patience ? e->patience(timing, e) : when;
+		if (latest < least) {
+			least = latest;
+		}
+	}
+	return least;
+}
+
+static void Happen(struct mTiming* timing, struct mTimingEvent* e, int32_t late) {
+	if (e->patience) {
+		const uint32_t now = timing->masterCycles;
+		timing->masterCycles = e->when - *timing->relativeCycles;
+		e->callback(timing, e->context, 0);
+		timing->masterCycles = now;
+	} else {
+		e->callback(timing, e->context, late);
+	}
+}
+
+void mTimingCatchUp(struct mTiming* timing) {
+	timing->busy = true;
+	timing->masterCycles += *timing->relativeCycles;
+	*timing->nextEvent -= *timing->relativeCycles;
+	*timing->relativeCycles = 0;
+	const int32_t before = *timing->nextEvent;
+	while (timing->root) {
+		struct mTimingEvent* next = timing->root;
+		const int32_t late = timing->masterCycles - next->when;
+		if (late < 0) {
+			break;
+		}
+		timing->root = next->next;
+		Happen(timing, next, late);
+	}
+	timing->busy = false;
+	*timing->nextEvent = before;
+	mTimingHurry(timing);
+}
+
+void mTimingHurry(struct mTiming* timing) {
+	if (timing->busy) {
+		return;
+	}
+	const int32_t latest = Latest(timing);
+	if (latest < *timing->nextEvent) {
+		*timing->nextEvent = latest;
+	}
+}
+
 int32_t mTimingTick(struct mTiming* timing, int32_t cycles) {
 	timing->masterCycles += cycles;
 #ifdef ENABLE_DEBUGGERS
 	timing->globalCycles += cycles;
 #endif
 	uint32_t masterCycles = timing->masterCycles;
+	timing->busy = true;
 	while (timing->root) {
 		struct mTimingEvent* next = timing->root;
 		int32_t nextWhen = next->when - masterCycles;
 		if (nextWhen > 0) {
-			return nextWhen;
+			timing->busy = false;
+			return Latest(timing);
 		}
 		timing->root = next->next;
-		next->callback(timing, next->context, -nextWhen);
+		Happen(timing, next, -nextWhen);
 	}
+	timing->busy = false;
 	if (UNLIKELY(timing->reroot)) {
 		timing->root = timing->reroot;
 		timing->reroot = NULL;
-		*timing->nextEvent = mTimingNextEvent(timing);
+		*timing->nextEvent = Latest(timing) - *timing->relativeCycles;
 	}
 	return *timing->nextEvent;
 }

@@ -10,6 +10,7 @@
 #include <stdint.h>
 struct ARMCore;
 struct GBA;
+#define TRANSLATE_SLACK 512          /* behind the work memories: a translated block transfer may reach over their end */
 
 #if defined(ANETCARD_RUN) && defined(__XTENSA__) && !defined(NO_TRANSLATE)
 #define TRANSLATE
@@ -22,7 +23,6 @@ struct TranslatePlace {
 	uint32_t sight;           /* 0; or what its first instruction must see, when another way begins there already */
 };
 #define TRANSLATE_PLACES 4096
-#define TRANSLATE_SLACK 512          /* behind the work memories: a translated block transfer may reach over their end */
 #define TRANSLATE_HOT 16
 #define TRANSLATE_NEVER 0xFFFF
 #define TRANSLATE_INDEX(KEY) (((KEY) >> 1 ^ (KEY) >> 11 ^ (KEY) >> 27) << 2 & (TRANSLATE_PLACES - 4))

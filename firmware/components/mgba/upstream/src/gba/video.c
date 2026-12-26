@@ -24,6 +24,7 @@
 
 mLOG_DEFINE_CATEGORY(GBA_VIDEO, "GBA Video", "gba.video");
 
+static int32_t Patience(const struct mTiming*, const struct mTimingEvent*);
 static void GBAVideoDummyRendererInit(struct GBAVideoRenderer* renderer);
 static void GBAVideoDummyRendererReset(struct GBAVideoRenderer* renderer);
 static void GBAVideoDummyRendererDeinit(struct GBAVideoRenderer* renderer);
@@ -70,6 +71,7 @@ void GBAVideoInit(struct GBAVideo* video) {
 	video->event.callback = NULL;
 	video->event.context = video;
 	video->event.priority = 8;
+	video->event.patience = Patience;
 }
 
 void GBAVideoReset(struct GBAVideo* video) {
@@ -149,6 +151,40 @@ void GBAVideoAssociateRenderer(struct GBAVideo* video, struct GBAVideoRenderer* 
 		}
 		renderer->writeVideoRegister(renderer, address, video->p->memory.io[address >> 1]);
 	}
+}
+
+/* The rays need nobody, until a line that something depends on. What is drawn is drawn before the program changes it (mTimingCatchUp). */
+static int32_t Patience(const struct mTiming* timing, const struct mTimingEvent* event) {
+	const struct GBAVideo* video = event->context;
+	const struct GBAMemory* memory = &video->p->memory;
+	const GBARegisterDISPSTAT dispstat = memory->io[GBA_REG(DISPSTAT)];
+	int32_t when = event->when - timing->masterCycles;
+	if (GBARegisterDISPSTATIsHblankIRQ(dispstat)) {
+		return when;
+	}
+	for (int i = 0; i < 4; ++i) {
+		if (GBADMARegisterIsEnable(memory->dma[i].reg)) {
+			const int timing = GBADMARegisterGetTiming(memory->dma[i].reg);
+			if (timing == GBA_DMA_TIMING_HBLANK || (i == 3 && timing == GBA_DMA_TIMING_CUSTOM)) {
+				return when;
+			}
+		}
+	}
+	const int line = video->vcount + 1;
+	int lines = line <= GBA_VIDEO_VERTICAL_PIXELS ? GBA_VIDEO_VERTICAL_PIXELS - line : VIDEO_VERTICAL_TOTAL_PIXELS - line;
+	if (GBARegisterDISPSTATIsVcounterIRQ(dispstat)) {
+		const int until = (GBARegisterDISPSTATGetVcountSetting(dispstat) - line + VIDEO_VERTICAL_TOTAL_PIXELS) % VIDEO_VERTICAL_TOTAL_PIXELS;
+		if (until < lines) {
+			lines = until;
+		}
+	}
+	if (line < GBA_VIDEO_VERTICAL_PIXELS && video->frameskipCounter <= 0 && lines > 15 - (line & 15)) {
+		lines = 15 - (line & 15);      /* so that who paints them has work meanwhile */
+	}
+	if (event->callback == _startHblank) {
+		when += VIDEO_HBLANK_LENGTH;
+	}
+	return when + lines * VIDEO_HORIZONTAL_LENGTH;
 }
 
 void _startHdraw(struct mTiming* timing, void* context, uint32_t cyclesLate) {

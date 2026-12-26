@@ -18,6 +18,10 @@ struct mTimingEvent {
 	uint32_t when;
 	unsigned priority;
 
+	/* NULL: the program may notice this event, it happens in time. Otherwise it may wait until the program looks (mTimingCatchUp): it is then
+	 * carried out as if it were its own time. The function says when at the latest, in cycles from masterCycles; INT_MAX: never. */
+	int32_t (*patience)(const struct mTiming*, const struct mTimingEvent*);
+
 	struct mTimingEvent* next;
 };
 
@@ -29,6 +33,7 @@ struct mTiming {
 	uint32_t masterCycles;
 	int32_t* relativeCycles;
 	int32_t* nextEvent;
+	bool busy;
 };
 
 void mTimingInit(struct mTiming* timing, int32_t* relativeCycles, int32_t* nextEvent);
@@ -48,6 +53,14 @@ int32_t mTimingCurrentTime(const struct mTiming* timing);
 uint64_t mTimingGlobalTime(const struct mTiming* timing);
 
 int32_t mTimingNextEvent(struct mTiming* timing);
+/* Events that waited happen now. For everything that reads or changes what they change. */
+void mTimingCatchUp(struct mTiming* timing);
+static inline bool mTimingBehind(const struct mTiming* timing) {
+	const struct mTimingEvent* e = timing->root;
+	return e && !timing->busy && (int32_t) (e->when - timing->masterCycles - *timing->relativeCycles) <= 0;
+}
+/* Something has changed that patience depends on */
+void mTimingHurry(struct mTiming* timing);
 int32_t mTimingUntil(const struct mTiming* timing, const struct mTimingEvent*);
 
 CXX_GUARD_END

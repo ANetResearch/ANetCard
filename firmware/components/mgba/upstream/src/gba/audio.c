@@ -31,11 +31,19 @@ static const int SAMPLE_INTERVAL = GBA_ARM7TDMI_FREQUENCY / 0x4000;
 static int _applyBias(struct GBAAudio* audio, int sample);
 static void _sample(struct mTiming* timing, void* user, uint32_t cyclesLate);
 
+/* The samples are for the listener, and what the program reads of the sound it reads through the registers. */
+static int32_t Never(const struct mTiming* timing, const struct mTimingEvent* event) {
+	UNUSED(timing);
+	UNUSED(event);
+	return INT_MAX;
+}
+
 void GBAAudioInit(struct GBAAudio* audio, size_t samples) {
 	audio->sampleEvent.context = audio;
 	audio->sampleEvent.name = "GBA Audio Sample";
 	audio->sampleEvent.callback = _sample;
 	audio->sampleEvent.priority = 0x18;
+	audio->sampleEvent.patience = Never;
 	audio->psg.p = NULL;
 	uint8_t* nr52 = (uint8_t*) &audio->p->memory.io[GBA_REG(SOUNDCNT_X)];
 #ifdef __BIG_ENDIAN__
@@ -44,6 +52,7 @@ void GBAAudioInit(struct GBAAudio* audio, size_t samples) {
 	GBAudioInit(&audio->psg, samples, nr52, GB_AUDIO_GBA);
 	audio->psg.timing = &audio->p->timing;
 	audio->psg.frameEvent.context = audio;
+	audio->psg.frameEvent.patience = Never;
 	audio->samples = samples;
 
 	audio->forceDisableChA = false;

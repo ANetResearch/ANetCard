@@ -4,6 +4,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 #include <mgba/internal/gba/timer.h>
+#include <stddef.h>
 
 #include <mgba/internal/gba/gba.h>
 #include <mgba/internal/gba/io.h>
@@ -63,6 +64,40 @@ static void GBATimerUpdate3(struct mTiming* timing, void* context, uint32_t cycl
 	GBATimerUpdate(context, 3, cyclesLate);
 }
 
+/* Nobody notices a timer that runs over, unless it interrupts, drives the next one or feeds the sound: then it is the time when so little is left
+ * of the sound that a transfer is asked for (GBAAudioSampleFIFO). */
+static int32_t Patience(const struct mTiming* timing, const struct mTimingEvent* event) {
+	const struct GBA* gba = event->context;
+	const struct GBATimer* timer = (const struct GBATimer*) ((const uint8_t*) event - offsetof(struct GBATimer, event));
+	const int id = timer - gba->timers, when = event->when - timing->masterCycles;
+	if (GBATimerFlagsIsDoIrq(timer->flags) || (id < 3 && GBATimerFlagsIsCountUp(timer[1].flags) && GBATimerFlagsIsEnable(timer[1].flags))) {
+		return when;
+	}
+	if (id > 1 || !gba->audio.enable) {
+		return INT_MAX;
+	}
+	int64_t least = INT_MAX;
+	for (int i = 0; i < 2; ++i) {
+		const struct GBAAudioFIFO* channel = i ? &gba->audio.chB : &gba->audio.chA;
+		if (i ? !(gba->audio.chBLeft || gba->audio.chBRight) || gba->audio.chBTimer != id : !(gba->audio.chALeft || gba->audio.chARight) || gba->audio.chATimer != id) {
+			continue;
+		}
+		if (channel->dmaSource <= 0 || GBADMARegisterGetTiming(gba->memory.dma[channel->dmaSource].reg) != GBA_DMA_TIMING_CUSTOM) {
+			continue;
+		}
+		int size = channel->fifoWrite - channel->fifoRead;
+		if (size < 0) {
+			size += GBA_AUDIO_FIFO_SIZE;
+		}
+		const int more = size < 4 ? 0 : channel->internalRemaining + 4 * (size - 4) + 1;
+		const int64_t latest = when + (int64_t) more * ((0x10000 - timer->reload) << GBATimerFlagsGetPrescaleBits(timer->flags));
+		if (latest < least) {
+			least = latest;
+		}
+	}
+	return least;
+}
+
 void GBATimerInit(struct GBA* gba) {
 	memset(gba->timers, 0, sizeof(gba->timers));
 	gba->timers[0].event.name = "GBA Timer 0";
@@ -81,6 +116,9 @@ void GBATimerInit(struct GBA* gba) {
 	gba->timers[3].event.callback = GBATimerUpdate3;
 	gba->timers[3].event.context = gba;
 	gba->timers[3].event.priority = 0x23;
+	for (int i = 0; i < 4; ++i) {
+		gba->timers[i].event.patience = Patience;
+	}
 }
 
 void GBATimerUpdateRegister(struct GBA* gba, int timer, int32_t cyclesLate) {

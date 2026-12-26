@@ -442,6 +442,14 @@ static void GBASetActiveRegion(struct ARMCore* cpu, uint32_t address) {
 	wait += waitstatesRegion[GBA_REGION_EWRAM];
 
 #define LOAD_IWRAM LOAD_32(value, address & (GBA_SIZE_IWRAM - 4), memory->iwram);
+/* Registers and video memory: what waited has to have happened. Here cpu->cycles is the beginning of the instruction. */
+#define PRESENT(A) do { \
+		if (((A) >> BASE_OFFSET) - 4u < 4u) { \
+			struct mTiming* timing_ = &((struct GBA*) cpu->master)->timing; \
+			if (UNLIKELY(mTimingBehind(timing_))) mTimingCatchUp(timing_); \
+		} \
+	} while (0)
+
 #define LOAD_IO value = GBAIORead(gba, address & OFFSET_MASK & ~3) | (GBAIORead(gba, (address & OFFSET_MASK & ~1) | 2) << 16);
 
 #define LOAD_PALETTE_RAM \
@@ -518,6 +526,7 @@ uint32_t GBALoadBad(struct ARMCore* cpu) {
 }
 
 uint32_t GBALoad32(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	uint32_t value = 0;
@@ -577,6 +586,7 @@ uint32_t GBALoad32(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 }
 
 uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	uint32_t value = 0;
@@ -692,6 +702,7 @@ uint32_t GBALoad16(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 }
 
 uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	uint32_t value = 0;
@@ -810,7 +821,7 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 	TRANSLATE_WROTE_INNER(address);
 
 #define STORE_IO \
-	GBAIOWrite32(gba, address & (OFFSET_MASK - 3), value);
+	GBAIOWrite32(gba, address & (OFFSET_MASK - 3), value); mTimingHurry(&gba->timing);
 
 #define STORE_PALETTE_RAM \
 	LOAD_32(oldValue, address & (GBA_SIZE_PALETTE_RAM - 4), gba->video.palette); \
@@ -869,6 +880,7 @@ uint32_t GBALoad8(struct ARMCore* cpu, uint32_t address, int* cycleCounter) {
 	mLOG(GBA_MEM, GAME_ERROR, "Bad memory Store32: 0x%08X", address);
 
 void GBAStore32(struct ARMCore* cpu, uint32_t address, int32_t value, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	int wait = 0;
@@ -921,6 +933,7 @@ void GBAStore32(struct ARMCore* cpu, uint32_t address, int32_t value, int* cycle
 }
 
 void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	int wait = 0;
@@ -937,7 +950,7 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
 		TRANSLATE_WROTE_INNER(address);
 		break;
 	case GBA_REGION_IO:
-		GBAIOWrite(gba, address & (OFFSET_MASK - 1), value);
+		GBAIOWrite(gba, address & (OFFSET_MASK - 1), value); mTimingHurry(&gba->timing);
 		break;
 	case GBA_REGION_PALETTE_RAM:
 		LOAD_16(oldValue, address & (GBA_SIZE_PALETTE_RAM - 2), gba->video.palette);
@@ -1071,6 +1084,7 @@ void GBAStore16(struct ARMCore* cpu, uint32_t address, int16_t value, int* cycle
 }
 
 void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	int wait = 0;
@@ -1087,7 +1101,7 @@ void GBAStore8(struct ARMCore* cpu, uint32_t address, int8_t value, int* cycleCo
 		TRANSLATE_WROTE_INNER(address);
 		break;
 	case GBA_REGION_IO:
-		GBAIOWrite8(gba, address & OFFSET_MASK, value);
+		GBAIOWrite8(gba, address & OFFSET_MASK, value); mTimingHurry(&gba->timing);
 		break;
 	case GBA_REGION_PALETTE_RAM:
 		GBAStore16(cpu, address & ~1, ((uint8_t) value) | ((uint8_t) value << 8), cycleCounter);
@@ -1537,6 +1551,7 @@ void GBAPatch8(struct ARMCore* cpu, uint32_t address, int8_t value, int8_t* old)
 	}
 
 uint32_t GBALoadMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum LSMDirection direction, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	uint32_t value;
@@ -1658,6 +1673,7 @@ uint32_t GBALoadMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum L
 	}
 
 uint32_t GBAStoreMultiple(struct ARMCore* cpu, uint32_t address, int mask, enum LSMDirection direction, int* cycleCounter) {
+	PRESENT(address);
 	struct GBA* gba = (struct GBA*) cpu->master;
 	struct GBAMemory* memory = &gba->memory;
 	uint32_t value;
