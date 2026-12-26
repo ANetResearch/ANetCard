@@ -40,7 +40,7 @@ private:
     bool Read(int i) const { return g.w.Told_(TaleAt(letter_[i]).slot); }
     int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : page_ == kSigns_ ? static_cast<int>(kSigns) : page_ == kLetters ? letters_ : page_ == kPapers ? earned_ + open_ : kMarkCount; }
     // What one has, and then what one could still have: those without a family, a water or an animal of their own.
-    void Count_() { static Cert all[kMostCerts]; earned_ = CertsOf(g.w, all, kMostCerts); open_ = 0; for (int i = 0; i < earned_; ++i) paper_[i] = static_cast<uint8_t>(all[i].row); for (int r = 0; r < CertRows() && earned_ + open_ < kMostCerts; ++r) { const int k = CertAt(r).key; bool has = k == ckFamily || k == ckWater || k == ckOld; for (int i = 0; i < earned_ && !has; ++i) has = paper_[i] == r; if (!has) paper_[earned_ + open_++] = static_cast<uint8_t>(r); } }
+    void Count_() { Cert* all = CertDesk(); earned_ = all ? CertsOf(g.w, all, kMostCerts) : 0; open_ = 0; for (int i = 0; i < earned_; ++i) paper_[i] = static_cast<uint8_t>(all[i].row); for (int r = 0; r < CertRows() && earned_ + open_ < kMostCerts; ++r) { const int k = CertAt(r).key; bool has = k == ckFamily || k == ckWater || k == ckOld; for (int i = 0; i < earned_ && !has; ++i) has = paper_[i] == r; if (!has) paper_[earned_ + open_++] = static_cast<uint8_t>(r); } }
     void Papers(Pen& p) {
         const bool zh = g.zh; static constexpr uint32_t k[kCertGrades] = {0xc9b594, 0x41586a, 0xb06a44, 0x97a0ae, 0xd0a040, 0x23264a}; char b[16]; Say(p, g.T("Certificates", "证书"), 8, 13, kPaperInk); std::snprintf(b, sizeof b, "%d", earned_); Tiny(p, b, 154 - TinyWidth(b), 5, kFaint); p.Rect(8, 15, 146, 1, kPaper2);
         for (int r = 0; r < 3; ++r) for (int c = 0; c < 6; ++c) {

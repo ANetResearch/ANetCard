@@ -18,6 +18,7 @@ constexpr int kMostCerts = 176;
 int CertRows();
 const CertRow& CertAt(int row);
 int CertsOf(const World& w, Cert* to, int most);                         // all that one has earned, in the order of the file
+Cert* CertDesk();                                                        // room for kMostCerts of them, one for all who ask in passing (in the large memory, not in the program)
 int CertBit(const Cert& c);                                              // its place in Saved::certs
 const char* CertTitle(int row, bool zh);
 void CertText(const World& w, const Cert& c, bool zh, char* out, int size);      // the sentence, with its numbers

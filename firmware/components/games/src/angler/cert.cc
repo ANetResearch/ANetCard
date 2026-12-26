@@ -1,6 +1,7 @@
 #include "cert.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "app.h"
@@ -14,6 +15,7 @@ void Open() { if (count >= 0) return; count = 0; const Pack::Block b = Content("
 int CertRows() { Open(); return count; }
 const CertRow& CertAt(int row) { return rows[row]; }
 const char* CertTitle(int row, bool zh) { return Text(xCert + row * 4 + zh); }
+Cert* CertDesk() { static Cert* desk = static_cast<Cert*>(std::calloc(kMostCerts, sizeof(Cert))); return desk; }
 int CertBit(const Cert& c) { const int k = CertAt(c.row).key; return k == ckFamily ? 64 + c.what : k == ckWater ? 112 + c.what : k == ckOld ? 176 + c.value : c.row; }
 
 int CertsOf(const World& w, Cert* to, int most) {
@@ -41,7 +43,7 @@ int CertsOf(const World& w, Cert* to, int most) {
     return n;
 }
 int World::Certify() {
-    static Cert all[kMostCerts]; const int n = CertsOf(*this, all, kMostCerts); int best = -1, told = 0;
+    Cert* all = CertDesk(); if (!all) return -1; const int n = CertsOf(*this, all, kMostCerts); int best = -1, told = 0;
     for (int i = 0; i < n; ++i) { const int b = CertBit(all[i]); if (s.certs[b >> 3] >> (b & 7) & 1) continue; s.certs[b >> 3] |= static_cast<uint8_t>(1 << (b & 7)); if (told++ < 2) Tell(Told::kCert, all[i].row); if (best < 0 || CertAt(all[i].row).grade > CertAt(best).grade) best = all[i].row; }
     return best;
 }
@@ -138,7 +140,7 @@ namespace {
 class CertPage final : public Page {
 public:
     explicit CertPage(App& a) : Page(a) {}
-    void Enter() override { t_ = 0; n_ = CertsOf(g.w, all_, kMostCerts); at_ = std::clamp(g.arg, 0, std::max(0, n_ - 1)); phase_ = 0; g.Sound("paper"); if (!n_) g.Go(pgBook, -1); }
+    void Enter() override { t_ = 0; all_ = CertDesk(); n_ = all_ ? CertsOf(g.w, all_, kMostCerts) : 0; at_ = std::clamp(g.arg, 0, std::max(0, n_ - 1)); phase_ = 0; g.Sound("paper"); if (!n_) g.Go(pgBook, -1); }
     void Step(const Keys& k) override {
         t_ += kDt; Saved& s = g.w.s; if (!n_) return;
         if (phase_ == 0) { const int was = at_; if (k.right || k.wheel > 0) at_ = (at_ + 1) % n_; if (k.left || k.wheel < 0) at_ = (at_ + n_ - 1) % n_; if (at_ != was) t_ = 0, g.Sound("page"), g.Feel(fPage); if (k.a && t_ > 0.2f) { Print(); phase_ = 1; t_ = 0; g.Sound("stamp"); g.Feel(fThud); } if (k.select) phase_ = 2, t_ = 0, g.Sound("page"); if (k.b) { g.Sound("page"); g.Go(pgBook, -1); } return; }
@@ -160,7 +162,7 @@ public:
     Keys Play() override { Keys k; if (t_ > 0.7f) { if (phase_ == 1) k.a = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (phase_ == 2) k.a = true; else g.Pick(2) ? k.a = true : k.right = true; } return k; }
 private:
     void Print() { char b[200]; CertAddress(g.w, all_[at_], g.zh, b, sizeof b); if (!MakeCode(b, &code_)) code_ = Code{}; g.Dirty(); }
-    Cert all_[kMostCerts]; Code code_; int n_ = 0, at_ = 0, phase_ = 0, word_ = 0, seen_ = 0; fl t_ = 0;
+    Cert* all_ = nullptr; Code code_; int n_ = 0, at_ = 0, phase_ = 0, word_ = 0, seen_ = 0; fl t_ = 0;
 };
 }  // namespace
 Page* NewCert(App& a) { return new CertPage(a); }
