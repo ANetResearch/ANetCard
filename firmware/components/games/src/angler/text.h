@@ -1,10 +1,14 @@
-// The texts of "Tidings": names, sentences, letters and events. They are written in content/tidings/, checked and packed by tools/gen_tidings.py, and
-// unpacked here a block at a time, when something is shown. A text stays where it is until some others have been asked for: use it, do not keep it.
+// What "Tidings" reads from its packed file (pack.h): texts and the table of the animals. They are written in content/tidings/, checked and packed by
+// tools/gen_tidings.py into content/tidings.pak; the numbers by which the program calls them are in pack_ids.inc.
 #pragma once
 #include <cstdint>
 
+#include "../pack.h"
+
 namespace games::tide {
 #include "pack_ids.inc"
+bool OpenContent();                                         // false: the file is missing, damaged, or belongs to another version of the program
+bool HasContent();
 const char* Text(int id);                                   // "" when there is none
-int TextsRead();                                            // blocks unpacked so far, for tests
+Pack::Block Content(const char* name);
 }  // namespace games::tide

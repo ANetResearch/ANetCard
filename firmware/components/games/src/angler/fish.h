@@ -2,6 +2,7 @@
 // fins, patterns and colours are chosen one by one, so that two hundred and fifty rows give two hundred and fifty different animals. No pictures are stored.
 #pragma once
 #include "../extra/base.h"
+#include "text.h"
 
 namespace games::tide {
 using namespace extra;
@@ -51,9 +52,10 @@ struct Species {                     // names and sentences: FishName, FishLine
     uint8_t rare, bait, bite, fight, force;      // force 1..20
     uint8_t kin, guard;                // its family (KinName); guard: protected, it is let go after a photograph
     Look look;
+    uint8_t high = 0;                  // how high it is drawn, in hundredths of its length; measured by tools/gen_tidings.py
 };
-extern const Species kFish[];
-extern const int kFishCount;
+static_assert(sizeof(Species) % 8 == 0);
+extern const Species* kFish;           // in the packed file (text.h); kFishCount is in pack_ids.inc
 constexpr int kMostFish = 768;         // room in a saved game: rows may be added at the end, never moved
 const char* FishName(int i, bool zh);
 const char* FishLine(int i, bool zh);  // for the log book

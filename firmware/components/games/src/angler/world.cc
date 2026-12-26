@@ -176,31 +176,31 @@ int World::SkyAt(int day, int minute, int at) const {
 }
 int World::Kinds() const { int n = 0; for (int i = 0; i < kFishCount; ++i) n += s.count[i] > 0; return n; }
 int World::Known(int place, int* of) const { int n = 0, all = 0; for (int i = 0; i < kFishCount; ++i) if (Lives(i, place) && kFish[i].rare != kLegend) ++all, n += s.count[i] > 0; if (of) *of = all; return n; }
-int World::LightAt(int place) const { int all; Known(place, &all); return std::clamp(all * 45 / 100, 4, place == kPier ? 10 : place < kPlaces ? 18 : 24); }
+int World::LightAt(int place) const { int all; Known(place, &all); return place < kPlaces ? std::clamp(all * 45 / 100, 4, place == kPier ? 10 : 18) : std::clamp(all * 55 / 100, 5, 55); }
 bool World::Open(int p) const {
     if (s.base) return p == s.base; if (p >= kPlaces) return false; const Home& w = kHomes[p]; if (s.boat < w.boat) return false; if (p == kFarLight) { int n = 0; for (int i = 0; i < kFarLight; ++i) n += s.lights >> i & 1; return n >= 9; }
     return Kinds() >= w.kinds;
 }
 World::Voyage World::To(int to) const {
-    Voyage v; const Water &a = kWaters[s.base], &b = kWaters[to]; v.km = R(Between(a.lat, a.lon, b.lat, b.lon)); v.days = std::clamp((v.km + 1200) / 2400, 1, 6); v.fare = to == 0 ? 0 : 30 + v.km / 60;      // the way home is free: nobody is left standing at the end of the world
+    Voyage v; const Water &a = kWaters[s.base], &b = kWaters[to]; v.km = R(Between(a.lat, a.lon, b.lat, b.lon)); v.days = std::clamp((v.km + 1200) / 2400, 1, 6); v.fare = to == 0 ? 0 : 60 + v.km / 30;      // the way home is free: nobody is left standing at the end of the world
     v.ship = s.boat >= kShip + (b.route >= 4); v.chart = b.route <= s.routes; return v;
 }
 void World::Sail(int to) { const Voyage v = To(to); if (!Pay(v.fare)) return; s.sailed += v.km; for (int i = 0; i < v.days; ++i) NextDay(); s.base = static_cast<uint8_t>(to >= kPlaces ? to : 0); s.place = s.base; s.visited |= 1ull << s.base; for (Order& o : s.orders) if (o.kind == oFish || o.kind == oPlace) o = Order{}; FillOrders(); Check(); }
 bool World::Bites(int i, int place, int minute, int sky) const { const Species& f = kFish[i]; return Lives(i, place) && f.hours & HourBit(minute) && f.seasons >> SeasonAt(place) & 1 && f.skies >> sky & 1; }
 int World::LegendOf(int place) const { for (int i = kFishCount - 1; i >= 0; --i) if (kFish[i].rare == kLegend && kFish[i].where == 1ull << place) return i; return -1; }
 bool World::LegendReady(int place) const { const int i = LegendOf(place); return i >= 0 && s.lights >> place & 1 && Bites(i, place, s.minute, SkyNow()) && (place != kMangrove || (Moon() >= 3 && Moon() <= 5)); }
+fl World::Weight(int i, int place, int layer, fl far, int bait, int sky, int date) const {      // how many of this kind swim by, compared with the others
+    static constexpr fl kOften[5] = {100, 44, 15, 4.5f, 0}; const Species& f = kFish[i]; const int all = (1 << kWaters[place].layers) - 1, at = f.layers & all ? f.layers & all : (all + 1) / 2;      // who lives deeper than this water goes, lies on its ground
+    if (!(at >> layer & 1) || !Bites(i, place, s.minute, sky)) return 0;
+    fl w = kOften[f.rare]; w *= f.rare == kCommon ? 1 - 0.35f * far : 1 + (f.rare - 0.5f) * 0.55f * far; if (f.rare >= kRare) w *= 1 + 0.16f * s.luck;
+    if (!s.count[i]) w *= 1.35f; if (i == date) w *= 2.5f; if (f.bait == bait) w *= 1.5f;
+    const uint32_t homes = f.where & ((1u << kPlaces) - 1); if (!homes) w *= 1.6f; else if (place < kPlaces && homes & (homes - 1)) w *= 0.8f; return w;      // abroad, first of all what lives only abroad
+}
 int World::Choose(int place, int layer, fl far, int bait) {
     if (Rnd() < 0.035f) return -1;
-    static constexpr fl kOften[5] = {100, 44, 15, 4.5f, 0}; const int sky = SkyNow(), date = DateFish(); fl sum = 0;
-    auto weight = [&](int i) {
-        const Species& f = kFish[i]; if (!(f.layers >> layer & 1) || !Bites(i, place, s.minute, sky)) return 0.0f;
-        fl w = kOften[f.rare]; w *= f.rare == kCommon ? 1 - 0.35f * far : 1 + (f.rare - 0.5f) * 0.55f * far; if (f.rare >= kRare) w *= 1 + 0.16f * s.luck;
-        if (!s.count[i]) w *= 1.35f; if (i == date) w *= 2.5f; if (f.bait == bait) w *= 1.5f; int homes = 0; for (int p = 0; p < kPlaces; ++p) homes += f.where >> p & 1; if (homes > 1 && place < kPlaces) w *= 0.8f; if (homes == 0) w *= 1.6f;      // abroad, first of all what lives only abroad
-        return w;
-    };
-    for (int i = 0; i < kFishCount; ++i) sum += weight(i);
+    const int sky = SkyNow(), date = DateFish(); fl sum = 0; for (int i = 0; i < kFishCount; ++i) sum += Weight(i, place, layer, far, bait, sky, date);
     if (sum <= 0) return -2;
-    fl v = Rnd() * sum; for (int i = 0; i < kFishCount; ++i) { v -= weight(i); if (v < 0) return i; }
+    fl v = Rnd() * sum; for (int i = 0; i < kFishCount; ++i) { v -= Weight(i, place, layer, far, bait, sky, date); if (v < 0) return i; }
     return -2;
 }
 int World::SizeOf(int i, fl far) { const Species& f = kFish[i]; const fl u = std::pow(Rnd(), 1.75f - 0.55f * far); return R((f.from + (f.to - f.from) * u) * 10); }
@@ -286,6 +286,7 @@ int World::DateFish() const {
 
 void World::Post(int l) { if (s.story >> l & 1) return; s.story |= 1u << l; if (s.mail_n >= kMostMail) { for (int i = 1; i < s.mail_n; ++i) s.mail[i - 1] = s.mail[i]; --s.mail_n; if (s.spare) --s.spare; } s.mail[s.mail_n++] = static_cast<uint8_t>(l); if (kLetters[l].gift) Earn(kLetters[l].gift); Tell(Told::kLetter, l); }
 void World::Check() {
+    if (s.boat >= kShip && !s.routes) s.routes = 1;      // the first chart lies in the ship
     const int n = Kinds(); int lamps = 0, golds = 0, old = 0, finds = 0, tanks = 0; bool metre = false, three = false, nine = false, thumb = false, shark = false;
     for (int p = 0; p < kWaterCount; ++p) { if (!(s.lights >> p & 1) && (p < kPlaces || s.visited >> p & 1) && Known(p, nullptr) >= LightAt(p)) { s.lights |= 1ull << p; Earn(p < kPlaces ? 20 + 25 * p : 400); Tell(Told::kLight, p); } lamps += s.lights >> p & 1; }
     uint16_t where = 0; for (int i = 0; i < kFishCount; ++i) if (s.count[i]) { const int mm = s.best[i]; golds += Rank(i, mm) == 3; old += kFish[i].rare == kLegend; metre |= mm >= 1000; three |= mm >= 3000; nine |= mm >= 9000; thumb |= kFish[i].from < 5; shark |= Has(i, qShark); for (int p = 0; p < kPlaces; ++p) if (Lives(i, p)) where |= 1 << p; }

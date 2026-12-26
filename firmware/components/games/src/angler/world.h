@@ -109,11 +109,14 @@ public:
     int LightAt(int place) const;                                        // so many species light the lamp there
     bool Open(int place) const;                                          // can one fish there today: from the quay, or from where the ship lies
     bool Abroad() const { return s.base != 0; }
+    int Trip(int water) const { return water < kPlaces ? kHomes[water].trip : 20; }      // minutes there and back; abroad the ship lies in the water one fishes
+    static bool Shore(int water) { return water < kPlaces && kHomes[water].shore; }
     struct Voyage { int km = 0, days = 0, fare = 0; bool chart = false, ship = false; };      // chart, ship: one has them
     Voyage To(int water) const;
     void Sail(int water);                                                // pays, and lets the days go by
     bool Lives(int fish, int water) const { return kFish[fish].where >> water & 1; }
     bool Bites(int fish, int place, int minute, int sky) const;          // now, there
+    fl Weight(int fish, int place, int layer, fl far, int bait, int sky, int date) const;
     int Choose(int place, int layer, fl far, int bait);                  // the species of the next shadow, -1: a find
     int LegendOf(int place) const;
     bool LegendReady(int place) const;

@@ -7,7 +7,7 @@
 It stops at the first kind of fault: a row with a wrong number of columns or an unknown word, two animals with the same name, or with a drawing that differs in colour
 only, a text that stands twice, a sentence that is too long for its page, an exclamation mark.
 """
-import pathlib, re, sys, zlib
+import pathlib, re, struct, subprocess, sys, tempfile, zlib
 
 here = pathlib.Path(__file__).resolve().parent.parent; src = here / "content" / "tidings"; out = here / "src" / "angler"
 faults = []
@@ -116,27 +116,40 @@ for i, (en, zh, cm, pl, ho, se, sk, la, how, look, family, le, lz) in rows("fish
 if faults: print("\n".join(faults[:60])); print(len(faults), "faults"); sys.exit(1)
 
 # ---- packing: blocks of at most 8 KB, each language by itself (it packs better, and only one is shown) ----
-most = 8192; order = sorted(sections, key=lambda k: list(sections).index(k)); texts, ids = [], []
+order = sorted(sections, key=lambda k: list(sections).index(k)); texts, ids = [], []
 for k in order: ids.append((k, len(texts), len(sections[k]))); texts += [t.encode() + b"\0" for t in sections[k]]
-blocks, i = [], 0
-starts = {b for _, b, _ in ids}
-while i < len(texts):
-    j, size = i, 0
-    while j < len(texts) and size + len(texts[j]) + 2 <= most and not (j > i and j in starts and size > most // 2): size += len(texts[j]) + 2; j += 1
-    head, body, at = b"", b"", 2 * (j - i)
-    for t in texts[i:j]: head += at.to_bytes(2, "little"); body += t; at += len(t)
-    z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); blocks.append((i, z.compress(head + body) + z.flush())); i = j
-raw = sum(map(len, texts)); packed = sum(len(b) for _, b in blocks)
-print(len(fish), "animals in", len(kin), "families,", len(texts), "texts,", raw, "bytes, packed", packed, "in", len(blocks), "blocks")
+print(len(fish), "animals in", len(kin), "families,", len(texts), "texts,", sum(map(len, texts)), "bytes")
 print("kinds at each water: " + ", ".join(f"{w} {n}" for w, n in zip(waters, count_at)))
 if nowhere: print(f"at home nowhere ({len(nowhere)}): " + ", ".join(nowhere))
 if "--check" in sys.argv: sys.exit(0)
 note = "// Written by tools/gen_tidings.py from content/tidings/. Do not edit.\n"
-(out / "fish_rows.inc").write_text(note + "\n".join(fish) + "\n")
-(out / "water_rows.inc").write_text(note + "\n".join(water_rows) + "\n")
-(out / "pack_ids.inc").write_text(note + "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\n")
-data = b"".join(b for _, b in blocks); at, table = 0, []
-for f, b in blocks: table.append(f"{{{f}, {at}}}"); at += len(b)
-table.append(f"{{{len(texts)}, {at}}}")
-(out / "pack.inc").write_text(note + f"constexpr int kBlockMost = {most + 64}, kBlockCount = {len(blocks)};\nstruct Block {{ int first; uint32_t at; }};\nconstexpr Block kBlocks[] = {{{', '.join(table)}}};\nconstexpr uint8_t kPack[] = {{\n"
-    + "\n".join(",".join(map(str, data[i:i + 48])) + "," for i in range(0, len(data), 48)) + "\n};\n")
+def put(path, data):      # a file that has not changed keeps its date, and nothing is built again because of it
+    data = data if isinstance(data, bytes) else data.encode()
+    if not path.exists() or path.read_bytes() != data: path.write_bytes(data)
+put(out / "water_rows.inc", note + "\n".join(water_rows) + "\n")
+# the table of the animals, as the compiler lays it out: both processors are little-endian and align alike (fish.h asserts the size)
+with tempfile.TemporaryDirectory() as t:
+    t = pathlib.Path(t); (t / "rows.cc").write_text('''#include <cstdio>
+#include "angler/fish.h"
+using namespace games; using namespace games::tide;
+static Species k[] = {
+%s
+};
+const Species* games::tide::kFish = k;
+const char* games::tide::Text(int) { return ""; }
+int main() {      // each is drawn once, to see how high it is
+    for (int i = 0; i < int(sizeof k / sizeof *k); ++i) { Pen p(200, 200); p.Clear(); Dress d; d.t = 0.5f; d.plate = true; DrawFish(p, i, 100, 100, 60, d); int a = 999, b = -1; for (int j = 0; j < 40000; ++j) if (p.data[j]) a = std::min(a, j / 200), b = std::max(b, j / 200); k[i].high = uint8_t((b - a + 1) * 100 / 60); }
+    fwrite(k, sizeof *k, sizeof k / sizeof *k, stdout);
+}
+''' % "\n".join(fish))
+    subprocess.run(["g++", "-std=gnu++20", "-O1", "-w", "-I", here / "src", "-I", here / "include", "-o", t / "rows", t / "rows.cc", *(here / "src" / f for f in ("angler/fish_art.cc", "angler/fish_data.cc", "pen.cc", "parts.cc", "cards.cc", "keep.cc"))], check=True); table = subprocess.run([t / "rows"], check=True, capture_output=True).stdout
+at, where_ = 0, []
+for t in texts: where_.append(at); at += len(t)
+blocks = {"where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table}
+ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\nconstexpr int kFishCount = {len(fish)};\n"
+key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text()).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
+put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")
+body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
+for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)
+rest = table_.ljust(begin - 16, b"\0") + body
+put(here / "content" / "tidings.pak", struct.pack("<4sIII", b"PACK", len(blocks), 16 + len(rest), zlib.crc32(rest)) + rest); print("content/tidings.pak", 16 + len(rest), "bytes")

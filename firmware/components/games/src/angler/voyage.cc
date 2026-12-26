@@ -10,7 +10,7 @@ constexpr fl kCx = 44, kCy = 47, kR = 34;
 class GlobePage final : public Page {
 public:
     explicit GlobePage(App& a) : Page(a) {}
-    void Enter() override { at_ = g.w.s.base; t_ = 0; e_.lon = kWaters[at_].lon - 60; e_.lat = kWaters[at_].lat * 0.7f; free_ = 0; no_ = 0; sure_ = false; want_ = -1; g.Tune(1); }
+    void Enter() override { at_ = g.w.s.base; t_ = 0; e_.lon = kWaters[at_].lon - 60; e_.lat = kWaters[at_].lat * 0.7f; free_ = 0; no_ = 0; sure_ = false; want_ = -1; tries_ = 0; g.Tune(1); }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; no_ = std::max(0.0f, no_ - kDt); const int was = at_;
         if (sure_) { if (k.b) { sure_ = false; g.Sound("tick"); } if (k.a) Go(); }
@@ -43,7 +43,7 @@ public:
     }
     Keys Play() override {
         Keys k; if (t_ < 0.5f) return k; const World& w = g.w; if (want_ < 0) { int open[kWaterMost], n = 0; for (int i = 0; i < kWaterCount; ++i) if ((i == 0 || i >= kPlaces) && i != w.s.base) { const World::Voyage v = w.To(i); int of = 1; if (v.ship && v.chart && static_cast<uint32_t>(v.fare) <= w.s.stamps && (i == 0 || w.Known(i, &of) * 10 < of * 8)) open[n++] = i; } if (w.s.boat >= kShip && w.s.routes + 1 < kRoutes && w.s.stamps > kRouteCharts[w.s.routes + 1].price * 12 / 10) for (int i = kPlaces; i < kWaterCount; ++i) if (kWaters[i].route == w.s.routes + 1) { want_ = i; break; } if (want_ < 0) want_ = n ? open[g.Pick(n)] : w.s.base; }
-        if (want_ == w.s.base) { k.b = true; want_ = -1; return k; } if (at_ != want_) { at_ = want_; t_ = 0.2f; return k; } k.a = true; t_ = 0.2f; return k;
+        if (want_ == w.s.base) { k.b = true; want_ = -1; return k; } if (at_ != want_) { at_ = want_; t_ = 0.2f; return k; } if (tries_++ > 3) { tries_ = 0; want_ = -1; k.b = true; return k; } k.a = true; t_ = 0.31f; return k;
     }
 
 private:
@@ -66,8 +66,8 @@ private:
         if (v.ship && !v.chart && r == w.s.routes + 1 && w.Pay(kRouteCharts[r].price)) { w.s.routes = static_cast<uint8_t>(r); g.Sound("built"); g.Feel(fNew); g.Toast(g.zh ? kRouteCharts[r].zh : kRouteCharts[r].en, g.zh ? kRouteCharts[r].say_zh : kRouteCharts[r].say_en); g.Dirty(); return; }
         if (!v.ship || !v.chart || w.s.stamps < static_cast<uint32_t>(v.fare)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } sure_ = true; g.Sound("tick", 1); g.Feel(fPeck);
     }
-    void Go() { g.Sound("horn"); g.Feel(fPull); g.w.Sail(at_); g.Dirty(); g.Go(pgHarbour); }
-    int at_ = 0, want_ = -1; fl t_ = 0, free_ = 0, no_ = 0; Earth e_; bool sure_ = false;
+    void Go() { g.Sound("horn"); g.Feel(fPull); g.w.Sail(at_); g.Save(); g.Show(fmVoyage, g.w.s.base, pgHarbour); }
+    int at_ = 0, want_ = -1, tries_ = 0; fl t_ = 0, free_ = 0, no_ = 0; Earth e_; bool sure_ = false;
 };
 }  // namespace
 Page* NewGlobe(App& a) { return new GlobePage(a); }

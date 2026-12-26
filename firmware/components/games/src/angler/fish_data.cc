@@ -5,11 +5,7 @@
 #include "text.h"
 
 namespace games::tide {
-const Species kFish[] = {
-#include "fish_rows.inc"
-};
-const int kFishCount = sizeof kFish / sizeof *kFish;
-static_assert(sizeof kFish / sizeof *kFish <= kMostFish);
+static_assert(kFishCount <= kMostFish);
 const int kKins = nKinEn;
 const char* FishName(int i, bool zh) { return Text((zh ? xFishZh : xFishEn) + i); }
 const char* FishLine(int i, bool zh) { return Text((zh ? xLineZh : xLineEn) + i); }

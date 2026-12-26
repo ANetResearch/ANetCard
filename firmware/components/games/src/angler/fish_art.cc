@@ -404,11 +404,7 @@ void Jelly(Brush& b, const Look& k, int X, int Y, fl n, fl t) {      // n: from 
 }  // namespace
 
 int PixelsFor(fl cm, int most) { return std::clamp(R(5.2f * std::pow(cm, 0.52f) - 2), 9, most); }
-int FishHeight(int s, int n) {
-    const Look& k = kFish[s].look; if (k.form == fSeahorse || k.form == fJelly || k.form == fOctopus) return n; if (k.form >= fRay) return n / 2;
-    const Form& f = kForms[k.form]; int u = 0, l = 0; for (int i = 0; i < 9; ++i) u = std::max(u, Digit(f.up[i])), l = std::max(l, Digit(f.low[i]));
-    return R(n * ((u + l) * 0.015f * k.h * 0.01f + f.dh * 0.01f) * 100 / (100 + f.tl));
-}
+int FishHeight(int s, int n) { return std::max(1, R(n * kFish[s].high * 0.01f)); }
 int DrawLook(Pen& p, const Look& k, fl x, fl y, int n, const Dress& d, int legend) {
     Pen& s = Small(); Brush b(s); n = std::clamp(n, 5, 124); const int Y = SH / 2 + (legend == kTrench ? 8 : 0); int X = (SW - n) / 2;
     if (k.form < fRay) {

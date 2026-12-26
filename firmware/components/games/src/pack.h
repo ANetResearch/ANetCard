@@ -1,0 +1,21 @@
+// The contents of a game that are too large for the program: one read-only file of named blocks. On the card it lies in a data partition of its own and is read
+// in place; on a computer it is a file. Only pack.cc knows the difference. A block stays where it is for good, so what points into it may be kept.
+//
+// The file: "PACK", the number of blocks, the size of the file, its checksum (CRC-32 of all that follows the first 16 bytes); for every block 24 bytes: name (16, filled
+// with zeros), where it begins, how long it is; then the blocks, each beginning at a multiple of eight. Numbers are little-endian, 32 bits.
+#pragma once
+#include <cstdint>
+
+namespace games {
+class Pack {
+public:
+    struct Block { const uint8_t* data = nullptr; uint32_t size = 0; explicit operator bool() const { return data; } };
+    bool Open(const char* name);                            // the name of the partition; content/<name>.pak on a computer. false: not there, or damaged
+    bool Ready() const { return all_; }
+    Block Get(const char* name) const;                      // empty when there is none
+
+private:
+    bool Good(const uint8_t* data, uint32_t size);
+    const uint8_t* all_ = nullptr; uint32_t size_ = 0;
+};
+}  // namespace games

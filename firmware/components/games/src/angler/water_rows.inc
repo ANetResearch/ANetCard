@@ -12,17 +12,17 @@
     {31.4f, 142.2f, P(kTrench), kTrench, 0, 7, 400},      // trench
     {27.1f, 142.2f, P(kFarLight) | P(kKelp), kFarLight, 0, 3, 20},      // light
     {68.1f, 13.9f, P(kKelp) | P(kPier) | P(kIceEdge), kKelp, 1, 5, 30},      // lofoten
-    {57.3f, -4.4f, P(kReed) | P(kBrook), kReed, 1, 5, 40},      // ness
+    {57.3f, -4.4f, P(kReed) | P(kBrook), kReed, 1, 3, 16},      // ness
     {58.9f, -3.1f, P(kFerry) | P(kKelp) | P(kPier), kFerry, 1, 3, 12},      // scapa
     {48.4f, -4.8f, P(kPier) | P(kKelp), kFarLight, 1, 3, 8},      // brittany
     {45.1f, 29.4f, P(kReed) | P(kBrook), kReed, 1, 3, 4},      // danube
     {37.0f, 25.4f, P(kFerry) | P(kKelp) | P(kPier), kPier, 1, 3, 14},      // cyclades
     {2.3f, 31.7f, P(kRain) | P(kReed), kRain, 2, 3, 5},      // nile
-    {-2.5f, 16.2f, P(kRain), kRain, 2, 5, 20},      // congo
+    {-2.5f, 16.2f, P(kRain), kRain, 2, 3, 14},      // congo
     {27.6f, 34.3f, P(kReef), kReef, 2, 3, 8},      // redsea
     {-11.9f, 43.4f, P(kTrench) | P(kReef), kTrench, 2, 6, 120},      // comoros
     {-34.2f, 18.6f, P(kKelp) | P(kFarLight) | P(kPier), kFarLight, 2, 3, 12},      // falsebay
-    {4.2f, 73.4f, P(kReef) | P(kBlueWater), kReef, 2, 5, 15},      // maldives
+    {4.2f, 73.4f, P(kReef) | P(kBlueWater), kReef, 2, 3, 14},      // maldives
     {53.5f, 108.2f, P(kBrook) | P(kReed), kIceEdge, 1, 6, 200},      // baikal
     {53.0f, 159.4f, P(kIceEdge) | P(kBrook), kBrook, 1, 3, 5},      // kamchatka
     {44.1f, 145.2f, P(kKelp) | P(kIceEdge) | P(kPier) | P(kBrook), kPier, 1, 3, 15},      // shiretoko
@@ -32,21 +32,21 @@
     {19.6f, -156.1f, P(kBlueWater) | P(kReef) | P(kTrench), kBlueWater, 2, 6, 60},      // kona
     {36.7f, -122.0f, P(kKelp) | P(kTrench) | P(kPier), kKelp, 2, 6, 80},      // monterey
     {50.6f, -126.8f, P(kKelp) | P(kBrook) | P(kIceEdge), kBrook, 2, 3, 12},      // salish
-    {57.6f, -159.8f, P(kIceEdge) | P(kBrook), kIceEdge, 1, 4, 25},      // bering
-    {45.2f, -82.0f, P(kReed) | P(kBrook), kReed, 2, 4, 15},      // huron
+    {57.6f, -159.8f, P(kIceEdge) | P(kBrook), kIceEdge, 1, 3, 8},      // bering
+    {45.2f, -82.0f, P(kReed) | P(kBrook), kReed, 2, 3, 14},      // huron
     {30.0f, -91.2f, P(kReed) | P(kMangrove), kMangrove, 2, 3, 2},      // bayou
-    {46.3f, -51.2f, P(kIceEdge) | P(kPier) | P(kFerry), kIceEdge, 2, 4, 25},      // banks
-    {35.0f, -75.2f, P(kBlueWater) | P(kFerry) | P(kPier), kBlueWater, 2, 5, 30},      // hatteras
+    {46.3f, -51.2f, P(kIceEdge) | P(kPier) | P(kFerry), kIceEdge, 2, 3, 16},      // banks
+    {35.0f, -75.2f, P(kBlueWater) | P(kFerry) | P(kPier), kBlueWater, 2, 4, 30},      // hatteras
     {24.7f, -81.0f, P(kReef) | P(kMangrove) | P(kPier), kReef, 2, 3, 5},      // keys
-    {-0.6f, -90.6f, P(kReef) | P(kFarLight) | P(kBlueWater), kFarLight, 3, 5, 15},      // galapagos
+    {-0.6f, -90.6f, P(kReef) | P(kFarLight) | P(kBlueWater), kFarLight, 3, 4, 24},      // galapagos
     {-3.1f, -60.0f, P(kRain), kRain, 3, 3, 12},      // manaus
     {-17.3f, -57.2f, P(kRain) | P(kReed), kReed, 3, 3, 2},      // pantanal
     {-54.9f, -67.9f, P(kKelp) | P(kIceEdge), kKelp, 3, 4, 20},      // beagle
-    {-64.8f, -62.9f, P(kIceEdge), kIceEdge, 4, 5, 80},      // peninsula
+    {-64.8f, -62.9f, P(kIceEdge), kIceEdge, 4, 4, 30},      // peninsula
     {-49.4f, 69.8f, P(kIceEdge) | P(kFarLight) | P(kKelp), kFarLight, 4, 4, 30},      // kerguelen
     {38.5f, -28.4f, P(kBlueWater) | P(kTrench) | P(kFerry), kBlueWater, 3, 6, 60},      // azores
     {31.5f, -64.2f, P(kBlueWater) | P(kTrench), kBlueWater, 3, 6, 90},      // sargasso
-    {78.2f, 14.6f, P(kIceEdge), kIceEdge, 4, 5, 50},      // svalbard
+    {78.2f, 14.6f, P(kIceEdge), kIceEdge, 4, 3, 20},      // svalbard
     {21.8f, 89.3f, P(kMangrove) | P(kPier), kMangrove, 2, 3, 3},      // sundarbans
-    {14.7f, -17.6f, P(kPier) | P(kBlueWater), kPier, 2, 5, 20},      // dakar
+    {14.7f, -17.6f, P(kPier) | P(kBlueWater), kPier, 2, 4, 22},      // dakar
     {19.3f, -99.1f, P(kReed), kReed, 3, 3, 2},      // xochimilco

@@ -11,6 +11,11 @@ void Reel::Tremble(fl k) const {
     for (int y = 0; y < p.h; ++y) for (int x = 0; x < p.w; ++x) p.data[y * p.w + x] = s.data[std::clamp(y + dy, 0, p.h - 1) * p.w + std::clamp(x + dx, 0, p.w - 1)];
 }
 
+void Reel::Title(const char* big, const char* small, fl from) const {
+    if (t < from) return; char b[80]; int n = static_cast<int>((t - from) * 16), i = 0; while (big[i] && n > 0 && i < 76) { b[i] = big[i]; ++i; while ((big[i] & 0xc0) == 0x80) b[i] = big[i], ++i; --n; } b[i] = 0;
+    Script s; s.ink = kPaper; s.edge = 0x14131c; s.align = Align::kLeft; const int k = LettersWidth(big, 2) <= 148 ? 2 : 1; Letters(p, b, 8, 66, k, s); if (Q(from + 0.9f, from + 1.3f) > 0) tide::Say(p, small, 9, 80, Tint(0x3a3642, kWarm, Ease(from + 0.9f, from + 1.3f)), Align::kLeft, 1, 0x14131c);
+}
+
 // ---- the hero, very near ----
 void DrawNear(Pen& p, fl X, fl Y, fl s, const Near& f) {      // the smiley of parts.h, 19 x 16, enlarged: a black sheet with round corners, a red line, two eyes, a mouth
     const fl w = s, h = s * 0.84f, u = s / 19; const int x0 = R(X - w / 2), y0 = R(Y - h / 2), W = R(w), H = R(h), t = std::max(1, R(u)); const uint32_t line = Tint(0x030306, kSignal, f.line), fill = Tint(0x030306, 0x100f12, f.body);
@@ -66,8 +71,21 @@ void Where(Reel& r) {
         DrawStudy(p, e, t, t < light + 0.9f); r.Flash(light, 0.16f, 0xfff3d6); r.Bars(1 - r.Ease(light + 0.2f, light + 0.6f)); if (t > light + 0.55f) { const char* s = g.T("Now, where shall we fish?", "下次去哪里钓鱼呢？"); const int w = LettersWidth(s) + 10; Sheet(p, 6, 17, w, 16); p.Rect(49, 33, 4, 1, kPaper); p.Rect(50, 34, 2, 1, kPaper); tide::Say(p, s, 11, 29, kPaperInk); }
     }
 }
+// Under way: the days go by like fence posts, and then there is a shore. n: the water one has come to; how many days, the film reckons itself.
+void Voyage(Reel& r) {
+    App& g = r.g; Pen& p = r.p; const fl t = r.t, land = 2.5f; const World& w = g.w; r.Hear(0.05f, "horn"); for (int i = 0; i < 4; ++i) r.Hear(0.4f + i * 0.5f, i & 1 ? "drip" : "splash"); r.Hear(land + 0.05f, "gull", 1); r.Beat(land + 0.1f, fNew); r.Drone(t < land ? 0.12f : 0);
+    if (t < land) {
+        const int m = static_cast<int>(std::fmod(300 + t * 1500, 1440.0f)); const Air a = AirAt(m, static_cast<int>(t * 1.3f) & 1 ? kCloud : kClear, kBlueWater); Heaven(p, a, 50, t * 9, static_cast<int>(t * 3), m); p.Rect(0, 50, 160, 36, a.sea);
+        for (int i = 0; i < 34; ++i) { const fl v = 26 + i * 4; const int y = 52 + i, x = R(std::fmod(i * 61 - t * v + 800, 184.0f)) - 12; p.Rect(x, y, 5 + i / 5, 1, Tint(a.sea, a.foam, 0.3f + i * 0.012f)); }
+        const int bob = R(std::sin(t * 5) * 1.4f), x = R(Lerp(58, 92, r.Ease(0, land))); Boat(p, w.s.boat, x, 60 + bob, t, a, a.dark > 0.3f); Face f; f.pose = Pose::kStand; f.eyes = std::fmod(t, 1.3f) < 0.1f ? Eyes::kShut : Eyes::kOpen; Smiley(p, x + 22, 60 + bob - 9, f); for (int i = 0; i < 7; ++i) p.Rect(x + 34 + i * 2 + (static_cast<int>(t * 14 + i) & 1), 60 - 3 + i + bob / 2, 4, 1, a.foam);
+        r.Bars(1);
+    } else {
+        const int m = w.s.minute < 480 ? 600 : w.s.minute; const Air a = AirAt(m, w.SkyNow(), r.n); const int cam = R(Lerp(64, 24, r.Ease(land, 6.2f))), surf = 58; Heaven(p, a, surf, t, w.Moon(), m, cam); Backdrop(p, a, r.n, cam, surf, t); p.Rect(0, surf, 160, 28, a.sea); Skin(p, a, r.n, cam, surf, t); for (int y = 60; y < 86; ++y) for (int x = 0; x < 160; ++x) p.data[y * 160 + x] = Tint(p.data[y * 160 + x] & 0xffffff, 0x14131c, 0.35f) | kInk;
+        r.Title(WaterName(r.n, g.zh), SeasonName(w.SeasonNow(), g.zh), land + 0.35f); r.Flash(land, 0.2f, kPaper);
+    }
+}
 }  // namespace
-const FilmRow kFilms[fmFilms] = {{8.6f, 5.4f, Where}};
+const FilmRow kFilms[fmFilms] = {{8.6f, 5.4f, Where}, {6.2f, 2.5f, Voyage}};
 
 namespace {
 class Film final : public Page {

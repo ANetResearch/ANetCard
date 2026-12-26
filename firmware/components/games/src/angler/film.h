@@ -5,7 +5,7 @@
 #include "globe.h"
 
 namespace games::tide {
-enum FilmId : uint8_t { fmWhere, fmFilms };
+enum FilmId : uint8_t { fmWhere, fmVoyage, fmFilms };
 
 struct Cues { struct { const char* s; int k; } hear[8]; int heard = 0, beat = -1; fl drone = 0; };      // what the picture left behind for the next step
 
@@ -27,6 +27,7 @@ public:
     void Bars(fl q) const { const int h = R(10 * q); p.Rect(0, 0, p.w, h, 0); p.Rect(0, p.h - h, p.w, h, 0); }
     void Rays(fl cx, fl cy, fl from, uint32_t c, int many = 44) const;      // speed lines towards a point; new ones in every third picture
     void Flash(fl at, fl s, uint32_t c = 0xffffff) const { if (In(at, at + s)) { const fl k = 1 - (t - at) / s; for (int i = 0; i < p.w * p.h; ++i) p.data[i] = Tint(p.data[i] & 0xffffff, c, k) | kInk; } }
+    void Title(const char* big, const char* small, fl from) const;           // the name of a place, letter by letter, and a line below it
     void Tremble(fl k) const;                                                // moves the whole picture
     void Drone(fl level) const { cues_.drone = level; }
 

@@ -5,37 +5,39 @@
 
 namespace games::tide {
 namespace {
-constexpr int kCols = 7, kRows = 3, kCellW = 21, kCellH = 19, kX = 7, kY = 17, kSheets = kPlaces + 2;      // the waters, the found things, the postmarks
+constexpr int kCols = 7, kRows = 3, kCellW = 21, kCellH = 19, kX = 7, kY = 17;
+const int kThings = kWaterCount, kSheets = kWaterCount + 2;      // the waters one has been to, the found things, the postmarks
 class Book final : public Page {
 public:
     explicit Book(App& a) : Page(a), sheet_(kCols * kCellW, kRows * kCellH) {}
     void Enter() override {
-        t_ = 0; dirty_ = true; if (g.arg == -1) { g.Sound("page"); return; } back_ = g.before; plate_ = false; page_ = std::clamp((g.arg - 2) / 4, 0, kPlaces - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
+        t_ = 0; dirty_ = true; if (g.arg == -1) { g.Sound("page"); return; } back_ = g.before; plate_ = false; page_ = std::clamp((g.arg - 2) / 4, 0, kThings - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
         for (int i = 0; i < n_; ++i) if (g.w.s.first[list_[i]] == g.w.s.day + 1) at_ = i;
     }
     void Step(const Keys& k) override {
         t_ += kDt; turn_ *= 0.8f; const int size = Size();
         if (plate_) {
             const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % size; if (k.left || k.up || k.wheel < 0) at_ = (at_ + size - 1) % size; if (was != at_) g.Sound("page"), t_ = 0, from_ = 0; if (k.b || k.select) { plate_ = false; dirty_ = true; g.Sound("page"); return; }
-            if (k.a && t_ > 0.15f) { if (page_ < kPlaces && g.w.s.count[list_[at_]]) { const int f = list_[at_]; int minute = 10 * 60; const Species& s = kFish[f]; if (!(s.hours & hDay)) minute = s.hours & hDusk ? 18 * 60 : s.hours & hDawn ? 6 * 60 : 22 * 60; int sky = 0; while (sky < kSkies - 1 && !(s.skies >> sky & 1)) ++sky; g.card = {f, g.w.s.best[f], -1, minute, sky, page_, true}; g.Go(pgCard); } else if (page_ == kPlaces && from_ + 2 < lines_) ++from_; }
+            if (k.a && t_ > 0.15f) { if (page_ < kThings && g.w.s.count[list_[at_]]) { const int f = list_[at_]; int minute = 10 * 60; const Species& s = kFish[f]; if (!(s.hours & hDay)) minute = s.hours & hDusk ? 18 * 60 : s.hours & hDawn ? 6 * 60 : 22 * 60; int sky = 0; while (sky < kSkies - 1 && !(s.skies >> sky & 1)) ++sky; g.card = {f, g.w.s.best[f], -1, minute, sky, page_, true}; g.Go(pgCard); } else if (page_ == kThings && from_ + 2 < lines_) ++from_; }
             return;
         }
-        const int was = at_, sheet = page_; if (k.select) page_ = page_ == kPlaces + 1 ? last_ : kPlaces + 1; else if (k.right || k.wheel > 0) { if (at_ % Cols() == Cols() - 1 || at_ + 1 >= size) page_ = (page_ + 1) % kSheets; else ++at_; } else if (k.left || k.wheel < 0) { if (at_ % Cols() == 0) page_ = (page_ + kSheets - 1) % kSheets; else --at_; } else if (k.down) at_ = at_ + Cols() < size ? at_ + Cols() : at_ / Cols() < (size - 1) / Cols() ? size - 1 : at_; else if (k.up) at_ = std::max(at_ - Cols(), at_ % Cols());
-        if (page_ != sheet) { turn_ = page_ > sheet || (sheet == kSheets - 1 && !page_) ? 1 : -1; at_ = 0; top_ = 0; dirty_ = true; List(); if (page_ < kPlaces) last_ = page_; g.Sound("page"); g.Feel(fPage); t_ = 0; } else if (at_ != was) g.Sound("tick");
+        const int was = at_, sheet = page_; if (k.select) page_ = page_ == kThings + 1 ? last_ : kThings + 1; else if (k.right || k.wheel > 0) { if (at_ % Cols() == Cols() - 1 || at_ + 1 >= size) Leaf(1); else ++at_; } else if (k.left || k.wheel < 0) { if (at_ % Cols() == 0) Leaf(-1); else --at_; } else if (k.down) at_ = at_ + Cols() < size ? at_ + Cols() : at_ / Cols() < (size - 1) / Cols() ? size - 1 : at_; else if (k.up) at_ = std::max(at_ - Cols(), at_ % Cols());
+        if (page_ != sheet) { turn_ = page_ > sheet || (sheet == kSheets - 1 && !page_) ? 1 : -1; at_ = 0; top_ = 0; dirty_ = true; List(); if (page_ < kThings) last_ = page_; g.Sound("page"); g.Feel(fPage); t_ = 0; } else if (at_ != was) g.Sound("tick");
         const int row = at_ / Cols(); if (row < top_) top_ = row, dirty_ = true; if (row >= top_ + Rows()) top_ = row - Rows() + 1, dirty_ = true;
-        if (k.a && page_ <= kPlaces && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
+        if (k.a && page_ <= kThings && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
     }
-    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kPlaces) Plate(p); else Thing(p); } else if (page_ == kPlaces + 1) Marks(p); else Sheet_(p); }
-    Keys Play() override { Keys k; if (t_ > 0.5f) { t_ = 0.2f; if (plate_) k.b = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (g.Pick(3)) k.right = true; else if (page_ <= kPlaces) k.a = true; else k.b = true; } return k; }
+    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else Thing(p); } else if (page_ == kThings + 1) Marks(p); else Sheet_(p); }
+    Keys Play() override { Keys k; if (t_ > 0.5f) { t_ = 0.2f; if (plate_) k.b = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (g.Pick(3)) k.right = true; else if (page_ <= kThings) k.a = true; else k.b = true; } return k; }
 
 private:
-    int Cols() const { return page_ == kPlaces + 1 ? 10 : kCols; }
+    void Leaf(int way) { do page_ = (page_ + kSheets + way) % kSheets; while (page_ >= kPlaces && page_ < kThings && !(g.w.s.visited >> page_ & 1)); }
+    int Cols() const { return page_ == kThings + 1 ? 10 : kCols; }
     int Rows() const { return kRows; }
-    int Size() const { return page_ < kPlaces ? n_ : page_ == kPlaces ? kFindCount : kMarkCount; }
-    void List() { n_ = 0; if (page_ >= kPlaces) return; for (int i = 0; i < kFishCount && n_ < kMost; ++i) if (g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); }
+    int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : kMarkCount; }
+    void List() { n_ = 0; if (page_ >= kThings) return; for (int i = 0; i < kFishCount && n_ < kMost; ++i) if (g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); }
     void Head(Pen& p, const char* what, int n, int of) { char b[16]; Say(p, what, 8, 13, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", n, of); const int w = TinyWidth(b); Tiny(p, b, 154 - w, 5, kFaint); p.Rect(8, 15, 146, 1, kPaper2); }
     void Sheet_(Pen& p) {
-        const World& w = g.w; const bool zh = g.zh, finds = page_ == kPlaces; int have = 0, of = kFindCount; if (finds) { for (int i = 0; i < kFindCount; ++i) have += w.s.finds[i] > 0; } else have = w.Known(page_, &of);
+        const World& w = g.w; const bool zh = g.zh, finds = page_ == kThings; int have = 0, of = kFindCount; if (finds) { for (int i = 0; i < kFindCount; ++i) have += w.s.finds[i] > 0; } else have = w.Known(page_, &of);
         Head(p, finds ? g.T("Found things", "捡到的东西") : WaterName(page_, zh), have, of); if (!finds && w.s.lights >> page_ & 1) { const int x = 14 + LettersWidth(WaterName(page_, zh)); p.Rect(x, 5, 5, 6, kHoneyC); p.Rect(x + 1, 6, 3, 4, 0xfffbe8); p.Rect(x - 1, 11, 7, 1, kPaperInk); }
         if (dirty_) { dirty_ = false; next_ = 0; sheet_.Rect(0, 0, sheet_.w, sheet_.h, kPaper); }
         for (int k = 0; k < 2 && next_ < kCols * kRows; ++next_) {      // printed a few at a time
@@ -76,7 +78,7 @@ private:
     }
     void LittleCard(Pen& p, int x, int y) { p.Rect(x, y, 10, 7, kPaper2); p.Box(x, y, 10, 7, kFaint); p.Rect(x + 6, y + 2, 2, 2, kBerryC); }
     static Pen& big() { static Pen b(128, 38); return b; }
-    static constexpr int kMost = 96;
+    static constexpr int kMost = 176;
     Pen sheet_; uint16_t list_[kMost] = {}; int n_ = 0, page_ = 0, last_ = 0, at_ = 0, top_ = 0, next_ = 0, lines_ = 0, from_ = 0, key_ = -1, seen_ = 0; fl t_ = 0, turn_ = 0, fish_t_ = -9; bool dirty_ = true, plate_ = false; PageId back_ = pgHarbour;
 };
 }  // namespace

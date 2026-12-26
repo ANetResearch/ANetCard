@@ -12,3 +12,5 @@ enum TextId : int {
     xLineZh = 2348, nLineZh = 684,
     kTexts = 3032
 };
+constexpr int kFishCount = 684;
+constexpr uint32_t kContentKey = 0xd71286f8;
