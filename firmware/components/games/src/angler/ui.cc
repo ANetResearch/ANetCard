@@ -67,8 +67,8 @@ void Cat(Pen& p, int x, int y, fl t, int face, uint32_t c, bool sleeps) {      /
 }
 void Somebody(Pen& p, int who, int x, int y, fl t, int face, int frame, bool glad) {
     if (who == kInkCat) { Cat(p, x, y, t, face); return; }
-    Face f; f.face = face; f.line = kPeople[who].line; f.frame = frame; f.eyes = std::fmod(t + who * 1.3f, 3.7f) < 0.13f ? Eyes::kShut : Eyes::kOpen; f.mouth = glad ? Mouth::kOpen : who == kFen ? Mouth::kFlat : Mouth::kSmile; if (who == kPip) f.squash = 4;
-    Smiley(p, x, y, f); const int top = y - 22 + (who == kPip ? 6 : 0) + (frame >= 0 && (frame & 2) == 0 ? 1 : 0), ex = x + face * 2;
+    Face f; f.face = face; f.line = kPeople[who].line; f.frame = frame; f.eyes = std::fmod(t + who * 1.3f, 3.7f) < 0.13f ? Eyes::kShut : Eyes::kOpen; f.mouth = glad ? Mouth::kOpen : who == kFen ? Mouth::kFlat : Mouth::kSmile; if (who == kPip) f.squash = 2;
+    Smiley(p, x, y, f); const int top = y - 22 + (who == kPip ? 3 : 0) + (frame >= 0 && (frame & 2) == 0 ? 1 : 0), ex = x + face * 2;
     if (who == kBo) { p.Rect(x - 9, top - 1, 19, 2, 0x4a5a60); p.Rect(x - 7, top - 4, 15, 3, 0x5f757a); p.Rect(x - 5, top - 5, 11, 1, 0x5f757a); p.Rect(face > 0 ? x + 8 : x - 11, top, 4, 1, 0x3a464c); }
     if (who == kFen) for (int e : {-3, 3}) p.Box(ex + e - 2 - (e < 0 ? 1 : 0), top + 5, 6, 5, 0xe2c893);
     if (who == kSeven) { p.Rect(x, top - 5, 1, 5, 0x97a0ae); p.Rect(x - 1, top - 7, 3, 3, std::fmod(t, 1.6f) < 0.8f ? 0x9be0d0 : 0x41648e); }

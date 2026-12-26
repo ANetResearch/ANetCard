@@ -105,7 +105,7 @@ bool Has(int i, int q) {
 }
 const char* TraitName(int q, bool zh) {
     static constexpr const char* n[2][kTraits] = {{"that glows", "that is flat", "that is long", "that is round", "with stripes", "with spots", "with spines", "that is tiny", "that is huge", "that is a shark", "from fresh water", "that is hardly a fish"},
-        {"会发光的", "扁平的", "长长的", "圆圆的", "有条纹的", "有斑点的", "带刺的", "很小的", "很大的", "是鲨鱼的", "淡水里的", "不太像鱼的"}};
+        {"会发光的", "扁平的", "长长的", "圆圆的", "有条纹的", "有斑点的", "带刺的", "很小的", "很大的", "鲨鱼一类的", "住在淡水里的", "不太像鱼的"}};
     return n[zh][q];
 }
 namespace {
@@ -205,7 +205,10 @@ void World::Free(int i) { ++s.freed; s.free_fish[i >> 4] |= 1 << (i & 15); s.luc
 bool World::Store(int i, int mm) { if (s.hold_n >= HoldRoom()) return false; s.hold[s.hold_n++] = {static_cast<uint16_t>(i), static_cast<uint16_t>(mm)}; return true; }
 void World::Drop(int k) { if (k < 0 || k >= s.hold_n) return; for (int i = k + 1; i < s.hold_n; ++i) s.hold[i - 1] = s.hold[i]; --s.hold_n; }
 int World::Worth() const { int n = 0; for (int i = 0; i < s.hold_n; ++i) n += Price(s.hold[i].fish, s.hold[i].mm10); return n; }
-int World::SellAll() { const int n = Worth(); s.hold_n = 0; Earn(n); Check(); return n; }
+int World::SellAll() {
+    int n = 0; for (int i = s.hold_n - 1; i >= 0; --i) { bool wanted = false; for (const Order& o : s.orders) wanted |= o.kind && Fits(o, s.hold[i].fish, s.hold[i].mm10); if (!wanted) n += Price(s.hold[i].fish, s.hold[i].mm10), Drop(i); }
+    Earn(n); Check(); return n;
+}
 
 int World::TankCount(int t) const { int n = 0; for (const Pet& p : s.pets) n += p.fish != kNoFish && p.tank == t; return n; }
 bool World::ToTank(int hold, int t) {
@@ -250,7 +253,7 @@ void World::OrderText(const Order& o, bool zh, char* out, int size) const {
         case oFish: if (zh) std::snprintf(out, size, "%s，%d 条。%s", kFish[o.what].zh, n, why); else std::snprintf(out, size, "%s, %d. %s", kFish[o.what].en, n, why); break;
         case oPlace: if (zh) std::snprintf(out, size, "%s的鱼，%d 条。%s", kWaters[o.what].zh, n, why); else std::snprintf(out, size, "%d fish from %c%s. %s", n, kWaters[o.what].en[0] | 32, kWaters[o.what].en + 1, why); break;
         case oSize: if (zh) std::snprintf(out, size, "一条 %d 厘米以上的鱼。%s", o.size, why); else std::snprintf(out, size, "A fish of %d cm or more. %s", o.size, why); break;
-        case oTrait: if (zh) std::snprintf(out, size, "%s鱼，%d 条。%s", TraitName(o.what, true), n, why); else std::snprintf(out, size, "%d fish %s. %s", n, TraitName(o.what, false), why); break;
+        case oTrait: if (zh) std::snprintf(out, size, "%s，%d 条。%s", TraitName(o.what, true), n, why); else std::snprintf(out, size, "Something %s, %d. %s", TraitName(o.what, false), n, why); break;
         case oFree: if (zh) std::snprintf(out, size, "请放走 %d 条鱼。%s", n, "不用带来，放了就好。"); else std::snprintf(out, size, "Let %d fish go. %s", n, "No need to bring them."); break;
         default: std::snprintf(out, size, "%s", ""); break;
     }
@@ -261,7 +264,7 @@ int World::DateFish() const {
     return got;
 }
 
-void World::Post(int l) { if (s.story >> l & 1) return; s.story |= 1u << l; if (s.mail_n >= kMostMail) { for (int i = 1; i < s.mail_n; ++i) s.mail[i - 1] = s.mail[i]; --s.mail_n; } s.mail[s.mail_n++] = static_cast<uint8_t>(l); Tell(Told::kLetter, l); }
+void World::Post(int l) { if (s.story >> l & 1) return; s.story |= 1u << l; if (s.mail_n >= kMostMail) { for (int i = 1; i < s.mail_n; ++i) s.mail[i - 1] = s.mail[i]; --s.mail_n; if (s.spare) --s.spare; } s.mail[s.mail_n++] = static_cast<uint8_t>(l); if (kLetters[l].gift) Earn(kLetters[l].gift); Tell(Told::kLetter, l); }
 void World::Check() {
     const int n = Kinds(); int lamps = 0, golds = 0, old = 0, finds = 0, tanks = 0; bool metre = false, three = false, nine = false, thumb = false, shark = false;
     for (int p = 0; p < kPlaces; ++p) { if (!(s.lights >> p & 1) && Known(p, nullptr) >= LightAt(p)) { s.lights |= 1 << p; Earn(20 + 25 * p); Tell(Told::kLight, p); } lamps += s.lights >> p & 1; }

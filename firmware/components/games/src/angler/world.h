@@ -16,7 +16,7 @@ struct Saved {
     uint32_t seed = 1, stamps = 0, earned = 0;
     uint16_t day = 0, minute = 5 * 60 + 30;                             // the first day is 0; minutes since midnight, up to 26 hours
     uint8_t place = 0, boat = 0, rod = 0, line = 0, reel = 0, crate = 0, lantern = 0, tanks = 2, baits = 1, bait = 0;
-    uint8_t opened = 0, luck = 0, hold_n = 0, mail_n = 0, told = 0, spare = 0;      // opened: the evening of this day is over; told: hints already given (bits)
+    uint8_t opened = 0, luck = 0, hold_n = 0, mail_n = 0, told = 0, spare = 0;      // opened: the evening of this day is over; told: hints already given (bits 0..7); spare: letters that have been read
     uint16_t lights = 0, seen_day = 0; uint32_t story = 0;               // lights: places whose lamp burns; story: letters that have come (bits)
     uint16_t count[kMostFish] = {}, best[kMostFish] = {}, first[kMostFish] = {};      // how many, the longest (mm10), the day of the first + 1
     uint8_t finds[kMostFinds] = {};
@@ -85,7 +85,8 @@ public:
 
     int SeasonNow() const { return s.day / kSeasonDays % 4; }
     int SkyAt(int day, int minute) const;
-    int SkyNow() const { return SkyAt(s.day, s.minute); }
+    int sky_test = -1;                                                   // for tests: this weather
+    int SkyNow() const { return sky_test >= 0 ? sky_test : SkyAt(s.day, s.minute); }
     int Moon() const { return (s.day + 3) % 8; }                         // 4: full
     int HourNow() const { return HourBit(s.minute); }
 

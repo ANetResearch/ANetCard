@@ -43,7 +43,7 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; if (minute_ != w.s.minute / 2) { minute_ = w.s.minute / 2; sky_ = w.SkyNow(); air_ = AirAt(w.s.minute, sky_, place_); }
         g.swing.Read(k.motion, k.motions, do_ == dReady || do_ == dMeter, k.ha);
-        if (g.Stopped()) return;
+        g.busy = do_ >= dBite && do_ <= dLand; if (g.Stopped()) return;
         do_t_ += kDt; for (Drop& d : drops_) if (d.life > 0) { d.x += d.vx * kDt; d.y += d.vy * kDt; d.vy += 130 * kDt; d.life -= kDt; }
         if (do_ <= dWait) { g.Clock(K.minutes * kDt * (do_ == dWait ? 1 : 0.6f)); g.Dirty(); }
         Sounds();
@@ -125,8 +125,9 @@ private:
         const fl deep = Sat(f.y / (kWaters[place_].layers * kLayer)); const uint32_t water = Tint(air_.sea, air_.deep, deep);
         if (f.find >= 0) { DrawFind(p, f.find, x, y - 2, water, 0.55f, false); return; }
         const bool known = g.w.s.count[f.fish]; Pen& c = *cut_[i]; const bool on = i == on_;
-        if ((frame_ & 3) == (i & 3) || shown_[i] != f.fish || on) {      // the picture of each fish is made anew every fourth time
-            shown_[i] = f.fish; c.Clear(); Dress d; d.t = g.t * (f.shy > 2 ? 2 : 1) + i; d.face = static_cast<int>(f.face); d.edge = false; d.veil = known ? water : Tint(water, 0x07080e, 0.62f); d.dark = known ? 0.34f + 0.3f * deep : 0.86f; if (on && known) d.dark *= 0.6f; DrawFish(c, f.fish, kCW / 2, kCH / 2, std::min(f.n, 92), d);
+        if (frame_ % kMany == i || shown_[i] != f.fish || (on && frame_ % 3 == 0)) {      // the picture of each fish is made anew in turn, one in each frame
+            shown_[i] = f.fish; c.Clear(); Dress d; d.t = g.t * (f.shy > 2 ? 2 : 1) + i; d.face = static_cast<int>(f.face); d.edge = false; const fl night = std::max(air_.dark, place_ == kTrench ? 0.4f + 0.6f * deep : 0.0f); d.veil = Tint(Tint(water, 0x07080e, known ? 0 : 0.62f * (1 - night)), 0x8ea6c8, night * (known ? 0.16f : 0.26f)); d.dark = known ? 0.34f + 0.24f * deep : 0.88f;      // against the light by day, in the light of the moon by night
+            if (on && known) d.dark *= 0.6f; DrawFish(c, f.fish, kCW / 2, kCH / 2, std::min(f.n, 92), d);
         }
         const int h = std::min(kCH / 2, FishHeight(f.fish, f.n) / 2 + 9), w = std::min(kCW / 2, f.n / 2 + 4); for (int v = kCH / 2 - h; v < kCH / 2 + h; ++v) { const int q = y + v - kCH / 2; if (q < std::max(0, surf + 1) || q >= 86) continue; const uint32_t* s = c.data + v * kCW; uint32_t* o = p.data + q * 160; for (int u = std::max(kCW / 2 - w, kCW / 2 - x); u < std::min(kCW / 2 + w, kCW / 2 + 160 - x); ++u) if (s[u]) o[x + u - kCW / 2] = s[u]; }
     }
@@ -159,7 +160,7 @@ private:
     // the one that is in no book: it comes when the lamp of the place burns and the hour is right
     void Old() {
         World& w = g.w; if (met_ || !w.LegendReady(place_) || g.Rnd() > 0.16f + 0.05f * w.s.luck) return; met_ = true; const int i = w.LegendOf(place_); Fishy& f = all_[0]; f = Fishy{}; f.fish = i; f.old = true; f.mm10 = w.SizeOf(i, 1); f.n = 92; const int l = kFish[i].layers; int layer = 0; for (int k = 0; k < 7; ++k) if (l >> k & 1) layer = k;
-        f.y = std::min<fl>(layer * kLayer + 12, Deep() - 16); f.y = std::max(f.y, 26.0f); f.x = bx_ + 150; f.v = -11; f.face = -1; for (int k = 1; k < kMany; ++k) all_[k].shy = 6, all_[k].v = all_[k].x > bx_ ? 14.0f : -14.0f; g.Tune(-1); g.Sound("old"); g.Feel(fOld); hush_ = 5; if (g.w.Hint(9)) g.Toast(g.T("It goes very quiet.", "周围忽然很安静。"));
+        f.y = std::min<fl>(layer * kLayer + 12, Deep() - 16); f.y = std::max(f.y, 26.0f); f.x = bx_ + 150; f.v = -11; f.face = -1; for (int k = 1; k < kMany; ++k) all_[k].shy = 6, all_[k].v = all_[k].x > bx_ ? 14.0f : -14.0f; g.Tune(-1); g.Sound("old"); g.Feel(fOld); hush_ = 5; if (g.w.Hint(6)) g.Toast(g.T("It goes very quiet.", "周围忽然很安静。"));
     }
 
     // ---- waiting ----
@@ -258,11 +259,12 @@ private:
         const fl hx = kHeroX + 7 - cam, h0 = hy - 5; fl tx = 54 - cam - back * 40 - bend * 3 + (back < 0 ? -back * 6 : 0), ty = hy - 27 + std::fabs(back) * 4 + bend * 15; if (do_ == dFight && need_ == 1 && good_ > 0) tx -= 8 * good_; if (do_ == dFight && need_ == 2 && good_ > 0) ty -= 6 * good_;
         const fl mx = Lerp(hx, tx, 0.55f) - bend * 3, my = Lerp(h0, ty, 0.55f) - bend * 7 - 1; if (cam < 90) { p.Line(hx - 3, h0 + 2, mx, my, c[0], 1); p.Line(hx - 3, h0 + 3, Lerp(hx, mx, 0.4f), Lerp(h0, my, 0.4f) + 1, c[0]); p.Line(mx, my, tx, ty, c[1]); p.Rect(hx + 1, h0 + 1, 3, 3, g.w.s.reel ? 0xb98238 : 0x8f6b50); }
         if (do_ == dReady || do_ == dMeter || do_ == dHome || do_ == dLost) { p.Line(tx, ty, tx + 1, ty + 9, Tint(0xb0a9ae, air_.top, 0.2f)); if (do_ != dLost) { p.Rect(To(tx), To(ty) + 9, 3, 2, kSignal); p.Rect(To(tx), To(ty) + 11, 3, 1, kCardWhite); } return; }
+        if (do_ == dLand && on_ < 0) return;      // it is on its way to the next page
         if (do_ == dLand) { const fl q = Sat(do_t_ / 0.72f), x = Lerp(66, 38, q), y = Lerp(4, -22, q) - std::sin(q * kPiF) * 22 + surf; const Fishy& f = all_[on_]; p.Line(tx, ty, x, y - 8, 0xd8d2d5); if (f.find >= 0) DrawFind(p, f.find, To(x), To(y)); else { Dress d; d.t = t * 2.4f; d.turn = 1; d.face = 1; const bool big = f.n > 62; if (big) d.turn = 0, d.face = -1; DrawFish(p, f.fish, x + (big ? 16 : 0), y + (big ? 4 : 0), std::min(f.n, big ? 84 : 58), d); } return; }
         if (do_ == dFight) {
             const Fishy& f = all_[on_]; const fl fx = FishX(), fy = FishY() + surf; const bool known = f.find >= 0 || g.w.s.count[f.fish]; const int n = f.find >= 0 ? 12 : std::min(f.n, 70); const fl shake = way_ == wShake ? std::sin(t * 30) * 2 : pull_ > 0.9f ? std::sin(t * 60) * 0.7f : 0; const uint32_t burn = Tint(0xe8e5e2, kSignal, Sat(pull_ * 1.9f - 0.9f));
             const fl sag = (1 - Sat(pull_ * 1.3f)) * 9; fl ox = tx, oy = ty; for (int i = 1; i <= 9; ++i) { const fl q = i / 9.0f, x = Lerp(tx, fx, q), y = Lerp(ty, fy, q) + std::sin(q * kPiF) * sag + (i < 9 ? shake * std::sin(q * 9) : 0); p.Line(ox, oy, x, y, y > surf ? Tint(burn, air_.sea, 0.35f) : burn); ox = x; oy = y; }
-            if (f.find >= 0) DrawFind(p, f.find, To(fx) + 4, To(fy), air_.sea, 0.3f); else { Dress d; d.t = t * (way_ == wRest ? 1 : 2.2f); d.face = way_ == wRun || way_ == wDive ? 1 : -1; const bool air = fy < surf; d.veil = known ? air_.sea : Tint(air_.sea, 0x07080e, 0.6f); d.dark = air ? 0 : known ? 0.25f : 0.8f; d.turn = way_ == wDive ? -1 : air ? 1 : 0; if (d.turn && n > 52) d.turn = 0; DrawFish(p, f.fish, fx + (d.turn ? 0 : -d.face * n * (d.face > 0 ? -0.42f : -0.42f)) + shake, fy + (d.turn > 0 ? n * 0.4f : d.turn < 0 ? n * 0.2f : 0), n, d); }
+            if (f.find >= 0) DrawFind(p, f.find, To(fx) + 4, To(fy), air_.sea, 0.3f); else { Dress d; d.t = t * (way_ == wRest ? 1 : 2.2f); d.face = way_ == wRun || way_ == wDive ? 1 : -1; const bool air = fy < surf; d.veil = Tint(Tint(air_.sea, 0x07080e, known ? 0 : 0.6f * (1 - air_.dark)), 0x8ea6c8, air_.dark * 0.24f); d.dark = air ? 0 : known ? 0.22f : 0.74f; d.turn = way_ == wDive ? -1 : air ? 1 : 0; if (d.turn && n > 52) d.turn = 0; DrawFish(p, f.fish, fx + (d.turn ? 0 : -d.face * n * (d.face > 0 ? -0.42f : -0.42f)) + shake, fy + (d.turn > 0 ? n * 0.4f : d.turn < 0 ? n * 0.2f : 0), n, d); }
             if (surf > 0) for (int i = 0; i < 3; ++i) { const int w = 3 + ((static_cast<int>(t * 9) + i * 3) % 9); if (FishY() < 26 && FishY() > 0) { p.Rect(To(fx) - w - 2, surf + (i & 1), 3, 1, air_.foam); p.Rect(To(fx) + w, surf + (i & 1), 3, 1, air_.foam); } }
             return;
         }

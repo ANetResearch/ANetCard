@@ -61,7 +61,7 @@ private:
     void Lines(Pen& p, const char* text, int y, int most) { int l[5][2]; const int n = std::min(most, LettersWrap(text, 148, 1, l, 5)); for (int i = 0; i < n; ++i) { char b[120]; const int c = std::min<int>(sizeof b - 1, l[i][1] - l[i][0]); std::memcpy(b, text + l[i][0], c); b[c] = 0; Say(p, b, 80, y + i * 13, kFaint, Align::kCenter); } }
     void Foot(Pen& p) {
         const bool zh = g.zh; if (phase_ == 2) { const char* line = zh ? kFish[fish_].line_zh : kFish[fish_].line_en; int l[5][2]; const int n = LettersWrap(line, 150, 1, l, 5); (void)n; Lines(p, line, 71, 1); if (n > 1) { p.Rect(1, 61, 158, 24, kPaper); Lines(p, line, 71, 2); } }
-        const int y = 75; if (phase_ == 2) { DrawSign(p, Mark::kA, 146, 40, 0); if (!giant_) { DrawSign(p, Mark::kB, 5, 40, 0); Say(p, g.T("Let go", "放走"), 5, 60, kFaint); Say(p, g.T("Keep", "留下"), 156, 60, kFaint, Align::kRight); } else Say(p, g.T("Thanks", "谢谢"), 156, 60, kFaint, Align::kRight); return; }
+        const int y = 75; if (phase_ == 2) { const int ky = fresh_ ? 34 : 18; DrawSign(p, Mark::kA, 145, ky, 0); if (!giant_) { DrawSign(p, Mark::kB, 5, ky, 0); Say(p, g.T("Let go", "放走"), 5, ky + 22, kFaint); Say(p, g.T("Keep", "留下"), 156, ky + 22, kFaint, Align::kRight); } else Say(p, g.T("Thanks", "谢谢"), 156, ky + 22, kFaint, Align::kRight); return; }
         if (giant_) { Tag(p, Mark::kA, g.T("Thank it, let it go", "道谢，放它走"), 146, y, false, true, kPaperInk, 0); return; }
         Tag(p, Mark::kB, g.T("Let go", "放走"), 5, y, false, false, kPaperInk, 0); Tag(p, Mark::kA, g.T("Keep", "留下"), 146, y, false, true, kPaperInk, 0);
     }
@@ -142,7 +142,7 @@ public:
     void Draw(Pen& p) override {
         if (!drawn_) DrawPostcard(print_, g), drawn_ = true; const int in = R((1 - EaseOut(t_ / 0.3f)) * 86) * (done_ ? 0 : 1); p.Rect(0, 0, 160, 86, 0x201c26); for (int y = in; y < 86; ++y) std::memcpy(p.data + y * 160, print_.data + (y - in) * 160, 640);
         if (in) return; const char* s = done_ == 0 ? g.T("Print", "印一张") : done_ == 1 ? "..." : g.out->PictureState() == Sink::Picture::kKept ? g.T("Kept on the memory card", "已存入存储卡") : g.T("No memory card", "没有存储卡");
-        const int w = LettersWidth(s); if (done_ || t_ < 4) { p.Rect(156 - w - 16, 71, w + 19, 14, kGlass); Tag(p, Mark::kA, s, 146, 73, false, true, kCardWhite, 0); }
+        const int w = LettersWidth(s); if (done_ || t_ < 4) { p.Rect(154 - w - 16, 6, w + 16, 14, kGlass); Tag(p, Mark::kA, s, 142, 8, false, true, kCardWhite, 0); }
     }
     Keys Play() override { Keys k; k.a = t_ > 0.6f && (done_ == 0 || done_ == 2); return k; }
 private:

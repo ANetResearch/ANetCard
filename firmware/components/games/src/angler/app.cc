@@ -31,12 +31,12 @@ void App::Feel(Beat b) { const Rhythm& k = kRhythms[b]; if (feel_.n && feel_.ran
 
 void App::Tick(const Hands& h, Keys* k) {
     zh = out->Chinese(); if (!loaded_) Load();
-    t += kDt; since_ += kDt; stop_ = std::max(0.0f, stop_ - kDt); for (int i = 0; i < 6; ++i) lamps[i] *= 0.84;
+    t += kDt; since_ += kDt; fed_t_ = std::max(0.0f, fed_t_ - kDt); stop_ = std::max(0.0f, stop_ - kDt); for (int i = 0; i < 6; ++i) lamps[i] *= 0.84;
     const bool is[7] = {h.left, h.right, h.up, h.down, h.a, h.b, h.select}; bool now[7];
     for (int i = 0; i < 7; ++i) { now[i] = is[i] && !was_[i]; if (i < 4) { held_[i] = is[i] ? held_[i] + kDt : 0; if (held_[i] > 0.38f) { now[i] = true; held_[i] -= 0.11f; } } }
     *k = Keys{}; k->left = now[0]; k->right = now[1]; k->up = now[2]; k->down = now[3]; k->a = now[4]; k->b = now[5]; k->select = now[6]; k->a_up = was_[4] && !is[4];
     k->hleft = is[0]; k->hright = is[1]; k->hup = is[2]; k->hdown = is[3]; k->ha = is[4]; k->hb = is[5]; k->wheel = h.wheel; k->motion = h.motion; k->motions = h.motions; k->tilt_x = h.tilt_x; k->tilt_y = h.tilt_y;
-    std::memcpy(was_, is, sizeof is); hum_ = 0; air_ = 0;
+    std::memcpy(was_, is, sizeof is); hum_ = 0; air_ = 0; busy = false;
 }
 void App::After() {
     // the motor: the rhythm, or else the pull that goes on, in pulses whose length is its strength
@@ -48,7 +48,8 @@ void App::After() {
         if (rest_ > 0) rest_ -= kDt;
         else if ((beat_t_ -= kDt) <= 0) { const Tune_& q = kTunes[tune_]; beat_t_ += q.beat; const int a = Digit(q.high[beat_]), b = Digit(q.low[beat_]); if (a >= 0) Sound("pluck", a + 5); if (b >= 0) Sound(tune_ == 6 ? "pulse-low" : "pluck-low", b); if (!q.high[++beat_]) beat_ = 0, rest_ = tune_ == 6 ? 0 : tune_ == 4 ? 1.5f : Rnd(9, 20); }
     }
-    if (news_n_) { if (news_t_ == 0) { static constexpr const char* s[] = {"page", "letter", "postmark", "coin", "lamp-on"}; Sound(s[news_[0].icon]); if (news_[0].icon == 2) Feel(fHeart); } news_t_ += kDt; if (news_t_ > 2.7f) { for (int i = 1; i < news_n_; ++i) news_[i - 1] = news_[i]; --news_n_; news_t_ = 0; } }
+    const bool hush = news_t_ == 0 && (busy || going_ || page == pgCatch || page == pgCard || page == pgLamp || page == pgEvening);      // news waits while something else is being told
+    if (news_n_ && !hush) { if (news_t_ == 0) { static constexpr const char* s[] = {"page", "letter", "postmark", "coin", "lamp-on"}; Sound(s[news_[0].icon]); if (news_[0].icon == 2) Feel(fHeart); } news_t_ += kDt; if (news_t_ > 2.7f) { for (int i = 1; i < news_n_; ++i) news_[i - 1] = news_[i]; --news_n_; news_t_ = 0; } }
     Told n; while (news_n_ < 5 && w.News(&n)) switch (n.what) {
         case Told::kMark: Toast(T("Postmark", "新邮戳"), zh ? kMarks[n.n].zh : kMarks[n.n].en, 2); break;
         case Told::kLetter: Toast(T("A letter has come", "有一封信"), zh ? kPeople[kLetters[n.n].who].zh : kPeople[kLetters[n.n].who].en, 1); break;

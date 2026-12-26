@@ -125,7 +125,7 @@ Air AirAt(int minute, int sky, int place) {
     const fl grey = sky == kCloud ? 0.3f : sky == kRainy ? 0.62f : sky == kFoggy ? 0.55f : sky == kStormy ? 0.82f : sky == kSnowy ? 0.5f : 0, bright = Sat(1 - a.dark * 0.8f);
     const uint32_t g = Tint(0x26242f, sky == kStormy ? 0x55525e : sky == kSnowy ? 0xa9abb4 : sky == kFoggy ? 0xa8a5a8 : 0x7d7a82, bright);
     auto c = [&](uint32_t v, fl k) { return Tint(v, g, grey * k); }; a.top = c(a.top, 1); a.mid = c(a.mid, 1); a.low = Tint(c(a.low, 0.8f), kHaze[place], 0.12f * bright); a.back = Tint(c(a.back, 0.45f), kHaze[place], 0.1f); a.far = c(a.far, 0.7f); a.edge = c(a.edge, 0.7f); a.shine = c(a.shine, 0.5f);
-    a.haze = Tint(a.low, kHaze[place], 0.3f); a.sea = Tint(Tint(a.back, kSea[place], 0.68f), 0x0e1018, a.dark * 0.42f + (sky == kStormy ? 0.15f : 0)); a.deep = Tint(a.sea, 0x080a12, place == kTrench ? 0.92f : place == kBlueWater ? 0.72f : 0.58f); a.foam = Tint(a.sea, a.shine, 0.62f);
+    a.haze = Tint(a.low, kHaze[place], 0.3f); a.sea = Tint(Tint(a.back, kSea[place], 0.68f), 0x10131f, a.dark * 0.24f + (sky == kStormy ? 0.15f : 0)); a.deep = Tint(a.sea, 0x080a12, place == kTrench ? 0.92f : place == kBlueWater ? 0.72f : 0.58f); a.foam = Tint(a.sea, a.shine, 0.62f);
     if (sky == kFoggy) a.sea = Tint(a.sea, a.low, 0.25f);
     return a;
 }

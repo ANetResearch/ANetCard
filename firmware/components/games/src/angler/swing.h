@@ -16,7 +16,7 @@ struct SwingRules {
     fl back_angle = 18;        // the least wind-up, and with A held
     fl free_back = 24, free_angle = 38, free_peak = 320, free_pull = 0.9f;       // without A: wind-up, forward turn, its speed, and the pull of the arm
     fl held_angle = 16, held_peak = 150;                                          // with A
-    fl between = 0.55f, free_between = 0.28f;      // the longest rest between back and forward, with A and without
+    fl between = 0.55f, free_between = 0.38f;      // the longest rest between back and forward, with A and without
     fl weak = 170, strong = 500;                                                  // the speeds of no and of full power; the sensor ends at 512 on each axis
     fl full_angle = 85, full_pull = 3.6f;
     fl perfect = 0.84f;        // let go at this part of the highest speed, or faster

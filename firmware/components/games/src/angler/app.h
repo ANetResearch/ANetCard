@@ -84,6 +84,7 @@ public:
     PageId page = pgHarbour, before = pgHarbour; int arg = 0;           // arg: what the page is about
     void Go(PageId p, int a = 0) { next_ = p; next_arg_ = a; going_ = true; }
     bool Turned(PageId* p) { if (!going_) return false; going_ = false; before = page; page = next_; arg = next_arg_; *p = page; since_ = 0; return true; }
+    bool Going() const { return going_; }
     fl Since() const { return since_; }
 
     // what one hears and feels
@@ -92,6 +93,7 @@ public:
     void Hum(fl level) { hum_ = level; }                                // a pull that goes on: 0..1, for this step only
     void Shake(fl s, fl hard) { shake_t_ = std::max(shake_t_, s); shake_ = hard; }
     void Stop(fl s) { stop_ = std::max(stop_, s); }                     // everything stands still for a moment (hit stop)
+    bool busy = false;                                                  // a page sets it in a step in which no news may slide in
     bool Stopped() const { return stop_ > 0; }
     void Tune(int n) { if (tune_ != n) tune_ = n, beat_ = 0, beat_t_ = 0, rest_ = 1.2f; }      // -1: silence
     void Hiss(fl hz, fl level, fl noise) { air_hz_ = hz; air_ = level; air_noise_ = noise; }      // the held tone: wind, waves, the line
@@ -106,6 +108,8 @@ public:
 
     int TakeLamp() { const int l = lamp_; lamp_ = -1; return l; }      // a place whose lamp has just been lit, or -1
     int LampDue() const { return lamp_; }
+    void Feed(int tank) { fed_tank_ = tank; fed_t_ = 3; }                // flakes fall into this tank for three seconds
+    fl Fed(int tank) const { return tank == fed_tank_ ? fed_t_ : 0; }
     void Dirty() { dirty_ = true; }
     void Tick(const Hands& h, Keys* k);                                 // once a step, before the page
     void After();                                                       // once a step, behind it
@@ -120,10 +124,11 @@ private:
     struct { uint8_t ms[10]; uint8_t n = 0, at = 0, rank = 0; fl wait = 0; } feel_; fl hum_ = 0, hum_t_ = 0;
     fl shake_t_ = 0, shake_ = 0, stop_ = 0; int tune_ = -1, beat_ = 0; fl beat_t_ = 0, rest_ = 0; fl air_hz_ = 0, air_ = 0, air_noise_ = 0;
     struct News { char a[40], b[64]; int icon; } news_[6]; int news_n_ = 0; fl news_t_ = 0;
-    Keep keep_{"tidings"}; bool dirty_ = false, loaded_ = false; int lamp_ = -1; fl saved_ = 0;
+    int fed_tank_ = -1; fl fed_t_ = 0; Keep keep_{"tidings"}; bool dirty_ = false, loaded_ = false; int lamp_ = -1; fl saved_ = 0;
     bool was_[7] = {}; fl held_[4] = {};
 };
 
+App& AppOf(Game& g);                                                    // for tests
 Page* NewHarbour(App& a);
 Page* NewChart(App& a);
 Page* NewSea(App& a);
