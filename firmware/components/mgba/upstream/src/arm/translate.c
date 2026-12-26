@@ -59,7 +59,7 @@ enum { AT, STEP, WAY, OTHER, DYNAMIC };              /* run.c goes on; one instr
 struct Door {
 	uint32_t pc, last;
 	uint32_t at;                                     /* the place in the code where a jump to a way can be put */
-	uint8_t kind, heat, extra;
+	uint8_t kind, thumb, extra, jump;                /* jump: what a jump within the same memory costs */
 };
 
 static struct Work {
@@ -1199,6 +1199,7 @@ static void Sync(struct ARMCore* cpu, uint32_t pc, bool thumb) {      /* as if t
 
 static const uint8_t* Compile(int n, int end, uint32_t start, uint32_t next, uint32_t last, int* outNeed);
 
+static bool only;                 /* nothing could be written down because the first instruction is one for mGBA */
 /* Goes on with the core of mGBA and writes down the way. NULL: nothing came of it; the program has gone on all the same. */
 static const uint8_t* Record(struct ARMCore* cpu, int* need) {
 	struct GBAMemory* memory = &theGba->memory;
@@ -1208,6 +1209,7 @@ static const uint8_t* Record(struct ARMCore* cpu, int* need) {
 	uint32_t pc = start;
 	int n = 0, end = END_WAY;
 	bool cut = false;
+	only = false;
 	g.thumb = thumb;
 	SAME(g.s = cpu->memory.activeSeqCycles16, g.d = cpu->memory.activeNonseqCycles16 - g.s);
 	g.ahead = memory->activeRegion >= GBA_REGION_ROM0 && memory->prefetch;
@@ -1258,7 +1260,7 @@ static const uint8_t* Record(struct ARMCore* cpu, int* need) {
 		static uint8_t patience;
 		if (!n || ++patience & 3) return NULL;
 	}
-	if (!n) return NULL;
+	if (!n) { only = end == END_STEP; return NULL; }
 	return Compile(n, end, start, pc, last, need);
 }
 
@@ -1472,7 +1474,7 @@ static const uint8_t* Write(int n, int end, uint32_t start, uint32_t next, uint3
 			if (o->cost <= 128) ADDI_(LEFT, LEFT, -o->cost); else { Load(T0, -o->cost); ADD_(LEFT, LEFT, T0); }
 		}
 		struct Door* d = &work->doors[doorCount];
-		SAME(d->pc = o->pc, d->last = o->last, d->kind = o->kind, d->heat = 0, d->extra = o->extra || (sighted && o->kind == OTHER && o->pc == start));
+		SAME(d->pc = o->pc, d->last = o->last, d->kind = o->kind, d->thumb = g.thumb, d->jump = g.jump, d->extra = o->extra || (sighted && o->kind == OTHER && o->pc == start));
 		doorAt[i] = g.at;
 		d->at = g.at;
 		++doorCount;
@@ -1536,6 +1538,7 @@ void TranslateShow(const uint8_t* to, const uint8_t* from, int size, int n, int 
 #endif
 
 /* ---- in and out ---- */
+struct { uint32_t idle; const struct TranslatePlace* places; ptrdiff_t away; } translateNow;
 int32_t TranslateEnter(struct ARMCore* cpu, int32_t left, const uint8_t* where);
 void TranslateLeave(void);
 #ifdef ESP_PLATFORM
@@ -1561,9 +1564,24 @@ static const uint8_t* Compile(int n, int end, uint32_t start, uint32_t next, uin
 __asm__(SECTION
 	".align 4\n .global TranslateEnter\n .type TranslateEnter, @function\n"
 	"TranslateEnter:\n entry a1, 64\n s32i a0, a1, 0\n jx a4\n"
-	".align 4\n .global TranslateLeave\n .type TranslateLeave, @function\n"
-	"TranslateLeave:\n s32i a8, a2, 96\n l32i a0, a1, 0\n mov a2, a3\n retw\n"
+	/* a8: the door. A jump to run[4] within the same memory and state goes on at once when there is a translation (Seek, and what TranslateRun does) */
+	".align 4\n .Lnow: .word translateNow\n"
+	".global TranslateLeave\n .type TranslateLeave, @function\n"
+	"TranslateLeave:\n l8ui a9, a8, 12\n beqi a9, 4, .Ldynamic\n"
+	".Lout: s32i a8, a2, 96\n l32i a0, a1, 0\n mov a2, a3\n retw\n"
+	".Ldynamic:\n l32i a10, a2, 100\n l8ui a11, a8, 13\n l8ui a12, a8, 14\n"
+	" beqz a12, .Lsame\n extui a12, a10, 0, 1\n bne a12, a11, .Lout\n"
+	".Lsame: srli a10, a10, 1\n slli a10, a10, 1\n l32i a12, a8, 0\n xor a12, a12, a10\n extui a12, a12, 24, 8\n bnez a12, .Lout\n"
+	" l32r a12, .Lnow\n l32i a13, a12, 0\n beq a13, a10, .Lout\n or a10, a10, a11\n"
+	" srli a13, a10, 1\n srli a14, a10, 11\n xor a13, a13, a14\n extui a14, a10, 27, 5\n xor a13, a13, a14\n extui a13, a13, 0, 10\n slli a13, a13, 6\n"
+	" l32i a14, a12, 4\n add a13, a13, a14\n l32i a14, a13, 0\n beq a14, a10, .Lfound\n"
+	" addi a13, a13, 16\n l32i a14, a13, 0\n beq a14, a10, .Lfound\n"
+	" addi a13, a13, 16\n l32i a14, a13, 0\n beq a14, a10, .Lfound\n"
+	" addi a13, a13, 16\n l32i a14, a13, 0\n bne a14, a10, .Lout\n"
+	".Lfound: l32i a14, a13, 4\n beqz a14, .Lout\n l8ui a15, a8, 15\n sub a15, a3, a15\n l16si a13, a13, 8\n bge a13, a15, .Lout\n"
+	" mov a3, a15\n l32i a12, a12, 8\n add a14, a14, a12\n jx a14\n"
 	".text\n");
+_Static_assert(offsetof(struct Door, kind) == 12 && DYNAMIC == 4 && sizeof(struct TranslatePlace) == 16 && offsetof(struct TranslatePlace, need) == 8 && TRANSLATE_PLACES == 4096, "and how a door and a place look");
 _Static_assert(offsetof(struct ARMCore, run) == 84, "the assembler part knows where run[3] is");
 
 void TranslateFlush(void) {
@@ -1658,6 +1676,7 @@ bool TranslateRun(struct ARMCore* cpu) {
 	if (!code || gba->idleOptimization >= IDLE_LOOP_DETECT || cpu->cpsr.packed >> 30 == 3) return false;
 	static uint32_t loop;
 	if (loop != gba->idleLoop) { loop = gba->idleLoop; TranslateFlush(); }
+	SAME(translateNow.idle = loop, translateNow.places = translatePlaces, translateNow.away = away);
 	bool thumb = cpu->executionMode == MODE_THUMB;
 	int w = thumb ? 2 : 4;
 	uint32_t pc = cpu->gprs[ARM_PC] - w;
@@ -1672,11 +1691,17 @@ again:
 	place = Seek(KeyOf(pc, thumb, memory->lastPrefetchedPc), 0, true);
 	if (!place) return gone;
 	if (!place->code) {
+		if (place->heat == TRANSLATE_ONCE) {
+			if (cpu->cycles >= cpu->nextEvent) return true;
+			from = NULL;                  /* what comes after it is not where that door leads */
+			goto once;
+		}
 		if (place->heat == TRANSLATE_NEVER || ++place->heat < TRANSLATE_HOT) return gone && cpu->cycles >= cpu->nextEvent;
 		if (cpu->cycles >= cpu->nextEvent) return true;
 		const uint32_t born = generation;
 		to = Record(cpu, &need);
 		if (born != generation) return true;
+		if (!to && only) { place->heat = TRANSLATE_ONCE; return true; }
 		if (!to) { if (++place->heat > TRANSLATE_HOT + 12) place->heat = TRANSLATE_NEVER; return true; }
 		SAME(place->code = to, place->need = need, place->heat = 1);
 		if (from) Link(from, to);
@@ -1707,8 +1732,7 @@ again:
 			const bool other = d->extra && !(t & 1) == thumb;
 			const uint32_t clear = t & ~1u;
 			if (!other && !((clear ^ pc) >> 24) && !(clear & (w - 1)) && clear != gba->idleLoop && (pc >> 24 < 8 || (clear & 0x01FFFFFF) < memory->romSize)) {
-				left -= thumb ? 4 + cpu->memory.activeNonseqCycles16 + 2 * cpu->memory.activeSeqCycles16 - 1 : 3 + cpu->memory.activeNonseqCycles32 + 2 * cpu->memory.activeSeqCycles32;
-				if (thumb) left -= 0;
+				left -= d->jump;
 				memory->lastPrefetchedPc = 0;
 				pc = clear;
 				place = Seek(KeyOf(pc, thumb, 0), 0, false);
@@ -1780,6 +1804,8 @@ again:
 		Sync(cpu, pc, thumb);
 		if (left <= 0) return true;
 		if (d->kind == AT) return false;
+once:
+		gone = true;
 		ARMStepSlowly(cpu);
 		if (cpu->cycles >= cpu->nextEvent) return true;
 		thumb = cpu->executionMode == MODE_THUMB;

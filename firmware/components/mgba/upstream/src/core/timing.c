@@ -164,11 +164,10 @@ int32_t mTimingTick(struct mTiming* timing, int32_t cycles) {
 #ifdef ENABLE_DEBUGGERS
 	timing->globalCycles += cycles;
 #endif
-	uint32_t masterCycles = timing->masterCycles;
 	timing->busy = true;
 	while (timing->root) {
 		struct mTimingEvent* next = timing->root;
-		int32_t nextWhen = next->when - masterCycles;
+		int32_t nextWhen = next->when - timing->masterCycles;      /* a transfer moves it on (dma.c) */
 		if (nextWhen > 0) {
 			timing->busy = false;
 			return Latest(timing);

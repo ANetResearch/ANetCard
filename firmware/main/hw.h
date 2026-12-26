@@ -149,6 +149,8 @@ esp_err_t AudioPower(bool on);
 uint32_t AudioChannelOpens();
 // How long the channels stay after power-off (memmode; at least a few seconds).
 void AudioSetReleaseDelayMs(uint32_t ms);
+// While something large runs (a cartridge) the channels stay, with the sound off too: later there may be no internal memory for them any more.
+esp_err_t AudioHold(bool on);
 bool AudioPowered();
 // Switches I2S and both codecs to another sample rate (16000 or 48000); the
 // streaming functions keep their 240-frame blocks at any rate.

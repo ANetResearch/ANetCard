@@ -25,6 +25,7 @@ struct TranslatePlace {
 #define TRANSLATE_PLACES 4096
 #define TRANSLATE_HOT 16
 #define TRANSLATE_NEVER 0xFFFF
+#define TRANSLATE_ONCE 0xFFFE        /* begins with an instruction for mGBA */
 #define TRANSLATE_INDEX(KEY) (((KEY) >> 1 ^ (KEY) >> 11 ^ (KEY) >> 27) << 2 & (TRANSLATE_PLACES - 4))
 extern struct TranslatePlace* translatePlaces;       /* NULL: there is no memory for it */
 /* Lines of work memory that hold what has been translated */

@@ -46,6 +46,7 @@ bool codecs_ready = false;
 // audio is in use: deleted release_us after power-off (a read or write that
 // was under way has failed on the disabled channel long before), created
 // again by AudioPower(true). The lock orders power changes and the release.
+std::atomic<bool> held{false};
 std::atomic<int64_t> release_us{10 * 1000000LL};   // memmode
 SemaphoreHandle_t power_lock = nullptr;
 esp_timer_handle_t release_timer = nullptr;
@@ -153,7 +154,7 @@ void Release(void*) {
         esp_timer_start_once(release_timer, release_us.load());
         return;
     }
-    if (!powered) CloseChannels();
+    if (!powered && !held.load()) CloseChannels();
     Unlock();
 }
 
@@ -275,10 +276,11 @@ esp_err_t AudioPower(bool on) {
     if (on) {
         esp_timer_stop(release_timer);
         if (!tx || !rx) {
-            ESP_RETURN_ON_ERROR(OpenChannels(), kTag, "channels");
+            if (const esp_err_t e = OpenChannels(); e != ESP_OK) { if (tx) i2s_channel_disable(tx); CloseChannels(); ESP_LOGE(kTag, "channels: %s", esp_err_to_name(e)); return e; }
         } else {
-            ESP_RETURN_ON_ERROR(i2s_channel_enable(tx), kTag, "TX enable");
-            ESP_RETURN_ON_ERROR(i2s_channel_enable(rx), kTag, "RX enable");
+            esp_err_t e = i2s_channel_enable(tx);
+            if (e == ESP_OK && (e = i2s_channel_enable(rx)) != ESP_OK) i2s_channel_disable(tx);
+            if (e != ESP_OK) { CloseChannels(); ESP_LOGE(kTag, "channels: %s", esp_err_to_name(e)); return e; }      // the next attempt begins anew
         }
         // The codecs need running clocks before they leave standby.
         vTaskDelay(pdMS_TO_TICKS(2));
@@ -297,6 +299,13 @@ esp_err_t AudioPower(bool on) {
     }
     powered = on;
     ESP_LOGI(kTag, "power %s", on ? "on" : "off");
+    return ESP_OK;
+}
+
+esp_err_t AudioHold(bool on) {
+    held.store(on);
+    if (on) return AudioPower(true);
+    if (!powered) { esp_timer_stop(release_timer); esp_timer_start_once(release_timer, release_us.load()); }
     return ESP_OK;
 }
 

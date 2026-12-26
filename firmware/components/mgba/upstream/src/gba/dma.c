@@ -256,7 +256,23 @@ void GBADMAUpdate(struct GBA* gba) {
 	}
 }
 
+/* After one unit: may the next follow at once, without the queue of events? Only when nothing else happens before. */
+static bool _alone(struct GBA* gba, const struct GBADMA* info) {
+	const struct mTimingEvent* next = gba->timing.root;
+	if (!(info->nextCount & 0xFFFFF) || !GBADMARegisterIsEnable(info->reg) || (next && (int32_t) (next->when - info->when) <= 0) || (int32_t) (info->when - gba->timing.masterCycles) < 0 || gba->timing.reroot || gba->cpu->cycles) {
+		return false;
+	}
+	for (int i = 0; i < 4; ++i) {
+		const struct GBADMA* dma = &gba->memory.dma[i];
+		if (dma != info && GBADMARegisterIsEnable(dma->reg) && dma->nextCount) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void GBADMAService(struct GBA* gba, int number, struct GBADMA* info) {
+again:;
 	struct GBAMemory* memory = &gba->memory;
 	struct ARMCore* cpu = gba->cpu;
 	uint32_t width = 2 << GBADMARegisterGetWidth(info->reg);
@@ -333,6 +349,11 @@ void GBADMAService(struct GBA* gba, int number, struct GBADMA* info) {
 		}
 	}
 	--info->nextCount;
+	if (_alone(gba, info)) {
+		gba->timing.masterCycles = info->when;
+		cpu->memory.accessSource = oldAccess;
+		goto again;
+	}
 
 	gba->performingDMA = 0;
 	cpu->memory.accessSource = oldAccess;

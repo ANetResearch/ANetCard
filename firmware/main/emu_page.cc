@@ -138,6 +138,7 @@ TaskHandle_t engine = nullptr, show = nullptr, speaker = nullptr;
 SemaphoreHandle_t show_idle = nullptr;
 StreamBufferHandle_t sound = nullptr;
 struct { std::atomic<uint32_t> frames, drawn, sent, late, emu_us, wait_us, send_us, worst_us, gaps; } count;
+struct { std::atomic<uint32_t> made, played, lost, low{~0u}, high; std::atomic<float> stretch; } heard;      // of the sound: samples, the least and the most that waited
 int64_t count_at = 0;
 
 // The panel is served beside the game, in strips: one task (core 0) scales a strip into the memory it is sent from, the other one starts the
@@ -199,7 +200,7 @@ void SpeakerTask(void*) {
         if (on) count.gaps.fetch_add(hw::AudioUnderruns() - missed);
         on = true;
         speaking.store(true);
-        if (hw::AudioPlayStream(block, 240) != ESP_OK) vTaskDelay(pdMS_TO_TICKS(15));
+        if (hw::AudioPlayStream(block, 240) != ESP_OK) vTaskDelay(pdMS_TO_TICKS(15)); else heard.played.fetch_add(240);
         missed = hw::AudioUnderruns();
     }
 }
@@ -338,6 +339,7 @@ void Unpacked(void*, size_t at, size_t all) { progress.store(static_cast<int>(at
 
 void Open() {
     CartOptions o{};
+    if (hw::AudioHold(true) != ESP_OK) std::printf("HC emu no sound\n");      // before the game takes the memory
     const size_t free_now = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
     o.pages = std::clamp(static_cast<int>((free_now > 1200 * 1024 ? free_now - 1200 * 1024 : 0) / 32800), 8, 96);
     o.sound_rate = hw::kAudioSampleRate;
@@ -394,7 +396,7 @@ void EngineTask(void*) {
         Open();
         std::printf("HC emu open result=%d title=%s advance=%d resumed=%d psram=%u internal=%u\n", result, cart ? CartTitle(cart) : "", cart && CartAdvance(cart), resumed,
                     static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
-        if (result != kCartOk) { cart = nullptr; state.store(State::kFailed); continue; }
+        if (result != kCartOk) { hw::AudioHold(false); cart = nullptr; state.store(State::kFailed); continue; }
         int w, h;
         CartSize(cart, &w, &h);
         nvs_handle_t n;
@@ -456,9 +458,16 @@ void EngineTask(void*) {
             // A little more or less sound than time has passed keeps the store at 60 ms; a game that runs slowly stretches it.
             const float fill = xStreamBufferBytesAvailable(sound) / 2 / 900.0f;
             lean = std::clamp(lean + (1 - fill) * 0.012f, 0.97f, 1.6f);
-            CartSoundRate(cart, static_cast<int>(hw::kAudioSampleRate * std::clamp(lean + (1 - fill) * 0.02f, 0.95f, 1.65f)));
+            const float stretch = std::clamp(lean + (1 - fill) * 0.02f, 0.95f, 1.65f);
+            heard.stretch.store(stretch);
+            CartSoundRate(cart, static_cast<int>(hw::kAudioSampleRate * stretch));
             const int made = CartSound(cart, pcm, 1200);
-            if (made > 0) xStreamBufferSend(sound, pcm, made * 2, 0);
+            if (made > 0) {
+                const uint32_t waits = xStreamBufferBytesAvailable(sound) / 2, went = xStreamBufferSend(sound, pcm, made * 2, 0) / 2;
+                heard.made.fetch_add(made); heard.lost.fetch_add(made - went);
+                if (waits < heard.low.load()) heard.low.store(waits);
+                if (waits + went > heard.high.load()) heard.high.store(waits + went);
+            }
             Save(false);
             next += period;
             now = esp_timer_get_time();
@@ -472,6 +481,7 @@ void EngineTask(void*) {
         xSemaphoreGive(show_idle);
         CartClose(cart);
         cart = nullptr;
+        hw::AudioHold(false);
 #if CONFIG_ANETCARD_BOARD_SZPI
         if (client) { esp_http_client_cleanup(client); client = nullptr; }
 #endif
@@ -870,13 +880,16 @@ void Report() {
     const uint32_t n = std::max<uint32_t>(1, count.frames.exchange(0)), d = count.drawn.exchange(0), sent = count.sent.exchange(0);
     static const char* const names[] = {"off", "opening", "playing", "failed"};
     char ways[96];
+    const unsigned gaps = count.gaps.exchange(0);
     CartTranslated(ways, sizeof(ways));
-    std::printf("HC emu state=%s paused=%d speaking=%d fps=%.1f drawn=%.1f sent=%.1f emu_ms=%.2f worst_ms=%.1f wait_ms=%.2f send_ms=%.2f over=%d%d%d%d stack=%u,%u,%u late=%u gaps=%u sound=%u pages=%d view=%dx%d psram=%u internal=%u ways=%s\n",
+    std::printf("HC emu state=%s paused=%d speaking=%d fps=%.1f drawn=%.1f sent=%.1f emu_ms=%.2f worst_ms=%.1f wait_ms=%.2f send_ms=%.2f over=%d%d%d%d stack=%u,%u,%u late=%u gaps=%u sound=%u pages=%d view=%dx%d psram=%u internal=%u ways=%s\n"
+                "HC emu sound made=%.0f played=%.0f lost=%u gaps=%u low=%u high=%u stretch=%.3f\n",
                 names[static_cast<int>(state.load())], paused.load(), speaking.load(), n / s, d / s, sent / s, count.emu_us.exchange(0) / 1000.0 / n, count.worst_us.exchange(0) / 1000.0, count.wait_us.exchange(0) / 1000.0 / n,
                 count.send_us.exchange(0) / 1000.0 / std::max<uint32_t>(1, sent), above.load(), ui::Above(), island::Expanded(), static_cast<int>(island::Current()),
-                engine ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(engine)) : 0, show ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(show)) : 0, speaker ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(speaker)) : 0, static_cast<unsigned>(count.late.exchange(0)), static_cast<unsigned>(count.gaps.exchange(0)),
+                engine ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(engine)) : 0, show ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(show)) : 0, speaker ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(speaker)) : 0, static_cast<unsigned>(count.late.exchange(0)), gaps,
                 static_cast<unsigned>(sound ? xStreamBufferBytesAvailable(sound) / 2 : 0), cart ? CartPagesRead(cart) : 0, view.dw, view.dh,
-                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), ways);
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)), ways,
+                heard.made.exchange(0) / s, heard.played.exchange(0) / s, static_cast<unsigned>(heard.lost.exchange(0)), gaps, static_cast<unsigned>(heard.low.exchange(~0u)), static_cast<unsigned>(heard.high.exchange(0)), static_cast<double>(heard.stretch.load()));
     count_at = now;
 }
 
