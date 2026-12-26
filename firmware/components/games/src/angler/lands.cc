@@ -1,6 +1,7 @@
 // The shores of the rest of the world: one painter each, a silhouette one can tell from all others, and one small thing that happens there. The base of every
 // picture is what the place really looks like (its rock, its roofs, its trees); no maker's names, no flags, nothing holy.
 #include "land.h"
+#if !TIDE_POCKET
 
 namespace games::tide {
 namespace {
@@ -251,3 +252,4 @@ constexpr Shore kShores[] = {{0x24465c, 0x8a94a8, Lofoten}, {0x26303c, 0x808a9c,
 }  // namespace
 const Shore& ShoreOf(int water) { static_assert(sizeof kShores / sizeof *kShores == 39); return kShores[std::clamp(water - static_cast<int>(kPlaces), 0, 38)]; }
 }  // namespace games::tide
+#endif

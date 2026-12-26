@@ -6,7 +6,11 @@
 namespace games {
 namespace {
 struct Glyph { uint32_t c; uint8_t advance; int8_t x, y; uint8_t w, h; uint16_t row; };
+#if TIDE_POCKET
+#include "font_pocket.inc"
+#else
 #include "font_data.inc"
+#endif
 
 uint32_t Next(const char*& s) {      // UTF-8
     const auto* p = reinterpret_cast<const uint8_t*>(s); uint32_t c = *p++;

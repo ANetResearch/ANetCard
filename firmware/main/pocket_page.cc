@@ -52,6 +52,7 @@ struct Room {
     games::Motion ring[32];                         // 160 ms of readings
     std::atomic<uint32_t> in{0}, out{0};
     std::atomic<bool> end{false};                   // the tasks are to end
+    std::atomic<bool> dark{false};                  // the screen was off meanwhile: the game waits for a key
     std::atomic<TaskHandle_t> mix{nullptr}, motion{nullptr};
     std::atomic<uint32_t> gaps{0}, mix_left{0}, motion_left{0}, readings{0}, late{0};
 };
@@ -61,7 +62,9 @@ Room* room = nullptr;
 void MixTask(void*) {
     Room& r = *room; int16_t block[240]; int silent = 0; uint32_t sent_at = 0; bool on = false;
     while (!r.end.load()) {
-        const bool any = r.mixer.Mix(block, 240); silent = any ? 0 : silent + 1;
+        const bool lit = power::ScreenOn(), any = lit && r.mixer.Mix(block, 240);      // in the dark nothing sounds, not even the sea: the interface sleeps and could not end a tone
+        if (!lit) std::memset(block, 0, sizeof block);
+        silent = any ? 0 : silent + 1;
         if (silent > 100) {      // a second and a half: the amplifier rests
             if (on) hw::AudioPlayStop();
             on = false; r.mix_left.store(uxTaskGetStackHighWaterMark(nullptr)); ulTaskNotifyTake(pdTRUE, portMAX_DELAY); silent = 0; continue;
@@ -76,6 +79,7 @@ void MixTask(void*) {
 void MotionTask(void*) {
     Room& r = *room; int64_t last = 0; TickType_t wake = xTaskGetTickCount();
     while (!r.end.load()) {
+        if (!power::ScreenOn()) { r.dark.store(true); last = 0; vTaskDelay(pdMS_TO_TICKS(100)); wake = xTaskGetTickCount(); continue; }
         hw::ImuSample s;
         if (hw::ImuRead(&s) == ESP_OK) {
             const int64_t now = esp_timer_get_time(); const uint32_t i = r.in.load();
@@ -174,6 +178,7 @@ public:
     bool Update(float dt) override {
         if (!open_) return false;
         if (!game_) return Try();
+        if (room->dark.exchange(false)) { fingers_->Clear(); if (!game_->Paused()) game_->Start(); }
         const int64_t t0 = esp_timer_get_time(); fingers_->Read(); game_->Run(dt, *fingers_, card); const int64_t t1 = esp_timer_get_time(); step_us_ += t1 - t0; step_most_ = std::max(step_most_, t1 - t0);
         if (game_->Over()) { ui::Pop(); return false; }
         Lamps();
@@ -242,11 +247,12 @@ private:
     void Close() {
         if (game_) { game_->Rest(card); }
         if (room) {
-            room->end.store(true); room->mixer.Stop(); for (int i = 0; i < 100 && (room->mix.load() || room->motion.load()); ++i) { if (TaskHandle_t t = room->mix.load()) xTaskNotifyGive(t); vTaskDelay(pdMS_TO_TICKS(10)); }
+            room->end.store(true); room->mixer.Stop(); for (int i = 0; i < 300 && (room->mix.load() || room->motion.load()); ++i) { if (TaskHandle_t t = room->mix.load()) xTaskNotifyGive(t); vTaskDelay(pdMS_TO_TICKS(10)); }
             vTaskDelay(pdMS_TO_TICKS(20));      // the idle task gives their stacks back
             hw::AudioHold(false);
         }
-        const bool had = game_; delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; delete room; room = nullptr; store::Release(); hw::LedsOff();
+        const bool had = game_; delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; if (room && (room->mix.load() || room->motion.load())) ESP_LOGE("games", "a task did not end"); else delete room;      // rather lost than taken from under it
+        room = nullptr; store::Release(); hw::LedsOff();
         if (had) std::printf("HC games closed free=%u before=%u\n", static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(free_before_));
     }
     void Send(const games::Pen& p) {

@@ -37,7 +37,7 @@ int main(int n, char** v) {
     for (const auto& q : all) {
         Tone t; if (!Resolve(q.name, q.step, 1, &t)) { std::printf("missing: %s\n", q.name); return 1; } const std::string name = NameOf(t), key = name + "/" + std::to_string(t.step); if (have[key]) continue; have[key] = true; if (name.size() > 13) { std::printf("too long: %s\n", name.c_str()); return 1; }
         const Pcm* p = Take(t); int len = p->n; std::vector<int> x(p->data, p->data + len);
-        { double most = 0, tail = 0; for (int s : x) most += double(s) * s; while (len > 800 && tail < most * 1.5e-5) --len, tail += double(x[len]) * x[len]; x.resize(len); for (int i = 0; i < 160 && i < len; ++i) x[len - 1 - i] = x[len - 1 - i] * i / 160; }      // the end that nobody hears on a small speaker
+        { double most = 0, tail = 0; for (int s : x) most += double(s) * s; const bool rings = len > 8000; const int fade = rings ? 2400 : 160; while (len > 800 && tail < most * (rings ? 1.2e-3 : 1.5e-5)) --len, tail += double(x[len]) * x[len]; len = std::min(p->n, len + fade / 2); x.resize(len); for (int i = 0; i < fade && i < len; ++i) x[len - 1 - i] = x[len - 1 - i] * i / fade; }      // the end that nobody hears on a small speaker; what rings on for a second or two is led out softly a little earlier
         // Half the samples when nearly nothing lies above what they can hold, and half of them again: a filter of 95 taps keeps the rest. (4000 only for what is very low: the pocket draws straight lines between the samples.)
         int half = 0; std::vector<int> y = x; double whole = 1, high = 0; for (int s : x) whole += double(s) * s;
         for (int k = 1; k <= 2 && len >= (k == 1 ? 700 : 3000); ++k) {
