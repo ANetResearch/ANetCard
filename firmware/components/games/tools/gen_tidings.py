@@ -264,7 +264,24 @@ put(slots_file, "# The number of every tale in a saved game. Written by tools/ge
 print(len(tales), "tales:", ", ".join(f"{k} {sum(t['moment'] == v for t in tales)}" for k, v in MOM.items()), "|", len(flags), "flags")
 at, where_ = 0, []
 for t in texts: where_.append(at); at += len(t)
-blocks = {"where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block}
+# ---- how rare each kind is in each water: a table of its own for every water. The kinds that live there are put in order (how rare at all, and how few of all records of
+# the kind were made here), and the order is cut: 40 % common, 28 % not so common, 19 % rare, the rest very rare; the last one is hardly believed there. ----
+import math
+fish_rows = [c for _, c in rows("fish.txt", 13)]; grade = bytearray(len(waters) * len(fish_rows)); RARE = {"Common": 0, "Uncommon": 1, "Rare": 2, "Prized": 3, "Legend": 4}
+masks = [int(re.search(r"0x([0-9a-f]+)ull", f)[1], 16) for f in fish]; per = []
+for k in range(len(waters)):
+    v = []
+    for i, c in enumerate(fish_rows):
+        base = RARE[c[8].split()[0]]; grade[k * len(fish_rows) + i] = base
+        if not masks[i] >> k & 1 or base == 4: continue
+        at = seen_at.get(c[0], {}); most = max(at.values(), default=0); n = at.get(waters[k], 0); spread = min(2.0, -math.log10(n / most) * 0.55) if n and most else 1.2
+        if k < 12: spread = 0.35 * (len(c[3].split("+")) - 1)      # at home there are no records to go by: who lives in several waters is at home in none
+        v.append((base + spread + zlib.crc32(f"{waters[k]} {c[0]}".encode()) % 100 / 400, i))
+    v.sort(); n = len(v); cut = [round(n * 0.4), round(n * 0.68), round(n * 0.87)]
+    for r, (_, i) in enumerate(v): grade[k * len(fish_rows) + i] = 4 if r == n - 1 and k >= 12 else sum(r >= x for x in cut)
+    per.append([sum(grade[k * len(fish_rows) + i] == g for _, i in v) for g in range(5)])
+print("grades at each water:", ", ".join(f"{w} {'/'.join(map(str, p))}" for w, p in zip(waters, per)))
+blocks = {"grade": bytes(grade), "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block}
 ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\nconstexpr int kFishCount = {len(fish)};\n"
 key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text()).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words
 put(out / "pack_ids.inc", note + ids_ + f"constexpr uint32_t kContentKey = 0x{key:08x};\n")

@@ -9,8 +9,8 @@ namespace games::tide {
 constexpr uint16_t kSaveVersion = 2;                                     // 1: the home coast alone, 288 species (Take1 in world.cc reads it)
 constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 48, kMostMail = 24, kMostPast = 40, kMostDue = 12;
 constexpr uint16_t kNoFish = 0xffff, kNoSlot = 0xffff;
-struct Caught { uint16_t fish = kNoFish, mm10 = 0; };                   // a tenth of a centimetre
-struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0; };
+struct Caught { uint16_t fish = kNoFish, mm10 = 0; uint8_t form = 0; };                   // a tenth of a centimetre
+struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0, form = 0; };
 struct Order { uint8_t who = 0, kind = 0, need = 0, got = 0; uint16_t what = 0, size = 0, pay = 0, day = 0; };      // kind 0: empty
 struct Stub { uint16_t slot = kNoSlot, day = 0; };                      // a tale (tale.h) and a day
 struct Saved {
@@ -29,7 +29,9 @@ struct Saved {
     uint16_t farthest = 0, sent = 0, streak = 0, guided = 0, night = 0, rainy = 0, storms = 0, clean = 0;      // farthest: tenths of a metre
     uint16_t day_catch = 0, day_new = 0; uint32_t day_pay = 0;           // for the page at the end of a day
     uint8_t seen[128] = {}, done[128] = {}, flags[16] = {}, counts[16] = {};      // tales told, tales answered (bits, by slot); what the choices have left behind
-    Stub past[kMostPast] = {}, due[kMostDue] = {}; uint8_t signs[12] = {}; uint8_t past_at = 0, day_cast = 0;      // signs: how often each sign on the water has led to a bite
+    Stub past[kMostPast] = {}, due[kMostDue] = {}; uint8_t forms[kMostFish] = {}, names[kUnknown][2] = {};             // which Form1 of a kind one has seen (bits); what the unknown are called
+    uint16_t dry = 0, dry_far = 0; Caught fled; uint8_t fled_at = 0; uint16_t fled_day = 0;      // catches since the last rare one, since the last very rare one; the one that got away: where and when
+    uint8_t signs[12] = {}; uint8_t past_at = 0, day_cast = 0;      // signs: how often each sign on the water has led to a bite
      uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
     int32_t date = 0;                                                   // the day outside whose postcard has been read
     uint8_t seen_film[64] = {};                                         // how often each short film has been shown
@@ -91,6 +93,9 @@ struct MarkRow { const char *en, *zh, *say_en, *say_zh; };
 extern const MarkRow kMarks[];
 extern const int kMarkCount;
 
+enum Grade : uint8_t { rCommon, rUncommon, rRare, rVeryRare, rLegendary, rUnknown, kGrades };
+const char* GradeName(int grade, bool zh);
+enum SpecialKind : uint8_t { pRun, pGuest, pBloom, pBig, kSpecials };      // a shoal passes; a rare one has been seen; the water is full of light; everything is larger than it should be
 struct Told { enum What : uint8_t { kMark, kLight, kOrderDone, kLetter, kHint } what; int n; };      // news for the display
 
 class World {
@@ -123,10 +128,19 @@ public:
     void Sail(int water);                                                // pays, and lets the days go by
     bool Lives(int fish, int water) const { return kFish[fish].where >> water & 1; }
     bool Bites(int fish, int place, int minute, int sky) const;          // now, there
-    fl Weight(int fish, int place, int layer, fl far, int bait, int sky, int date) const;
+    int GradeOf(int fish, int water) const;                              // how rare it is there: Grade
+    void Odds(int water, int sky, fl far, fl out[kGrades]) const;        // the chance of each grade there and now, in all 1
+    fl Weight(int fish, int place, int layer, int bait, int sky, int date) const;      // among those of its grade; 0: not now
     int Choose(int place, int layer, fl far, int bait);                  // the species of the next shadow, -1: a find
     int LegendOf(int place) const;
     bool LegendReady(int place) const;
+    fl Tide(int water) const;                                            // -1 ebb .. 1 flood; 0 in lakes and rivers
+    bool Storm(int sky) const;                                           // within the hour, and not yet here
+    struct Special { int water = 0, kind = 0, fish = -1, from = 0, to = 0; };      // what is out of the ordinary somewhere today: SpecialKind, between two minutes of the day
+    Special Today(int k) const;                                          // k: 0..2
+    const Special* Here(int water, int kind) const;                      // is it so there now
+    int FormOf();                                                        // of the next animal: Form1
+    void Fled(int fish, int mm10);                                       // it got away: it may come again
     int SizeOf(int fish, fl far);                                        // mm10
     int Rank(int fish, int mm10) const;                                  // 0..3 by the size: plain, bronze, silver, gold
     int Price(int fish, int mm10) const;
@@ -139,16 +153,17 @@ public:
     int Layers(int place) const;                                         // how many the reel reaches there
     int HoldRoom() const;
 
-    struct Entry { bool fresh = false, record = false, date = false; int rank = 0; };
-    Entry Note(int fish, int mm10);                                      // into the log book; date: the fish of the day
+    struct Entry { bool form = false, fresh = false, record = false, date = false; int rank = 0; };
+    Entry Note(int fish, int mm10, int form = 0);                                      // into the log book; date: the fish of the day
     void Free(int fish);                                                 // let go
-    bool Store(int fish, int mm10);                                      // into the crate
+    bool Store(int fish, int mm10, int form = 0);                                      // into the crate
     void Drop(int hold);
     int SellAll();                                                       // what is left in the crate after orders; the stamps for it
     int Worth() const;
     bool Pay(int n) { if (s.stamps < static_cast<uint32_t>(n)) return false; s.stamps -= n; return true; }
     void Earn(int n) { s.stamps = std::min<uint32_t>(s.stamps + n, 999999); s.earned = std::min<uint32_t>(s.earned + n, 9999999); s.day_pay += n; }
 
+    static int TankMost(int tank) { return tank < 5 ? 60 : tank < 8 ? 150 : 250; }      // the longest animal it takes, in cm: large ones need large tanks
     int TankCount(int tank) const;
     bool ToTank(int hold, int tank);                                     // from the crate
     int PetAt(int tank, int k) const;

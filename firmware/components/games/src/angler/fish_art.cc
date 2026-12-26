@@ -440,8 +440,16 @@ int DrawLook(Pen& p, const Look& k, fl x, fl y, int n, const Dress& d, int legen
     }
     return b.y1 - b.y0 + 1;
 }
+Look Dressed(const Look& from, int form) {      // one animal as it alone is
+    Look k = from; switch (form) {
+        case oPale: k.back = kCream; k.body = kPearl; k.belly = kWhiteH; k.fin = kBlush; k.mark = kPeach; k.mark2 = kCream; break;
+        case oGolden: k.back = kOchre; k.body = kHoney; k.belly = kStraw; k.fin = kLamp; k.mark = kRust; k.mark2 = kStraw; break;
+        case oDark: k.back = kInkH; k.body = kSoot; k.belly = kSlate; k.fin = kInkH; k.mark = kSlate; k.mark2 = kSteel; break;
+        default: break;
+    } return k;
+}
 int DrawFish(Pen& p, int i, fl x, fl y, int n, const Dress& d) {
     const Species& s = kFish[i]; int legend = -1; if (s.rare == kLegend) for (int k = 0; k < kPlaces; ++k) if (s.places == P(k)) legend = k;
-    return DrawLook(p, s.look, x, y, n, d, legend);
+    return DrawLook(p, d.form ? Dressed(s.look, d.form) : s.look, x, y, n, d, legend);
 }
 }  // namespace games::tide

@@ -6,12 +6,12 @@
 namespace games::tide {
 namespace {
 constexpr int kCols = 7, kRows = 3, kCellW = 21, kCellH = 19, kX = 7, kY = 17;
-const int kThings = kWaterCount, kSheets = kWaterCount + 2;      // the waters one has been to, the found things, the postmarks
+const int kThings = kWaterCount, kSigns_ = kWaterCount + 2, kSheets = kWaterCount + 3;      // the waters one has been to, the found things, the postmarks, the signs on the water
 class Book final : public Page {
 public:
     explicit Book(App& a) : Page(a), sheet_(kCols * kCellW, kRows * kCellH) {}
     void Enter() override {
-        t_ = 0; dirty_ = true; if (g.arg == -1) { g.Sound("page"); return; } back_ = g.before; plate_ = false; page_ = std::clamp((g.arg - 2) / 4, 0, kThings - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
+        t_ = 0; dirty_ = true; if (g.arg == -1) { g.Sound("page"); return; } back_ = g.before; plate_ = false; page_ = std::clamp((g.arg - 2) / 4, 0, kSheets - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
         for (int i = 0; i < n_; ++i) if (g.w.s.first[list_[i]] == g.w.s.day + 1) at_ = i;
     }
     void Step(const Keys& k) override {
@@ -26,15 +26,15 @@ public:
         const int row = at_ / Cols(); if (row < top_) top_ = row, dirty_ = true; if (row >= top_ + Rows()) top_ = row - Rows() + 1, dirty_ = true;
         if (k.a && page_ <= kThings && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
     }
-    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else Thing(p); } else if (page_ == kThings + 1) Marks(p); else Sheet_(p); }
+    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else Thing(p); } else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else Sheet_(p); }
     Keys Play() override { Keys k; if (t_ > 0.5f) { t_ = 0.2f; if (plate_) k.b = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (g.Pick(3)) k.right = true; else if (page_ <= kThings) k.a = true; else k.b = true; } return k; }
 
 private:
     void Leaf(int way) { do page_ = (page_ + kSheets + way) % kSheets; while (page_ >= kPlaces && page_ < kThings && !(g.w.s.visited >> page_ & 1)); }
-    int Cols() const { return page_ == kThings + 1 ? 10 : kCols; }
+    int Cols() const { return page_ == kThings + 1 ? 10 : page_ == kSigns_ ? 6 : kCols; }
     int Rows() const { return kRows; }
-    int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : kMarkCount; }
-    void List() { n_ = 0; if (page_ >= kThings) return; for (int i = 0; i < kFishCount && n_ < kMost; ++i) if (g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); }
+    int Size() const { return page_ < kThings ? n_ : page_ == kThings ? kFindCount : page_ == kSigns_ ? static_cast<int>(kSigns) : kMarkCount; }
+    void List() { n_ = 0; if (page_ >= kThings) return; for (int i = 0; i < kFishCount && n_ < kMost; ++i) if (g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); for (int i = kFirstUnknown; i < kMostFish && n_ < kMost; ++i) if (g.w.s.count[i] && g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); }      // the unknown stand at the end, once one has met them
     void Head(Pen& p, const char* what, int n, int of) { char b[16]; Say(p, what, 8, 13, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", n, of); const int w = TinyWidth(b); Tiny(p, b, 154 - w, 5, kFaint); p.Rect(8, 15, 146, 1, kPaper2); }
     void Sheet_(Pen& p) {
         const World& w = g.w; const bool zh = g.zh, finds = page_ == kThings; int have = 0, of = kFindCount; if (finds) { for (int i = 0; i < kFindCount; ++i) have += w.s.finds[i] > 0; } else have = w.Known(page_, &of);
@@ -75,6 +75,21 @@ private:
         const World& w = g.w; const bool zh = g.zh; int have = 0; for (int i = 0; i < kMarkCount; ++i) have += w.s.marks[i >> 5] >> (i & 31) & 1; Head(p, g.T("Postmarks", "邮戳"), have, kMarkCount);
         for (int r = 0; r < kRows; ++r) for (int c = 0; c < 10; ++c) { const int i = (top_ + r) * 10 + c; if (i >= kMarkCount) break; const bool is = w.s.marks[i >> 5] >> (i & 31) & 1; const int x = 15 + c * 14 + R(turn_ * 40), y = 24 + r * 13; if (is) { const uint32_t k = i % 3 == 0 ? kBerryC : i % 3 == 1 ? 0x5f757a : 0x7a6a50; Postmark(p, x, y, 5, k, i); p.Rect(x - 2, y, 5, 1, k); p.Rect(x - 1 + i % 2, y - 2, 2, 1, k); p.Rect(x - 1, y + 2, 3 - i % 2, 1, k); } else { p.Rect(x - 1, y - 1, 2, 2, 0xd2c4ac); } if (i == at_) p.Box(x - 7, y - 6, 14, 13, kBerryC); }
         const MarkRow& m = kMarks[at_]; const bool is = w.s.marks[at_ >> 5] >> (at_ & 31) & 1; p.Rect(8, 60, 146, 1, kPaper2); Say(p, zh ? m.zh : m.en, 8, 71, is ? kPaperInk : kFaint); Say(p, zh ? m.say_zh : m.say_en, 8, 83, kFaint);
+    }
+    void Notebook(Pen& p) {      // what the signs mean: first nothing, then what one has seen for oneself
+        const World& w = g.w; const bool zh = g.zh; int have = 0; for (int i = 0; i < kSigns; ++i) have += w.s.signs[i] > 0; Head(p, g.T("Signs on the water", "水面的记号"), have, kSigns);
+        for (int i = 0; i < kSigns; ++i) { const int x = 8 + i % 6 * 24 + R(turn_ * 40), y = 17 + i / 6 * 17; const bool is = w.s.signs[i]; p.Rect(x, y, 22, 15, is ? 0x41586a : kPaper2); if (is) { p.Rect(x, y, 22, 6, 0xb9b4bc); Little(p, i, x, y); } else Say(p, "?", x + 9, y + 12, 0xc9b9a0); if (i == at_) p.Box(x - 1, y - 1, 24, 17, kBerryC); for (int k = 0; k < 3; ++k) if (is && w.s.signs[i] >= (k == 0 ? 1 : k == 1 ? 6 : 25)) p.Rect(x + 2 + k * 3, y + 13, 2, 1, kWarm); }
+        const SignRow& q = kSignRows[at_]; const int n = w.s.signs[at_]; Say(p, n ? (zh ? q.zh : q.en) : g.T("Not understood yet", "还没看懂"), 8, 62, n ? kPaperInk : kFaint); if (n) SayWrap(p, n >= 6 && static_cast<int>(g.t / 5) & 1 ? (zh ? q.more_zh : q.more_en) : zh ? q.say_zh : q.say_en, 8, 73, 148, 2, kFaint, 0, 11);
+    }
+    static void Little(Pen& p, int i, int x, int y) {
+        const uint32_t f = 0xdfe6ea, d = 0x24323e; switch (i) {
+            case gsShadow: p.Rect(x + 6, y + 10, 9, 2, d); p.Rect(x + 8, y + 9, 5, 4, d); p.Rect(x + 4, y + 9, 2, 1, d); p.Rect(x + 4, y + 12, 2, 1, d); break; case gsRings: p.Rect(x + 7, y + 5, 8, 1, f); p.Rect(x + 4, y + 6, 3, 1, f); p.Rect(x + 15, y + 6, 3, 1, f); p.Rect(x + 7, y + 7, 8, 1, f); p.Rect(x + 11, y + 2, 1, 2, f); break;
+            case gsSwirl: p.Rect(x + 4, y + 6, 14, 1, f); p.Rect(x + 7, y + 5, 8, 1, f); p.Rect(x + 9, y + 4, 4, 1, f); p.Rect(x + 7, y + 9, 9, 2, d); break; case gsBubbles: p.Rect(x + 10, y + 5, 2, 2, f); p.Rect(x + 12, y + 8, 1, 1, f); p.Rect(x + 9, y + 10, 2, 2, f); p.Dot(x + 11, y + 14, f); break;
+            case gsFlash: p.Rect(x + 8, y + 11, 3, 1, 0xffffff); p.Rect(x + 11, y + 10, 4, 1, 0xffffff); break; case gsFry: for (int k = 0; k < 6; ++k) p.Dot(x + 5 + k * 2 + k % 2, y + 8 + k * 5 % 6, k & 1 ? f : d); break;
+            case gsBirds: for (int k = 0; k < 3; ++k) { const int a = x + 4 + k * 6, b = y + 2 + k % 2; p.Dot(a, b, d); p.Dot(a + 1, b + 1, d); p.Dot(a + 2, b, d); } break; case gsFin: for (int k = 0; k < 4; ++k) p.Rect(x + 9 + k / 2, y + 2 + k, 1 + k, 1, d); p.Rect(x + 4, y + 6, 4, 1, f); break;
+            case gsWeed: for (int k = 0; k < 4; ++k) p.Line(x + 6 + k * 3, y + 15, x + 9 + k * 3, y + 8 + k % 2, 0x8fa060); break; case gsGlow: Blob(p, x + 11, y + 11, 2.6f, 0x5fa8a0); p.Dot(x + 11, y + 11, 0xe6fff6); break;
+            default: p.Rect(x + 4, y + 6, 5, 1, 0xb48aa8); p.Rect(x + 9, y + 7, 5, 1, 0xc9a86c); p.Rect(x + 13, y + 6, 4, 1, 0x7fb0a6); break;
+        }
     }
     void LittleCard(Pen& p, int x, int y) { p.Rect(x, y, 10, 7, kPaper2); p.Box(x, y, 10, 7, kFaint); p.Rect(x + 6, y + 2, 2, 2, kBerryC); }
     static Pen& big() { static Pen b(128, 38); return b; }

@@ -112,8 +112,8 @@ public:
     void DrawToast(Pen& p);
     bool Telling() const { return news_n_ > 0; }
 
-    struct { int fish = -1, find = -1, mm10 = 0, legend = 0; bool far = false; World::Entry entry; fl metres = 0; } got;      // what has just been landed
-    struct { int fish = -1, mm10 = 0, tank = -1, minute = 0, sky = 0, place = 0; bool ready = false; } card;      // what the postcard shows
+    struct { int fish = -1, find = -1, mm10 = 0, legend = 0, form = 0; bool far = false; World::Entry entry; fl metres = 0; } got;      // what has just been landed
+    struct { int fish = -1, mm10 = 0, tank = -1, minute = 0, sky = 0, place = 0; bool ready = false; int form = 0; } card;      // what the postcard shows
 
     struct { int id = 0, about = 0, arg = 0; PageId then = pgHarbour; } film;      // what the reel shows, and where it leads
     void Show(int id, int about, PageId then, int a = 0) { film.id = id; film.about = about; film.then = then; film.arg = a; Go(pgFilm); }

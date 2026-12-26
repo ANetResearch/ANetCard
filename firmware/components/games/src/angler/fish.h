@@ -55,8 +55,15 @@ struct Species {                     // names and sentences: FishName, FishLine
     uint8_t high = 0;                  // how high it is drawn, in hundredths of its length; measured by tools/gen_tidings.py
 };
 static_assert(sizeof(Species) % 8 == 0);
-extern const Species* kFish;           // in the packed file (text.h); kFishCount is in pack_ids.inc
-constexpr int kMostFish = 768;         // room in a saved game: rows may be added at the end, never moved
+extern const Species* kFish;           // kMostFish rows: those of the packed file (text.h; kFishCount is in pack_ids.inc), then nothing, then the unknown ones
+constexpr int kUnknown = 24, kMostFish = 768, kFirstUnknown = kMostFish - kUnknown;      // the unknown: made from the seed of the player, in no book         // room in a saved game: rows may be added at the end, never moved
+void MakeUnknown(uint32_t seed, const uint8_t (*names)[2]);      // names: what the player has called them (two words, 0: not yet); must stay where it is
+extern const char* const kWordEn[2][24];
+extern const char* const kWordZh[2][24];
+inline bool IsUnknown(int i) { return i >= kFirstUnknown && i < kMostFish; }
+inline bool IsAnimal(int i) { return i >= 0 && (i < kFishCount || IsUnknown(i)); }
+enum Form1 : uint8_t { oPlain, oPale, oGolden, oDark, oScarred, oTagged, oAgain, kForms1 };      // one animal as it alone is: nearly white, golden, nearly black, with a scar, with a tag, and the one that got away once
+const char* FormName(int form, bool zh);
 const char* FishName(int i, bool zh);
 const char* FishLine(int i, bool zh);  // for the log book
 const char* KinName(int kin, bool zh);
@@ -72,6 +79,7 @@ struct Dress {
     bool shade = false;                // only its shape
     fl swim = 1;                       // how much it moves
     int turn = 0;                      // 1: hangs with its head up, -1: down
+    int form = 0;                      // Form1
     bool plate = false;                // on paper: drawn in ink over colour
 };
 // n: the length over all, in pixels. x, y: its middle. Returns the height it takes.

@@ -14,4 +14,4 @@ enum TextId : int {
     kTexts = 3092
 };
 constexpr int kFishCount = 684;
-constexpr uint32_t kContentKey = 0x7a13f420;
+constexpr uint32_t kContentKey = 0xad622de8;

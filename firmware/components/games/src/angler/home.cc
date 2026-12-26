@@ -162,7 +162,7 @@ private:
     bool Wanted(int i) const { const World& w = g.w; for (const Order& o : w.s.orders) if (o.kind && w.Fits(o, w.s.hold[i].fish, w.s.hold[i].mm10)) return true; return false; }
     void Ice(Pen& p, int row) {      // painted a few fish at a time, then only laid down again
         const World& w = g.w; static Pen ice(148, 26); if (row != row_ || n_ != w.s.hold_n || !fresh_) { row_ = row; n_ = w.s.hold_n; fresh_ = 1; next_ = 0; ice.Rect(0, 0, 148, 26, 0xcfdae0); for (int i = 0; i < 90; ++i) { const uint32_t d = Dice(i, 9); ice.Rect(d % 148, d / 148 % 26, 2, 1, d & 4096 ? 0xe8eff2 : 0xaebfca); } ice.Rect(0, 0, 148, 1, 0xf3f7f8); }
-        for (int k = 0; k < 2 && next_ < 16; ++k, ++next_) { const int i = row * 8 + next_; if (i >= w.s.hold_n) { next_ = 16; break; } Dress d; d.swim = 0; d.plate = false; const Caught& c = w.s.hold[i]; int s = 17; while (s > 9 && FishHeight(c.fish, s) > 11) --s; DrawFish(ice, c.fish, 2 + next_ % 8 * 18 + 8, 1 + next_ / 8 * 12 + 6, s, d); } p.Lay(ice, 6, 47);
+        for (int k = 0; k < 2 && next_ < 16; ++k, ++next_) { const int i = row * 8 + next_; if (i >= w.s.hold_n) { next_ = 16; break; } Dress d; d.swim = 0; d.plate = false; const Caught& c = w.s.hold[i]; d.form = c.form; int s = 17; while (s > 9 && FishHeight(c.fish, s) > 11) --s; DrawFish(ice, c.fish, 2 + next_ % 8 * 18 + 8, 1 + next_ / 8 * 12 + 6, s, d); } p.Lay(ice, 6, 47);
     }
     int at_ = -1, count_ = 0, got_ = 0, from_ = 0, n_ = 0, row_ = -1, fresh_ = 0, next_ = 0; fl t_ = 0, roll_ = 0, happy_ = 0; bool sold_ = false;
 };

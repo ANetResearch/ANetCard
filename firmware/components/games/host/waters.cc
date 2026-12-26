@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     std::vector<float> n(kFishCount); long empty[kWaterMost] = {}, asked = 0; int deaf = 0; if (!OpenContent()) return std::puts("no content"), 1;
     for (int place = 0; place < kWaterCount; ++place) for (int season = 0; season < 4; ++season) for (int sky = 0; sky < kSkies; ++sky)
         for (int m : {330, 420, 600, 780, 960, 1110, 1200, 1320, 1500}) { bool alive = false; w.s.day = season * kSeasonDays; w.s.minute = m; for (int layer = 0; layer < w.Layers(place); ++layer) for (int bait = 0; bait < kBaits; ++bait) {
-            float sum = 0; for (int f = 0; f < kFishCount; ++f) sum += n[f] = w.Weight(f, place, layer, 0.8f, bait, sky, -1); ++asked; if (sum <= 0) { ++empty[place]; continue; } alive = true;
+            float sum = 0; for (int f = 0; f < kFishCount; ++f) sum += n[f] = w.Weight(f, place, layer, bait, sky, -1); ++asked; if (sum <= 0) { ++empty[place]; continue; } alive = true;
             for (int f = 0; f < kFishCount; ++f) if (const float p = n[f] / sum; p > best[f].p) best[f] = {p, place, m, sky, season, layer, bait};
         } if (!alive) ++deaf, std::printf("EMPTY  %s at %d:%02d, %s, %s\n", WaterName(place, false), m / 60, m % 60, SkyName(sky, false), SeasonName(season, false)); }
     int never = 0, old = 0; std::vector<int> order;
