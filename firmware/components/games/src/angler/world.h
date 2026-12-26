@@ -29,7 +29,8 @@ struct Saved {
     uint16_t farthest = 0, sent = 0, streak = 0, guided = 0, night = 0, rainy = 0, storms = 0, clean = 0;      // farthest: tenths of a metre
     uint16_t day_catch = 0, day_new = 0; uint32_t day_pay = 0;           // for the page at the end of a day
     uint8_t seen[128] = {}, done[128] = {}, flags[16] = {}, counts[16] = {};      // tales told, tales answered (bits, by slot); what the choices have left behind
-    Stub past[kMostPast] = {}, due[kMostDue] = {}; uint8_t past_at = 0, day_cast = 0; uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
+    Stub past[kMostPast] = {}, due[kMostDue] = {}; uint8_t signs[12] = {}; uint8_t past_at = 0, day_cast = 0;      // signs: how often each sign on the water has led to a bite
+     uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
     int32_t date = 0;                                                   // the day outside whose postcard has been read
     uint8_t seen_film[64] = {};                                         // how often each short film has been shown
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
@@ -71,6 +72,11 @@ constexpr int kLevels = 5;
 extern const Ware kBoats[6], kRods[kLevels], kLines[kLevels], kReels[kLevels], kCrates[4], kBaitWares[kBaits], kLanternWare, kTankWare;
 int TankPrice(int have);
 
+// ---- what the water shows: never the animal itself (sea.cc), and what one has learnt about it (the notebook in book.cc) ----
+enum SignId : uint8_t { gsShadow, gsRings, gsSwirl, gsBubbles, gsFlash, gsFry, gsBirds, gsFin, gsWeed, gsGlow, gsSheen, kSigns };
+struct SignRow { const char *en, *zh, *say_en, *say_zh, *more_en, *more_zh; };      // its name; what it means; what one knows after many times
+extern const SignRow kSignRows[kSigns];
+
 // ---- people and their letters ----
 enum Who : uint8_t { kInkCat, kBo, kFen, kSeven, kPip, kKeeper, kWhos };
 struct Person { const char *en, *zh, *what_en, *what_zh; uint32_t line; };
@@ -101,6 +107,7 @@ public:
     int SkyAt(int day, int minute, int water) const;
     int sky_test = -1;                                                   // for tests: this weather
     int SkyNow() const { return sky_test >= 0 ? sky_test : SkyAt(s.day, s.minute, Now()); }
+    fl ClearAt(int water) const;                                         // how far one sees into the water there, now: 0 not at all .. 1 to the ground
     int Moon() const { return (s.day + 3) % 8; }                         // 4: full
     int HourNow() const { return HourBit(s.minute); }
 

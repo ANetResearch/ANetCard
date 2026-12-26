@@ -93,6 +93,18 @@ constexpr const char* kWhy[kWhos][5][2] = {
 enum MarkId { mkFirst, mkTen, mkThirty, mkSixty, mkHundred, mkHundredFifty, mkTwoHundred, mkAll, mkLamp, mkSixLamps, mkTwelveLamps, mkSwing, mkSwing100, mkPerfect, mkPerfect50, mkForty, mkSeventy, mkClean, mkMetre, mkThree, mkTen10, mkThumb, mkGold, mkGold25,
     mkFree, mkFree50, mkNight, mkRain, mkStorm, mkOld, mkOldSix, mkOldAll, mkFind, mkFindAll, mkEvening, mkHearts, mkHearts300, mkTanks, mkGlowTank, mkGuide, mkOrders, mkOrders40, mkBoat, mkFleet, mkTackle, mkStamps, mkStamps50k, mkCard, mkCards10, mkSnap,
     mkWinter, mkYear, mkBusy, mkShark, mkEverywhere, mkBaits, mkDate, mkMarkCount };
+const SignRow kSignRows[kSigns] = {
+    {"A shadow", "影子", "Something near the surface, so long as it looks.", "靠近水面的东西，看着多长就有多长。", "It shows itself for a moment. It has seen you for longer.", "它只露面片刻，看你却看了更久。"},
+    {"Rings", "水圈", "Small ones feed at the surface.", "小鱼在水面吃东西。", "Many small rings: a shoal. One slow ring: somebody older.", "水圈又多又小，是一群；只有一个慢慢散开，是上了年纪的。"},
+    {"A swirl", "翻花", "Something heavy turned round just below.", "有个沉的东西在水下转了个身。", "Cast past it, not at it.", "抛到它前面，别抛到它头上。"},
+    {"Bubbles", "气泡", "Somebody searches the ground.", "有东西在水底翻找。", "A line that wanders: a carp. A column that stands: a crab, a shell, an octopus.", "一路走的，多半是鲤；原地冒的，是蟹、贝或章鱼。"},
+    {"A silver flash", "银光", "A flank turned to the light, at that depth.", "一侧鱼身朝着光，就在那个深度。", "Let the hook hang where it flashed.", "把钩子停在亮过的地方。"},
+    {"Nervous small fry", "惊慌的小鱼", "They are not afraid of you.", "它们怕的不是你。", "What they flee from is five times as long as they are, at least.", "追它们的那一条，至少有它们五倍长。"},
+    {"Birds in a circle", "盘旋的鸟", "A shoal lies under them.", "下面有鱼群。", "When they sit down, it is over.", "鸟落下来，就散场了。"},
+    {"A fin", "背鳍", "You know what that is.", "你知道那是什么。", "Mostly it is on its way to somewhere else. Mostly.", "它多半只是路过。多半。"},
+    {"Weed against the current", "逆流的水草", "Somebody sits in it.", "里面坐着谁。", "It comes out for food, not for show.", "它为吃的出来，不为看热闹。"},
+    {"A light below", "水下的光", "It is not a lamp.", "那不是灯。", "It answers other lights. A bait that glows is a question.", "它会回应别的光，发光的饵就是在问话。"},
+    {"A film of oil", "油花", "Something lies down there that no fish made.", "底下有东西，不是鱼做的。", "Let the hook down to the very ground.", "把钩子放到最底。"}};
 const MarkRow kMarks[] = {
     {"First one", "第一条", "Land a fish.", "钓上一条鱼。"}, {"Ten kinds", "十种", "Ten kinds in the log.", "图鉴收录十种。"}, {"Thirty kinds", "三十种", "Thirty kinds in the log.", "图鉴收录三十种。"}, {"Sixty kinds", "六十种", "Sixty kinds in the log.", "图鉴收录六十种。"},
     {"A hundred", "一百种", "A hundred kinds in the log.", "图鉴收录一百种。"}, {"Fen is jealous", "芬博士羡慕了", "150 kinds in the log.", "图鉴收录一百五十种。"}, {"The long list", "长长的名单", "200 kinds in the log.", "图鉴收录二百种。"}, {"The whole sea", "整片海", "Every kind there is.", "收录全部种类。"},
@@ -146,6 +158,10 @@ int World::SkyAt(int day, int minute, int at) const {
     const int part = minute < 9 * 60 ? 0 : minute < 14 * 60 ? 1 : minute < 18 * 60 ? 2 : 3; if (!day && part < 3) return part == 2 ? kCloud : kClear;
     int now = kClear; for (int i = 0; i <= part; ++i) { const uint32_t d = Dice(s.seed + day * 4 + i, 77 + at / kPlaces * at); if (i && d % 100 < 45) continue; int v = d >> 8 & 0xffff; v %= 100; int w = 0; while (w < kSkies - 1 && v >= k[season][w]) v -= k[season][w++]; now = w; }
     if (now == kSnowy && lat < 32) now = kRainy; if (now == kRainy && lat > 60 && season != 1) now = kSnowy; if (now == kFoggy && lat < 20) now = kCloud; return now;
+}
+fl World::ClearAt(int water) const {
+    static constexpr fl k[kPlaces] = {0.52f, 0.42f, 0.86f, 0.16f, 0.58f, 0.46f, 0.95f, 0.07f, 0.8f, 0.9f, 0.34f, 0.62f}; const int sky = SkyNow(); if (k[kWaters[water].scene] < 0.1f) return k[kWaters[water].scene];      // a brown river stays brown
+    const fl v = k[kWaters[water].scene] + (sky == kRainy ? -0.14f : sky == kStormy ? -0.34f : sky == kClear ? 0.05f : 0) + (SeasonAt(water) == kWinter ? 0.1f : 0) + ((Dice(s.day * 64u + water, s.seed) & 255) / 255.0f - 0.5f) * 0.3f; return Sat(v, 0.05f, 1);
 }
 int World::Kinds() const { int n = 0; for (int i = 0; i < kFishCount; ++i) n += s.count[i] > 0; return n; }
 int World::Known(int place, int* of) const { int n = 0, all = 0; for (int i = 0; i < kFishCount; ++i) if (Lives(i, place) && kFish[i].rare != kLegend) ++all, n += s.count[i] > 0; if (of) *of = all; return n; }
