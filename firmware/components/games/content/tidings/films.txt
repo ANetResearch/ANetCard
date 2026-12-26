@@ -1267,3 +1267,36 @@
 4.6-6.2 speech x:56 y:42 if:three | I shall read it to the fish. | 我去念给鱼听。
 4.6 sound chat k:2
 6.2-6.6 fade k:0>1 in
+
+# ---- a model is unveiled: a workshop at night, sparks, a pair of eyes over the bench; and then what became of it ----
+@ atelier 7.4 4.6
++ dark
+0-2.4 cone x:80 y:84 s:40 k:0>0.4 ink:honey
+0.4-2.4 near x:80 y:36 s:62>84 k:0.2>1 in face:knowing
+0.3 sound strain
+0.9 sound thud
+0.9 feel thud
+0.9-1.1 flash k:0.5>0 ink:honey
+1.5 sound thud
+1.5 feel thud
+1.5-1.7 flash k:0.7>0 ink:honey
+2.1 sound thud
+2.1 feel strike
+2.1-2.4 flash k:1>0
+0-2.4 drone k:0.1>0.9 in
+2.4-4.6 rays x:80 y:44 s:60>96 k:0.9>0.4 out ink:honey
+2.4-4.6 fish x:80 y:110>44 s:96 k:1 out as:1
+2.4-3.0 tremble s:4>0
+2.5 sound fanfare
+2.5 feel rare
+0-4.6 bars k:0.9
+4.6-7.4 room y:62
+4.6-7.4 fish x:80 y:34 s:40 k:1
+4.6-7.4 actor x:40 y:68 pose:flat
+4.6-7.4 actor who:bo x:122 y:68 s:-1
++ light 2.4
+5.2-7.0 speech x:122 y:42 if:one | That is how it should have been. | 本来应该是这样的。
+5.2-7.0 speech x:40 y:44 if:two | And where is it? | 那实物呢？
+5.2-7.0 speech x:122 y:42 if:three | Do not look at it from the left. | 别从左边看。
+5.2 sound chat k:2
+7.0-7.4 fade k:0>1 in

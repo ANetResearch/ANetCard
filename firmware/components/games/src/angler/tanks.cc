@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "model.h"
 
 namespace games::tide {
 namespace {
@@ -112,7 +113,7 @@ class EveningPage final : public Page {
 public:
     explicit EveningPage(App& a) : Page(a) {}
     void Enter() override {
-        World& w = g.w; t_ = 0; int charm = 0; tanks_ = 0; for (int i = 0; i < w.s.tanks; ++i) if (w.TankCount(i)) row_[tanks_++] = i, charm += w.TankCharm(i); total_ = std::clamp(3 + charm / 14, 3, 9); served_ = 0; pay_ = hearts_ = 0; shown_ = 0; streak_ = 0; x_ = 40; cam_ = 0; end_ = false; Next(); g.Tune(4); g.Sound("door");
+        World& w = g.w; t_ = 0; int charm = 0; tanks_ = 0; for (int i = 0; i < w.s.tanks; ++i) if (w.TankCount(i)) row_[tanks_++] = i, charm += w.TankCharm(i); models_ = ModelsStanding(w.s); total_ = std::clamp(3 + charm / 14 + models_ / 5, 3, 10); served_ = 0; pay_ = hearts_ = 0; shown_ = 0; streak_ = 0; x_ = 40; cam_ = 0; end_ = false; Next(); g.Tune(4); g.Sound("door");
     }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; say_t_ = std::max(0.0f, say_t_ - kDt); burst_ = std::max(0.0f, burst_ - kDt); if (shown_ < pay_ && (roll_ += kDt) > 0.05f) { roll_ = 0; ++shown_; g.Sound("coin", std::min(9, shown_ / 4)); }
@@ -120,11 +121,17 @@ public:
         const int right = tanks_ * kStride + 26; const fl was = x_; fl v = 0; if (k.hleft) v = -1; if (k.hright) v = 1; if (k.wheel) goal_ = Sat(static_cast<fl>(Tank(Front() + (k.wheel > 0 ? 1 : -1))), 30, right - 20.0f); if (v) goal_ = -1; else if (goal_ >= 0) { if (std::fabs(goal_ - x_) < 2) goal_ = -1; else v = goal_ > x_ ? 1 : -1; }
         run_ = v ? std::min(1.0f, run_ + kDt * 3) : 0; x_ = Sat(x_ + v * (56 + 50 * run_) * kDt, 14, right - 10.0f); if (v) face_ = v > 0 ? 1 : -1; moving_ = std::fabs(x_ - was) > 0.1f; cam_ += (Sat(x_ - 80, 0, std::max(0, right - 160)) - cam_) * std::min(1.0f, 6 * kDt);
         const fl to = state_ == 2 ? -20 : x_ - face_ * 21; const fl gv = Sat(to - gx_, -1, 1) * (state_ == 2 ? 74 : 96) * kDt; gmove_ = std::fabs(to - gx_) > 1.5f; if (gmove_) gx_ += gv, gface_ = gv > 0 ? 1 : -1; else gface_ = Front() >= 0 && std::fabs(Tank(Front()) - gx_) > 4 ? (Tank(Front()) > gx_ ? 1 : -1) : face_;
-        if (state_ == 0 && std::fabs(gx_ - x_) < 40) { state_ = 1; g.Sound("chat", kind_ & 7); g.Feel(fPeck); }
+        if (state_ == 0 && std::fabs(gx_ - x_) < 40) {
+            state_ = 1; g.Sound("chat", kind_ & 7); g.Feel(fPeck);
+            if (models_ && g.Rnd() < 0.3f) {      // what one hears at the shelf by the door
+                static constexpr const char* en[] = {"The bronze one followed me", "Is that one asleep?", "It turns when I turn", "May one dust them?", "That one is smiling", "My aunt looks like that", "I knew one like this"}; static constexpr const char* zh[] = {"那条铜的一直在看我", "那条是睡着了吗", "我一转身，它也转", "可以替它们掸灰吗", "那条在笑", "我姨妈也长这样", "我认识这样的一条"};
+                const int i = g.Pick(7); Speak(en[i], zh[i]); say_t_ = 2.2f; g.w.Earn(1); ++pay_;
+            }
+        }
         if (state_ == 2 && gx_ < cam_ - 16) { if (++served_ >= total_) { end_ = true; t_ = 0; g.Sound("home"); } else Next(); }
         if (state_ == 1 && k.a && !moving_) {
             const int at = Front(); if (at < 0) return; const int tank = row_[at]; int fit = 0; for (const Pet& q : w.s.pets) if (q.fish != kNoFish && q.tank == tank && Suits(q.fish)) ++fit;
-            if (fit) { ++streak_; const int charm = w.TankCharm(tank), n = 1 + std::min(4, fit) + (tries_ == 0); const int pay = std::max(2, R((3 + charm * 0.55f) * (tries_ == 0 ? 1.3f : 0.8f) * (1 + 0.08f * std::min(5, streak_ - 1)))); pay_ += pay; hearts_ += n; w.s.hearts += n; w.Earn(pay); if (tries_ == 0) ++w.s.guided; ++w.s.visitors; glad_ = true; burst_ = 1.2f; count_ = n; state_ = 2; wait_ = 1.3f; Speak(streak_ > 2 ? "Oh. Oh, look at that" : fit > 1 ? "There are even more" : "That one. Exactly", streak_ > 2 ? "哇，快看快看" : fit > 1 ? "还不止一条" : "就是它"); g.Sound("friend"); g.Feel(fHeart); for (int i = 0; i < 5; ++i) g.Light(i, 1); }
+            if (fit) { ++streak_; const int charm = w.TankCharm(tank), n = 1 + std::min(4, fit) + (tries_ == 0); const int pay = models_ + std::max(2, R((3 + charm * 0.55f) * (tries_ == 0 ? 1.3f : 0.8f) * (1 + 0.08f * std::min(5, streak_ - 1)))); pay_ += pay; hearts_ += n; w.s.hearts += n; w.Earn(pay); if (tries_ == 0) ++w.s.guided; ++w.s.visitors; glad_ = true; burst_ = 1.2f; count_ = n; state_ = 2; wait_ = 1.3f; Speak(streak_ > 2 ? "Oh. Oh, look at that" : fit > 1 ? "There are even more" : "That one. Exactly", streak_ > 2 ? "哇，快看快看" : fit > 1 ? "还不止一条" : "就是它"); g.Sound("friend"); g.Feel(fHeart); for (int i = 0; i < 5; ++i) g.Light(i, 1); }
             else { ++tries_; streak_ = 0; g.Sound("nope"); if (tries_ >= 3) { ++w.s.visitors; const int pay = 1; pay_ += pay; w.Earn(pay); state_ = 2; wait_ = 1; Speak("Nice anyway", "也很好看"); } else Speak(tries_ == 1 ? "Pretty. Not quite" : "Hm. The next one", tries_ == 1 ? "好看，但不是" : "嗯，再看看"); }
         }
         if (state_ == 2 && wait_ > 0) { wait_ -= kDt; gx_ -= gv; gmove_ = false; }
@@ -147,6 +154,7 @@ private:
     int Front() const { int best = -1; fl d = 34; for (int i = 0; i < tanks_; ++i) if (std::fabs(Tank(i) - x_) < d) d = std::fabs(Tank(i) - x_), best = i; return best; }
     bool Suits(int fish) const { return place_ ? g.w.Lives(fish, trait_) : Has(fish, trait_); }
     const char* Wish() const { static char b[60]; if (!place_) return TraitName(trait_, g.zh); if (g.zh) std::snprintf(b, sizeof b, "%s的", WaterName(trait_, true)); else std::snprintf(b, sizeof b, "From %c%s", WaterName(trait_, false)[0] | 32, WaterName(trait_, false) + 1); return b; }
+    int models_ = 0;                                                     // they stand at the entrance, and everybody has seen them
     void Speak(const char* en, const char* zh) { said_ = en; said_zh_ = zh; say_t_ = 1.5f; }
     void Next() {      // a wish that at least one of the tanks can grant
         const World& w = g.w; kind_ = g.Pick(128); if (g.Pick(3)) kind_ &= ~16; gx_ = -14; state_ = 0; tries_ = 0; glad_ = false; wait_ = 0; place_ = false; trait_ = 0; const int was = last_;

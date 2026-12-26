@@ -31,6 +31,7 @@ void DrawCert(Pen& p, App& g, const Cert& c, fl t);
 // The address with the data, as text. A certificate: what is on it. A postcard: the animal, its length, where, when.
 int CertAddress(const World& w, const Cert& c, bool zh, char* out, int size);
 int CardAddress(const World& w, int fish, int mm10, int form, int water, int minute, int sky, bool zh, char* out, int size);
+int ModelAddress(const World& w, const Model& m, bool zh, char* out, int size);
 struct Code { uint8_t n = 0; uint8_t bits[41 * 41 / 8 + 1] = {}; bool At(int x, int y) const { const int i = y * n + x; return bits[i >> 3] >> (i & 7) & 1; } };      // n modules square
 bool MakeCode(const char* text, Code* to);                               // versions 4 to 6, correction L; false: too long
 void DrawCodePage(Pen& p, App& g, const Code& c, const char* keep);         // keep: what A does there, or nullptr

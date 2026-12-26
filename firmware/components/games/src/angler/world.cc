@@ -1,5 +1,6 @@
 #include "world.h"
 #include "craft.h"
+#include "model.h"
 #include "piece.h"
 
 #include <cstdio>
@@ -94,7 +95,7 @@ constexpr const char* kWhy[kWhos][5][2] = {
 // ---- postmarks ----
 enum MarkId { mkFirst, mkTen, mkThirty, mkSixty, mkHundred, mkHundredFifty, mkTwoHundred, mkAll, mkLamp, mkSixLamps, mkTwelveLamps, mkSwing, mkSwing100, mkPerfect, mkPerfect50, mkForty, mkSeventy, mkClean, mkMetre, mkThree, mkTen10, mkThumb, mkGold, mkGold25,
     mkFree, mkFree50, mkNight, mkRain, mkStorm, mkOld, mkOldSix, mkOldAll, mkFind, mkFindAll, mkEvening, mkHearts, mkHearts300, mkTanks, mkGlowTank, mkGuide, mkOrders, mkOrders40, mkBoat, mkFleet, mkTackle, mkStamps, mkStamps50k, mkCard, mkCards10, mkSnap,
-    mkWinter, mkYear, mkBusy, mkShark, mkEverywhere, mkBaits, mkDate, mkMarkCount };
+    mkWinter, mkYear, mkBusy, mkShark, mkEverywhere, mkBaits, mkDate, mkModel, mkFlawed, mkWall, mkFerry, mkTools, mkDeep, mkMarkCount };
 const SignRow kSignRows[kSigns] = {
     {"A shadow", "影子", "Something near the surface, so long as it looks.", "靠近水面的东西，看着多长就有多长。", "It shows itself for a moment. It has seen you for longer.", "它只露面片刻，看你却看了更久。"},
     {"Rings", "水圈", "Small ones feed at the surface.", "小鱼在水面吃东西。", "Many small rings: a shoal. One slow ring: somebody older.", "水圈又多又小，是一群；只有一个慢慢散开，是上了年纪的。"},
@@ -120,7 +121,8 @@ const MarkRow kMarks[] = {
     {"By return", "即刻回复", "Fill 5 orders.", "完成五份订单。"}, {"Regular post", "定期邮路", "Fill 40 orders.", "完成四十份订单。"}, {"Afloat", "下水", "Have a boat.", "拥有一条船。"}, {"The last mile", "最后一程", "Have the lightship.", "拥有灯船。"}, {"The right tools", "趁手的工具", "The best rod, line and reel.", "拥有最好的竿、线和轮。"},
     {"Collector", "集邮者", "Earn 2,000 stamps.", "累计两千枚邮票。"}, {"Post office", "邮局", "Earn 50,000 stamps.", "累计五万枚邮票。"}, {"Wish you were here", "愿你也在", "Print a postcard.", "印一张明信片。"}, {"Correspondence", "书信往来", "Print 10 postcards.", "印十张明信片。"}, {"Generous with line", "舍得用线", "Lose 10 lines. It happens.", "断线十次，常有的事。"},
     {"First winter", "第一个冬天", "Fish in winter.", "在冬天钓鱼。"}, {"A whole year", "整整一年", "Four seasons at the pier.", "在码头度过四季。"}, {"One of those days", "好日子", "5 new kinds in one day.", "一天发现五个新种类。"}, {"Teeth", "牙齿", "Land a shark.", "钓上一条鲨鱼。"}, {"Everywhere", "到处都去过", "A fish from every water.", "每处水域都有收获。"}, {"Tackle box", "钓具盒", "Have every bait.", "拥有全部鱼饵。"}, {"Fish of the day", "今日之鱼", "Catch the fish on the postcard of the day.", "钓上当日明信片上的鱼。"},
-};
+    {"In three dimensions", "立体的", "A model stands on the shelf.", "架子上立着一件模型。"}, {"As it came", "将错就错", "Keep a first try that went wrong.", "留下一件做坏了的初稿。"}, {"The family", "全家福", "Models of a whole family, five kinds or more.", "做齐一整科的模型，至少五种。"},
+    {"The 7.40", "七点四十分", "Put the ferry together.", "拼齐那班渡轮。"}, {"Five brass things", "五件铜器", "Put all the instruments together.", "拼齐全部仪器。"}, {"Down there", "下面", "Fish in all four deep waters.", "在四处深水都钓过鱼。"}};
 const int kMarkCount = sizeof kMarks / sizeof *kMarks;
 static_assert(sizeof kMarks / sizeof *kMarks == mkMarkCount && mkMarkCount <= 64);
 
@@ -147,6 +149,7 @@ bool World::Take1(const void* data, int n) {
 void World::Mend() {
     auto top = [](auto& v, int most) { if (v > static_cast<std::remove_reference_t<decltype(v)>>(most)) v = static_cast<std::remove_reference_t<decltype(v)>>(most); };
     top(s.base, kWaterCount - 1); if (s.base < kPlaces) s.base = 0; top(s.place, kWaterCount - 1); top(s.routes, kRoutes - 1); if (s.boat >= kShip) s.routes = std::max<uint8_t>(s.routes, 1); top(s.boat, 5); top(s.rod, kLevels - 1); top(s.line, kLevels - 1); top(s.reel, kLevels - 1); top(s.crate, 3); top(s.tanks, kMostTanks); s.tanks = std::max<uint8_t>(s.tanks, 2); top(s.bait, kBaits - 1); s.baits |= 1; if (!(s.baits >> s.bait & 1)) s.bait = 0;
+    for (Model& m : s.models) if (!IsAnimal(m.fish) || !(m.state >> 3 & 3)) m = Model{};
     top(s.hold_n, kMostHold); top(s.mail_n, kMostMail); top(s.minute, kDayEnd); top(s.stamps, 999999); top(s.luck, 5); top(s.pen[0], 23); top(s.pen[1], 23); for (int i = 0; i < kCrafts; ++i) if (!(s.crafts >> i & 1)) s.craft[i] = 0; r = Random(s.seed ^ s.day * 7919u ^ s.casts * 31u); MakeUnknown(s.seed, s.names); if (!IsAnimal(s.fled.fish)) s.fled = Caught{};
     int n = 0; for (int i = 0; i < s.hold_n; ++i) if (IsAnimal(s.hold[i].fish)) s.hold[n++] = s.hold[i]; s.hold_n = static_cast<uint8_t>(n);
     for (Pet& p : s.pets) if (!IsAnimal(p.fish) || p.tank >= s.tanks) p = Pet{};
@@ -267,7 +270,7 @@ int World::TankCharm(int t) const { int n = 0, all = 0; for (const Pet& p : s.pe
 void World::NextDay() {
     if (s.day_catch) s.empty = 0; else if (s.day_cast) ++s.empty, ++s.empties;      // a day at the water without a single fish
     s.day_cast = 0;
-    ++s.day; s.minute = 5 * 60 + 30; s.opened = 0; s.place = s.base; s.day_catch = s.day_new = 0; s.day_pay = 0;
+    ++s.day; for (Model& m : s.models) if (PhaseOf(m) == mpWork && m.day <= s.day) SetPhase(&m, mpShow); s.minute = 5 * 60 + 30; s.opened = 0; s.place = s.base; s.day_catch = s.day_new = 0; s.day_pay = 0;
     for (Pet& p : s.pets) if (p.fish != kNoFish) { if (p.fed > 1) p.mm10 = static_cast<uint16_t>(std::min<int>(kFish[p.fish].to * 10, p.mm10 + 1 + p.mm10 / 120)); if (p.fed) --p.fed; }      // who was fed grows a little
     for (Order& o : s.orders) if (o.kind && s.day - o.day > 5) o = Order{};      // nobody minds
     FillOrders(); Check(); Mail();
@@ -340,7 +343,8 @@ void World::Check() {
     const struct { bool is; int mark; } all[] = {{n >= 600, mkAll}, {lamps >= 1, mkLamp}, {lamps >= 6, mkSixLamps}, {lamps >= 12, mkTwelveLamps}, {s.swings >= 1, mkSwing}, {s.swings >= 100, mkSwing100}, {s.perfect >= 10, mkPerfect}, {s.perfect >= 50, mkPerfect50}, {s.farthest >= 400, mkForty}, {s.farthest >= 700, mkSeventy}, {s.clean >= 25, mkClean},
         {metre, mkMetre}, {three, mkThree}, {nine, mkTen10}, {thumb, mkThumb}, {golds >= 1, mkGold}, {golds >= 25, mkGold25}, {s.freed >= 5, mkFree}, {s.freed >= 50, mkFree50}, {s.night >= 10, mkNight}, {s.rainy >= 10, mkRain}, {s.storms >= 1, mkStorm}, {old >= 1, mkOld}, {old >= 6, mkOldSix}, {old >= 12, mkOldAll}, {finds >= 1, mkFind}, {finds >= kFindCount, mkFindAll},
         {s.visitors >= 1, mkEvening}, {s.hearts >= 50, mkHearts}, {s.hearts >= 300, mkHearts300}, {tanks >= 6, mkTanks}, {s.guided >= 30, mkGuide}, {s.delivered >= 5, mkOrders}, {s.delivered >= 40, mkOrders40}, {s.boat >= 1, mkBoat}, {s.boat >= 5, mkFleet}, {s.rod == kLevels - 1 && s.line == kLevels - 1 && s.reel == kLevels - 1, mkTackle}, {s.earned >= 2000, mkStamps}, {s.earned >= 50000, mkStamps50k},
-        {s.sent >= 1, mkCard}, {s.sent >= 10, mkCards10}, {s.snapped >= 10, mkSnap}, {SeasonNow() == kWinter && s.day_catch, mkWinter}, {s.day >= 4 * kSeasonDays, mkYear}, {s.day_new >= 5 && s.day > 0, mkBusy}, {shark, mkShark}, {where == (1 << kPlaces) - 1, mkEverywhere}, {s.baits == (1 << kBaits) - 1, mkBaits}};
+        {s.sent >= 1, mkCard}, {s.sent >= 10, mkCards10}, {s.snapped >= 10, mkSnap}, {SeasonNow() == kWinter && s.day_catch, mkWinter}, {s.day >= 4 * kSeasonDays, mkYear}, {s.day_new >= 5 && s.day > 0, mkBusy}, {shark, mkShark}, {where == (1 << kPlaces) - 1, mkEverywhere}, {s.baits == (1 << kBaits) - 1, mkBaits},
+        {ModelsStanding(s) >= 1, mkModel}, {std::any_of(std::begin(s.models), std::end(s.models), [](const Model& m) { return PhaseOf(m) == mpStands && LookOf(m).flaw; }), mkFlawed}, {FamilyStands(s), mkWall}, {Whole(s, psFerry), mkFerry}, {Whole(s, psSextant) && Whole(s, psGlass) && Whole(s, psClock) && Whole(s, psCompass) && Whole(s, psSpyglass), mkTools}, {(s.been >> 51 & 15) == 15, mkDeep}};
     for (const auto& k : all) if (k.is) Win(k.mark);
 }
 }  // namespace games::tide

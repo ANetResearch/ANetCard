@@ -122,7 +122,7 @@ folk = {n: i for i, n in enumerate(("ink", "bo", "fen", "seven", "pip", "keeper"
 fish_at = {l.split(" | ")[0].strip(): i for i, l in enumerate(x for x in (src / "fish.txt").read_text().split("\n") if x.strip() and x[0] != "#")}
 scene_at = {m: i for i, m in enumerate(("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light"))}
 WORDS = {"hour": ("Hour", {"Dawn": 1, "Day": 2, "Dusk": 4, "Night": 8}), "sky": ("Sky", {"Clear": 1, "Cloud": 2, "Rain": 4, "Fog": 8, "Storm": 16, "Snow": 32}), "season": ("Season", {"Spring": 1, "Summer": 2, "Autumn": 4, "Winter": 8})}
-CONDS = {"kinds": "Kinds", "day": "Day", "lamps": "Lamps", "boat": "Boat", "landed": "Landed", "empty": "Empty", "empties": "Empties", "size": "Size", "year": "Year", "visits": "Visits", "stamps": "Stamps", "sailed": "Sailed"}      # with a number: kinds>=30; sailed: thousands of km
+CONDS = {"kinds": "Kinds", "day": "Day", "lamps": "Lamps", "boat": "Boat", "landed": "Landed", "empty": "Empty", "empties": "Empties", "size": "Size", "year": "Year", "visits": "Visits", "stamps": "Stamps", "sailed": "Sailed", "models": "Models"}      # with a number: kinds>=30; sailed: thousands of km
 SOUNDS = "foghorn gull splash bubbles horn door cat frog fanfare drip".split(); FEELS = "tick peck pull lift slow bite strike thud snap new rare old coin heart page lamp".split()
 slots_file = src / "slots.txt"; slots = {}
 if slots_file.exists(): slots = {k: int(v) for k, v in (l.split() for l in slots_file.read_text().split("\n") if l and l[0] != "#")}

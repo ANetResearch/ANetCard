@@ -88,6 +88,10 @@ int CardAddress(const World& w, int fish, int mm10, int form, int water, int min
     return Address(w, q, out, size);
 }
 
+int ModelAddress(const World& w, const Model& m, bool zh, char* out, int size) {
+    Bytes q; q.Put(1 << 4 | zh << 3 | 2); q.Put(w.s.pen[0]); q.Put(w.s.pen[1]); q.Num(static_cast<uint32_t>(m.fish + 1)); q.Num(m.mm10); q.Put(m.look); q.Put(m.state); if (IsUnknown(m.fish)) Strange(w, m.fish, &q); return Address(w, q, out, size);
+}
+
 // ---- the code: a square of light and dark that telephones read (ISO/IEC 18004, written from the standard's rules) ----
 namespace {
 struct Size { int data, check, blocks; };                                // bytes of data in a block, of correction in a block, blocks

@@ -103,3 +103,22 @@ keeper: Ground. And on it, somebody who looks up. | 海底，还有某个抬头�
 @ bottle scrap.calm odds:90 pieces:fall=9
 : We wrapped a sandwich in it. It was a good sandwich. Please excuse the corner. | 我们用它包过三明治。三明治很好吃，缺角的地方请见谅。
 + piece calm
+
+# ---- the workshop for models (src/angler/model.h) ----
+@ home model.1 who:bo odds:99 kinds>=45
+bo: I am going to make models. Of fish. From wood, plaster, whatever the lathe can stand. | 我打算做模型，做鱼的模型。木头、石膏，车床受得了的都行。
+me: From real fish? | 用真鱼做吗？
+bo: No. From your log and a photograph. Nobody has to hold still for it. | 不用，照你的图鉴和照片做。谁都不必为它躺着不动。
+bo: The first try is always a surprise. For me as well. | 第一稿总是有惊喜，对我也一样。
+@ post model.2 who:fen odds:90 models>=3
+: I have seen your models. The fins are correct. I counted them while nobody was looking. // One of them has no reason to smile. Kindly tell Bo. Fen | 您的模型我看过了，鳍的数目是对的，我趁没人的时候数的。 // 其中有一件没有理由在笑，请转告老波。芬
+@ home model.3 who:pip odds:85 models>=5
+pip: I said good night to all of them. It takes a long time now. | 我跟它们每一个都说了晚安，现在要说很久了。
+me: Did they answer? | 它们回答了吗？
+pip: The glass one blinked. But it was the lamp. But it blinked. | 玻璃的那个眨了眼。其实是灯，但它就是眨了。
+@ post model.4 who:ink odds:85 models>=8
+: Regarding your shelf. I licked the plaster one. It is not what it says it is. // I shall not be writing about this again. Ink | 关于你的架子。我舔了石膏的那条，名不副实。 // 此事我不会再提。阿墨
+@ home model.5 who:seven odds:85 models>=12
+seven: I was asked what a museum is. I sent a picture of your shelf. | 有人问我博物馆是什么，我把你架子的照片发过去了。
+me: Is it a museum? | 这算博物馆吗？
+seven: Things that stand still, and people who become quiet. I believe so. | 东西站着不动，人慢慢安静下来。我认为算。

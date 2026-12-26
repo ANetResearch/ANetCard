@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "model.h"
 #include "piece.h"
 #include "tale.h"
 #include "cert.h"
@@ -11,7 +12,7 @@ namespace games::tide {
 namespace {
 constexpr int kGround = 66, kQuayEnd = 352;
 struct Stop { int x; PageId to; const char *en, *zh; };
-constexpr Stop kStops[] = {{38, pgTanks, "Tanks", "水缸"}, {92, pgNight, "Sleep", "睡觉"}, {138, pgMail, "Letters", "信箱"}, {198, pgShop, "Workshop", "工坊"}, {262, pgStall, "Sell", "卖鱼"}, {302, pgGlobe, "The world", "远方"}, {338, pgChart, "Set out", "出发"}};
+constexpr Stop kStops[] = {{38, pgTanks, "Tanks", "水缸"}, {92, pgNight, "Sleep", "睡觉"}, {138, pgMail, "Letters", "信箱"}, {198, pgShop, "Workshop", "工坊"}, {232, pgModel, "Models", "模型"}, {262, pgStall, "Sell", "卖鱼"}, {302, pgGlobe, "The world", "远方"}, {338, pgChart, "Set out", "出发"}};
 constexpr int kStopN = sizeof kStops / sizeof *kStops;
 struct Word { uint8_t who; const char *en, *zh; };
 constexpr Word kWords[] = {
@@ -26,6 +27,7 @@ public:
     explicit Harbour(App& a) : Page(a) {}
     void Enter() override {
         World& w = g.w; if (!been_) { been_ = true; x_ = 326; } else if (g.before == pgFilm) x_ = g.film.id < fmOwn ? 302 : 326; else for (const Stop& s : kStops) if (s.to == g.before || (s.to == pgChart && g.before == pgSea) || (s.to == pgTanks && g.before == pgEvening)) x_ = static_cast<fl>(s.x);
+        models_ = w.Kinds() >= kModelKinds; if (g.before == pgNight) for (const Model& m : w.s.models) if (PhaseOf(m) == mpShow) { g.Toast(g.T("Bo has something to show", "老波有东西给你看")); break; }
         w.s.place = w.s.base; said_ = -1; quiet_ = 0.8f; face_ = x_ > 300 ? -1 : 1; if (g.before == pgSea) g.Sound("home"); w.FillOrders(); Mood(); if (g.before != pgFilm && g.before != pgCert) if (const int c = w.Certify(); c >= 0) { g.Dirty(); if (CertAt(c).grade >= cgCopper) g.Reel(fiAward, CertAt(c).grade, pgHarbour); } cam_ = Sat(x_ - 80, 0, 260);
         const int who = Pick_who(1); pip_ = 170 + 90 * g.Rnd(); (void)who; to_ = -1; t_ = 0;
     }
@@ -44,7 +46,7 @@ public:
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; const int cam = R(cam_), sky = w.SkyNow(); if (min_ != w.s.minute || sky_ != sky) min_ = w.s.minute, sky_ = sky, air_ = AirAt(min_, sky, w.s.base); const Air& a = air_; auto X = [&](int x) { return x - cam; }; auto c = [&](uint32_t v) { return Tint(v, a.back, 0.18f + 0.2f * a.dark); }; const bool dark = a.dark > 0.3f;
         Heaven(p, a, 50, t, w.Moon(), w.s.minute, cam); const bool deck = w.Abroad(); const int far = 50 + (deck ? R(std::sin(t * 0.9f) * 1.2f) : 0); Backdrop(p, a, w.s.base, cam / 2, far, t); p.Rect(0, far, 160, 86 - far, a.sea); for (int i = 0; i < 24; ++i) p.Rect((i * 53 + R(std::sin(t * 0.8f + i) * 3) - cam / 2 + 640) % 172 - 6, 51 + i * 7 % 15, 4 + i % 4, 1, Tint(a.sea, a.foam, 0.4f));
-        if (deck) Rail(p, cam); Tower_big(p, X(38), dark); if (deck) Cabin(p, X(92), dark); else Cottage(p, X(92), dark); Box(p, X(138), dark); Shop(p, X(198), dark); Stall(p, X(262), dark); if (w.s.boat >= kShip) Stand(p, X(302), dark);
+        if (deck) Rail(p, cam); Tower_big(p, X(38), dark); if (deck) Cabin(p, X(92), dark); else Cottage(p, X(92), dark); Box(p, X(138), dark); Shop(p, X(198), dark); if (models_) Case(p, X(238), dark); Stall(p, X(262), dark); if (w.s.boat >= kShip) Stand(p, X(302), dark);
         if (deck) Deck(p, cam, t); else {
         // the quay
         const uint32_t wood = c(0x8a6248), top = c(0xb98a66), dk = c(0x4a342c), stone = c(0x77707a), st2 = c(0x5a5460); const int join = X(286); p.Rect(0, kGround, std::max(0, join), 20, stone); p.Rect(0, kGround, std::max(0, join), 1, c(0x9d97a0)); for (int i = 0; i < 30; ++i) { const int u = X(i * 19 + (i & 1) * 7 - 8); if (u < join - 10) p.Rect(u, kGround + 4 + i % 3 * 5, 11, 1, st2); }
@@ -65,13 +67,13 @@ public:
     }
 
 private:
-    int Wish() const { const World& w = g.w; if (w.s.hold_n && !(done_ & 1) && w.s.minute < kNightFall) return 0; if (w.s.hold_n && !(done_ & 4)) return 2; if (w.s.hold_n && !(done_ & 16)) return 4; if (!(done_ & 8)) return 3; bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any && w.s.minute >= kOpenFrom && !w.s.opened) return 0; if (w.s.opened || w.s.minute >= kNightFall - 60) return w.s.lantern && w.s.day % 3 == 1 && w.s.minute < 23 * 60 ? 6 : 1; if (w.s.boat >= kShip && !(done_ & 32) && Time_to_go()) return 5; return 6; }
+    int Wish() const { const World& w = g.w; if (w.s.hold_n && !(done_ & 1) && w.s.minute < kNightFall) return 0; if (w.s.hold_n && !(done_ & 4)) return 2; if (w.s.hold_n && !(done_ & 32)) return 5; if (!(done_ & 8)) return 3; if (models_ && !(done_ & 16)) { bool show = w.s.stamps > 6000 && w.s.day % 3 == 2; for (const Model& m : w.s.models) show |= PhaseOf(m) == mpShow; if (show) return 4; } bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any && w.s.minute >= kOpenFrom && !w.s.opened) return 0; if (w.s.opened || w.s.minute >= kNightFall - 60) return w.s.lantern && w.s.day % 3 == 1 && w.s.minute < 23 * 60 ? 7 : 1; if (w.s.boat >= kShip && !(done_ & 64) && Time_to_go()) return 6; return 7; }
     bool Time_to_go() const { const World& w = g.w; int of = 1; const int n = w.Known(w.s.base, &of); if (!w.s.base && w.Wanted() >= 0 && w.s.day % 12) return false; return w.s.base ? (w.Wanted() >= 0 && w.s.day % 3 == 0) || n * 10 >= of * 7 || w.s.day % 6 == 5 : w.s.day % 4 == 3; }
     void Night() { if (!g.Reel(g.Rnd() < 0.7f ? fiSleep : fiSheep, 0, pgNight, 0, 0.3f)) g.Go(pgNight); }
     int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kPip : d == 0 ? kPip : d == 1 ? kSeven : kFen; }
     int Near(int reach) const { int best = -1; fl d = static_cast<fl>(reach); for (int i = 0; i < kStopN; ++i) if (There(i) && std::fabs(kStops[i].x - x_) < d) d = std::fabs(kStops[i].x - x_), best = i; return best; }
     bool Evening() const { return g.w.s.minute >= kOpenFrom && !g.w.s.opened; }
-    bool There(int i) const { return kStops[i].to != pgGlobe || g.w.s.boat >= kShip; }
+    bool There(int i) const { return kStops[i].to == pgGlobe ? g.w.s.boat >= kShip : kStops[i].to != pgModel || g.w.Kinds() >= kModelKinds; }
     bool Choice() const { if (g.w.Abroad()) return false; for (int i = 1; i < kPlaces; ++i) if (g.w.Open(i)) return true; return false; }
     const char* Name(const Stop& s) const { if (s.to == pgTanks && Evening()) return g.T("Open the tower", "开放灯塔"); if (s.to == pgChart && !Choice()) return g.T("Fish", "钓鱼"); if (s.to == pgTanks && g.w.Abroad()) return g.T("Lamp room", "灯舱"); return g.zh ? s.zh : s.en; }
     void Do(PageId to) {
@@ -126,11 +128,15 @@ private:
         for (int i = 0; i < 3; ++i) p.Line(x + 14 + i * 4, kGround - 2, x + 16 + i * 4, kGround - 22, C(i == 1 ? 0xd59a56 : 0xb98a56)); Hoop(p, x - 17, kGround - 13, 4.5, C(0xf1e8d8), 2.4, 5.2); p.Rect(x - 18, kGround - 18, 2, 3, C(0x8d5a6a)); p.Rect(x - 18, kGround - 10, 2, 3, C(0x8d5a6a));
         const int y = kGround - 38; p.Rect(x - 6, y, 13, 6, C(0xd9cdb8)); p.Line(x - 3, y + 4, x + 3, y + 1, C(0x5f757a)); p.Rect(x + 2, y + 1, 2, 2, C(0x5f757a));
     }
+    void Case(Pen& p, int x, bool dark) {      // the newest model under glass, for whoever passes
+        if (x < -30 || x > 190) return; p.Rect(x - 13, kGround - 8, 27, 8, C(0x6b4c3a)); p.Rect(x - 14, kGround - 9, 29, 2, C(0x8a6248)); p.Rect(x - 12, kGround - 26, 25, 17, dark ? 0x8a7a5c : C(0xaebcc0)); const Model* m = nullptr; for (const Model& q : g.w.s.models) if (PhaseOf(q) == mpStands && (!m || q.day >= m->day)) m = &q;
+        if (m) { ModelLook k = LookOf(*m); k.pose = moSwim; k.base = baPlank; int n = 22; while (n > 9 && FishHeight(m->fish, n) > 9) --n; DrawModel(p, m->fish, n, k, x, kGround - 9, 0.35f * std::sin(g.t * 0.5f), g.t); } p.Rect(x - 12, kGround - 26, 25, 1, C(0xe6eef2)); p.Rect(x - 12, kGround - 26, 1, 17, C(0xdfe6ea)); p.Rect(x + 12, kGround - 26, 1, 17, C(0xdfe6ea)); p.Rect(x + 7, kGround - 24, 1, 8, C(0xdfe6ea));
+    }
     void Stall(Pen& p, int x, bool dark) {
         if (x < -40 || x > 200) return; for (int u : {-19, 18}) p.Rect(x + u, kGround - 32, 2, 32, C(0x6b4c3a)); p.Rect(x - 18, kGround - 13, 37, 13, C(0xb8946c)); p.Rect(x - 20, kGround - 14, 41, 2, C(0xe0c89c)); for (int i = 0; i < 4; ++i) p.Rect(x - 15 + i * 9, kGround - 10, 1, 10, C(0x8f6b50)); for (int i = 0; i < 6; ++i) { const uint32_t v = C(i & 1 ? 0xf1e8d8 : 0x8d5a6a); p.Rect(x - 21 + i * 7, kGround - 36, 7, 6, v); p.Rect(x - 20 + i * 7, kGround - 30, 5, 1, v); } p.Rect(x - 22, kGround - 37, 44, 1, C(0x4d4654));
         for (int i = 0; i < 4; ++i) { p.Rect(x - 16 + i * 5, kGround - 16, 4, 2, C(i & 1 ? 0x97a0ae : 0xbcc4cc)); p.Dot(x - 12 + i * 5, kGround - 17, C(0x97a0ae)); } p.Rect(x + 12, kGround - 21, 6, 7, C(0x4d4654)); p.Rect(x + 13, kGround - 20, 4, 3, C(0x97a0ae)); if (dark) { p.Rect(x, kGround - 29, 4, 4, kWarm); p.Rect(x, kGround - 30, 4, 1, C(0x3a3642)); }
     }
-    fl x_ = 326, cam_ = 0, goal_ = -1, step_ = 0, run_ = 0, quiet_ = 0, talk_t_ = 0, pip_ = 200, t_ = 0; int face_ = 1, near_ = -1, min_ = -1, sky_ = -1, said_ = -1, talk_x_ = 0, day_ = -1, to_ = -1, done_ = 0; uint32_t told_ = 0; bool been_ = false, moving_ = false; Air air_;
+    fl x_ = 326, cam_ = 0, goal_ = -1, step_ = 0, run_ = 0, quiet_ = 0, talk_t_ = 0, pip_ = 200, t_ = 0; bool models_ = false; int face_ = 1, near_ = -1, min_ = -1, sky_ = -1, said_ = -1, talk_x_ = 0, day_ = -1, to_ = -1, done_ = 0; uint32_t told_ = 0; bool been_ = false, moving_ = false; Air air_;
 };
 
 // ---- the cat's stall ----
