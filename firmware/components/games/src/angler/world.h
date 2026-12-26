@@ -1,0 +1,151 @@
+// The state of "Tidings" and its rules without any picture: the day and the weather, what bites where, money, tackle, orders, letters, the tanks,
+// the log book and the postmarks. All that is saved stands in Saved.
+#pragma once
+#include "fish.h"
+
+namespace games::tide {
+
+// ---- what is saved ----
+constexpr uint16_t kSaveVersion = 1;
+constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 24, kMostMail = 12;
+constexpr uint16_t kNoFish = 0xffff;
+struct Caught { uint16_t fish = kNoFish, mm10 = 0; };                   // a tenth of a centimetre
+struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0; };
+struct Order { uint8_t who = 0, kind = 0, need = 0, got = 0; uint16_t what = 0, size = 0, pay = 0, day = 0; };      // kind 0: empty
+struct Saved {
+    uint32_t seed = 1, stamps = 0, earned = 0;
+    uint16_t day = 0, minute = 5 * 60 + 30;                             // the first day is 0; minutes since midnight, up to 26 hours
+    uint8_t place = 0, boat = 0, rod = 0, line = 0, reel = 0, crate = 0, lantern = 0, tanks = 2, baits = 1, bait = 0;
+    uint8_t opened = 0, luck = 0, hold_n = 0, mail_n = 0, told = 0, spare = 0;      // opened: the evening of this day is over; told: hints already given (bits)
+    uint16_t lights = 0, seen_day = 0; uint32_t story = 0;               // lights: places whose lamp burns; story: letters that have come (bits)
+    uint16_t count[kMostFish] = {}, best[kMostFish] = {}, first[kMostFish] = {};      // how many, the longest (mm10), the day of the first + 1
+    uint8_t finds[kMostFinds] = {};
+    Caught hold[kMostHold] = {}; Pet pets[kMostPets] = {}; uint8_t decor[kMostTanks][2] = {}; uint8_t sand[kMostTanks] = {};
+    Order orders[kOrders] = {}; uint8_t mail[kMostMail] = {};
+    uint32_t marks[2] = {};                                             // postmarks, bits
+    uint32_t casts = 0, swings = 0, perfect = 0, landed = 0, lost = 0, snapped = 0, freed = 0, visitors = 0, hearts = 0, delivered = 0;
+    uint16_t farthest = 0, sent = 0, streak = 0, guided = 0, night = 0, rainy = 0, storms = 0, clean = 0;      // farthest: tenths of a metre
+    uint16_t day_catch = 0, day_new = 0; uint32_t day_pay = 0;           // for the page at the end of a day
+    int32_t date = 0;                                                   // the day outside whose postcard has been read
+    uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
+};
+
+// ---- the day ----
+enum Season : uint8_t { kSpring, kSummer, kAutumn, kWinter };
+constexpr int kSeasonDays = 5;
+enum Sky : uint8_t { kClear, kCloud, kRainy, kFoggy, kStormy, kSnowy, kSkies };
+constexpr int kNightFall = 19 * 60 + 30, kDawnMin = 5 * 60, kDayEnd = 26 * 60, kOpenFrom = 16 * 60;
+fl LightOf(int minute);                                                  // for Light(): 0 first light .. 1 night
+int HourBit(int minute);                                                 // hDawn ...
+const char* SkyName(int sky, bool zh);
+const char* SeasonName(int season, bool zh);
+
+// ---- the waters ----
+struct Water {
+    const char *en, *zh, *say_en, *say_zh;
+    uint8_t boat, kinds;                                                 // what it takes to get there: a boat, and so many species in the log
+    uint8_t layers; uint16_t metres;                                              // how deep: layers, and metres of each
+    uint16_t trip;                                                       // minutes there and back
+    int16_t x, y;                                                        // on the chart
+    uint8_t shore;                                                       // 1: fished from the shore
+};
+extern const Water kWaters[kPlaces];
+
+// ---- things to have ----
+struct Ware { const char *en, *zh; uint16_t price; const char *say_en, *say_zh; };
+constexpr int kLevels = 5;
+extern const Ware kBoats[6], kRods[kLevels], kLines[kLevels], kReels[kLevels], kCrates[4], kBaitWares[kBaits], kLanternWare, kTankWare;
+int TankPrice(int have);
+
+// ---- people and their letters ----
+enum Who : uint8_t { kInkCat, kBo, kFen, kSeven, kPip, kKeeper, kWhos };
+struct Person { const char *en, *zh, *what_en, *what_zh; uint32_t line; };
+extern const Person kPeople[kWhos];
+struct Letter { uint8_t who; const char *en, *zh; uint16_t gift; };      // gift: stamps that lie in it
+extern const Letter kLetters[];
+extern const int kLetterCount;
+enum OrderKind : uint8_t { oNone, oFish, oPlace, oSize, oTrait, oFree };      // a species; anything from a place; anything so long; a kind of look; let so many go
+enum Trait : uint8_t { qGlow, qFlat, qLong, qRound, qBars, qSpots, qSpiny, qTiny, qHuge, qShark, qRiver, qOdd, kTraits };
+bool Has(int fish, int trait);
+const char* TraitName(int trait, bool zh);
+
+// ---- postmarks ----
+struct MarkRow { const char *en, *zh, *say_en, *say_zh; };
+extern const MarkRow kMarks[];
+extern const int kMarkCount;
+
+struct Told { enum What : uint8_t { kMark, kLight, kOrderDone, kLetter, kHint } what; int n; };      // news for the display
+
+class World {
+public:
+    Saved s;
+    Random r;
+    void Fresh(uint32_t seed);
+    void Mend();                                                         // after loading: nothing out of range
+
+    int SeasonNow() const { return s.day / kSeasonDays % 4; }
+    int SkyAt(int day, int minute) const;
+    int SkyNow() const { return SkyAt(s.day, s.minute); }
+    int Moon() const { return (s.day + 3) % 8; }                         // 4: full
+    int HourNow() const { return HourBit(s.minute); }
+
+    int Kinds() const;                                                   // in the log
+    int Known(int place, int* of) const;                                 // of those that live there; the one that is in no book is not counted
+    int LightAt(int place) const;                                        // so many species light the lamp there
+    bool Open(int place) const;
+    bool Lives(int fish, int place) const { return kFish[fish].places >> place & 1; }
+    bool Bites(int fish, int place, int minute, int sky) const;          // now, there
+    int Choose(int place, int layer, fl far, int bait);                  // the species of the next shadow, -1: a find
+    int LegendOf(int place) const;
+    bool LegendReady(int place) const;
+    int SizeOf(int fish, fl far);                                        // mm10
+    int Rank(int fish, int mm10) const;                                  // 0..3 by the size: plain, bronze, silver, gold
+    int Price(int fish, int mm10) const;
+    int Charm(int fish, int mm10) const;                                 // what visitors give for it
+
+    fl Range() const;                                                    // metres of the longest cast
+    fl Strength() const;                                                 // of the line, in the measure of Species::force
+    fl ReelSpeed() const;                                                // metres a second
+    fl Spool() const;                                                    // metres of line
+    int Layers(int place) const;                                         // how many the reel reaches there
+    int HoldRoom() const;
+
+    struct Entry { bool fresh = false, record = false, date = false; int rank = 0; };
+    Entry Note(int fish, int mm10);                                      // into the log book; date: the fish of the day
+    void Free(int fish);                                                 // let go
+    bool Store(int fish, int mm10);                                      // into the crate
+    void Drop(int hold);
+    int SellAll();                                                       // what is left in the crate after orders; the stamps for it
+    int Worth() const;
+    bool Pay(int n) { if (s.stamps < static_cast<uint32_t>(n)) return false; s.stamps -= n; return true; }
+    void Earn(int n) { s.stamps = std::min<uint32_t>(s.stamps + n, 999999); s.earned = std::min<uint32_t>(s.earned + n, 9999999); s.day_pay += n; }
+
+    int TankCount(int tank) const;
+    bool ToTank(int hold, int tank);                                     // from the crate
+    int PetAt(int tank, int k) const;
+    void Feed(int tank);
+    int TankCharm(int tank) const;
+
+    void NextDay();
+    void FillOrders();
+    bool Fits(const Order& o, int fish, int mm10) const;
+    int Give(int order);                                                 // hands over what fits from the crate; how many
+    void OrderText(const Order& o, bool zh, char* out, int size) const;
+    int DateFish() const;                                                // the fish of the day outside (or of this day)
+    int outside = 0;                                                     // the day outside, 0: not known
+
+    void Check();                                                        // postmarks, lamps and letters that are due now
+    bool News(Told* t) { if (!news_n_) return false; *t = news_[0]; for (int i = 1; i < news_n_; ++i) news_[i - 1] = news_[i]; --news_n_; return true; }
+    bool Hint(int n) { if (s.told >> n & 1) return false; s.told |= 1 << n; return true; }
+    fl Rnd() { return static_cast<fl>(r()); }
+    int Pick(int n) { return std::min(n - 1, static_cast<int>(Rnd() * n)); }
+
+private:
+    void Tell(Told::What w, int n) { if (news_n_ < 12) news_[news_n_++] = {w, n}; }
+    void Win(int mark) { if (s.marks[mark >> 5] >> (mark & 31) & 1) return; s.marks[mark >> 5] |= 1u << (mark & 31); Tell(Told::kMark, mark); }
+    void Post(int letter);
+    Order Make(int who);
+    Told news_[12]; int news_n_ = 0;
+};
+uint32_t Dice(uint32_t a, uint32_t b);                                   // the same two numbers, the same chance
+}  // namespace games::tide

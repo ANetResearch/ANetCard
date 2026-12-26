@@ -31,7 +31,7 @@ void Swing::Read(const Motion* m, int n, bool armed, bool held) {
                 else if (moving && along < -0.5f * w) {
                     if (back_ >= (held ? k.back_angle : k.free_back)) { phase_ = 2; ux_ = s.gx / w; uy_ = s.gy / w; uz_ = s.gz / w; angle_ = w * dt; peak_ = w; now_ = w; pull_ = pull; slow_ = 0; side_ = std::fabs(ux_) < 0.6f; }
                     else { ux_ = s.gx / w; uy_ = s.gy / w; uz_ = s.gz / w; back_ = w * dt; rest_ = 0; }
-                } else { rest_ += dt; if (rest_ > k.between) phase_ = 0; }
+                } else { rest_ += dt; if (rest_ > (held ? k.between : k.free_between)) phase_ = 0; }
                 break;
             }
             default: {
