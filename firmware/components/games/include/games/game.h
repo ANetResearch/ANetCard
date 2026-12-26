@@ -48,6 +48,11 @@ public:
     enum class Picture : uint8_t { kNone, kBusy, kKept, kNoCard };
     virtual void KeepPicture(const char* name, const Pen& p) { (void)name; (void)p; }
     virtual Picture PictureState() { return Picture::kNone; }
+    // A computer or phone at the other end (docs/link.md): whole frames of at most 180 bytes. State: 0 this card has no way, 1 it waits, 2 somebody listens.
+    virtual void Wire(bool open) { (void)open; }
+    virtual int WireState() { return 0; }
+    virtual bool WireSend(const uint8_t* frame, int n) { (void)frame; (void)n; return false; }
+    virtual int WireTake(uint8_t* frame, int most) { (void)frame; (void)most; return 0; }      // the next one that has come; 0: none
 };
 class HandSource {
 public:
@@ -95,19 +100,21 @@ struct Entry {
 };
 
 // Only on the card: they use what a page has not got (src/extra)
-extern const Meta kStackMeta, kBoatMeta, kLanternMeta, kFishMeta, kLightsMeta, kRadioMeta;
+extern const Meta kStackMeta, kBoatMeta, kLanternMeta, kFishMeta, kLightsMeta, kRadioMeta, kRemoteMeta;
 Game* BeginStack(uint32_t seed, int best);
 Game* BeginBoat(uint32_t seed, int best);
 Game* BeginLantern(uint32_t seed, int best);
 Game* BeginFish(uint32_t seed, int best);
 Game* BeginLights(uint32_t seed, int best);
 Game* BeginRadio(uint32_t seed, int best);
+Game* BeginRemote(uint32_t seed, int best);
 void CoverStack(Pen& p, num t);
 void CoverBoat(Pen& p, num t);
 void CoverLantern(Pen& p, num t);
 void CoverFish(Pen& p, num t);
 void CoverLights(Pen& p, num t);
 void CoverRadio(Pen& p, num t);
+void CoverRemote(Pen& p, num t);
 
 // The large one (src/angler)
 extern const Meta kTidingsMeta;

@@ -16,6 +16,7 @@ constexpr const char* kLanternSign[] = {".rrrr.", "rroorr", "roffor", "roffor", 
 constexpr const char* kFishSign[] = {".....s", ".....s", ".....s", ".....s", "......", ".bbb.b", "bwbbbb", "bbbbbb", ".bbb.b"};
 constexpr const char* kLightsSign[] = {"yy.nn.", "yy.nn.", "......", "nn.yy.", "nn.yy.", "......", "nn.nn.", "nn.nn."};
 constexpr const char* kRadioSign[] = {"....s.", "...s..", "dddddd", "dyyyyd", "dyrryd", "dddddd", "dkdkdd", "dddkdd", "dddddd"};
+constexpr const char* kRemoteSign[] = {"......", "ssssss", "sbbbbs", "sbbbbs", "ssssss", "..ss..", "......", "rr..rr", "rr..rr"};
 constexpr const char* kTidingsSign[] = {"..yy..", "..ww..", "..rr..", "..ww..", ".rrrr.", ".wwww.", "......", "bb..bb", "..bb.."};
 
 #define ENTRY(name) {k##name##Meta, Begin##name, Cover##name}
@@ -32,6 +33,7 @@ const Cartridge kLantern{ENTRY(Lantern), {0x5c6689, 0x7f8aae, 0x414a69}, kLanter
 const Cartridge kFish{ENTRY(Fish), {0x5f8288, 0x82a5aa, 0x446167}, kFishSign, {{'s', 0xc9c3c7}, {'b', 0x9cc3c9}, {'w', 0xfbf9f6}}, "splash tick ping take friend hit bell wheel hundred over best"};
 const Cartridge kTidings{ENTRY(Tidings), {0x3f5a68, 0x5f7f8c, 0x2b404c}, kTidingsSign, {{'y', 0xffe2a0}, {'w', 0xf1e8d8}, {'r', 0x8d3751}, {'b', 0x9cc3c9}}, "whoosh splash bob gulp strike wheel drag run slap page tick pluck pluck-low count new stamp paper"};
 const Cartridge kLights{ENTRY(Lights), {0x4f4b57, 0x74707e, 0x35323b}, kLightsSign, {{'y', 0xffe2a0}, {'n', 0x2a2733}}, "lamp-on lamp-off friend tick bell count over best"};
+const Cartridge kRemote{ENTRY(Remote), {0x6b6472, 0x8f8898, 0x4a4552}, kRemoteSign, {{'s', 0xc9c3c7}, {'b', 0x35566a}, {'r', 0xe93024}}, "whoosh splash bob gulp strike drag tick pluck pluck-low count new"};
 const Cartridge kRadio{ENTRY(Radio), {0xa98268, 0xc9a48a, 0x7c5c47}, kRadioSign, {{'s', 0xc9c3c7}, {'d', 0xd9a77c}, {'y', 0xffe2a0}, {'r', 0xe93024}, {'k', 0x3a2a24}}, "wheel note take friend tick over best"};
 #endif
 }  // namespace
@@ -51,7 +53,7 @@ const Cartridge* const kShelf[] = {
     &kQuiet,
 #endif
 #if GAMES_WITH_EXTRA
-    &kRadio, &kTidings, &kFish, &kLights,
+    &kRadio, &kTidings, &kFish, &kLights, &kRemote,
 #endif
 #if GAMES_WITH_WEB
     &kPalace,

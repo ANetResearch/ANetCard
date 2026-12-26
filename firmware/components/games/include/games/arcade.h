@@ -39,6 +39,10 @@ public:
     virtual Clock Outside() { return {}; }
     virtual void KeepPicture(const char* name, const Pen& p) { (void)name; (void)p; }
     virtual Sink::Picture PictureState() { return Sink::Picture::kNone; }
+    virtual void Wire(bool open) { (void)open; }
+    virtual int WireState() { return 0; }
+    virtual bool WireSend(const uint8_t* frame, int n) { (void)frame; (void)n; return false; }
+    virtual int WireTake(uint8_t* frame, int most) { (void)frame; (void)most; return 0; }
 };
 
 class Arcade : private Sink, private HandSource {
@@ -80,6 +84,10 @@ private:
     Clock Outside() override { return host_.Outside(); }
     void KeepPicture(const char* name, const Pen& p) override { if (!own_) host_.KeepPicture(name, p); }
     Picture PictureState() override { return host_.PictureState(); }
+    void Wire(bool open) override { host_.Wire(open); }
+    int WireState() override { return host_.WireState(); }
+    bool WireSend(const uint8_t* frame, int n) override { return host_.WireSend(frame, n); }
+    int WireTake(uint8_t* frame, int most) override { return host_.WireTake(frame, most); }
     void Rest();
     void Choose(int i, num now);
     void Insert(num now);

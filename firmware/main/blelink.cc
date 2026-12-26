@@ -1,5 +1,84 @@
 #include "blelink.h"
 
+#include <sdkconfig.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+
+#include <driver/uart.h>
+#include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <mbedtls/base64.h>
+
+// What both ways have in common: who takes the frames, and the serial line.
+namespace blelink {
+namespace {
+
+struct Frame { uint8_t n; uint8_t data[kMaxFrame]; };
+constexpr int kWaiting = 6;
+QueueHandle_t waiting = nullptr;
+std::atomic<Sink> to{nullptr};
+std::atomic<bool> open{false};
+std::atomic<int64_t> serial_at{-10000000};
+constexpr int64_t kSerialUs = 2500000;      // the computer on the cable is there while it speaks at least this often
+
+void Deliver(const uint8_t* f, size_t n) {
+    if (!open.load() || n == 0 || n > kMaxFrame) return;
+    if (const Sink sink = to.load()) { sink(f, n); return; }
+    if (!waiting) return;
+    Frame q;
+    q.n = static_cast<uint8_t>(n);
+    std::memcpy(q.data, f, n);
+    if (xQueueSend(waiting, &q, 0) != pdTRUE) {      // the oldest is worth the least
+        Frame old;
+        xQueueReceive(waiting, &old, 0);
+        xQueueSend(waiting, &q, 0);
+    }
+}
+
+bool Serial() { return open.load() && esp_timer_get_time() - serial_at.load() < kSerialUs; }
+
+bool SerialSend(const uint8_t* f, size_t n) {
+    unsigned char line[4 + (kMaxFrame + 2) / 3 * 4 + 3] = "@W ";
+    size_t len = 0;
+    if (n > kMaxFrame || mbedtls_base64_encode(line + 3, sizeof(line) - 5, &len, f, n) != 0) return false;
+    line[3 + len] = '\n';
+    uart_write_bytes(static_cast<uart_port_t>(CONFIG_ESP_CONSOLE_UART_NUM), line, len + 4);
+    return true;
+}
+
+void Common(Sink sink) {
+    if (!waiting) waiting = xQueueCreate(kWaiting, sizeof(Frame));
+    if (waiting) xQueueReset(waiting);
+    to = sink;
+    serial_at = -10000000;
+    open = true;
+}
+
+}  // namespace
+
+int Take(uint8_t* frame, size_t most) {
+    Frame q;
+    if (!waiting || xQueueReceive(waiting, &q, 0) != pdTRUE || q.n > most) return 0;
+    std::memcpy(frame, q.data, q.n);
+    return q.n;
+}
+
+void Line(const char* text) {
+    uint8_t f[kMaxFrame + 4];
+    size_t n = 0;
+    if (!open.load() || mbedtls_base64_decode(f, sizeof(f), &n, reinterpret_cast<const unsigned char*>(text), std::strlen(text)) != 0) return;
+    serial_at = esp_timer_get_time();
+    Deliver(f, n);
+}
+
+}  // namespace blelink
+
+#if CONFIG_BT_ENABLED
+
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -31,7 +110,6 @@ std::atomic<uint16_t> peer{BLE_HS_CONN_HANDLE_NONE};
 std::atomic<uint32_t> sent{0}, lost{0}, got{0};
 uint16_t out_handle = 0;
 uint8_t address_type = 0;
-Sink to = nullptr;
 
 int Access(uint16_t, uint16_t, ble_gatt_access_ctxt* c, void*) {
     if (c->op != BLE_GATT_ACCESS_OP_WRITE_CHR) return BLE_ATT_ERR_UNLIKELY;
@@ -39,7 +117,7 @@ int Access(uint16_t, uint16_t, ble_gatt_access_ctxt* c, void*) {
     uint16_t n = 0;
     if (ble_hs_mbuf_to_flat(c->om, frame, sizeof(frame), &n) != 0) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
     ++got;
-    if (to) to(frame, n);
+    Deliver(frame, n);
     return 0;
 }
 
@@ -116,12 +194,12 @@ void Host(void*) {
 
 }  // namespace
 
-bool Running() { return running.load(); }
-bool Connected() { return listening.load(); }
+bool Running() { return open.load(); }
+bool Connected() { return listening.load() || Serial(); }
 
 bool Start(Sink sink) {
+    if (!running.load()) Common(sink);      // the cable works even without the memory for Bluetooth
     if (running.load() || heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kNeed) return false;
-    to = sink;
     if (nimble_port_init() != ESP_OK) return false;
     ble_hs_cfg.sync_cb = OnSync;
     chars[0] = {};
@@ -153,6 +231,8 @@ bool Start(Sink sink) {
 }
 
 void Stop() {
+    open = false;
+    to = nullptr;
     if (!running.exchange(false)) return;
     if (peer.load() != BLE_HS_CONN_HANDLE_NONE) {
         ble_gap_terminate(peer, BLE_ERR_REM_USER_CONN_TERM);
@@ -162,11 +242,11 @@ void Stop() {
     }
     if (nimble_port_stop() == 0) nimble_port_deinit();
     listening = synced = false;
-    to = nullptr;
 }
 
 bool Send(const uint8_t* frame, size_t n) {
-    if (!listening.load() || n > kMaxFrame) return false;
+    if (!listening.load()) return Serial() && SerialSend(frame, n);
+    if (n > kMaxFrame) return false;
     os_mbuf* om = ble_hs_mbuf_from_flat(frame, static_cast<uint16_t>(n));
     const bool ok = om && ble_gatts_notify_custom(peer, out_handle, om) == 0;
     ++(ok ? sent : lost);
@@ -193,3 +273,16 @@ void Console(const char* args) {
 }
 
 }  // namespace blelink
+
+#else      // the C6: no memory for Bluetooth beside Wi-Fi
+
+namespace blelink {
+bool Start(Sink sink) { Common(sink); return true; }
+void Stop() { open = false; to = nullptr; }
+bool Running() { return open.load(); }
+bool Connected() { return Serial(); }
+bool Send(const uint8_t* frame, size_t n) { return Serial() && SerialSend(frame, n); }
+void Console(const char*) { std::printf("HC link cable only, open=%d connected=%d\n", open.load(), Serial()); }
+}  // namespace blelink
+
+#endif
