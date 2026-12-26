@@ -138,6 +138,7 @@ TaskHandle_t engine = nullptr, show = nullptr, speaker = nullptr;
 SemaphoreHandle_t show_idle = nullptr;
 StreamBufferHandle_t sound = nullptr;
 struct { std::atomic<uint32_t> frames, drawn, sent, late, emu_us, wait_us, send_us, worst_us, gaps; } count;
+std::atomic<uint32_t> laps[6];      // prof: start, network, frame, show, sound, save and sleep
 struct { std::atomic<uint32_t> made, played, lost, low{~0u}, high; std::atomic<float> stretch; } heard;      // of the sound: samples, the least and the most that waited
 int64_t count_at = 0;
 
@@ -187,6 +188,7 @@ void SpeakerTask(void*) {
         have += xStreamBufferReceive(sound, reinterpret_cast<uint8_t*>(block) + have, sizeof(block) - have, on ? pdMS_TO_TICKS(150) : portMAX_DELAY);
         if (have < sizeof(block)) {
             if (!on || xStreamBufferBytesAvailable(sound)) continue;
+            if (state.load() == State::kPlaying && !paused.load()) count.gaps.fetch_add(1);      // the game was too slow: this is heard
             // Nothing comes any more (a pause, the end): what is left sounds, then the amplifier rests. Without a stop the last piece repeats for ever.
             std::memset(reinterpret_cast<uint8_t*>(block) + have, 0, sizeof(block) - have);
             if (have) hw::AudioPlayStream(block, 240);
@@ -390,7 +392,7 @@ void Show(bool wait) {
 }
 
 void EngineTask(void*) {
-    int16_t* pcm = static_cast<int16_t*>(heap_caps_malloc(1200 * sizeof(int16_t), MALLOC_CAP_INTERNAL));
+    int16_t* pcm = static_cast<int16_t*>(heap_caps_malloc(1200 * sizeof(int16_t), MALLOC_CAP_SPIRAM));
     while (true) {
         if (state.load() == State::kOff || state.load() == State::kFailed) { ulTaskNotifyTake(pdTRUE, portMAX_DELAY); if (state.load() != State::kOpening) continue; }
         Open();
@@ -411,7 +413,10 @@ void EngineTask(void*) {
         resting.store(false);
         state.store(State::kPlaying);
         bool open = true;
+        int64_t mark = esp_timer_get_time();
+        const auto lap = [&](int k) { const int64_t t = esp_timer_get_time(); const uint32_t d = t - mark; mark = t; if (d > laps[k].load()) laps[k].store(d); };
         while (open) {
+            lap(5);
             const Wish w = wish.exchange(Wish::kNone);
             if (w != Wish::kNone) {
                 char at[64];
@@ -435,15 +440,20 @@ void EngineTask(void*) {
             }
             resting.store(false);
             // The network works below the display on this core: see arcade_page.cc
-            if (anode::Busy()) vTaskDelay(pdMS_TO_TICKS(4));
+            // It gets its time while there is sound in store, never at the cost of the sound.
+            lap(0);
+            const size_t stored = xStreamBufferBytesAvailable(sound) / 2;
+            if (anode::Busy() && stored > 700) vTaskDelay(pdMS_TO_TICKS(2));
+            lap(1);
             int64_t now = esp_timer_get_time();
             const double behind = (now - next) / period;
-            const bool draw = behind < 0.6 || skipped >= 3;
+            // The sound comes before the picture: with less than 20 ms of it left, nothing is drawn and nothing waited for.
+            const bool hungry = speaking.load() && stored < 320;
+            bool draw = (behind < 0.6 && !hungry) || skipped >= (hungry ? 5 : 3);
             skipped = draw ? 0 : skipped + 1;
             if (behind > 5) { next = now; count.late.fetch_add(1); }
             if (draw && CartNext(cart) == shown.load()) {      // still on its way to the panel
-                xSemaphoreTake(show_idle, pdMS_TO_TICKS(60));
-                xSemaphoreGive(show_idle);
+                if (xSemaphoreTake(show_idle, pdMS_TO_TICKS(8)) == pdTRUE) xSemaphoreGive(show_idle); else draw = false;      // the next one, then
                 count.wait_us.fetch_add(esp_timer_get_time() - now);
                 now = esp_timer_get_time();
             }
@@ -454,7 +464,9 @@ void EngineTask(void*) {
             count.frames.fetch_add(1); count.emu_us.fetch_add(took);
             if (took > count.worst_us.load()) count.worst_us.store(took);
             if (draw) count.drawn.fetch_add(1);
+            lap(2);
             Show(false);
+            lap(3);
             // A little more or less sound than time has passed keeps the store at 60 ms; a game that runs slowly stretches it.
             const float fill = xStreamBufferBytesAvailable(sound) / 2 / 900.0f;
             lean = std::clamp(lean + (1 - fill) * 0.012f, 0.97f, 1.6f);
@@ -468,6 +480,7 @@ void EngineTask(void*) {
                 if (waits < heard.low.load()) heard.low.store(waits);
                 if (waits + went > heard.high.load()) heard.high.store(waits + went);
             }
+            lap(4);
             Save(false);
             next += period;
             now = esp_timer_get_time();
@@ -882,6 +895,7 @@ void Report() {
     char ways[96];
     const unsigned gaps = count.gaps.exchange(0);
     CartTranslated(ways, sizeof(ways));
+    std::printf("HC emu laps"); for (auto& l : laps) std::printf(" %.1f", l.exchange(0) / 1000.0); std::printf("\n");
     std::printf("HC emu state=%s paused=%d speaking=%d fps=%.1f drawn=%.1f sent=%.1f emu_ms=%.2f worst_ms=%.1f wait_ms=%.2f send_ms=%.2f over=%d%d%d%d stack=%u,%u,%u late=%u gaps=%u sound=%u pages=%d view=%dx%d psram=%u internal=%u ways=%s\n"
                 "HC emu sound made=%.0f played=%.0f lost=%u gaps=%u low=%u high=%u stretch=%.3f\n",
                 names[static_cast<int>(state.load())], paused.load(), speaking.load(), n / s, d / s, sent / s, count.emu_us.exchange(0) / 1000.0 / n, count.worst_us.exchange(0) / 1000.0, count.wait_us.exchange(0) / 1000.0 / n,
@@ -898,6 +912,7 @@ void Report() {
 ui::Page* Page() { return &list; }
 bool IsEmuPage(const ui::Page* p) { return p == &list || p == &play; }
 bool WantsKeys() { return ui::TopPage() == &play; }
+bool Playing() { return state.load() == State::kPlaying && !paused.load(); }
 bool WantsWheel() { return WantsKeys() && play.wheel(); }
 void Turn(int notches) { play.Wheel(notches); }
 
@@ -923,7 +938,7 @@ void Command(const char* a) {
 #endif
     if (!std::strncmp(a, "prof", 4)) { if (std::isdigit(a[5])) ::ProfStart(a[5] - '0'); else ::ProfShow(); return; }
     if (!std::strncmp(a, "menu", 4)) { play.OpenMenu(); return; }
-    if (!std::strncmp(a, "quit", 4)) { play.Quit(); return; }
+    if (!std::strncmp(a, "quit", 4)) { if (state.load() == State::kFailed && ui::TopPage() == &play) ui::Pop(); else play.Quit(); return; }
     if (!std::strncmp(a, "keep", 4)) { play.Ask(Wish::kKeep); return; }
     if (!std::strncmp(a, "back", 4)) { play.Ask(Wish::kBack); return; }
     if (!std::strncmp(a, "view ", 5)) { view.Set(view.w, view.h, std::atoi(a + 5) % 3); above.store(true); play.OpenMenu(); play.CloseMenu(); return; }
@@ -951,6 +966,7 @@ namespace emu_page {
 ui::Page* Page() { return nullptr; }
 bool IsEmuPage(const ui::Page*) { return false; }
 bool WantsKeys() { return false; }
+bool Playing() { return false; }
 bool WantsWheel() { return false; }
 void Turn(int) {}
 void Command(const char*) {}

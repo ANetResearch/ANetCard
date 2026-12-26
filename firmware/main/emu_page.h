@@ -10,6 +10,8 @@ ui::Page* Page();
 bool IsEmuPage(const ui::Page* page);
 // A game is on the screen: every key belongs to it at once.
 bool WantsKeys();
+// A game runs and is not paused.
+bool Playing();
 // The wheel is L and R of the game (a choice in the menu; else it is the volume).
 bool WantsWheel();
 void Turn(int notches);

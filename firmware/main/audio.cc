@@ -109,14 +109,15 @@ namespace {
 void Lock() { xSemaphoreTakeRecursive(power_lock, portMAX_DELAY); }
 void Unlock() { xSemaphoreGiveRecursive(power_lock); }
 
-// Creates and enables both channels at the current rate.
+// Creates and enables both channels at the current rate; while a game holds the sound only the one to the speaker: its memory is short.
 esp_err_t OpenChannels() {
-    if (tx && rx) return ESP_OK;
+    const bool input = !held.load();
+    if (tx && (rx || !input)) return ESP_OK;
     i2s_chan_config_t channel = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     channel.dma_desc_num = 4;
     channel.dma_frame_num = 240;
     channel.auto_clear = true;
-    if (i2s_new_channel(&channel, &tx, &rx) != ESP_OK) {
+    if (i2s_new_channel(&channel, &tx, input ? &rx : nullptr) != ESP_OK) {
         tx = rx = nullptr;
         ESP_LOGE(kTag, "I2S channels: no memory");
         return ESP_ERR_NO_MEM;
@@ -130,15 +131,15 @@ esp_err_t OpenChannels() {
     config.gpio_cfg.dout = static_cast<gpio_num_t>(YAKA_AUDIO_DOUT_GPIO);
     config.gpio_cfg.din = static_cast<gpio_num_t>(YAKA_AUDIO_DIN_GPIO);
     ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(tx, &config), kTag, "I2S TX");
-    ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(rx, &config), kTag, "I2S RX");
+    if (input) ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(rx, &config), kTag, "I2S RX");
     i2s_event_callbacks_t tx_events{};
     tx_events.on_send_q_ovf = OnSendOverflow;
     i2s_channel_register_event_callback(tx, &tx_events, nullptr);
     i2s_event_callbacks_t rx_events{};
     rx_events.on_recv_q_ovf = OnReceiveOverflow;
-    i2s_channel_register_event_callback(rx, &rx_events, nullptr);
+    if (input) i2s_channel_register_event_callback(rx, &rx_events, nullptr);
     ESP_RETURN_ON_ERROR(i2s_channel_enable(tx), kTag, "TX enable");
-    ESP_RETURN_ON_ERROR(i2s_channel_enable(rx), kTag, "RX enable");
+    if (input) ESP_RETURN_ON_ERROR(i2s_channel_enable(rx), kTag, "RX enable");
     ++channel_opens;
     return ESP_OK;
 }
@@ -239,7 +240,7 @@ uint32_t AudioRate() { return current_rate; }
 esp_err_t AudioSetRate(uint32_t rate) {
     if (!AudioReady()) ESP_RETURN_ON_ERROR(AudioInit(), kTag, "init");
     if (rate == current_rate) return ESP_OK;
-    ESP_RETURN_ON_ERROR(AudioPower(true), kTag, "power");
+    ESP_RETURN_ON_ERROR(AudioInput(), kTag, "power");
     Amplifier(false);
     i2s_channel_disable(tx);
     i2s_channel_disable(rx);
@@ -275,25 +276,25 @@ esp_err_t AudioPower(bool on) {
     if (on == powered) return ESP_OK;
     if (on) {
         esp_timer_stop(release_timer);
-        if (!tx || !rx) {
+        if (!tx || (!rx && !held.load())) {
+            CloseChannels();
             if (const esp_err_t e = OpenChannels(); e != ESP_OK) { if (tx) i2s_channel_disable(tx); CloseChannels(); ESP_LOGE(kTag, "channels: %s", esp_err_to_name(e)); return e; }
         } else {
             esp_err_t e = i2s_channel_enable(tx);
-            if (e == ESP_OK && (e = i2s_channel_enable(rx)) != ESP_OK) i2s_channel_disable(tx);
+            if (e == ESP_OK && rx && (e = i2s_channel_enable(rx)) != ESP_OK) i2s_channel_disable(tx);
             if (e != ESP_OK) { CloseChannels(); ESP_LOGE(kTag, "channels: %s", esp_err_to_name(e)); return e; }      // the next attempt begins anew
         }
         // The codecs need running clocks before they leave standby.
         vTaskDelay(pdMS_TO_TICKS(2));
         dac->enable(dac, true);
         dac->set_vol(dac, dac_volume_db);
-        adc->enable(adc, true);
-        adc->set_mic_gain(adc, kMicGainDb);
+        if (rx) { adc->enable(adc, true); adc->set_mic_gain(adc, kMicGainDb); }
     } else {
         Amplifier(false);
         dac->enable(dac, false);
         adc->enable(adc, false);
         i2s_channel_disable(tx);
-        i2s_channel_disable(rx);
+        if (rx) i2s_channel_disable(rx);
         esp_timer_stop(release_timer);
         esp_timer_start_once(release_timer, release_us.load());
     }
@@ -303,10 +304,28 @@ esp_err_t AudioPower(bool on) {
 }
 
 esp_err_t AudioHold(bool on) {
-    held.store(on);
-    if (on) return AudioPower(true);
-    if (!powered) { esp_timer_stop(release_timer); esp_timer_start_once(release_timer, release_us.load()); }
-    return ESP_OK;
+    if (!AudioReady()) ESP_RETURN_ON_ERROR(AudioInit(), kTag, "init");
+    Lock();
+    if (held.load() != on) {      // the channels are made anew: with the microphones, or without
+        AudioPower(false);
+        CloseChannels();
+        held.store(on);
+    }
+    const esp_err_t result = on ? AudioPower(true) : ESP_OK;
+    Unlock();
+    return result;
+}
+
+// Someone listens while a paused game holds the sound: from here on with the microphones.
+esp_err_t AudioInput() {
+    if (rx) return AudioPower(true);
+    held.store(false);
+    Lock();
+    AudioPower(false);
+    CloseChannels();
+    const esp_err_t result = AudioPower(true);
+    Unlock();
+    return result;
 }
 
 uint32_t AudioChannelOpens() { return channel_opens; }
@@ -343,7 +362,7 @@ esp_err_t AudioPlayStop() {
 }
 
 esp_err_t AudioRecordStream(BlockCallback callback, void* context) {
-    ESP_RETURN_ON_ERROR(AudioPower(true), kTag, "power");
+    ESP_RETURN_ON_ERROR(AudioInput(), kTag, "power");
     constexpr size_t kFrames = 240;  // 15 ms
     int16_t stereo[2 * kFrames];
     int16_t mono[kFrames];
@@ -396,7 +415,7 @@ esp_err_t AudioPlayTone(float frequency_hz, uint32_t duration_ms, float amplitud
 }
 
 esp_err_t AudioPlayMono(const int16_t* samples, size_t count, int gain_shift) {
-    if (!AudioReady() || AudioPower(true) != ESP_OK) return ESP_ERR_INVALID_STATE;
+    if (!AudioReady() || AudioInput() != ESP_OK) return ESP_ERR_INVALID_STATE;
     Amplifier(true);
     for (size_t done = 0; done < count;) {
         const size_t frames = std::min<size_t>(kBlockFrames, count - done);
@@ -417,7 +436,7 @@ esp_err_t AudioPlayMono(const int16_t* samples, size_t count, int gain_shift) {
 
 esp_err_t AudioRecord(int16_t* samples, size_t count, LevelCallback level_cb, void* context,
                       float* left_peak_dbfs, float* right_peak_dbfs) {
-    if (!AudioReady() || AudioPower(true) != ESP_OK) return ESP_ERR_INVALID_STATE;
+    if (!AudioReady() || AudioInput() != ESP_OK) return ESP_ERR_INVALID_STATE;
     size_t got = 0;
     // Discard ~100 ms of stale DMA data.
     for (int i = 0; i < 2; ++i) i2s_channel_read(rx, block, sizeof(block), &got, 200);

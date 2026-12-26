@@ -39,6 +39,7 @@ set(sources
     "upstream/src/gb/mbc/unlicensed.c"
     "upstream/src/gb/memory.c"
     "upstream/src/gb/overrides.c"
+    "upstream/src/gb/run.c"
     "upstream/src/gb/renderers/cache-set.c"
     "upstream/src/gb/renderers/software.c"
     "upstream/src/gb/serialize.c"

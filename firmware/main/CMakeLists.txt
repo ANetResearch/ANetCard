@@ -1,9 +1,8 @@
+# The fonts with packed Chinese glyphs: 0.33 MB less.
+set(fonts "${CMAKE_CURRENT_BINARY_DIR}/fonts_packed.c")
 if(IDF_TARGET STREQUAL "esp32c6")
     set(board_requires esp_driver_parlio)
-    set(fonts "assets/fonts.c")
 else()
-    # The same fonts with packed Chinese glyphs: 0.33 MB less.
-    set(fonts "${CMAKE_CURRENT_BINARY_DIR}/fonts_packed.c")
     set(board_requires esp_driver_pcnt esp_driver_sdmmc esp_psram games mgba)
 endif()
 idf_component_register(
@@ -24,12 +23,10 @@ idf_component_register(
                   ${board_requires} lwip app_update esp_http_server
     EMBED_FILES "assets/boot_320x172.rgb565" "assets/splash_320x172.rgb565"
                 "www/index.html.gz" "www/qr.js.gz")
-if(NOT IDF_TARGET STREQUAL "esp32c6")
-    add_custom_command(OUTPUT "${fonts}"
-        COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/pack_fonts.py" "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts.c" "${fonts}"
-        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts.c" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/pack_fonts.py" VERBATIM)
-    set_source_files_properties("${fonts}" PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/assets")
-endif()
+add_custom_command(OUTPUT "${fonts}"
+    COMMAND ${PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/pack_fonts.py" "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts.c" "${fonts}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts.c" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/pack_fonts.py" VERBATIM)
+set_source_files_properties("${fonts}" PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/assets")
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-format-truncation)
 if(NOT IDF_TARGET STREQUAL "esp32c6")
     target_compile_options(${COMPONENT_LIB} PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/s3_compat.h)

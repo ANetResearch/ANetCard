@@ -793,19 +793,100 @@ void GBAudioSamplePSG(struct GBAudio* audio, int16_t* left, int16_t* right) {
 	*right = sampleRight * (1 + audio->volumeRight);
 }
 
+#ifdef ANETCARD_RUN
+/* ANet Card: cycles from `timestamp` to the next moment at which a channel gives another value (at least; 0: at once). Between two such moments
+ * GBAudioRun does nothing and GBAudioSamplePSG repeats itself. */
+static int32_t _steady(const struct GBAudio* audio, int32_t timestamp, bool silent4) {
+	if (!audio->enable) {
+		return 0x40000000;
+	}
+	const int factor = audio->timingFactor;
+	int32_t next = 0x40000000, t;
+	t = audio->ch1.lastUpdate - timestamp + (audio->playingCh1 && audio->ch1.envelope.dead != 2 ? 4 * (2048 - audio->ch1.control.frequency) * factor : 0x40000000);
+	if (t < next) {
+		next = t;
+	}
+	t = audio->ch2.lastUpdate - timestamp + (audio->playingCh2 && audio->ch2.envelope.dead != 2 ? 4 * (2048 - audio->ch2.control.frequency) * factor : 0x40000000);
+	if (t < next) {
+		next = t;
+	}
+	if (audio->playingCh3 && audio->ch3.volume) {      /* volume 0: silent, and all who look at it bring it up to date first (`readable` too) */
+		t = audio->ch3.nextUpdate - timestamp;
+		if (t < next) {
+			next = t;
+		}
+	}
+	if (audio->playingCh4 && !silent4) {
+		t = audio->ch4.lastEvent - timestamp + (((audio->ch4.ratio ? 2 * audio->ch4.ratio : 1) << audio->ch4.frequency) * 8 * factor);
+		if (t < next) {
+			next = t;
+		}
+	}
+	return next;
+}
+#endif
+
 void GBAudioSample(struct GBAudio* audio, int32_t timestamp) {
 	int interval = SAMPLE_INTERVAL * audio->timingFactor;
 	timestamp -= audio->lastSample;
 	timestamp -= audio->sampleIndex * interval;
 
+#ifdef ANETCARD_RUN
+	int16_t sampleLeft = 0;
+	int16_t sampleRight = 0;
+	int32_t steady = 0;
+	/* Noise at volume 0 runs on in silence. Its register is brought up to date with the others; what must be counted sample by sample is how many
+	 * steps the mean of _coalesceNoiseChannel would hold: 0 or 1, for it starts again only after two. */
+	const bool silent4 = audio->enable && audio->playingCh4 && !audio->ch4.envelope.currentVolume && !audio->ch4.sample && !audio->ch4.samples;
+	const int32_t step4 = ((audio->ch4.ratio ? 2 * audio->ch4.ratio : 1) << audio->ch4.frequency) * 8 * audio->timingFactor;
+	int32_t ahead4 = audio->sampleIndex * interval + audio->lastSample - interval - audio->ch4.lastEvent;
+	int held4 = audio->ch4.nSamples;
+	int32_t last4 = 0;
+	bool any4 = false;
+#endif
 	int sample;
 	for (sample = audio->sampleIndex; timestamp >= interval && sample < GB_MAX_SAMPLES; ++sample, timestamp -= interval) {
+#ifdef ANETCARD_RUN
+		const int32_t at = sample * interval + audio->lastSample;
+		if (silent4) {
+			ahead4 += interval;
+			if (ahead4 >= step4) {
+				if (step4 * 8 <= interval) {
+					held4 += ahead4 / step4;
+					ahead4 %= step4;
+				} else {
+					do {
+						++held4;
+						ahead4 -= step4;
+					} while (ahead4 >= step4);
+				}
+			}
+			if (held4 > 1) {
+				held4 = 0;
+			}
+			last4 = at;
+			any4 = true;
+		}
+		if (steady <= 0) {
+			GBAudioRun(audio, at, 0x1F);
+			const bool noise = audio->ch4.nSamples > 1;      /* the mean of several steps, for this one sample; a single one stays as it is */
+			GBAudioSamplePSG(audio, &sampleLeft, &sampleRight);
+			sampleLeft = (sampleLeft * audio->masterVolume * 6) >> 7;
+			sampleRight = (sampleRight * audio->masterVolume * 6) >> 7;
+			if (silent4) {
+				audio->ch4.nSamples = held4;
+			}
+			steady = noise && !silent4 ? 0 : _steady(audio, at, silent4);
+		}
+		steady -= interval;
+#else
 		int16_t sampleLeft = 0;
 		int16_t sampleRight = 0;
 		GBAudioRun(audio, sample * interval + audio->lastSample, 0x1F);
 		GBAudioSamplePSG(audio, &sampleLeft, &sampleRight);
 		sampleLeft = (sampleLeft * audio->masterVolume * 6) >> 7;
 		sampleRight = (sampleRight * audio->masterVolume * 6) >> 7;
+#endif
 
 		int16_t degradedLeft = sampleLeft - (audio->capLeft >> 16);
 		int16_t degradedRight = sampleRight - (audio->capRight >> 16);
@@ -816,6 +897,12 @@ void GBAudioSample(struct GBAudio* audio, int32_t timestamp) {
 		audio->currentSamples[sample].right = degradedRight;
 	}
 
+#ifdef ANETCARD_RUN
+	if (any4) {
+		GBAudioRun(audio, last4, 0x1F);
+		audio->ch4.nSamples = held4;
+	}
+#endif
 	audio->sampleIndex = sample;
 	if (sample == GB_MAX_SAMPLES) {
 		audio->lastSample += interval * GB_MAX_SAMPLES;

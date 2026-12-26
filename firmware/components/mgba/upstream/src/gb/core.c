@@ -773,16 +773,23 @@ static void _GBCoreReset(struct mCore* core) {
 	mTimingInterrupt(&gb->timing);
 }
 
+#ifdef ANETCARD_RUN
+void GBRun(struct SM83Core* cpu);      /* run.c */
+#define RUN GBRun
+#else
+#define RUN SM83Run
+#endif
+
 static void _GBCoreRunFrame(struct mCore* core) {
 	struct GB* gb = core->board;
 	uint32_t frameCounter = gb->video.frameCounter;
 	while (gb->video.frameCounter == frameCounter) {
-		SM83Run(core->cpu);
+		RUN(core->cpu);
 	}
 }
 
 static void _GBCoreRunLoop(struct mCore* core) {
-	SM83Run(core->cpu);
+	RUN(core->cpu);
 }
 
 static void _GBCoreStep(struct mCore* core) {

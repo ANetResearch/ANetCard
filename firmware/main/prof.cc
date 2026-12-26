@@ -1,3 +1,5 @@
+#include "sdkconfig.h"
+#if CONFIG_IDF_TARGET_ESP32S3
 // TEMPORARY: where the time goes
 #include <driver/gptimer.h>
 #include <esp_attr.h>
@@ -33,3 +35,5 @@ void ProfShow() {
     for (int i = 0; i < 0x2000; ++i) if (iram[i] > 3) printf("P %x %u\n", 0x40370000 + i * 16, iram[i]);
     printf("P end 0\n");
 }
+
+#endif

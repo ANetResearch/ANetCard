@@ -1,4 +1,5 @@
 #include "anode.h"
+#include "emu_page.h"
 
 #include "ask.h"
 #include "hub_ca.h"
@@ -41,6 +42,7 @@ constexpr char kHub[] = "https://hub.agentnetwork.org.cn";
 constexpr char kCapability[] = "message.send/1";
 constexpr uint32_t kStack = 16 * 1024;   // the voice upload storage (16 KB), lent while voice is idle
 constexpr int64_t kScreenOnPeriodUs = 20 * 1000000LL;
+constexpr int64_t kPlayingPeriodUs = 60 * 1000000LL;   // a cartridge runs: every cycle costs it a little time
 constexpr int64_t kScreenOffPeriodUs = 180 * 1000000LL;
 constexpr int64_t kRetryUs = 60 * 1000000LL;
 constexpr int64_t kHurryPeriodUs = 6 * 1000000LL;   // between cycles while an answer is awaited
@@ -813,7 +815,7 @@ void CycleTask(void*) {
     const int64_t done_at = esp_timer_get_time();
     // While an answer is awaited (an ask is open, a message to an agent just
     // went out), the next cycle comes sooner.
-    const int64_t period = done_at < fast_until.load() ? kHurryPeriodUs : power::ScreenOn() ? kScreenOnPeriodUs : kScreenOffPeriodUs;
+    const int64_t period = done_at < fast_until.load() ? kHurryPeriodUs : emu_page::Playing() ? kPlayingPeriodUs : power::ScreenOn() ? kScreenOnPeriodUs : kScreenOffPeriodUs;
     next_cycle = done_at + (ok ? period : kRetryUs);
     cycle_done = true;   // Tick returns the stack once this task is gone
     vTaskDelete(nullptr);

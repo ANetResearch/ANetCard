@@ -186,6 +186,12 @@ void SM83Tick(struct SM83Core* cpu) {
 	}
 }
 
+#ifdef ANETCARD_RUN
+bool SM83Step(struct SM83Core* cpu) {      /* for gb/run.c */
+	return _SM83TickInternal(cpu);
+}
+#endif
+
 void SM83Run(struct SM83Core* cpu) {
 	bool running = true;
 	while (running || cpu->executionState != SM83_CORE_FETCH) {
