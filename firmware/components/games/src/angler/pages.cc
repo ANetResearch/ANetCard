@@ -77,7 +77,15 @@ private:
         if (giant_) { Tag(p, Mark::kA, g.T("Thank it, let it go", "道谢，放它走"), 146, y, false, true, kPaperInk, 0); return; }
         Tag(p, Mark::kB, g.T("Let go", "放走"), 5, y, false, false, kPaperInk, 0); Tag(p, Mark::kA, g.T("Keep", "留下"), 146, y, false, true, kPaperInk, 0);
     }
-    void Done() { g.Dirty(); if (find_ < 0 && fresh_ && kFish[fish_].kin == g.turtles && g.Reel(fiTurtle, fish_, pgSea, 0, 0.9f)) return; if (g.LampDue() >= 0) g.Go(pgLamp, 1); else if (find_ >= 0 || !(g.Rnd() < 0.1f ? g.Tale(mLand, pgSea, 0, fish_, g.got.mm10) : g.Rnd() < 0.08f && g.Tale(mSea, pgSea))) g.Go(pgSea); }
+    // What has just been landed may deserve a film: the greatest first, then the first of its family, then small things.
+    bool Reel_() {
+        if (find_ >= 0) return false; const World& w = g.w; const int kin = kFish[fish_].kin; const auto show = [&](int id, fl k) { return g.Reel(id, fish_, pgSea, 0, k); };
+        if (kFish[fish_].rare == kLegend) return show(fiLegend, 1); if (IsUnknown(fish_)) return show(fiUnknown, fresh_ ? 1 : 0.3f); if (grade_ >= rVeryRare && show(fiRare, fresh_ ? 0.9f : 0.3f)) return true;
+        static constexpr struct { uint8_t kin; uint8_t film; } k[] = {{famTurtle, fiTurtle}, {famOctopus, fiOctopus}, {famShark, fiShark}, {famHorse, fiHorse}, {famJelly, fiJelly}, {famCrab, fiCrab}, {famPuffer, fiPuffer}, {famEel, fiEel}, {famSnail, fiSnail}, {famFlat, fiFlat}, {famDeep, fiDeepone}};
+        for (const auto& q : k) if (q.kin == kin) { int met = 0; for (int i = 0; i < kFishCount; ++i) met += w.s.count[i] && kFish[i].kin == kin; if (fresh_ && show(q.film, met <= 1 ? 0.95f : 0.2f)) return true; }
+        if (kFish[fish_].guard && show(fiFree, 0.4f)) return true; return entry_.rank == 3 && show(fiGolden, 0.3f);
+    }
+    void Done() { g.Dirty(); if (Reel_()) return; if (g.LampDue() >= 0) g.Go(pgLamp, 1); else if (find_ >= 0 || !(g.Rnd() < 0.1f ? g.Tale(mLand, pgSea, 0, fish_, g.got.mm10) : g.Rnd() < 0.08f && g.Tale(mSea, pgSea))) g.Go(pgSea); }
     fl t_ = 0; int form_ = 0, grade_ = 0, word_ = 0; int phase_ = 0, ticks_ = 0, fish_ = 0, find_ = -1, n_ = 60; bool fresh_ = false, stamped_ = false, giant_ = false, guard_ = false; fl flash_ = 0; World::Entry entry_; Air air_;
 };
 
@@ -94,7 +102,7 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % kPlaces; if (k.left || k.up || k.wheel < 0) at_ = (at_ + kPlaces - 1) % kPlaces; if (at_ != was) { g.Sound("tick"); t_ = 0.2f; }
         if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; } if (k.select) { g.Go(pgBook, 2 + at_ * 4); return; }
-        if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kHomes[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kHomes[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); if (w.s.been >> at_ & 1 || !g.Reel(fiArrive, 0, pgSea, 0, 0.8f)) g.Go(pgSea); }
+        if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kHomes[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kHomes[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); if (w.s.been >> at_ & 1 || !g.Arrive()) g.Go(pgSea); }
         no_ = std::max(0.0f, no_ - kDt);
     }
     void Draw(Pen& p) override {
@@ -129,7 +137,7 @@ public:
     void Step(const Keys& k) override {
         t_ += kDt; if (step_ == 0 && t_ > 0.7f) step_ = 1, g.Sound("lamp-on"), g.Feel(fTick); if (step_ == 1 && t_ > 1.2f) step_ = 2, g.Sound("lit"), g.Feel(fLamp); if (step_ == 2 && t_ > 2.6f) step_ = 3, g.Sound("foghorn"); 
         for (int i = 0; i < 5; ++i) g.Light(i, t_ > 1.2f ? Sat(1.6f - std::fabs(std::fmod((t_ - 1.2f) * 5, 9.0f) - i - 1)) : 0); g.Light(5, t_ > 1.2f);
-        if (k.a && t_ > 2) { if (g.LampDue() >= 0) Enter(); else g.Go(back_); }
+        if (k.a && t_ > 2) { if (g.LampDue() >= 0) Enter(); else { int n = 0; for (uint64_t q = g.w.s.lights; q; q &= q - 1) ++n; if (!g.Reel(n > 2 && g.Rnd() < 0.5f ? fiTwolamps : fiLamplit, 0, back_)) g.Go(back_); } }
     }
     void Draw(Pen& p) override {
         World& w = g.w; const uint64_t all = w.s.lights; const bool on = t_ > 1.2f; if (!on) w.s.lights &= ~(1ull << lamp_); const bool far = lamp_ >= kPlaces; struct { int x, y; } a = {80, 43}; if (far) Globe(p, w); else ChartPage::Map(p, w, g.t, false), a = {kHomes[lamp_].x, kHomes[lamp_].y}; w.s.lights = all;
@@ -173,7 +181,7 @@ public:
     void Step(const Keys& k) override {
         t_ += kDt; if (phase_ == 0) { const int n = std::min(3, static_cast<int>((t_ - 0.5f) / 0.4f)); if (n > shown_) shown_ = n, g.Sound("count", n * 2), g.Feel(fTick); if (k.a && t_ > 0.6f) { if (!told_ && (g.Rnd() < 0.3f || Pressing(g.w, mNight)) && g.Tale(mNight, pgNight, 1)) { told_ = true; return; } Wake(); } return; }
         if (phase_ == 1 && k.a && t_ > 0.7f) { bool any = false; for (int i = 0; i < 3; ++i) any |= g.w.Today(i).fish >= 0; if (any) { phase_ = 2; t_ = 0; g.Sound("page"); return; } }
-        if (k.a && t_ > 0.7f) { if (g.LampDue() >= 0) g.Go(pgLamp); else if ((g.Rnd() > 0.45f && !Pressing(g.w, mDawn)) || !g.Tale(mDawn, pgHarbour)) g.Go(pgHarbour); }
+        if (k.a && t_ > 0.7f) { if (g.LampDue() >= 0) g.Go(pgLamp); else if ((g.Rnd() > 0.45f && !Pressing(g.w, mDawn)) || !g.Tale(mDawn, pgHarbour)) { if (!g.Reel(fiMorning, 0, pgHarbour, 0, 0.12f)) g.Go(pgHarbour); } }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; char b[80];

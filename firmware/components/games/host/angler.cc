@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../src/angler/app.h"
+#include "angler/film.h"
 #include "angler/tale.h"
 #include "games/sound.h"
 using namespace games;
@@ -38,7 +39,7 @@ int main(int argc, char** v) {
     if (what == "play") {
         const uint32_t seed = std::strtoul(v[2], nullptr, 10); const int minutes = std::atoi(v[3]); Card card; std::unique_ptr<Game> g(BeginTidings(seed, 0)); g->Auto(); AppOf(*g).watch = std::getenv("WATCH"); Fingers f; World& w = AppOf(*g).w; int drawn = 0; setvbuf(stdout, nullptr, _IOLBF, 0); if (argc > 4) AppOf(*g).clumsy = std::atoi(v[4]);
         for (int m = 1; m <= minutes; ++m) { for (int i = 0; i < 3600; ++i) { g->Run(kStep + 1e-7, f, card); if (i % 13 == 0) { g->Draw(); ++drawn; } } if (m == 5 || m == 15 || m == 30 || m % 60 == 0) { int lamps = 0; for (int p = 0; p < kWaterCount; ++p) lamps += w.s.lights >> p & 1; const std::string at = WaterName(w.s.base, false); std::printf("%4d min  day %3d  kinds %3d  landed %4u  lost %3u  snapped %3u  stamps %6u of %7u  boat %d rod %d line %d reel %d crate %d tanks %2d  lamps %2d  old %2d  orders %3u  visitors %4u  marks %d  %s, %d waters, %u km, page %d\n", m, w.s.day + 1, w.Kinds(), w.s.landed, w.s.lost, w.s.snapped, w.s.stamps, w.s.earned, w.s.boat, w.s.rod, w.s.line, w.s.reel, w.s.crate, w.s.tanks, lamps, [&] { int n = 0; for (int i = 0; i < kFishCount; ++i) n += kFish[i].rare == kLegend && w.s.count[i]; return n; }(), w.s.delivered, w.s.visitors, __builtin_popcount(w.s.marks[0]) + __builtin_popcount(w.s.marks[1]), at.c_str(), 12 + __builtin_popcountll(w.s.visited & ~1ull), w.s.sailed, AppOf(*g).page); } }
-        std::printf("films"); for (int k = 0; k < 24; ++k) std::printf(" %d", w.FilmSeen(k)); std::printf("\nold ones"); for (int k = 0; k < kPlaces; ++k) std::printf(" %d/%d", w.Trail(k), w.s.count[w.LegendOf(k)]); { int told = 0; for (int k = 0; k < TaleCount(); ++k) told += w.Told_(TaleAt(k).slot); std::printf("\ntales %d of %d\n", told, TaleCount()); } for (auto& [a, b] : card.heard) std::printf("%s %d ", a.c_str(), b); std::printf("\nmotor %d s of %d\n", card.rumble / 1000, minutes * 60); return 0;
+        std::printf("films"); for (int k = 0; k < FilmCount(); ++k) std::printf(" %d", w.FilmSeen(k)); std::printf("\nold ones"); for (int k = 0; k < kPlaces; ++k) std::printf(" %d/%d", w.Trail(k), w.s.count[w.LegendOf(k)]); { int told = 0; for (int k = 0; k < TaleCount(); ++k) told += w.Told_(TaleAt(k).slot); std::printf("\ntales %d of %d\n", told, TaleCount()); } for (auto& [a, b] : card.heard) std::printf("%s %d ", a.c_str(), b); std::printf("\nmotor %d s of %d\n", card.rumble / 1000, minutes * 60); return 0;
     }
     if (what == "old") {      // a record written by version 1 (the file is what the card keeps); is everything still there, and does the game go on?
         Card card; FILE* o = std::fopen(v[2], "rb"); std::vector<uint8_t> d(20000); d.resize(o ? std::fread(d.data(), 1, d.size(), o) : 0); if (o) std::fclose(o); card.disk["tidings.0"] = d;

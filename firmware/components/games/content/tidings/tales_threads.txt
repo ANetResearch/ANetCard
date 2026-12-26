@@ -175,6 +175,7 @@ me: I have an empty bottle and a pencil. I could write to myself. One rarely get
 : We have collected money, 41 stamps, and there is a train. It is not a question any more. We come on Saturday. | 我们攒了钱，四十一张邮票，而且有火车。这次不是问题了：我们星期六来。
 + stamps 41
 @ home inland.6 after:inland.5 day>=52 odds:95
++ film children
 guest1: Twenty-six children stood at the end of your pier and said nothing at all. // For a whole minute. I have been a teacher for thirty years. | 二十六个孩子站在你的码头尽头，一句话也没说，整整一分钟。 // 我教了三十年书，从没见过。
 guest1: Then Noor said: it is not loud. It is just big. | 后来小诺说：它不吵，它只是大。
 + luck 2
@@ -264,6 +265,7 @@ bo: He was right about the keel. I changed it the same winter, at night, so that
 @ post bro.5 by:Jo/老乔 odds:1 done:bro.4
 : I have read your brother's letter on the ferry, standing. I am coming in autumn. I will bring my own hammer. Tell him that I shall not say anything about the keel. Tell him that I shall look at it, though. | 我是在渡轮上站着读完的。秋天我来，自己带锤子。告诉他，龙骨的事我一个字也不提。也告诉他，我会看一眼。
 @ dawn bro.6 after:bro.5 season:Autumn odds:95
++ film brothers
 bo: He is here. We have been working on the blue one since five. // We have not said a word. It is the best conversation that I have had in thirty years. | 他来了。我们从五点起就在修那条蓝的，一句话都没说。 // 三十年里，这是聊得最好的一次。
 + luck 2
 + stamps 60

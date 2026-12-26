@@ -7,7 +7,7 @@
 
 namespace games::tide {
 enum FilmId : uint8_t { fmWhere, fmVoyage, fmOwn };                      // from fmOwn on: the films of the packed file, in their order (enum FilmTitle in pack_ids.inc)
-enum FilmOp : uint8_t { jBlack, jScene, jRoom, jNear, jActor, jArm, jFish, jThing, jBoatOf, jRays, jFlash, jTremble, jBars, jDrone, jTitle, jSpeech, jSound, jFeel, jFade, jIris, jCone, jRings, jLine, jPaperOf, jSeal, jBucket, jEyes, jSea, jDrops, jDeck, kFilmOps };
+enum FilmOp : uint8_t { jBlack, jScene, jRoom, jNear, jActor, jArm, jFish, jThing, jBoatOf, jRays, jFlash, jTremble, jBars, jDrone, jTitle, jSpeech, jSound, jFeel, jFade, jIris, jCone, jRings, jLine, jPaperOf, jSeal, jBucket, jEyes, jSea, jDrops, jDeck, jShower, jTower, jTank, jScale, kFilmOps };
 enum FilmIf : uint8_t { kAlways, kIfDay, kIfNight, kIfHome, kIfAbroad, kIfWet, kIfOne, kIfTwo, kIfThree, kIfBig, kIfSmall };      // some parts only by day, only in rain ..; one, two, three: another each time
 struct FilmPart { uint8_t op, ease, when, who; uint16_t from, to; int16_t x[2], y[2], s[2], k[2]; uint16_t text, aux; };      // times in hundredths of a second, x y s in tenths of a pixel, k in hundredths; text: 0xffff none
 struct FilmHead { uint16_t length, brief, first, parts; };

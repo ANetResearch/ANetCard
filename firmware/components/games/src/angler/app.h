@@ -118,9 +118,9 @@ public:
 
     struct { int id = 0, about = 0, arg = 0; PageId then = pgHarbour; } film;      // what the reel shows, and where it leads
     void Show(int id, int about, PageId then, int a = 0) { film.id = id; film.about = about; film.then = then; film.arg = a; Go(pgFilm); }
-    int turtles = 0;                                                     // the family of the turtles
     int sign_test = -1;                                                  // for tests: this sign is shown now
     bool Reel(int id, int about, PageId then, int a = 0, fl chance = 1);      // a film in between, if it may come now; false: nothing happens
+    bool Arrive() { const Water& q = kWaters[w.Now()]; const bool river = w.Abroad() && (q.scene == kReed || q.scene == kBrook || q.scene == kRain || q.scene == kMangrove); return Reel(w.Abroad() && std::fabs(q.lat) > 58 ? fiPolar : river ? fiRiver : fiArrive, 0, pgSea, 0, 0.85f); }      // the first cast at a new place
     bool watch = false;                                                 // for tests: the one who plays by himself looks at films to their end
 
     struct { int row = -1; PageId then = pgHarbour; int arg = 0, find = -1, fish = -1; bool asks = false; } tale;      // what is being told, and where it leads; asks: only the question of a letter

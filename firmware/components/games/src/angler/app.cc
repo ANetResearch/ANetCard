@@ -6,7 +6,7 @@
 #include <cstdio>
 
 namespace games::tide {
-App::App(uint32_t seed) : r(seed) { w.Fresh(seed); if (HasContent()) { const int i = FishIndex("Loggerhead sea turtle"); if (i >= 0) turtles = kFish[i].kin; } }
+App::App(uint32_t seed) : r(seed) { w.Fresh(seed); }
 
 // ---- the motor: ms on, ms rest, ms on ... (a pulse is 120 ms at most; below 18 ms it hardly starts) ----
 namespace {

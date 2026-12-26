@@ -149,7 +149,7 @@ def speaker(w, s):
     if s == "me": return 254
     if s.startswith("guest"): return 16 + int(s[5:] or 0)
     return look(w, folk, s, "speaker")
-known_flags, set_flags = {}, set()
+known_flags, set_flags = {}, set(); film_of = []; FILMS = re.findall(r"^@ (\w+)", (src / "films.txt").read_text(), re.M)
 for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
     cur = None
     for i, l in enumerate(re.sub(r"\n\s*~ ", " ~ ", f.read_text()).split("\n"), 1):
@@ -200,6 +200,7 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
             elif k == "count": step = (ST["Count"], b, 0, 0, counts.setdefault(v, len(counts)), int(c[2]))
             elif k == "post": waiting.append((w, v)); step = (ST["Post"], b, 0, 0, slot(v), int(c[2]))
             elif k == "fish": step = (ST["Catch"], b, 0, 0, look(w, fish_at, v.replace("_", " "), "animal"), int(float(c[2]) * 10))
+            elif k == "film": film_of.append((w, v, len(cur["step"]))); step = (ST["Film"], b, 0, 0, FILMS.index(v) + 2 if v in FILMS else fault(f"{w}: unknown film {v}") or 0, 0)
             elif k == "sound": step = (ST["Sound"], b, 0, 0, SOUNDS.index(v), 0)
             elif k == "feel": step = (ST["Feel"], b, 0, 0, FEELS.index(v), 0)
             else: fault(f"{w}: unknown step {l}"); continue
@@ -227,12 +228,25 @@ fh = (out / "film.h").read_text(); FOP = {m[1:].lower(): i for i, m in enumerate
 for a_, b_ in (("boat", "boatof"), ("paper", "paperof")): FOP[a_] = FOP[b_]
 FSND = re.findall(r'"([a-z-]+)"', re.search(r"kNames\[\] = \{(.*?)\}", (out / "film.cc").read_text())[1]); INKS = "cream warm red berry sea glow white honey plum sky".split(); EASE = "soft even in out over".split()
 MOODS = "calm stern shocked shut knowing reading blink rise doubt".split(); POSES = "stand sit oh flat open shut tight walk".split(); films = []; film_part = []
+# "= name" begins a group of lines, "+ name [seconds]" puts it into a film, so much later; "$" in it stands for what is written after the seconds
+groups = {}; lines_ = []; into = None
 for i, l in enumerate((src / "films.txt").read_text().split("\n"), 1):
     l = l.strip(); w = f"films.txt:{i}"
+    if l[:1] == "=": into = groups.setdefault(l[1:].strip(), []); continue
+    if l[:1] == "@": into = None
+    if l[:1] == "+":
+        c = l[1:].split(None, 2); later = float(c[1]) if len(c) > 1 else 0
+        for g in groups.get(c[0]) or [fault(f"{w}: unknown group {c[0]}") or "0-0 black"]:
+            t_, rest = g.split(None, 1); t_ = "-".join(f"{float(x) + later:g}" for x in t_.split("-")); (lines_ if into is None else into).append((w + "+", f"{t_} {rest}".replace("$", c[2] if len(c) > 2 else "")) if into is None else f"{t_} {rest}")
+        continue
     if not l or l[0] == "#": continue
+    if into is None: lines_.append((w, l))
+    else: into.append(l)
+for w, l in lines_:
     if l[0] == "@":
         c = l[1:].split(); films.append([c[0], round(float(c[1]) * 100), round(float(c[2]) * 100), len(film_part), 0]); continue
     c, _, words = l.partition(" | "); c = c.split(); a_, _, b_ = c[0].partition("-"); a_ = round(float(a_) * 100); b_ = round(float(b_) * 100) if b_ else a_; op = look(w, FOP, c[1], "part"); q = {k: (0, 0) for k in "xysk"}; q["k"] = (100, 100); ease = when = aux = 0; who = 254; text = 0xffff
+    if w[-1] == "+": b_ = min(b_, films[-1][1])      # a group ends with the film
     if b_ > films[-1][1]: fault(f"{w}: longer than the film")
     for x in c[2:]:
         k, _, v = x.partition(":")
@@ -240,6 +254,7 @@ for i, l in enumerate((src / "films.txt").read_text().split("\n"), 1):
         elif k in EASE: ease = EASE.index(k)
         elif k == "if": when = look(w, FIF, v, "condition")
         elif k == "who": who = 253 if v == "it" else speaker(w, v)
+        elif k == "of": text = look(w, fish_at, v.replace("_", " "), "animal")
         elif k == "ink": aux = INKS.index(v)
         elif k == "face": aux = MOODS.index(v)
         elif k == "pose": aux = POSES.index(v)
@@ -327,6 +342,7 @@ for k in range(len(waters)):
 print("grades at each water:", ", ".join(f"{w} {'/'.join(map(str, p))}" for w, p in zip(waters, per)))
 blocks = {"grade": bytes(grade), "where": struct.pack(f"<{len(where_)}I", *where_), "text": b"".join(texts), "fish": table, "tales": tale_block, "films": struct.pack("<2I", len(films), len(film_part)) + b"".join(struct.pack("<4H", *f[1:]) for f in films) + b"".join(film_part)}
 ids_ = "enum TextId : int {\n" + "".join(f"    x{k} = {b}, n{k} = {n},\n" for k, b, n in ids) + f"    kTexts = {len(texts)}\n}};\nconstexpr int kFishCount = {len(fish)};\n"
+ids_ += "enum Family : int {" + ", ".join(f"fam{k.capitalize()} = {v}" for k, v in kin.items()) + "};\n"
 ids_ += "constexpr uint16_t kTrail[12][3] = {" + ", ".join("{" + ", ".join(str(slots.get(f"old.{q}{k}", 0xffff)) for k in (1, 2, 3)) + "}" for q in ("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light")) + "};      // the letters that lead to the old one of each water of the home coast\n"
 ids_ += "enum FilmTitle : int {" + ", ".join(f" fi{n[0].capitalize()}{n[1:]} = {i + 2}" for i, n in enumerate(f[0] for f in films)) + " };\n"
 key = zlib.crc32((ids_ + str(len(table)) + (here / "src/angler/fish.h").read_text() + fh + th).encode()); blocks["id"] = struct.pack("<I", key)      # program and file must agree on the numbers, not on the words

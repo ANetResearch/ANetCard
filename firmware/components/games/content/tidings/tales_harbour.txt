@@ -47,6 +47,7 @@ bo: My grandfather could tell the weather from his knee. I can only tell the kne
 @ home bo.4 boat>=2 odds:60
 bo: You want to go faster. Everybody wants to. The sea is as long as before, all the same. | 你想快一点，人人都想快。可海还是那么长。
 @ home bo.5 boat>=2 odds:55 hour:Dusk+Night
++ film tea
 bo: I was going to go home an hour ago. Then the light fell on the planks like that. So I am still here. | 一个小时前我就该回家了。后来光照在木板上，照成那样，我就还在这里。
 + luck 1
 @ home bo.6 boat>=3 odds:55
@@ -191,6 +192,7 @@ pip: The tide came back and said nothing. It is my best friend. | 潮水回来�
 @ post keep.6 who:keeper odds:50 lamps>=10 day>=70
 : If my lamp should be dark one night, do not worry and do not row. Shine over here for a moment. That was always enough. | 要是哪天夜里我的灯没亮，别担心，也别划船过来。往这边照一下就好，从来都是这样就够了。
 @ night keep.7 lamps>=5 odds:55
++ film twolamps
 me: The far light blinked three times. That is not in the rules. // I looked it up all the same. It means: "still up?" | 远灯闪了三下，规则里没有这个。 // 我还是查了一下，意思是：“还没睡？”
 ? Blink back | 闪回去 || Go to sleep | 去睡觉
 1> me: "Yes." Then both of us went to bed, a hundred miles apart. | “还没。”然后隔着一百海里，我们都去睡了。

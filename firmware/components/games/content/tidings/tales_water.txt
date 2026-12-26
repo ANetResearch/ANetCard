@@ -5,12 +5,14 @@ me: A tin. On it: "Best before". The rest the sea has kept to itself. | 一只�
 @ bite glove.1 landed>=50 odds:45
 me: A glove. It held on to the line very firmly. I shook it. That seemed to be all that it wanted. | 一只手套，把线抓得很紧。我跟它握了握手，它好像只想要这个。
 @ bite chair.1 landed>=110 odds:40
++ film chair
 + feel pull
 me: Twenty minutes of fight, and then a chair. // It is a good chair. I sat on it. It was wet, but it was my own. | 搏斗了二十分钟，上来一把椅子。 // 是把好椅子，我坐了坐。湿的，不过是我自己钓的。
 @ bite tooth.1 landed>=140 odds:40
 me: The hook is polished. Somebody down there has cleaned it and sent it up again. | 钩子变得锃亮。底下有谁把它擦干净，又送了上来。
 + luck 1
 @ bite anchor.1 boat>=1 odds:45
++ film anchor
 + feel strike
 me: A mighty one. I pulled, it pulled, the boat turned in a circle. // It was my own anchor. It gave nothing away. | 是条大的。我拉，它也拉，船原地转了一圈。 // 原来是我自己的锚。它一声不吭。
 @ bite spoon.1 landed>=75 odds:45

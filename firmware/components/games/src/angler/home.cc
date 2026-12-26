@@ -37,7 +37,7 @@ public:
         if (quiet_ > 0) quiet_ -= kDt; else Talk();
         if (k.select) { g.Go(pgBook, 2); return; }
         if (k.a && near_ >= 0) Do(kStops[near_].to);
-        if (w.s.minute >= kDayEnd) g.Go(pgNight);
+        if (w.s.minute >= kDayEnd && !g.Going()) Night();
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; const int cam = R(cam_), sky = w.SkyNow(); if (min_ != w.s.minute || sky_ != sky) min_ = w.s.minute, sky_ = sky, air_ = AirAt(min_, sky, w.s.base); const Air& a = air_; auto X = [&](int x) { return x - cam; }; auto c = [&](uint32_t v) { return Tint(v, a.back, 0.18f + 0.2f * a.dark); }; const bool dark = a.dark > 0.3f;
@@ -65,6 +65,7 @@ public:
 private:
     int Wish() const { const World& w = g.w; if (w.s.hold_n && !(done_ & 1) && w.s.minute < kNightFall) return 0; if (w.s.hold_n && !(done_ & 4)) return 2; if (w.s.hold_n && !(done_ & 16)) return 4; if (!(done_ & 8)) return 3; bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any && w.s.minute >= kOpenFrom && !w.s.opened) return 0; if (w.s.opened || w.s.minute >= kNightFall - 60) return w.s.lantern && w.s.day % 3 == 1 && w.s.minute < 23 * 60 ? 6 : 1; if (w.s.boat >= kShip && !(done_ & 32) && Time_to_go()) return 5; return 6; }
     bool Time_to_go() const { const World& w = g.w; int of = 1; const int n = w.Known(w.s.base, &of); if (!w.s.base && w.Wanted() >= 0 && w.s.day % 12) return false; return w.s.base ? (w.Wanted() >= 0 && w.s.day % 3 == 0) || n * 10 >= of * 7 || w.s.day % 6 == 5 : w.s.day % 4 == 3; }
+    void Night() { if (!g.Reel(g.Rnd() < 0.7f ? fiSleep : fiSheep, 0, pgNight, 0, 0.3f)) g.Go(pgNight); }
     int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kPip : d == 0 ? kPip : d == 1 ? kSeven : kFen; }
     int Near(int reach) const { int best = -1; fl d = static_cast<fl>(reach); for (int i = 0; i < kStopN; ++i) if (There(i) && std::fabs(kStops[i].x - x_) < d) d = std::fabs(kStops[i].x - x_), best = i; return best; }
     bool Evening() const { return g.w.s.minute >= kOpenFrom && !g.w.s.opened; }
@@ -72,8 +73,8 @@ private:
     bool Choice() const { if (g.w.Abroad()) return false; for (int i = 1; i < kPlaces; ++i) if (g.w.Open(i)) return true; return false; }
     const char* Name(const Stop& s) const { if (s.to == pgTanks && Evening()) return g.T("Open the tower", "开放灯塔"); if (s.to == pgChart && !Choice()) return g.T("Fish", "钓鱼"); if (s.to == pgTanks && g.w.Abroad()) return g.T("Lamp room", "灯舱"); return g.zh ? s.zh : s.en; }
     void Do(PageId to) {
-        World& w = g.w; if (to == pgTanks && Evening()) { bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any) { g.Sound("door"); g.Go(pgEvening); return; } }
-        if (to == pgChart && !Choice()) { g.Sound("set-out"); g.Feel(fPull); if (w.s.been >> w.s.place & 1 || !g.Reel(fiArrive, 0, pgSea, 0, 0.8f)) g.Go(pgSea); return; }
+        World& w = g.w; if (to == pgTanks && Evening()) { bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any) { g.Sound("door"); if (w.s.visitors < 40 || !g.Reel(fiCrowd, 0, pgEvening, 0, 0.12f)) g.Go(pgEvening); return; } } if (to == pgNight) { Night(); return; }
+        if (to == pgChart && !Choice()) { g.Sound("set-out"); g.Feel(fPull); if (w.s.been >> w.s.place & 1 || !g.Arrive()) g.Go(pgSea); return; }
         if (to == pgGlobe) { g.Sound("door"); g.Show(fmWhere, 0, pgGlobe); return; }
         g.Sound(to == pgMail ? "letter" : to == pgStall || to == pgShop || to == pgTanks ? "door" : "page"); g.Feel(fPage); g.Go(to);
     }
@@ -134,12 +135,12 @@ private:
 class StallPage final : public Page {
 public:
     explicit StallPage(App& a) : Page(a) {}
-    void Enter() override { at_ = -1; t_ = 0; count_ = 0; got_ = 0; from_ = g.w.s.stamps; fresh_ = 0; n_ = g.w.s.hold_n; g.Tune(1); }
+    void Enter() override { at_ = -1; t_ = 0; count_ = 0; got_ = 0; sum_ = 0; from_ = g.w.s.stamps; fresh_ = 0; n_ = g.w.s.hold_n; g.Tune(1); }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; happy_ = std::max(0.0f, happy_ - kDt); if (count_ < got_) { roll_ += kDt; if (roll_ > 0.05f) { roll_ = 0; count_ = std::min(got_, count_ + std::max(1, (got_ - count_) / 5)); g.Sound("coin", std::min(9, count_ * 10 / std::max(1, got_))); g.Feel(fCoin); g.Light(count_ % 5, 0.8f); } }
         const int n = w.s.hold_n, was = at_; if (k.right || k.wheel > 0) at_ = at_ + 1 >= n ? -1 : at_ + 1; if (k.left || k.wheel < 0) at_ = at_ < 0 ? n - 1 : at_ - 1; if (k.down) at_ = at_ < 0 ? 0 : std::min(n - 1, at_ + 8); if (k.up) at_ = at_ - 8 < -1 ? -1 : at_ - 8; if (was != at_) g.Sound("tick"), t_ = std::max(t_, 0.3f);
-        if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
-        if (k.a && t_ > 0.25f) { if (!n) { g.Go(pgHarbour); return; } int pay; if (at_ < 0) { pay = w.SellAll(); } else { pay = w.Price(w.s.hold[at_].fish, w.s.hold[at_].mm10); w.Earn(pay); w.Drop(at_); at_ = std::min(at_, w.s.hold_n - 1); } if (pay) { got_ = count_ < got_ ? got_ + pay : pay; count_ = 0; happy_ = 2.2f; g.Sound("cat"); w.Check(); g.Dirty(); } else g.Sound("nope"); fresh_ = 0; t_ = 0; at_ = w.s.hold_n ? at_ : -1; }
+        if (k.b) { g.Sound("door"); if (sum_ < 260 || !g.Reel(fiRich, 0, pgHarbour, 0, 0.7f)) g.Go(pgHarbour); return; }
+        if (k.a && t_ > 0.25f) { if (!n) { g.Go(pgHarbour); return; } int pay; if (at_ < 0) { pay = w.SellAll(); } else { pay = w.Price(w.s.hold[at_].fish, w.s.hold[at_].mm10); w.Earn(pay); w.Drop(at_); at_ = std::min(at_, w.s.hold_n - 1); } if (pay) { sum_ += pay; got_ = count_ < got_ ? got_ + pay : pay; count_ = 0; happy_ = 2.2f; g.Sound("cat"); w.Check(); g.Dirty(); } else g.Sound("nope"); fresh_ = 0; t_ = 0; at_ = w.s.hold_n ? at_ : -1; }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; char b[48]; const bool zh = g.zh; p.Rect(0, 0, 160, 86, 0x2e2833); for (int i = 0; i < 7; ++i) { const uint32_t v = i & 1 ? 0xd9cdb8 : 0x7d4d5c; p.Rect(i * 24 - 4, 0, 24, 9, v); p.Rect(i * 24 - 2, 9, 20, 2, v); p.Rect(i * 24 + 1, 11, 14, 1, v); p.Rect(i * 24 - 4, 0, 24, 2, Tint(v, 0x17151d, 0.3f)); }
@@ -164,7 +165,7 @@ private:
         const World& w = g.w; static Pen ice(148, 26); if (row != row_ || n_ != w.s.hold_n || !fresh_) { row_ = row; n_ = w.s.hold_n; fresh_ = 1; next_ = 0; ice.Rect(0, 0, 148, 26, 0xcfdae0); for (int i = 0; i < 90; ++i) { const uint32_t d = Dice(i, 9); ice.Rect(d % 148, d / 148 % 26, 2, 1, d & 4096 ? 0xe8eff2 : 0xaebfca); } ice.Rect(0, 0, 148, 1, 0xf3f7f8); }
         for (int k = 0; k < 2 && next_ < 16; ++k, ++next_) { const int i = row * 8 + next_; if (i >= w.s.hold_n) { next_ = 16; break; } Dress d; d.swim = 0; d.plate = false; const Caught& c = w.s.hold[i]; d.form = c.form; int s = 17; while (s > 9 && FishHeight(c.fish, s) > 11) --s; DrawFish(ice, c.fish, 2 + next_ % 8 * 18 + 8, 1 + next_ / 8 * 12 + 6, s, d); } p.Lay(ice, 6, 47);
     }
-    int at_ = -1, count_ = 0, got_ = 0, from_ = 0, n_ = 0, row_ = -1, fresh_ = 0, next_ = 0; fl t_ = 0, roll_ = 0, happy_ = 0; bool sold_ = false;
+    int at_ = -1, count_ = 0, got_ = 0, from_ = 0, n_ = 0, row_ = -1, fresh_ = 0, next_ = 0; int sum_ = 0; fl t_ = 0, roll_ = 0, happy_ = 0; bool sold_ = false;
 };
 
 // ---- Bo's workshop ----
@@ -176,7 +177,7 @@ public:
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; bought_ = std::max(0.0f, bought_ - kDt); no_ = std::max(0.0f, no_ - kDt); const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % sAll; if (k.left || k.up || k.wheel < 0) at_ = (at_ + sAll - 1) % sAll; if (at_ != was) g.Sound("tick"), slide_ = at_ == (was + 1) % sAll ? 1 : -1;
         slide_ *= 0.8f; if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
-        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware& q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); }
+        if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware& q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); bought_ = 1.6f; g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); if (at_ == sRod) g.Reel(fiNewrod, 0, pgShop); }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; const fl t = g.t; char b[40]; p.Rect(0, 0, 160, 86, 0x3a2e2c); for (int j = 0; j < 48; j += 8) { p.Rect(0, j, 160, 1, 0x2e2422); p.Rect((j * 13) % 40, j, 1, 8, 0x2e2422); p.Rect(80 + (j * 7) % 40, j, 1, 8, 0x2e2422); }
@@ -220,11 +221,11 @@ private:
 class MailPage final : public Page {
 public:
     explicit MailPage(App& a) : Page(a) {}
-    void Enter() override { t_ = 0; from_ = 0; at_ = 0; Saved& s = g.w.s; New_ = s.mail_n - std::min<int>(s.spare, s.mail_n); if (New_ > 0) at_ = Orders(); s.spare = s.mail_n; g.Dirty(); g.Tune(2); Gift(); }
+    void Enter() override { t_ = 0; from_ = 0; at_ = 0; Saved& s = g.w.s; sent_ = s.delivered; New_ = s.mail_n - std::min<int>(s.spare, s.mail_n); if (New_ > 0) at_ = Orders(); s.spare = s.mail_n; g.Dirty(); g.Tune(2); Gift(); }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; const int n = Orders() + w.s.mail_n; if (!n) { g.Go(pgHarbour); return; } at_ = std::min(at_, n - 1); const int was = at_; if (k.right || k.wheel > 0) at_ = (at_ + 1) % n; if (k.left || k.wheel < 0) at_ = (at_ + n - 1) % n; if (at_ != was) { g.Sound("page"); t_ = 0; from_ = 0; Gift(); return; }
         if (k.down && from_ + 3 < lines_) ++from_, g.Sound("tick"); if (k.up && from_ > 0) --from_, g.Sound("tick"); if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; }
-        if (k.a && t_ > 0.2f) { const int o = At(at_); if (o < 0) { if (from_ + 3 < lines_) from_ = std::min(from_ + 3, lines_ - 3), g.Sound("page"); else if (Asks(at_)) { const int row = Row(at_); g.tale = {row, pgMail, 0, -1, -1, true}; g.Sound("page"); g.Go(pgTale); } else { at_ = (at_ + 1) % n; from_ = 0; g.Sound("page"); t_ = 0; Gift(); } return; } if (!Fit(o)) { g.Sound("nope"); return; } const uint32_t had = w.s.stamps; w.Give(o); g.Sound("stamp"); g.Feel(fThud); g.Shake(0.16f, 1.5f); if (w.s.stamps > had) g.Sound("coin", 6), g.Feel(fNew); g.Dirty(); t_ = 0; }
+        if (k.a && t_ > 0.2f) { const int o = At(at_); if (o < 0) { if (from_ + 3 < lines_) from_ = std::min(from_ + 3, lines_ - 3), g.Sound("page"); else if (Asks(at_)) { const int row = Row(at_); g.tale = {row, pgMail, 0, -1, -1, true}; g.Sound("page"); g.Go(pgTale); } else { at_ = (at_ + 1) % n; from_ = 0; g.Sound("page"); t_ = 0; Gift(); } return; } if (!Fit(o)) { g.Sound("nope"); return; } const uint32_t had = w.s.stamps; w.Give(o); g.Sound("stamp"); g.Feel(fThud); g.Shake(0.16f, 1.5f); if (w.s.stamps > had) g.Sound("coin", 6), g.Feel(fNew); g.Dirty(); t_ = 0; if (w.s.delivered > sent_) sent_ = w.s.delivered, g.Reel(fiOrder, 0, pgMail, 0, 0.4f); }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; char b[220]; p.Rect(0, 0, 160, 86, 0x4a3a36); for (int j = 0; j < 86; j += 11) p.Rect(0, j, 160, 1, 0x3e302d); const int n = Orders() + w.s.mail_n; if (!n) return; const int at = std::min(at_, n - 1), o = At(at); const int in = R((1 - EaseOut(t_ / 0.18f)) * 24);
@@ -246,7 +247,7 @@ private:
     bool Fit(int o) const { const World& w = g.w; for (int i = 0; i < w.s.hold_n; ++i) if (w.Fits(w.s.orders[o], w.s.hold[i].fish, w.s.hold[i].mm10)) return true; return false; }
     void Gift() { if (g.w.s.mail_n && At(at_) < 0 && at_ - Orders() < New_) { const int i = at_ - Orders(); if (!(opened_ >> i & 1)) { opened_ |= 1 << i; const int q = TaleAt(Row(at_)).gift; if (q) { g.Sound("coin", 5); g.Feel(fCoin); } } } }
     void Head(Pen& p, int who, int x, int y) { static Pen s(28, 40); s.Clear(); Somebody(s, who, 13, who == kInkCat ? 34 : 36, g.t, 1); const int from = who == kInkCat ? 20 : who == kPip ? 12 : who == kSeven || who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(from + j) * 28 + i + 2]) p.Dot(x - 4 + i, y + j, s.data[(from + j) * 28 + i + 2]); }
-    int at_ = 0, from_ = 0, lines_ = 0, New_ = 0, seen_ = 0; uint32_t opened_ = 0; fl t_ = 0;
+    int at_ = 0, from_ = 0, lines_ = 0, New_ = 0, seen_ = 0; uint32_t opened_ = 0, sent_ = 0; fl t_ = 0;
 };
 }  // namespace
 Page* NewHarbour(App& a) { return new Harbour(a); }

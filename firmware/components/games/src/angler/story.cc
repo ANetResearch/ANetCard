@@ -70,6 +70,7 @@ private:
                 case eLuck: s.luck = static_cast<uint8_t>(std::min<int>(5, s.luck + q.a)); g.Feel(fHeart); break;
                 case eCount: s.counts[q.a & 15] = static_cast<uint8_t>(std::min<int>(255, s.counts[q.a & 15] + q.b)); break;
                 case eTime: s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, s.minute + q.a)); break;
+                case eFilm: break;      // shown before the page is opened: App::Tale
                 case ePost: w.Later(q.a, q.b); break;
                 case eCatch: g.got = {}; g.got.fish = q.a; g.got.mm10 = q.b; caught_ = true; break;
                 case eSound: { static constexpr const char* k[] = {"foghorn", "gull", "splash", "bubbles", "horn", "door", "cat", "frog", "fanfare", "drip"}; g.Sound(k[std::min<int>(q.a, 9)]); break; }
@@ -110,6 +111,6 @@ int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     return lines;
 }
 bool Asks(const World& w, int row) { const TaleRow& t = TaleAt(row); if (w.s.done[t.slot >> 3] >> (t.slot & 7) & 1) return false; for (int k = 0; k < t.steps; ++k) if (StepAt(t, k).op == eAsk) return true; return false; }
-bool App::Tale(int moment, PageId then, int a, int just, int mm10) { const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (moment == mBottle && Reel(fiLetter, 0, pgTale, 0, 0.6f)) return true; Go(pgTale); return true; }
+bool App::Tale(int moment, PageId then, int a, int just, int mm10) { const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (const TaleRow& q = TaleAt(row); q.steps && StepAt(q, 0).op == eFilm && Reel(StepAt(q, 0).a, 0, pgTale)) return true; if (moment == mBottle && Reel(Rnd() < 0.5f ? fiLetter : fiBottle2, 0, pgTale, 0, 0.5f)) return true; Go(pgTale); return true; }
 Page* NewTale(App& a) { return new TalePage(a); }
 }  // namespace games::tide

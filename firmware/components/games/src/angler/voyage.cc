@@ -66,7 +66,7 @@ private:
         if (v.ship && !v.chart && r == w.s.routes + 1 && w.Pay(kRouteCharts[r].price)) { w.s.routes = static_cast<uint8_t>(r); g.Sound("built"); g.Feel(fNew); g.Toast(g.zh ? kRouteCharts[r].zh : kRouteCharts[r].en, g.zh ? kRouteCharts[r].say_zh : kRouteCharts[r].say_en); g.Dirty(); return; }
         if (!v.ship || !v.chart || w.s.stamps < static_cast<uint32_t>(v.fare)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } sure_ = true; g.Sound("tick", 1); g.Feel(fPeck);
     }
-    void Go() { g.Sound("horn"); g.Feel(fPull); g.w.Sail(at_); g.Save(); g.Show(fmVoyage, g.w.s.base, pgHarbour); }
+    void Go() { g.Sound("horn"); g.Feel(fPull); g.w.Sail(at_); g.Save(); if (!g.w.s.base && g.Rnd() < 0.6f) g.Show(fiHomecome, 0, pgHarbour); else g.Show(fmVoyage, g.w.s.base, pgHarbour); }
     int at_ = 0, want_ = -1, tries_ = 0; fl t_ = 0, free_ = 0, no_ = 0; Earth e_; bool sure_ = false;
 };
 }  // namespace

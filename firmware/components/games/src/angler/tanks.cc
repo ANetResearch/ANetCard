@@ -69,7 +69,7 @@ public:
         if (mode_ == 2) { const int n = w.TankCount(at_); if (!n) { mode_ = 0; return; } pick_ %= n; if (k.right || k.wheel > 0) pick_ = (pick_ + 1) % n, g.Sound("tick"); if (k.left || k.wheel < 0) pick_ = (pick_ + n - 1) % n, g.Sound("tick"); if (k.b) mode_ = 0; if (k.a) { Pet& q = w.s.pets[w.PetAt(at_, pick_)]; w.Free(q.fish); q = Pet{}; g.Sound("splash"); g.Feel(fPeck); g.Dirty(); mode_ = 0; } return; }
         const int was = at_; if (k.right || k.wheel > 0) at_ = at_ + 1 > most ? -Friends() : at_ + 1; if (k.left || k.wheel < 0) at_ = at_ - 1 < -Friends() ? most : at_ - 1; if (was != at_) g.Sound("tick"); if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
         if (at_ < 0) { if (k.a && wave_ <= 0) { wave_ = 1.6f; g.Sound("friend"); g.Feel(fHeart); } return; }
-        if (at_ >= w.s.tanks) { if (k.a) { if (w.Pay(TankPrice(w.s.tanks))) { ++w.s.tanks; g.Sound("built"); g.Feel(fNew); w.Check(); g.Dirty(); } else g.Sound("nope"); } return; }
+        if (at_ >= w.s.tanks) { if (k.a) { if (w.Pay(TankPrice(w.s.tanks))) { ++w.s.tanks; g.Sound("built"); g.Feel(fNew); w.Check(); g.Dirty(); g.Reel(fiNewtank, 0, pgTanks); } else g.Sound("nope"); } return; }
         if (k.down) do_ = (do_ + 1) % aAll, g.Sound("tick"); if (k.up) do_ = (do_ + aAll - 1) % aAll, g.Sound("tick"); if (!k.a || t_ < 0.2f) return;
         switch (do_) {
             case aFeed: if (!w.TankCount(at_)) { g.Sound("nope"); break; } w.Feed(at_); g.Feed(at_); g.Sound("bubbles"); g.Feel(fPeck); g.Dirty(); break;

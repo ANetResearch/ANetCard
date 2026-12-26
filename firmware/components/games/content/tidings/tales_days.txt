@@ -2,18 +2,22 @@
 
 # ---- at the hook, and it is no fish ----
 @ bite bone.1 odds:80
++ film bones
 + find bone
 me: A fish. Most of it has already been eaten. | 是鱼。只是大部分已经被吃过了。
 @ bite bone.2 after:bone.1 cool:30
++ film bones
 + find bone
 me: Bones again. I begin to feel that I am the second course. | 又是骨头。我开始觉得，自己排在第二轮。
 ? Show them to Ink | 拿给阿墨看 || Throw them back | 扔回去
 1> ink: I have never seen these before. This one especially, on the left, which was delicious. | 这些我从没见过。特别是左边这根，很好吃的那根。
 2> me: Somewhere below, a plate is being cleared. | 底下某个地方，有人正在收盘子。
 @ bite weed.1 odds:80
++ film weed
 + find weed
 me: It pulled for a whole minute. It is a salad. | 拉了整整一分钟，是一盘凉菜。
 @ bite weed.2 after:weed.1 cool:25
++ film weed
 + find weed
 me: Weed. I congratulate it on a good fight. | 海草。我祝贺它打得很好。
 ? Keep it for soup | 留着煮汤 || Let it go | 放它走
@@ -21,6 +25,7 @@ me: Weed. I congratulate it on a good fight. | 海草。我祝贺它打得很好
 1> + luck 1
 2> me: It does not swim away. It has all day. | 它没有游走。它有的是时间。
 @ bite hat.1 odds:70 day>=3
++ film hat
 + find hat
 + feel strike
 me: I have hooked my own hat. It was a clean strike. It was on my head at the time. | 钩住了自己的帽子。提竿很干净，当时帽子还戴在我头上。
@@ -126,6 +131,7 @@ me: The whale again. It has brought a small one and is pointing at me. | 又是�
 + sound horn
 me: From below: a bell, and a voice that says "mind the gap". Nobody got off. | 水下传来铃声，还有人说“请注意脚下”。没有人下船。
 @ sea fog.1 sky:Fog odds:80
++ film foggy
 + sound foghorn
 me: Another angler sits in the fog, very near. We talked for an hour. When it cleared, it was a buoy. | 雾里很近的地方坐着另一个钓鱼人，我们聊了一个小时。雾散了，是个浮标。
 + time 20
@@ -170,6 +176,7 @@ seven: Zero is a very stable result. I have checked it by dividing by it. I need
 @ home none.7 none empty>=2 cool:14
 pip: Maybe they are all at a birthday. | 也许它们都去参加生日会了。
 @ home none.medal none empties>=7 odds:98
++ film medal
 bo: Seven days with an empty bucket. The harbour has talked it over. | 空桶七天了。
 bo: This is the Order of the Clean Bucket, second class. First class has never been given. We are all hoping. | 港口的人商量过，这是“空桶勋章”，二等。一等从来没颁过，大家都很期待。
 + stamps 40
@@ -177,6 +184,7 @@ bo: This is the Order of the Clean Bucket, second class. First class has never b
 + sound fanfare
 + feel rare
 @ home none.medal1 none flag:bucket empties>=20 odds:98
++ film medal
 ink: First class. I have voted against it. I wanted it for myself. | 一等。我投了反对票，我自己想要。
 + stamps 100
 + sound fanfare
@@ -186,9 +194,11 @@ ink: First class. I have voted against it. I wanted it for myself. | 一等。�
 @ dawn sleep.1 day>=2 odds:60
 ink: You talk in your sleep. You said "bigger". I have told nobody but the harbour. | 你说梦话了，你说“再大一点”。我谁也没告诉，只跟港口说了。
 @ dawn weather.1 sky:Storm odds:70 cool:20
++ film stormy
 bo: There is a storm coming. The old ones say that is when the sea opens its best drawer. | 风暴要来了。老人说，这时候海会打开它最好的抽屉。
 bo: The old ones also say: stay at home. | 老人还说：待在家里。
 @ dawn snow.1 season:Winter sky:Snow odds:80
++ film snowfall
 pip: It snowed on the pier and there are footprints. They come out of the water, go to your door, and go back. | 码头上下雪了，有脚印。从水里出来，走到你门口，又走回去。
 pip: They are very small. I put my hand in one. It fits. | 很小，我把手放进去，正好。
 @ dawn fen.lost kinds>=30 odds:60
