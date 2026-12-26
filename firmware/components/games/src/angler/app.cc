@@ -75,9 +75,8 @@ void App::DrawToast(Pen& p) {
     Say(p, n.a, x + 20, y + 12, n.b[0] ? kFaint : kPaperInk); if (n.b[0]) Say(p, n.b, x + 20, y + 24, kPaperInk);
 }
 void App::Clock(fl minutes) { part += minutes; const int m = static_cast<int>(part); part -= m; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + m)); }
-// The pocket has no 14 KB to give for the moment in which a record is read or written. It takes the sheets in the picture memory: nothing is painted meanwhile, and they are painted
-// anew afterwards. One half is for the record with its head, the other for the one that was read.
-void* App::Desk() { if (!kPocket) return nullptr; static_assert(kSmallW * kSmallH * 4 >= 2 * (static_cast<int>(sizeof(Saved)) + 64)); pocket_room.anew = true; keep_.Desk(pocket_room.small); return pocket_room.small + kSmallW * kSmallH / 2; }
+// The pocket has no 14 KB to give for the moment in which a record is read or written. It takes the small picture in the picture memory: no animal is painted meanwhile. One half is for the record with its head, the other for the one that was read.
+void* App::Desk() { if (!kPocket) return nullptr; static_assert(kSmallW * kSmallH * 4 >= 2 * (static_cast<int>(sizeof(Saved)) + 64)); PocketSmall(); pocket_room.soiled = true; keep_.Desk(pocket_room.small); return pocket_room.small + kSmallW * kSmallH / 2; }
 void App::Put(void* s) { if (!kPocket) std::free(s); }
 void App::Load() {
     loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; auto* s = static_cast<Saved*>(kPocket ? Desk() : std::malloc(sizeof(Saved)));      // from the heap, which is the large memory: it is needed once

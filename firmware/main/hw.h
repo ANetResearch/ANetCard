@@ -108,6 +108,10 @@ esp_err_t DisplayWrite(int x, int y, int w, int h, const void* pixels_be);
 esp_err_t DisplayBegin(int x, int y, int w, int h);
 esp_err_t DisplayStream(const void* pixels_be, size_t bytes);
 esp_err_t DisplayEnd();
+#if CONFIG_IDF_TARGET_ESP32C6
+// Between Begin and End: a row of n pixels, each two by two (two rows of the window). Returns while it is still on its way.
+esp_err_t DisplayDoubled(const uint16_t* row, int n);
+#endif
 // The S3 boards: the pixels are written straight into the memory they are sent from. Between Begin and End, room for kDisplayRoom bytes
 // (nullptr: the panel does not answer), then as many of them as were filled.
 constexpr size_t kDisplayRoom = 320 * 16 * 2;

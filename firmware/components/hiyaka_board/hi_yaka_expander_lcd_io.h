@@ -16,7 +16,12 @@ esp_err_t hi_yaka_lcd_set_transport_enabled(esp_lcd_panel_io_handle_t io, bool e
 // Exclusive diagnostic stream. Coordinates are inclusive controller addresses.
 esp_err_t hi_yaka_lcd_begin_pixels(esp_lcd_panel_io_handle_t io,
                                   uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);
+// ANet Card: returns when the last piece is encoded, not when it has arrived; hi_yaka_lcd_end_pixels waits for that.
 esp_err_t hi_yaka_lcd_write_pixels(esp_lcd_panel_io_handle_t io, const void* pixels, size_t size);
+#ifdef HI_YAKA_LCD_PINGPONG
+// ANet Card: a row of n pixels (RGB565, as the processor keeps them), each of them two by two: 2 n pixels in each of two rows of the window. n: 200 at most.
+esp_err_t hi_yaka_lcd_write_doubled(esp_lcd_panel_io_handle_t io, const uint16_t* row, size_t n);
+#endif
 #ifdef HI_YAKA_LCD_DEFER_STREAM_DMA
 // Queue one encoded batch. The driver owns DMA staging until the next write or stream close.
 esp_err_t hi_yaka_lcd_queue_pixels(esp_lcd_panel_io_handle_t io, const void* pixels, size_t size);

@@ -28,8 +28,15 @@ struct Card : Sink {
     bool Chinese() override { return zh; }
 };
 struct Fingers : HandSource { Hands h; Hands Next() override { return h; } };
-alignas(8) uint8_t frame[kPocketFrame + 64];      // what lies behind it must never change
-void Shown(const Pen& p, std::vector<uint32_t>* d) { d->resize(320 * 172); uint16_t two[640]; for (int y = 0; y < 86; ++y) { Pocket::Row(p, y, two, false); for (int i = 0; i < 640; ++i) { const uint32_t v = two[i]; (*d)[y * 640 + i] = (v & 0xf800) << 8 | (v & 0x07e0) << 5 | (v & 31) << 3; } } }
+alignas(8) uint8_t frame[kPocketFrame + 64];
+// The panel: only what is sent to it changes. After each picture it must show the whole of it.
+const char* page_name[16]; uint16_t panel[160 * 86]; long rows_sent = 0, runs_sent = 0, by_page[16][3]; bool wrong = false;
+void Panel(Pocket* g, const Pen& p) {
+    Pocket::Rows r[Pocket::kMostRuns]; const int n = g->Changed(r); int rows = 0; for (int i = 0; i < n; ++i) { rows += r[i].n; for (int y = r[i].from; y < r[i].from + r[i].n; ++y) std::memcpy(panel + y * 160, g->Copy(y), 320); } rows_sent += rows; runs_sent += n;
+    static const char* names[16]; int k = 0; while (names[k] && std::strcmp(names[k], g->Where())) ++k; names[k] = g->Where(); ++by_page[k][0]; by_page[k][1] += rows; by_page[k][2] += n; page_name[k] = names[k];
+    for (int i = 0; i < 160 * 86; ++i) { const uint32_t v = p.data[i]; if (panel[i] != static_cast<uint16_t>((v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f))) { if (!wrong) std::printf("the panel shows something else at %d,%d on %s\n", i % 160, i / 160, g->Where()); wrong = true; break; } }
+}      // what lies behind it must never change
+void Shown(const Pen& p, std::vector<uint32_t>* d) { d->resize(320 * 172); uint16_t two[640]; for (int y = 0; y < 86; ++y) { Pocket::Row(p, y, two); for (int i = 0; i < 640; ++i) { const uint32_t v = two[i]; (*d)[y * 640 + i] = (v & 0xf800) << 8 | (v & 0x07e0) << 5 | (v & 31) << 3; } } }
 void Know(World& w, int n) { for (int i = 0; i < kFishCount && n > 0; ++i) if (w.Lives(i, 0) && kFish[i].rare != kLegend && !w.s.count[i]) w.s.count[i] = 1 + i % 9, w.s.first[i] = 1, w.s.best[i] = w.SizeOf(i, 0.6f), --n; }
 }  // namespace
 int main(int argc, char** v) {
@@ -38,10 +45,11 @@ int main(int argc, char** v) {
         const uint32_t seed = std::strtoul(v[2], nullptr, 10); const int minutes = std::atoi(v[3]); Card c; c.zh = argc > 4; const Pack::Block s = OpenContent() ? Content("sounds") : Pack::Block{}; if (!c.mix.Open(s.data, s.size)) return 2; int16_t b[240]; Fingers f; const size_t before = used();
         Pocket* g = Pocket::Open(seed, frame); if (!g) return 3; g->Auto(); App& a = PocketApp(*g); if (const char* q = std::getenv("CLUMSY")) a.clumsy = std::atoi(q); size_t most = 0; int drawn = 0; double loud = 0; long quiet = 0, blocks = 0; std::map<std::string, int> seen;
         for (int m = 1; m <= minutes; ++m) {
-            for (int i = 0; i < 1200; ++i) { g->Run(0.05 + 1e-7, f, c); if (g->Fresh()) g->Draw(), ++drawn; if (i % 97 == 0) g->Spread(); if (g->Anew(), false) {} for (int k = 0; k < 3; ++k) { const bool on = c.mix.Mix(b, 240); if (i % 3 && k == 2) break; ++blocks; quiet += !on; for (int16_t q : b) loud = std::max(loud, std::fabs(q / 32768.0)); } most = std::max(most, used() - before); ++seen[g->Where()]; }
+            for (int i = 0; i < 1200; ++i) { g->Run(0.05 + 1e-7, f, c); if (g->Fresh()) { Panel(g, g->Draw()); ++drawn; } if (i % 97 == 0) g->Forget(), g->Spread(), std::memset(panel, 0, sizeof panel); for (int k = 0; k < 3; ++k) { const bool on = c.mix.Mix(b, 240); if (i % 3 && k == 2) break; ++blocks; quiet += !on; for (int16_t q : b) loud = std::max(loud, std::fabs(q / 32768.0)); } most = std::max(most, used() - before); ++seen[g->Where()]; }
             if (m % 10 == 0 || m == minutes) std::printf("%4d min  day %3d  %2d kinds  %4u landed  %3u lost  %u stamps  lamp %d\n", m, a.w.s.day + 1, a.w.Kinds(), a.w.s.landed, a.w.s.lost, a.w.s.stamps, static_cast<int>(a.w.s.lights & 1));
         }
         const auto& q = a.tally; std::printf("fights %d  signs %d  answered %d  eaten %d, and won %d  sharks %d, and taken %d  leaps that hurt %d  loudest %.2f  pictures %d\npages:", q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], loud, drawn); for (auto& [k, n] : seen) std::printf(" %s %d", k.c_str(), n);
+        std::printf("\n%.1f rows of 86 in %.2f runs for a picture:", rows_sent / double(drawn), runs_sent / double(drawn)); for (int k = 0; k < 16; ++k) if (by_page[k][0]) std::printf(" %s %.1f/%.2f", page_name[k], by_page[k][1] / double(by_page[k][0]), by_page[k][2] / double(by_page[k][0])); if (wrong) return 5;
         std::printf("\nmemory %zu bytes at most (pointers of 8 bytes), one piece of %d; ", most, Pocket::Largest()); g->Rest(c); delete g; std::printf("after it is closed %zd\n", static_cast<ssize_t>(used() - before)); for (int i = 0; i < 64; ++i) if (frame[kPocketFrame + i] != 0x5a) return std::printf("written behind the picture memory\n"), 4;
         return 0;
     }
