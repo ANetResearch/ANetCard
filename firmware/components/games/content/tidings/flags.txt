@@ -20,4 +20,10 @@ flag bread 17
 flag drawn 18
 flag likes 19
 flag wetmember 20
+flag learnhold 21
+flag learngive 22
+flag learnlean 23
+flag learnt 24
+flag learnt2 25
+flag learnt3 26
 count turtle 0

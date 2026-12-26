@@ -146,7 +146,8 @@ folk = {n: i for i, n in enumerate(("ink", "bo", "fen", "seven", "pip", "keeper"
 fish_at = {l.split(" | ")[0].strip(): i for i, l in enumerate(x for x in (src / "fish.txt").read_text().split("\n") if x.strip() and x[0] != "#")}
 scene_at = {m: i for i, m in enumerate(("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light"))}
 WORDS = {"hour": ("Hour", {"Dawn": 1, "Day": 2, "Dusk": 4, "Night": 8}), "sky": ("Sky", {"Clear": 1, "Cloud": 2, "Rain": 4, "Fog": 8, "Storm": 16, "Snow": 32}), "season": ("Season", {"Spring": 1, "Summer": 2, "Autumn": 4, "Winter": 8})}
-CONDS = {"kinds": "Kinds", "day": "Day", "lamps": "Lamps", "boat": "Boat", "landed": "Landed", "empty": "Empty", "empties": "Empties", "size": "Size", "year": "Year", "visits": "Visits", "stamps": "Stamps", "sailed": "Sailed", "models": "Models"}      # with a number: kinds>=30; sailed: thousands of km
+CONDS = {"kinds": "Kinds", "day": "Day", "lamps": "Lamps", "boat": "Boat", "landed": "Landed", "empty": "Empty", "empties": "Empties", "size": "Size", "year": "Year", "visits": "Visits", "stamps": "Stamps", "sailed": "Sailed", "models": "Models",
+         "works": "Works", "labels": "Labels", "gilts": "Gilts", "golds": "Golds", "forms": "Forms", "freed": "Freed", "orders": "Orders"}      # with a number: kinds>=30; sailed: thousands of km
 SOUNDS = "foghorn gull splash bubbles horn door cat frog fanfare drip".split(); FEELS = "tick peck pull lift slow bite strike thud snap new rare old coin heart page lamp".split()
 slots_file = src / "slots.txt"; slots = {}
 if slots_file.exists(): slots = {k: int(v) for k, v in (l.split() for l in slots_file.read_text().split("\n") if l and l[0] != "#")}
@@ -168,7 +169,7 @@ def tale_text(w, s, most_en, most_zh):
     if len(c) != 2 or not all(c): fault(f"{w}: not two languages: {s[:50]}"); return 0
     if re.search(r"[\u3000-\u9fff]", c[0]): fault(f"{w}: Chinese on the English side")
     for x in re.findall(r"\{(\w+)\}", s):
-        if x not in ("fish", "place", "name", "day", "kinds", "empty", "empties", "landed", "far"): fault(f"{w}: unknown slot {x}")
+        if x not in ("fish", "place", "name", "day", "kinds", "empty", "empties", "landed", "far", "mine", "when", "ago"): fault(f"{w}: unknown slot {x}")
     n = say("Tale", c[0], most_en, len(c[0]) < 24); say("Tale", c[1], most_zh, len(c[1]) < 12); return n // 2
 def speaker(w, s):
     if not s: return 255
@@ -196,6 +197,7 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
                 elif k == "water": a = ("Water", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
                 elif k == "lamp": a = ("Lamp", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
                 elif k == "pieces": x = v.split("="); a = ("Pieces", PIECES.index(x[0]) << 8 | int(x[1]))      # pieces:ferry=6: six of its parts
+                elif k == "skill": x = v.split("="); a = ("Skill", CRAFTS.index(x[0]) << 8 | int(x[1]))      # skill:pluck=3: good at it (craft.h: kMasters)
                 elif k == "lesson": a = ("Lesson", CRAFTS.index(v))
                 elif k == "been": a = ("Been", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
                 elif k == "scene": a = ("Scene", look(w, scene_at, v, "scene"))

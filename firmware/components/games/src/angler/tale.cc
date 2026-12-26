@@ -1,4 +1,6 @@
 #include "tale.h"
+#include "craft.h"
+#include "label.h"
 #include "model.h"
 #include "piece.h"
 
@@ -8,7 +10,7 @@
 
 namespace games::tide {
 namespace {
-const TaleRow* rows = nullptr; const TaleCond* conds = nullptr; const TaleStep* steps = nullptr; int count = 0; int just_ = -1, size_ = 0, kinds_ = 0;
+const TaleRow* rows = nullptr; const TaleCond* conds = nullptr; const TaleStep* steps = nullptr; int count = 0; int just_ = -1, size_ = 0, kinds_ = 0, golds_ = 0, forms_ = 0;
 // names for people who write once: short, from many coasts, none of a person one could mean
 constexpr const char* kNameEn[] = {"Mara", "Tove", "Ivo", "Nils", "Asa", "Bram", "Lior", "Suni", "Kip", "Wren", "Olle", "Yara", "Teo", "Runa", "Dag", "Mika"};
 constexpr const char* kNameZh[] = {"阿满", "小渡", "伊沃", "阿南", "小潮", "老布", "阿里", "小雪", "阿基", "小鹪", "奥勒", "雅拉", "阿泰", "小如", "老达", "米卡"};
@@ -25,7 +27,10 @@ const TaleStep& StepAt(const TaleRow& t, int i) { return steps[t.step + i]; }
 int TaleOf(int slot) { for (int i = 0; i < count; ++i) if (rows[i].slot == slot) return i; return -1; }
 const char* TaleText(int i, bool zh) { return Text(xTale + i * 2 + zh); }
 
-void LookAt(const World& w) { kinds_ = w.Kinds(); }
+void LookAt(const World& w) {
+    kinds_ = w.Kinds(); golds_ = forms_ = 0; const Saved& s = w.s; for (uint8_t f : s.forms) for (; f; f &= f - 1) ++forms_;
+    for (int i = 0; i < kFishCount; ++i) golds_ += s.count[i] && w.Rank(i, s.best[i]) == 3;
+}
 bool Holds(const World& w, const TaleRow& t) {
     const Saved& s = w.s; const int water = w.Now();
     for (int i = 0; i < t.conds; ++i) {
@@ -63,6 +68,8 @@ bool Holds(const World& w, const TaleRow& t) {
             case cLamp: is = s.lights >> a & 1; break;
             case cBeen: is = s.visited >> a & 1; break; case cModels: is = ModelsStanding(s) >= static_cast<int>(a); break; case cPieces: is = PiecesOf(s, a >> 8) >= (a & 255); break; case cLesson: is = w.Lesson() == static_cast<int>(a); break;
             case cMark: is = s.marks[a >> 5] >> (a & 31) & 1; break;
+            case cWorks: is = s.works >= a; break; case cLabels: is = LabelsOf(s) >= a; break; case cGilts: is = LabelsOf(s, true) >= a; break; case cGolds: is = golds_ >= a; break; case cForms: is = forms_ >= a; break;
+            case cFreed: is = s.freed >= static_cast<uint32_t>(a); break; case cOrders: is = s.delivered >= static_cast<uint32_t>(a); break; case cSkill: is = CraftLevel(s.craft[a >> 8 & 7]) >= (a & 255); break;
             default: break;
         }
         if (is == static_cast<bool>(c.no)) return false;
@@ -84,8 +91,10 @@ void Fill(const World& w, const char* text, int slot, bool zh, char* out, int si
     while (*text && n < size - 1) {
         if (*text != '{') { out[n++] = *text++; continue; }
         const char* e = text; while (*e && *e != '}') ++e; const int l = static_cast<int>(e - text - 1); char b[12]; auto is = [&](const char* k) { return static_cast<int>(std::strlen(k)) == l && !std::strncmp(text + 1, k, l); };
-        const uint32_t d = Dice(w.s.seed + 77, slot);
+        const uint32_t d = Dice(w.s.seed + 77, slot); const int day = slot >= 1024 ? slot / 1024 - 1 : w.s.day;      // a letter that comes again is known by its day, and speaks of what was so then
+        auto mine = [&] { int f = static_cast<int>(d % kFishCount); for (int i = 0; i < kFishCount && !(w.s.first[f] && w.s.first[f] <= day + 1 && kFish[f].rare != kLegend); ++i) f = (f + 1) % kFishCount; return f; };      // one out of the log
         if (is("fish")) { int f = d % kFishCount; for (int i = 0; i < kFishCount && !(w.s.count[f] && kFish[f].rare != kLegend); ++i) f = (f + 1) % kFishCount; add(FishName(f, zh)); }
+        else if (is("mine")) add(FishName(mine(), zh)); else if (is("when") || is("ago")) { const int first = std::max(1, static_cast<int>(w.s.first[mine()])); std::snprintf(b, sizeof b, "%d", is("when") ? first : std::max(0, day + 1 - first)); add(b); }
         else if (is("far")) add(WaterName(kPlaces + static_cast<int>((d >> 6) % static_cast<uint32_t>(kWaterCount - kPlaces)), zh));
         else if (is("place")) add(WaterName(w.Now(), zh)); else if (is("name")) add(zh ? kNameZh[d & 15] : kNameEn[d & 15]);
         else { std::snprintf(b, sizeof b, "%d", is("day") ? w.s.day + 1 : is("kinds") ? w.Kinds() : is("empty") ? w.s.empty : is("empties") ? w.s.empties : is("landed") ? static_cast<int>(w.s.landed) : 0); add(b); }
