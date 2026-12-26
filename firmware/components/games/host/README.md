@@ -16,6 +16,8 @@ The games know no hardware. The files in `src/` are the same on the card and her
 | `angler sheet <out.ppm> <columns> <word>...` | Pictures of any page; the words are in `angler.cc`. |
 | `swings`, `waters` | Casts and techniques with made-up readings of the sensor; every water at every hour and in every weather. |
 | `sounds <folder>` | Every sound as a file. |
+| `build_pocket.sh <folder>` | Builds the pocket edition of "Tidings" (ESP32-C6, `docs/pocket.md`): `pocket play <seed> <minutes> [zh]`, `pocket sheet <out.ppm> <columns> <word>...`, `pocket saves <n>`. |
+| `pocket_sounds <file> [folder]` | Records the sounds of the pocket edition with the synthesis of the full one; run `tools/gen_tidings.py` afterwards. |
 
 After a new text, run `tools/gen_font.py`: the typeface holds only the characters that the games use. After a change of the sounds of
 the page, run `tools/gen_sounds.mjs`.
