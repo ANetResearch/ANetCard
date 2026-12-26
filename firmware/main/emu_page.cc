@@ -37,7 +37,6 @@
 #include "power.h"
 #include "readfont.h"
 
-void ProfStart(int); void ProfShow();
 namespace emu_page {
 namespace {
 
@@ -936,7 +935,6 @@ void Command(const char* a) {
         return;
     }
 #endif
-    if (!std::strncmp(a, "prof", 4)) { if (std::isdigit(a[5])) ::ProfStart(a[5] - '0'); else ::ProfShow(); return; }
     if (!std::strncmp(a, "menu", 4)) { play.OpenMenu(); return; }
     if (!std::strncmp(a, "quit", 4)) { if (state.load() == State::kFailed && ui::TopPage() == &play) ui::Pop(); else play.Quit(); return; }
     if (!std::strncmp(a, "keep", 4)) { play.Ask(Wish::kKeep); return; }

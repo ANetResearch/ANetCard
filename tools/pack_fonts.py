@@ -133,11 +133,19 @@ def pack_bin(source: Path, target: Path) -> None:
     # version 3: the model stands in front of the packed glyphs
     for r, o in zip(rows, offsets):
         out += struct.pack("<HBBbbBxI", *r[:6], o)
-    new_bitmap = 36 + len(out) + 81 * 17 * 2
+    new_bitmap = 36 + len(out)       # where the model begins; the reader (readfont.cc) steps over it
     out += b"".join(struct.pack("<17H", *r) for r in model) + data
     out += b"\0" * (4 + -len(out) % 4)
     head = struct.pack("<4sIBBBxIIIIII", magic, 3, height, ascent, cjk_ascent, count, ascii_at, ascii_bitmap, cjk_at, new_bitmap, 36 + len(out))
     target.write_bytes(head + out)
+    # Read back from the file the way readfont.cc does: the model at cjk_bitmap, the glyphs behind it.
+    blob2 = target.read_bytes()
+    at, start = struct.unpack("<II", blob2[24:32])
+    again = [list(struct.unpack("<17H", blob2[start + 34 * i:start + 34 * i + 34])) for i in range(81)]
+    for i in range(0, count, 97):
+        _, w, h, _, _, _, o = struct.unpack("<HBBbbBxI", blob2[at + 12 * i:at + 12 * i + 12])
+        old = rows[i][6]
+        assert decode(blob2[start + 81 * 34 + o:][:4 * w * h + 8] + b"\0\0", w, h, again) == blob[cjk_bitmap + old:cjk_bitmap + old + (w + 1) // 2 * h], f"{target.name}: glyph {i} reads back different"
     print(f"{target.name} {len(head) + len(out)} bytes")
 
 

@@ -42,8 +42,8 @@
 #include "stress.h"
 #include "ui.h"
 
-extern const uint8_t kBootImage[] asm("_binary_boot_320x172_rgb565_start");
-extern const uint8_t kSplashImage[] asm("_binary_splash_320x172_rgb565_start");
+extern const uint8_t kBootImage[] asm("_binary_boot_320x172_runs_start");
+extern const uint8_t kSplashImage[] asm("_binary_splash_320x172_runs_start");
 
 namespace app {
 namespace {
@@ -409,7 +409,7 @@ public:
     const char* Name() const override { return "About"; }
     bool CursorVisible() const override { return false; }
     void Draw() override {
-        gfx::Image(0, 0, gfx::kWidth, gfx::kHeight, kSplashImage);
+        gfx::ImageRuns(0, 0, gfx::kWidth, gfx::kHeight, kSplashImage);
         char text[72];
         std::snprintf(text, sizeof(text), "Card %s  \x07  Firmware %s  \x07  Hardware Check", device_id,
                       esp_app_get_description()->version);
@@ -2909,7 +2909,7 @@ void PrintReportImpl() {
 
 void BootProgress(const char* text) {
     gfx::ResetView();
-    gfx::Image(0, 0, gfx::kWidth, gfx::kHeight, kBootImage);
+    gfx::ImageRuns(0, 0, gfx::kWidth, gfx::kHeight, kBootImage);
     gfx::TextCentered(kFontSmall, gfx::kWidth / 2, 146, text, gfx::kGray500);
     gfx::Flush();
 }

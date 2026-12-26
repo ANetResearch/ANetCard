@@ -760,15 +760,16 @@ void ImageAlpha(int x, int y, int w, int h, const uint16_t* rgb, const uint8_t* 
     }
 }
 
-void Image(int x, int y, int w, int h, const uint8_t* pixels_be) {
+// Runs of equal pixels over the lines' ends: length (1 to 255), colour (big endian).
+void ImageRuns(int x, int y, int w, int h, const uint8_t* runs) {
+    int left = 0;
+    Color c = 0;
     for (int row = 0; row < h; ++row) {
         const int sy = y + row + origin_y;
-        if (sy < clip.y || sy >= clip.Bottom()) continue;
-        for (int col = 0; col < w; ++col) {
+        for (int col = 0; col < w; ++col, --left) {
+            if (!left) { left = runs[0]; c = static_cast<Color>((runs[1] << 8) | runs[2]); runs += 3; }
             const int sx = x + col + origin_x;
-            if (sx < clip.x || sx >= clip.Right()) continue;
-            const uint8_t* p = pixels_be + 2 * (row * w + col);
-            frame[sy * kWidth + sx] = static_cast<Color>((p[0] << 8) | p[1]);
+            if (sy >= clip.y && sy < clip.Bottom() && sx >= clip.x && sx < clip.Right()) frame[sy * kWidth + sx] = c;
         }
     }
 }

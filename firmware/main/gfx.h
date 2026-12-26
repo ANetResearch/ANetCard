@@ -128,7 +128,7 @@ void BlitScaledIndexed(int x, int y, int dw, int dh, const uint8_t* index, const
 // 8-bit alpha mask scaled bilinearly to dw x dh and tinted.
 void MaskScaled(int x, int y, int dw, int dh, const uint8_t* alpha, int w, int h, Color color);
 // Big-endian RGB565 asset.
-void Image(int x, int y, int w, int h, const uint8_t* pixels_be);
+void ImageRuns(int x, int y, int w, int h, const uint8_t* runs);
 // Inverts the luminance of neutral pixels inside a rounded rectangle (screen
 // coordinates). Coloured pixels such as signal red keep their colour. This is
 // the focus cursor: a light plate with dark text over a dark tile.

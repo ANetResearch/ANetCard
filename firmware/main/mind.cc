@@ -49,6 +49,8 @@ struct Freed { void operator()(void* p) const { std::free(p); } };
 template <class T> std::unique_ptr<T, Freed> Room(size_t n = 1) { return std::unique_ptr<T, Freed>(static_cast<T*>(std::calloc(n, sizeof(T)))); }
 
 // The vault with the store mounted, for one piece of work.
+void Chance(uint8_t* out, size_t n) { esp_fill_random(out, n); }
+
 class Hold {
 public:
     Hold() {
@@ -60,7 +62,7 @@ public:
         if (!vault) return;
         if (!vault->Ready()) {
             uint8_t key[32];
-            if (Key(key)) vault->Open(kFile, key, esp_fill_random);
+            if (Key(key)) vault->Open(kFile, key, Chance);
             crypto_wipe(key, sizeof(key));
         }
         ok = vault->Ready();
@@ -78,7 +80,7 @@ public:
         size_t n = 32;
         esp_err_t r = nvs_get_blob(h, "key", key, &n);
         if (r == ESP_ERR_NVS_NOT_FOUND) {
-            esp_fill_random(key, 32);
+            Chance(key, 32);
             r = nvs_set_blob(h, "key", key, 32);
             if (r == ESP_OK) r = nvs_commit(h);
             n = 32;
@@ -124,6 +126,7 @@ struct Wish { char app[25]; char reason[97]; bool write; };
 Wish wish{};
 std::atomic<bool> wish_waits{false};
 std::atomic<int> wish_answer{0};
+std::atomic<bool> wish_shown{false};
 
 Grant* ByToken(const char* token) {
     const int64_t now = esp_timer_get_time();
@@ -184,10 +187,13 @@ void Serve(const char* text) {
         if (!wish.app[0]) std::snprintf(wish.app, sizeof(wish.app), "%s", T("A computer", "一台电脑"));
         wish.write = v.Get("write").Num(&num) && num > 0;
         wish_answer = 0;
-        ui::PostCommand("mindask");
-        ui::Wake();
+        wish_shown = false;
         const int64_t end = esp_timer_get_time() + 60 * 1000000LL;
-        while (!wish_answer.load() && esp_timer_get_time() < end) vTaskDelay(pdMS_TO_TICKS(100));
+        for (int n = 0; !wish_answer.load() && esp_timer_get_time() < end; ++n) {
+            // Asked again until the page stands: the page of the question before may still be sliding out.
+            if (n % 10 == 0 && !wish_shown.load()) { ui::PostCommand("mindask"); ui::Wake(); }
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
         const auto a = static_cast<Answer>(wish_answer.exchange(static_cast<int>(Answer::kNo)));
         if (a != Answer::kOpenOnly && a != Answer::kWithPrivate) { wish_waits = false; ui::Wake(); return Fail(i, a == Answer::kNo ? "refused" : "no answer"); }
         Grant* g = &grants[0];
@@ -293,16 +299,17 @@ public:
     const char* Name() const override { return "mind-ask"; }
     gfx::Color Background() const override { return look::kBg; }
     uint32_t IdleTimeoutMs() const override { return 65000; }
-    void Enter() override { focus = 0; }
-    void Removed() override { if (!wish_answer.load()) wish_answer = static_cast<int>(Answer::kNo); }
+    // `open_`: the page may be taken off the stack late, when the next question already waits; leaving answers only the question it was opened for.
+    void Enter() override { focus = 0; open_ = wish_shown = true; since_ = esp_timer_get_time(); }
+    void Leave() override { if (open_) Say(Answer::kNo); }
     bool Update(float) override {
-        if (!wish_waits.load() || wish_answer.load()) ui::Pop();
+        if (open_ && !wish_waits.load()) { open_ = false; ui::Pop(); }      // the other side gave up
         return false;
     }
     void Draw() override {
         char title[80];
         std::snprintf(title, sizeof(title), wish.write ? T("%s asks to read and add memories", "%s 想读取并写入你的记忆") : T("%s asks to read your memories", "%s 想读取你的记忆"), wish.app);
-        gfx::TextWrap(readfont::Get(), look::kInset, 6, gfx::kWidth - 2 * look::kInset, title, look::kFg, 2);
+        gfx::TextWrap(readfont::Get(), look::kInset, 6, gfx::kWidth - 2 * look::kInset, title, look::kFg, 2, 24);
         if (wish.reason[0]) gfx::TextFit(kFontSmall, look::kInset, 56, wish.reason, gfx::kWidth - 2 * look::kInset, look::kMuted);
         const char* const rows[3] = {T("Open ones, for an hour", "只给公开的，一小时"), T("Private ones too, for an hour", "连同私密的，一小时"), T("No", "不给")};
         for (int i = 0; i < 3; ++i) {
@@ -314,9 +321,14 @@ public:
     int FocusCount() const override { return 3; }
     Rect FocusRect(int i) const override { return {look::kInset, 78 + i * 31, gfx::kWidth - 2 * look::kInset, 27}; }
     void Activate(int i) override {
-        wish_answer = static_cast<int>(i == 0 ? Answer::kOpenOnly : i == 1 ? Answer::kWithPrivate : Answer::kNo);
+        if (esp_timer_get_time() - since_ < 700000) return;      // a press meant for the page before gives nothing away
+        Say(i == 0 ? Answer::kOpenOnly : i == 1 ? Answer::kWithPrivate : Answer::kNo);
         ui::Pop();
     }
+private:
+    void Say(Answer a) { open_ = false; wish_answer = static_cast<int>(a); }
+    bool open_ = false;
+    int64_t since_ = 0;
 };
 AskPage ask_page;
 
@@ -437,7 +449,7 @@ public:
         std::snprintf(right, sizeof(right), T("%d kept", "%d 条"), living_);
         look::Header(T("Memory", "记忆"), right);
         for (int i = first_; i < std::min(Rows(), first_ + kVisible); ++i) Row(i, FocusRect(i));
-        if (!count_) gfx::TextWrap(kFontSmall, look::kInset, 126, gfx::kWidth - 2 * look::kInset, T("Recordings and notes leave here what is worth keeping.", "录音与备忘里值得长期记住的，会留在这里"), look::kFaint, 2);
+        if (!count_) gfx::TextWrap(kFontSmall, look::kInset, 126, gfx::kWidth - 2 * look::kInset, T("Recordings and notes leave here what is worth keeping.", "录音与备忘里值得长期记住的，会留在这里"), look::kFaint, 2, 18);
     }
     int FocusCount() const override { return Rows(); }
     Rect FocusRect(int i) const override { return {8, 32 + (i - first_) * 46, gfx::kWidth - 16, 43}; }
@@ -656,7 +668,7 @@ void Console(const char* args) {
         {
             Hold h;
             Vault old;
-            ok = ok && old.Open(kBackup, key, esp_fill_random);
+            ok = ok && old.Open(kBackup, key, Chance);
             int n = 0;
             if (ok && h.ok) old.Each([](const Memory& m, void* a) { auto copy = Room<Memory>(); if (copy) { *copy = m; copy->replaces = 0; const auto r = vault->Add(copy.get()); *static_cast<int*>(a) += r == Vault::Added::kNew || r == Vault::Added::kBetter; } return true; }, &n);
             std::printf("HC mind restore ok=%d taken=%d\n", ok && h.ok, n);
