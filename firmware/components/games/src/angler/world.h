@@ -7,7 +7,7 @@ namespace games::tide {
 
 // ---- what is saved ----
 constexpr uint16_t kSaveVersion = 2;                                     // 1: the home coast alone, 288 species (Take1 in world.cc reads it)
-constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 48, kMostMail = 24, kMostPast = 96, kMostDue = 12;
+constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTanks * kPerTank, kOrders = 3, kMostFinds = 48, kMostMail = 24, kMostPast = 72, kMostDue = 12;
 constexpr uint16_t kNoFish = 0xffff, kNoSlot = 0xffff;
 struct Caught { uint16_t fish = kNoFish, mm10 = 0; uint8_t form = 0; };                   // a tenth of a centimetre
 struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0, form = 0; };
@@ -34,7 +34,7 @@ struct Saved {
     uint8_t signs[12] = {}; uint8_t past_at = 0, day_cast = 0;      // signs: how often each sign on the water has led to a bite
      uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
     int32_t date = 0;                                                   // the day outside whose postcard has been read
-    uint8_t seen_film[128] = {}; uint64_t been = 0;                                         // how often each short film has been shown; the waters one has fished in
+    uint8_t films[64] = {}; uint64_t been = 0;                                         // how often each short film has been shown, up to 15 times, two in a byte; the waters one has fished in
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
 };
 
@@ -172,9 +172,12 @@ public:
     void Feed(int tank);
     int TankCharm(int tank) const;
 
+    int FilmSeen(int id) const { return s.films[id >> 1 & 63] >> (id & 1) * 4 & 15; }
+    void SeeFilm(int id) { if (FilmSeen(id) < 15) s.films[id >> 1 & 63] = static_cast<uint8_t>(s.films[id >> 1 & 63] + (id & 1 ? 16 : 1)); }
     bool Told_(int slot) const { return s.seen[slot >> 3] >> (slot & 7) & 1; }
     void Tell_(int slot);                                                // it has been told now
     bool Lately(int slot, int days) const;
+    int LastTold(int slot) const;                                         // the day, or 0
     void Later(int slot, int days);                                      // a letter that will come
     void Post(int row, bool read);                                       // into the letter box; read: it was read at once, out of a bottle
     void Mail();

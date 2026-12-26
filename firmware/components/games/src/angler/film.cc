@@ -183,7 +183,7 @@ private:
 class Film final : public Page {
 public:
     explicit Film(App& a) : Page(a) { Open(); }
-    void Enter() override { const int all = fmOwn + films; id_ = std::clamp(g.film.id, 0, all - 1); own_ = id_ < fmOwn ? nullptr : heads + (id_ - fmOwn); length_ = own_ ? own_->length * 0.01f : kFilms[id_].length; cues_ = Cues{}; uint8_t& seen = g.w.s.seen_film[id_ & 127]; t_ = last_ = seen >= 3 ? (own_ ? own_->brief * 0.01f : kFilms[id_].brief) : 0; pick_ = seen < 3 ? seen % 3 : g.Pick(3); if (seen < 255) ++seen; g.Dirty(); g.Tune(-1); }
+    void Enter() override { const int all = fmOwn + films; id_ = std::clamp(g.film.id, 0, all - 1); own_ = id_ < fmOwn ? nullptr : heads + (id_ - fmOwn); length_ = own_ ? own_->length * 0.01f : kFilms[id_].length; cues_ = Cues{}; const int seen = g.w.FilmSeen(id_); t_ = last_ = seen >= 3 ? (own_ ? own_->brief * 0.01f : kFilms[id_].brief) : 0; pick_ = seen < 3 ? seen % 3 : g.Pick(3); g.w.SeeFilm(id_); g.Dirty(); g.Tune(-1); }
     void Step(const Keys& k) override {
         g.busy = true; t_ += kDt; for (int i = 0; i < cues_.heard; ++i) g.Sound(cues_.hear[i].s, cues_.hear[i].k); cues_.heard = 0; if (cues_.beat >= 0) g.Feel(static_cast<Beat>(cues_.beat)), cues_.beat = -1; if (!g.Going()) g.Hum(cues_.drone);
         if ((t_ >= length_ || ((k.a || k.b || k.select || k.left || k.right || k.up || k.down) && g.Since() > 0.3f)) && !g.Going()) g.Go(g.film.then, g.film.arg);
@@ -198,7 +198,7 @@ private:
 int FilmCount() { Open(); return fmOwn + films; }
 // A film comes in between only when it may: never two within a minute and a half, less and less often the better one knows it.
 bool App::Reel(int id, int about, PageId then, int a, fl chance) {
-    const int seen = w.s.seen_film[id & 127]; if (seen >= 3) chance *= seen >= 10 ? 0.25f : 0.5f; if ((reel_t_ > 0 && t - reel_t_ < 90) || Rnd() > chance) return false; reel_t_ = t + 0.001f; Show(id, about, then, a); return true;
+    const int seen = w.FilmSeen(id); if (seen >= 3) chance *= seen >= 10 ? 0.25f : 0.5f; if ((reel_t_ > 0 && t - reel_t_ < 90) || Rnd() > chance) return false; reel_t_ = t + 0.001f; Show(id, about, then, a); return true;
 }
 Page* NewFilm(App& a) { return new Film(a); }
 }  // namespace games::tide

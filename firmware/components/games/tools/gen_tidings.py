@@ -142,7 +142,7 @@ def tale_text(w, s, most_en, most_zh):
     if len(c) != 2 or not all(c): fault(f"{w}: not two languages: {s[:50]}"); return 0
     if re.search(r"[\u3000-\u9fff]", c[0]): fault(f"{w}: Chinese on the English side")
     for x in re.findall(r"\{(\w+)\}", s):
-        if x not in ("fish", "place", "name", "day", "kinds", "empty", "empties", "landed"): fault(f"{w}: unknown slot {x}")
+        if x not in ("fish", "place", "name", "day", "kinds", "empty", "empties", "landed", "far"): fault(f"{w}: unknown slot {x}")
     n = say("Tale", c[0], most_en, len(c[0]) < 24); say("Tale", c[1], most_zh, len(c[1]) < 12); return n // 2
 def speaker(w, s):
     if not s: return 255
@@ -152,7 +152,7 @@ def speaker(w, s):
 known_flags, set_flags = {}, set()
 for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
     cur = None
-    for i, l in enumerate(f.read_text().split("\n"), 1):
+    for i, l in enumerate(re.sub(r"\n\s*~ ", " ~ ", f.read_text()).split("\n"), 1):
         l = l.strip(); w = f"{f.name}:{i}"
         if not l or l[0] == "#": continue
         if l[0] == "@":
@@ -169,6 +169,7 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
                 elif k in WORDS: a = (WORDS[k][0], sum(look(w, WORDS[k][1], q, k) for q in v.split("+")))
                 elif k == "water": a = ("Water", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
                 elif k == "lamp": a = ("Lamp", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
+                elif k == "been": a = ("Been", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
                 elif k == "scene": a = ("Scene", look(w, scene_at, v, "scene"))
                 elif k == "moon": a = ("Moon", {"new": 0, "full": 4}[v])
                 elif k in ("abroad", "none", "lantern"): a = (k.capitalize(), 0)
@@ -218,6 +219,9 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
             step = (ST["Say"], b, speaker(w, m[1]), len(v), first, 0)
         if b > cur.get("asks", 0): fault(f"{w}: an answer that is not offered")
         cur["step"].append(step)
+# The neighbours live at home: what they say in person cannot happen elsewhere. (Unit 7 sails along; letters go everywhere.)
+for t in tales:
+    if t["moment"] in (MOM["dawn"], MOM["home"], MOM["night"]) and (t["id"].startswith("year.") or any(q[0] == ST["Say"] and q[2] in (0, 1, 2, 4, 5) for q in t["step"])) and not any(c[0] in (OP["Abroad"], OP["Water"]) for c in t["cond"]): t["cond"].append((OP["Abroad"], 1, 0))
 # ---- the films (src/angler/film.h) ----
 fh = (out / "film.h").read_text(); FOP = {m[1:].lower(): i for i, m in enumerate(re.search(r"enum FilmOp[^{]*\{ (.*?), kFilmOps", fh)[1].split(", "))}; FIF = {m[1:].lower().removeprefix("if"): i for i, m in enumerate(re.search(r"enum FilmIf[^{]*\{ (.*?) \}", fh)[1].split(", "))}
 for a_, b_ in (("boat", "boatof"), ("paper", "paperof")): FOP[a_] = FOP[b_]

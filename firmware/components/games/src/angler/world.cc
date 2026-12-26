@@ -311,16 +311,17 @@ void World::Tell_(int slot) {
     s.seen[slot >> 3] |= 1 << (slot & 7); s.past[s.past_at] = {static_cast<uint16_t>(slot), s.day}; s.past_at = static_cast<uint8_t>((s.past_at + 1) % kMostPast);
 }
 bool World::Lately(int slot, int days) const { for (const Stub& p : s.past) if (p.slot == slot && p.day + days > s.day) return true; return false; }
+int World::LastTold(int slot) const { int day = 0; for (const Stub& p : s.past) if (p.slot == slot) day = std::max<int>(day, p.day); for (const Stub& p : s.mail) if (p.slot == slot) day = std::max<int>(day, p.day); return day; }
 void World::Later(int slot, int days) { for (Stub& d : s.due) if (d.slot == kNoSlot) { d = {static_cast<uint16_t>(slot), static_cast<uint16_t>(s.day + days)}; return; } }
 void World::Post(int row, bool read) {
-    const TaleRow& t = TaleAt(row); if (Told_(t.slot)) return; Tell_(t.slot);
+    const TaleRow& t = TaleAt(row); if (Told_(t.slot) && !t.cool) return; Tell_(t.slot);
     if (s.mail_n >= kMostMail) { for (int i = 1; i < s.mail_n; ++i) s.mail[i - 1] = s.mail[i]; --s.mail_n; if (s.spare) --s.spare; }
     if (read && s.spare == s.mail_n) ++s.spare;
     s.mail[s.mail_n++] = {t.slot, s.day}; ++s.letters; if (t.gift) Earn(t.gift); if (!read) Tell(Told::kLetter, row);
 }
 void World::Mail() {      // the post of a morning: first what somebody has promised, then what is due, at most two
     int n = 0; for (Stub& d : s.due) if (d.slot != kNoSlot && d.day <= s.day && n < 2) { const int row = TaleOf(d.slot); d = Stub{}; if (row >= 0) Post(row, false), ++n; }
-    for (int i = 0; i < TaleCount() && n < 2; ++i) { const TaleRow& t = TaleAt(i); if (t.moment == mPost && t.weight >= 90 && !Told_(t.slot) && Holds(*this, t)) Post(i, false), ++n; }
+    LookAt(*this); for (int i = 0; i < TaleCount() && n < 2; ++i) { const TaleRow& t = TaleAt(i); if (t.moment == mPost && t.weight >= 90 && !Told_(t.slot) && Holds(*this, t)) Post(i, false), ++n; }
     if (!n && Rnd() < 0.6f) { const int i = DrawTale(*this, mPost); if (i >= 0) Post(i, false); }
 }
 void World::Check() {

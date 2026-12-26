@@ -1,0 +1,67 @@
+# The year on this coast: twenty days, and on some of them everybody has something to do. They come again every year, and never quite the same.
+
+@ dawn year.first season:Spring sday:0 year>=1 odds:98
+bo: New year. We carry the boats once round the pier, so that they do not forget how to walk. // You take the front. | 新年了。我们把船抬着绕码头走一圈，免得它们忘了怎么走路。 // 你抬前面。
++ stamps 20
++ luck 1
+@ dawn year.first2 season:Spring sday:0 year>=2 odds:99 cool:15
+pip: Happy new year. I have made resolutions for you as well. You will be more careful, and I will have a dog. | 新年好。我替你也许了新年愿望：你会更小心，我会有一只狗。
++ luck 1
+@ dawn year.herring season:Spring sday:3 odds:97
+ink: Day of the herring. Everybody in the harbour wears something silver. // I am naked, and I have never been so well dressed. | 鲱鱼节，港口人人都穿戴点银色的。 // 我什么也没穿，从没这么体面过。
++ luck 2
+@ home year.herring2 season:Spring sday:3 after:year.herring odds:97 cool:15
+bo: The herring speech is over. Fen spoke for an hour. The herring did not object, so it counts as agreed. | 鲱鱼节致辞结束了，芬讲了一个小时。鲱鱼没有反对，那就算通过。
++ stamps 15
+@ dawn year.still season:Summer sday:0 odds:97
+seven: Today is the Day of No Questions. It is in the calendar. // I have entered it myself. I shall be silent from now on. | 今天是“不提问日”，日历上有，是我自己写上去的。 // 从现在起，我不说话了。
+@ home year.still2 season:Summer sday:0 after:year.still odds:97 cool:15
+seven: May I speak? It was very interesting. At eleven a gull asked me something and I had to pretend. | 可以说话了吗？今天很有意思。十一点有只海鸥问我话，我只好装作没听见。
++ luck 1
+@ dawn year.nets season:Summer sday:2 odds:97
+bo: Everybody mends nets today. It is the only day when all of us sit in one row. // What gets mended is mostly not the nets. | 今天大家一起补网，一年里只有这天，所有人坐成一排。 // 补好的，多半不是网。
++ stamps 10
+@ night year.glow season:Summer sday:4 odds:97
+me: The shortest night. The whole harbour sits on the pier with its feet in the water. // The water glows round every foot. Nobody has brought a lamp. | 一年里最短的夜，整个港口的人都坐在码头上，脚泡在水里。 // 水绕着每一只脚发光。谁也没带灯。
++ luck 2
+@ dawn year.lie season:Autumn sday:0 odds:97
+bo: Day of the Large Fish. Today everybody may say how big it was, and nobody may ask. How big was yours? | 大鱼节。今天谁都可以说自己那条有多大，谁也不许追问。你那条多大？
+? As long as the pier | 跟码头一样长 || It was quite small | 其实很小
+1> bo: Mine was longer, but it was thin. | 我那条更长，不过瘦。
+1> + stamps 20
+2> bo: Small. In all these years nobody has ever said that. We must write it down. | 很小。这么多年，从来没人这么说过。得记下来。
+2> + stamps 20
+2> + luck 1
+@ dawn year.lamps season:Autumn sday:3 odds:97
+pip: Tonight we put lights on the water, one for everybody who is not here. // I have made two. One is for somebody I do not know yet. | 今晚放灯，每个不在这里的人都有一盏。 // 我做了两盏，一盏给我还不认识的人。
+@ night year.lamps2 season:Autumn sday:3 after:year.lamps odds:98 cool:15
+me: They have drifted out as far as one can see. // From out there it must look as if the harbour had set out to meet somebody. | 灯漂出去，一直漂到看不见。 // 从外面看，一定像是整个港口出发去接谁了。
++ luck 2
+@ dawn year.umbrella season:Autumn sday:4 odds:95
+fen: Annual meeting of those with an umbrella. We stand in the open and wait for rain. // It is a fine day. Everybody is very disappointed. | 有伞会员年会。我们站在露天等下雨。 // 今天天气很好，大家都非常失望。
++ stamps 12
+@ dawn year.swap season:Winter sday:1 odds:97
+ink: Today one gives away what one has twice. I have two eyes. We shall leave it at the greeting. | 今天是互赠节，有两份的东西要送出去一份。我有两只眼睛。那就互相问个好吧。
++ stamps 11
+@ dawn year.dark season:Winter sday:3 odds:97
+bo: The longest night is coming. // At six we put out every light on the coast, for one minute, and look who misses it. | 今晚是最长的一夜。 // 六点整，全海岸的灯都熄一分钟，看看有谁想念它们。
+@ night year.dark2 season:Winter sday:3 after:year.dark odds:98 cool:15
+me: One minute of dark. One heard breathing, and water. // Then the lamps came on, one after the other, and somebody said "there". Nobody asked what. | 黑了一分钟，只听得见呼吸和水声。 // 然后灯一盏接一盏亮起来，有人说了声“好了”。没有人问什么好了。
++ luck 2
+@ post year.count season:Winter sday:4 odds:97 who:seven
+: End of the year. {kinds} kinds, {landed} fish, {empties} empty days. I have compared this with an average year. There is no average year. You are the first. | 一年结束了。{kinds} 种，{landed} 条，空桶 {empties} 天。我想跟往年的平均数比一比，可是没有往年，你是头一个。
++ stamps 50
+@ home year.two year>=2 odds:80
+bo: Two winters. From the third on, one is no longer from elsewhere. // That is not a law. It is only how one gets greeted. | 过了两个冬天了。到第三个，就不算外地人了。 // 没有这条规定，只是大家打招呼的样子会变。
++ luck 1
+@ home year.three year>=3 odds:90
+bo: Evening. | 晚上好。
+me: That was it. I noticed it only at the door. | 就是这一声。走到门口我才反应过来。
++ luck 2
+@ home year.five year>=5 odds:90
+ink: Five years. I have still not said what I think of you. It is good. Do not repeat it. | 五年了。我一直没说过我怎么看你。挺好的。不要跟别人说。
++ stamps 55
+@ post year.ten year>=10 odds:97 who:keeper
+: Ten years. The boxes of oil have your handwriting now. When somebody asks me who lit that lamp, I no longer say: the new one. | 十年了。油箱上现在都是你的字。再有人问我那盏灯是谁点的，我不再说：新来的那位。
++ stamps 300
++ luck 2

@@ -1,0 +1,375 @@
+# The waters of the world: for each one somebody at the quay, something on the water, and a letter that follows one home.
+
+# ---- Lofoten ----
+@ home lofoten.1 water:lofoten odds:80
+guest2: In spring the cod hang here on wooden racks, thousands of them, and the wind does the cooking. | 春天，这里的木架上挂满鳕鱼，成千上万条，由风来做饭。
+guest2: Visitors ask about the smell. We say: what smell? That is the smell of a paid winter. | 客人问是什么味道。我们说：什么味道？那是冬天不愁的味道。
+@ sea lofoten.2 water:lofoten hour:Night odds:80
+me: The sky has begun to move. Green, without a sound, over the whole fjord. // The float has not moved for an hour. I have not looked at it for an hour either. | 天空动了起来，绿色的，一点声音没有，铺满整个峡湾。 // 浮漂一小时没动，我也一小时没看它。
++ luck 1
+@ post lofoten.3 by:A_cod_dryer/晾鳕鱼的人 odds:60 been:lofoten !water:lofoten
+: The racks are full again. I have hung up one more nail than I need, at the end, on the left. It is for whatever you catch when you come back. | 架子又挂满了。最左边那头，我多钉了一枚钉子，留给你下次来时钓到的那一条。
+
+# ---- the loch ----
+@ home ness.1 water:ness odds:80
+guest4: You want to hear about the monster. Everybody does. // I have fished here for forty years and I have seen it once, and it was a very polite log. | 你想听水怪的事，谁都想听。 // 我在这里钓了四十年，只见过一次，是一截很有礼貌的木头。
+@ sea ness.2 water:ness odds:70
+me: Something large rose beside the boat, looked at me, and sank. // It had rings on it, like a tree. I nodded. It is best to be polite as well. | 船边浮起一个很大的东西，看看我，又沉下去了。 // 上面有一圈一圈的年轮。我点了点头，我也该有礼貌。
+@ post ness.3 by:The_boathouse/船屋 odds:60 been:ness !water:ness
+: After you left, a tourist photographed your boat in the fog. It is now in the newspaper, on page three, with a neck drawn on it. We have framed it. Congratulations. | 你走之后，有游客在雾里拍下了你的船。照片上了报纸第三版，被人画了一段脖子。我们把它裱起来了，恭喜。
++ stamps 25
+
+# ---- Scapa Flow ----
+@ home scapa.1 water:scapa odds:80
+guest1: A whole fleet lies on the ground here. Now the crabs live in the captain's cabin. // They have been there longer than he was. | 这下面躺着一整支舰队。 // 现在螃蟹住在舰长室里，住的时间比舰长还长。
+@ sea scapa.2 water:scapa odds:70
++ sound bubbles
+me: Down there is a deck, and on the deck a garden of sponges and small lights. // It is the first warship that I like. | 底下是一层甲板，甲板上是海绵的花园和小小的光。 // 这是我第一次喜欢一艘军舰。
+@ post scapa.3 by:The_ferry_office/渡轮售票处 odds:60 been:scapa !water:scapa
+: You left an umbrella with us. It has now crossed the firth 114 times. It has been sick once. Shall we send it, or may it stay? | 您把一把伞落在我们这里了。它已经渡过海峡一百一十四次，晕过一次船。要寄回去，还是让它留下？
+? Let it stay | 让它留下 || Send it | 寄回来
+1> me: It has a season ticket now. | 它现在有月票了。
+1> + stamps 15
+2> me: It arrived in a parcel and opened by itself. It looks out of the window a good deal. | 它装在包裹里寄到，自己撑开了。它常常望着窗外。
+2> + luck 1
+
+# ---- Brittany ----
+@ home brittany.1 water:brittany odds:80
+guest3: The tide goes out so far here that the boats sit down. // We use the time for lunch. That is why we have such good lunches. | 这里退潮退得很远，船都坐到了地上。 // 我们就用这段时间吃午饭，所以午饭才这么好。
+@ sea brittany.2 water:brittany odds:70 hour:Day+Dusk
+me: The water has gone. I am fishing in a puddle, next to a lobster who is also waiting. // We do not look at each other. | 水退光了，我在一个水坑里钓鱼。 // 旁边有只龙虾也在等，我们谁也不看谁。
++ time 20
+@ post brittany.3 by:A_lighthouse/一座灯塔 odds:60 been:brittany !water:brittany
+: Colleague, in the great storm the waves went over my roof. I kept the lamp burning and read a novel. Page 88 is still a little damp. It was the best page anyway. | 同行：那场大风暴里，浪从我屋顶上翻过去。我守着灯，读了本小说。第八十八页到现在还有点潮，反正那也是最好的一页。
+
+# ---- the Danube delta ----
+@ home danube.1 water:danube odds:80
+guest4: The river comes through ten countries to get here. // When it arrives it is tired and lies down in the reeds. We let it. | 这条河走过十个国家才到这里，到了就累了，躺进芦苇里。 // 我们由着它。
+@ sea danube.2 water:danube odds:70
+me: Pelicans. Forty of them fish in a half circle, in step, like people who carry a piano. // I have caught one roach. They applauded, or they shook out their wings. | 鹈鹕，四十只，排成半圆一起捕鱼，步子整齐，像在抬钢琴。 // 我钓到一条拟鲤。它们鼓了掌，也可能是在抖翅膀。
+@ post danube.3 by:The_reed_cutter/割芦苇的人 odds:60 been:danube !water:danube
+: The channel that you came in by is not there any more. The island has moved. It does that. When you come again, simply ask for the old new channel. | 你进来的那条水道已经没有了，岛挪了地方，它常这样。下次来，就打听“旧的那条新水道”。
+
+# ---- the Cyclades ----
+@ home cyclades.1 water:cyclades odds:80
+guest1: The octopus hangs on the line next to my shirts. // In the evening one of them is eaten and the other one is worn. So far there has been no mistake. | 章鱼和我的衬衫晾在同一根绳上。 // 傍晚，一样拿来吃，一样拿来穿，到现在还没弄错过。
+@ sea cyclades.2 water:cyclades odds:70 hour:Day
+me: The water is so clear that the boat seems to hang in the air. I held on to it for a while. | 水清得好像船浮在半空，我扶着船舷扶了好一会儿。
+@ post cyclades.3 by:The_chairs/咖啡馆的椅子 odds:60 been:cyclades !water:cyclades
+: The owner writes for us. Since you sat here the third chair on the left has been called yours. Three cats use it in the meantime. They know about it. | 老板替我们代笔：自从你坐过，左边第三把椅子就算你的了。现在由三只猫轮流用着，它们知道这回事。
+
+# ---- the upper Nile ----
+@ home nile.1 water:nile odds:80
+guest3: The hippo has the right of way. This is not written down anywhere. // Those who wanted to write it down met the hippo. | 河马先行。 // 这一条没有写在任何地方，想把它写下来的人，都先遇见了河马。
+@ sea nile.2 water:nile odds:75
+me: Two ears on the water. Then two eyes. Then a yawn in which my boat would fit twice. // I have moved my chair a little to the left. | 水面上两只耳朵，然后两只眼睛，然后一个哈欠，装得下我的船两次。 // 我把椅子往左挪了一点。
++ time 15
+@ post nile.3 by:A_ferryman/摆渡的人 odds:60 been:nile !water:nile
+: The perch that you let go has been seen by my cousin. It is telling everybody about you. In its story you are much bigger. | 你放走的那条尼罗尖吻鲈，我表弟看见了。它逢人就说起你。在它的故事里，你大得多。
+
+# ---- the Congo ----
+@ home congo.1 water:congo odds:80
+guest2: In the rapids the river is deeper than a tower is high. // Down there live fish without eyes. They have never needed them, and nobody has told them. | 急流那一段，河比一座塔还深。 // 底下的鱼没有眼睛，它们从来用不上，也没有人告诉过它们。
+@ sea congo.2 water:congo odds:70
+me: The river carries whole islands of green past me. // On one of them sat a heron who was travelling. We greeted each other like people in two trains. | 河水载着一座座绿色的小岛从我面前过去。 // 有座岛上坐着一只赶路的鹭，我们互相致意，像两列火车上的人。
+@ post congo.3 by:A_drum_maker/做鼓的人 odds:60 been:congo !water:congo
+: I have stretched a new drum and tried it at the river. From the other bank, two countries away as one says here, somebody corrected my rhythm. He was right. | 我绷了一面新鼓，到河边试音。对岸是另一个国家，有人纠正了我的节奏。他说得对。
+
+# ---- the Red Sea ----
+@ home redsea.1 water:redsea odds:80
+guest4: You ask why it is called red. It is blue, as you see. // On some mornings, when the small algae bloom, it remembers its name. | 你问为什么叫红海，明明是蓝的，你也看见了。 // 有些早晨，小小的藻开了花，它就想起自己的名字。
+@ sea redsea.2 water:redsea odds:70
+me: The desert comes down to the water and stops there, exactly. // The one has nothing, the other has everything. They have been neighbours for a very long time. | 沙漠一直走到水边，刚好停住。 // 一边什么也没有，一边什么都有，它们做了很久很久的邻居。
+@ post redsea.3 by:A_camel_driver/赶骆驼的人 odds:60 been:redsea !water:redsea
+: My camel has looked at the sea every evening since you were here. I asked what it sees there. It chewed. I believe that it is planning something. | 你来过以后，我的骆驼每天傍晚都看海。我问它看见了什么，它只是嚼。我想它在盘算什么。
+
+# ---- the Comoros ----
+@ home comoros.1 water:comoros odds:80
+guest1: For the scholars that old blue fish was gone for sixty million years. // For my grandfather it was the one that you throw back because it tastes bad. | 在学者那里，那种蓝色的老鱼消失了六千万年。 // 在我爷爷那里，它是那种不好吃、扔回去的鱼。
+@ sea comoros.2 water:comoros hour:Night odds:75
+me: Two hundred metres below me somebody stands on their head in a cave, as they did before there were trees. // I have turned the lamp down. One should not hurry such people. | 我脚下两百米的洞里，有谁正倒立着，在有恐龙的时候就这样了。 // 我把灯调暗了。这样的长辈，不该去催。
+@ post comoros.3 by:Clove_garden/丁香园 odds:60 been:comoros !water:comoros
+: This letter should smell of cloves. If it smells of fish, it has been to you before it was opened. We enclose three. Put them where you miss us. | 这封信应该有丁香的味道。要是有鱼味，那是还没拆就先到了你那里。附上三粒，放在你想念我们的地方。
++ luck 1
+
+# ---- False Bay ----
+@ home falsebay.1 water:falsebay odds:80
+guest3: The sailors took this bay for the other one, that is why it is called false. // The bay has never made a mistake about the sailors. | 水手们把这个湾错认成另一个，所以叫它“假湾”。 // 这个湾可从来没认错过水手。
+@ sea falsebay.2 water:falsebay odds:75
++ sound splash
+me: A penguin has climbed aboard, has gone through the bait, and has left by the other side. // I feel that I have been inspected. | 一只企鹅爬上船，把饵翻了一遍，从另一边下去了。 // 我觉得自己刚刚接受了检查。
+@ post falsebay.3 by:A_penguin_guard/看企鹅的人 odds:60 been:falsebay !water:falsebay
+: Regarding your complaint about the bait: the penguin has been questioned. It says that it was somebody else in the same suit. There are two thousand of them. | 关于您对鱼饵的投诉：企鹅已接受询问。它说是另外一位，穿的是同样的衣服。我们这里一共有两千只。
++ stamps 12
+
+# ---- the Maldives ----
+@ home maldives.1 water:maldives odds:80
+guest4: The highest hill of my country is as tall as a door. From up there one sees everything. | 我们国家最高的山，跟一扇门差不多高。站在上面，什么都看得见。
+@ sea maldives.2 water:maldives hour:Night odds:75
+me: The beach is glowing. Every wave that breaks lights up, blue, and goes out. // I walked along it and left shining footprints. For once one could see where I had been. | 海滩在发光。每一道浪碎开，就亮起蓝光，又熄灭。 // 我沿着走，留下发亮的脚印。难得有一次，看得出我来过哪里。
++ luck 1
+@ post maldives.3 by:An_island/一座小岛 odds:60 been:maldives !water:maldives
+: Our schoolchildren have measured: the island is 611 steps round. With you on it it was 612, because you stood in the way. Come and stand there again. | 我们学校的孩子量过了：绕岛一圈六百一十一步。你在的时候是六百一十二步，因为你站在路上。再来站一次吧。
+
+# ---- Lake Baikal ----
+@ home baikal.1 water:baikal odds:80
+guest2: A fifth of all the fresh water that runs on this earth is in this one lake. // We make tea with it. It does not get less. | 全世界地面上的淡水，五分之一在这一个湖里。 // 我们拿它泡茶，喝不少。
+@ sea baikal.2 water:baikal odds:75 season:Winter
+me: The ice is as clear as a window. // A seal swam up underneath, looked at my boots for some time, and went to tell the others. | 冰像窗户一样透明。 // 一只海豹从底下游上来，看了我的靴子好一阵，去告诉别人了。
+@ post baikal.3 by:A_tea_house/湖边茶馆 odds:60 been:baikal !water:baikal
+: At night the lake talks. It cracks from one shore to the other, thirty kilometres in a second, and then it is quiet, as if it had said its piece. The dog answers. | 夜里湖会说话，一道裂声从这岸到那岸，一秒钟就到，然后安静了，像是话说完了。狗会答应一声。
+
+# ---- Kamchatka ----
+@ home kamchatka.1 water:kamchatka odds:80
+guest3: The bears here know more about salmon than the institute does. // We asked one to give a talk. It came, ate the slides, and left. | 这里的熊比研究所更懂鲑鱼。 // 我们请过一头来讲课，它来了，吃掉了幻灯片，走了。
+@ sea kamchatka.2 water:kamchatka odds:75
+me: On the other bank sits a bear and fishes. We have been watching each other for an hour. // It catches more. I should like to ask it something, but not very much. | 对岸坐着一头熊在捕鱼，我们互相看了一个小时。 // 它抓得比我多。我想向它请教，但也不是特别想。
+@ post kamchatka.3 by:Volcano_post/火山观测站 odds:60 been:kamchatka !water:kamchatka
+: Three of our mountains smoked on the day when you left. We do not draw conclusions. But the fourth one asked when you are coming back. | 你离开那天，我们有三座山冒了烟。我们不下结论。不过第四座问起，你什么时候再来。
+
+# ---- Shiretoko ----
+@ home shiretoko.1 water:shiretoko odds:80
+guest1: In February the ice arrives. // It comes from the far north, without a ticket, and stays until the end of March. We keep a place for it. | 二月，流冰就到了，从很远的北方来，没有票，住到三月底。 // 我们给它留着地方。
+@ sea shiretoko.2 water:shiretoko odds:75 season:Winter+Spring
+me: Between the floes a small orange thing swims, with wings, as big as a fingernail. // They call it the angel of the ice. It eats snails. One can be both. | 浮冰之间游着一个橙色的小东西，长着翅膀，指甲那么大。 // 这里叫它冰海天使。它吃螺。这两件事并不矛盾。
+@ post shiretoko.3 by:The_hot_spring/温泉旅馆 odds:60 been:shiretoko !water:shiretoko
+: We found your towel. The owl had taken it to the big tree. We asked for it back. The owl turned its head once all the way round, so we left it there. | 您的毛巾找到了，是岛枭把它带到了大树上。我们想要回来，它把头整整转了一圈，我们就没再提。
+
+# ---- the Great Barrier Reef ----
+@ home barrier.1 water:barrier odds:80
+guest4: Once a year, a few nights after the full moon, the whole reef decides at the same hour to have children. // The water looks like snow that falls upwards. | 每年一次，满月之后的几个夜里，整片珊瑚礁在同一个钟头决定生孩子。 // 海水看上去像往上下的雪。
+@ sea barrier.2 water:barrier odds:75
+me: A small blue fish has a shop under my boat. The big ones queue up, open their mouths, and are cleaned. // I have waited too. It looked at me for a while and shook its head. | 我船底下有条小蓝鱼开了一家店。大鱼排着队，张开嘴，让它打扫。 // 我也排了，它看了我一会儿，摇了摇头。
+@ post barrier.3 by:A_reef_warden/护礁员 odds:60 been:barrier !water:barrier
+: Every visitor asks how the reef is. You asked how I am. So: the reef is having a hard time, and I go down to it every morning and tell it that somebody asked. | 每位客人都问珊瑚礁怎么样，只有你问我怎么样。那我就说：珊瑚礁过得不容易。我每天早上下去，告诉它有人问起过。
+
+# ---- Tasmania ----
+@ home tasmania.1 water:tasmania odds:80
+guest2: After us there comes nothing any more until the ice. // We are the last shop before the end. That is good for business. | 过了我们这里，一直到冰原都没有东西了。 // 我们是尽头之前最后一家店，生意挺好。
+@ sea tasmania.2 water:tasmania odds:70
+me: Something with leaves is swimming past. It is a sea dragon, dressed as a garden. // It believes that I have not noticed. I have looked elsewhere. | 一团叶子游了过去，是海龙，打扮成一座花园。 // 它以为我没看出来，我就看着别处。
+@ post tasmania.3 by:The_last_shop/最后一家店 odds:60 been:tasmania !water:tasmania
+: You bought a ball of string and said that it would do until the end of the world. Kindly tell us when it is used up. We would be curious in more than one way. | 你在我们这儿买了一团绳子，说够用到世界尽头。用完了请告诉我们一声，我们想知道的不止一件事。
+
+# ---- the Daly ----
+@ home daly.1 water:daly odds:80
+guest3: Rule one: do not stand where you stood yesterday. // The crocodile has a good memory. Rule two: that was not a log. | 第一条：昨天站过的地方，今天别站，鳄鱼记性很好。 // 第二条：那个不是木头。
+@ sea daly.2 water:daly odds:75
+me: The log has been lying there since the morning. It has blinked. // I have begun to count my fingers, only to have something to do. | 那根木头从早上起就在那里，刚才眨了一下眼。 // 我开始数手指，纯粹是找点事做。
+@ post daly.3 by:A_ranger/巡河员 odds:60 been:daly !water:daly
+: In the wet season the river climbed up to the third step of my house. A barramundi looked in at the kitchen window. I offered tea. It was only passing through. | 雨季里，河爬到我家第三级台阶。一条尖吻鲈在厨房窗口往里看，我请它喝茶，它说只是路过。
+
+# ---- Kona ----
+@ home kona.1 water:kona odds:80
+guest1: The black beach there is younger than my mother. She does not like it when I say so. // The island is still being made. Please excuse the noise. | 那片黑沙滩比我妈妈还年轻，这话她不爱听。 // 这座岛还在建造中，噪音请多包涵。
+@ sea kona.2 water:kona hour:Night odds:80
+me: I let the lamp hang in the water. Then the mantas came and turned somersaults, wide as a room. // I forgot that I was fishing. So did the fish. | 我把灯垂进水里。蝠鲼来了，在光里慢慢翻跟头，有一间屋子那么宽。 // 我忘了自己在钓鱼，鱼也忘了。
++ luck 1
+@ post kona.3 by:A_coffee_farmer/种咖啡的人 odds:60 been:kona !water:kona
+: My trees stand on lava. They say that it gives strength. I drank three cups and repaired the roof, the neighbour's roof, and the church. I enclose a small bag. Careful. | 我的咖啡树长在火山岩上，都说喝了有力气。我喝了三杯，修了自家屋顶、邻居家屋顶，还有教堂。附上一小包，请当心。
++ stamps 10
++ luck 1
+
+# ---- Monterey ----
+@ home monterey.1 water:monterey odds:80
+guest4: Beside the pier the sea floor falls away, deeper than any canyon on land. // The sea lions lie on the edge and sleep. Nobody has told them, or they do not mind. | 码头旁边，海底直直陷下去，比陆地上的峡谷还深。 // 海狮就躺在边上睡觉。没人告诉过它们，要么就是它们不在乎。
+@ sea monterey.2 water:monterey odds:75
+me: An otter is lying on its back with a stone on its chest and is opening a shell. // It looks across at my tackle box. I believe that it feels sorry for me. | 一只海獭仰躺着，胸口放块石头，正在敲贝壳。 // 它朝我的工具箱看了一眼。我想它在同情我。
+@ post monterey.3 by:The_kelp_house/海藻林水族馆 odds:60 been:monterey !water:monterey
+: One of our octopuses has gone out at night, three tanks further, has eaten a crab, and has closed the lid behind it. We only noticed because it had wiped the floor. | 我们有只章鱼夜里出门，走到隔着三个缸的地方，吃了只螃蟹，还把盖子盖好了。我们会发现，是因为它顺手擦了地。
+
+# ---- the Inside Passage ----
+@ home salish.1 water:salish odds:80
+guest2: The orcas here have a dialect. The aunts teach it to the small ones. // Those from the open sea are not understood, but they are greeted. | 这里的虎鲸说方言，是姨妈们教给小的的。 // 外海来的，听不懂，但会打招呼。
+@ sea salish.2 water:salish odds:75
+me: Breath. Somebody very large breathed out right behind me, in the fog. // Then once more, smaller. A mother and child. I did not turn round. It was not meant for me. | 呼吸声。雾里，很大的谁在我正背后呼了一口气，接着又一声，小一些。 // 是母亲和孩子。我没有回头，那不是给我听的。
+@ post salish.3 by:A_wood_carver/木雕师傅 odds:60 been:salish !water:salish
+: The cedar that I am carving fell by itself, in the storm of the year when I was born. I asked it for its opinion on every cut. It took a long time to answer. It is a salmon now. | 我正在刻的这棵雪松，是我出生那年风暴里自己倒下的。每一刀我都先问问它，它要想很久才回答。现在它是一条鲑鱼了。
+
+# ---- Bristol Bay ----
+@ home bering.1 water:bering odds:80
+guest3: Every summer some fifty million salmon come home here. // Nobody has invited them and everybody is on time. My cousins cannot manage that with a letter. | 每年夏天，这里有五千万条鲑鱼回家。 // 没人请，个个准时。我那些表亲，写信去请都做不到。
+@ sea bering.2 water:bering odds:70 season:Summer+Autumn
+me: The river has turned red with backs. They are all going up and I am the only one who sits. // I felt that I was in the way, and pulled in my feet. | 整条河都是红色的背。它们全在往上走，只有我坐着。 // 我觉得自己挡了路，把脚收了回来。
+@ post bering.3 by:The_cannery/鱼罐头厂 odds:60 been:bering !water:bering
+: The season is over, we are eleven people and one piano again. Nobody can play. We have five months. If you know of an easy piece, write. | 渔季结束了，又只剩我们十一个人和一架钢琴。谁也不会弹，不过有五个月时间。你要是知道什么简单的曲子，写信告诉我们。
+? Three notes | 三个音的 || Only the left hand | 只用左手的
+1> me: Three notes. In April they wrote: "We can do it. The dog sings the third." | 三个音就够。四月他们来信说：“我们会了，第三个音由狗来唱。”
+1> + stamps 20
+2> me: In April they wrote: "The left hand is ready. Who has a right one?" | 四月他们来信说：“左手练好了，谁有右手？”
+2> + stamps 20
+
+# ---- the Great Lakes ----
+@ home huron.1 water:huron odds:80
+guest1: It has waves, storms, wrecks and lighthouses, and one can drink it. // The sea has never forgiven us for that. | 它有浪、有风暴、有沉船、有灯塔，还可以喝。 // 这一点，海一直没有原谅我们。
+@ sea huron.2 water:huron odds:70
+me: I tasted the water, out of habit. Sweet. I looked round for somebody whom I could tell. | 我习惯性地尝了尝水，是淡的。我四下看了看，想找个人说说这件事。
+@ post huron.3 by:A_wreck_diver/沉船潜水员 odds:60 been:huron !water:huron
+: In our cold water the old ships keep for ever. On one of them the table is still laid. I put a spoon straight. I hope that this was in order. | 我们这里水冷，老船能一直保存下去。有一条船上，餐桌还摆着。我把一把勺子摆正了，希望没有不妥。
+
+# ---- the bayou ----
+@ home bayou.1 water:bayou odds:80
+guest4: Here one does not hurry. The water does not either. It has been on its way to the sea since Monday. | 在这里不用急，水也不急。它从星期一起就在往海里走了。
+@ sea bayou.2 water:bayou odds:75 hour:Dusk+Night
++ sound frog
+me: First one frog. Then all of them. Then a trombone, far away between the trees. Nobody lost the beat. | 先是一只青蛙，然后全部，然后，远处树林里有一把长号。谁也没乱了拍子。
+@ post bayou.3 by:Aunt_Odile/奥迪尔姨妈 odds:60 been:bayou !water:bayou
+: You ate two bowls and said that you were full. In this house that is considered the beginning. The third bowl is standing here. I heat it up every Sunday. | 你吃了两碗，说饱了。在我们家，那只算开头。第三碗还放在这里，我每个星期天都热一遍。
++ luck 1
+
+# ---- the Grand Banks ----
+@ home banks.1 water:banks odds:80
+guest2: There used to be so many cod here that one let down a basket. Then we became clever. // Now we are careful, and they are slowly coming back. One learns late, but one learns. | 从前这里的鳕鱼多得放个篮子就能捞。后来我们变聪明了。 // 现在我们变小心了，它们也慢慢回来了。学得晚，总算学会了。
+@ sea banks.2 water:banks odds:75 sky:Fog
++ sound foghorn
+me: Fog, so thick that I leaned against it. Somewhere an iceberg went past. // One could not see it. It only became cooler, and very quiet, and then warmer again. | 雾浓得可以靠上去。 // 有座冰山从哪里经过，看不见，只是忽然凉了、静了，然后又暖回来。
+@ post banks.3 by:The_fog_signal/雾号站 odds:60 been:banks !water:banks
+: Two hundred days of fog a year, and I give the signal every minute. You were the first who ever gave one back. I made a note: "answered". Then I had to sit down. | 一年两百天的雾，我每分钟拉一次雾号。你是头一个回我一声的。我在记录上写了“有回应”，然后得坐下缓一缓。
++ stamps 25
+
+# ---- off Hatteras ----
+@ home hatteras.1 water:hatteras odds:80
+guest3: Out there a warm river runs through the cold sea, blue as ink. // You can put one hand in the one and one hand in the other. Everybody does. Nobody admits it. | 外面有一条暖河穿过冷海，蓝得像墨水。 // 你可以一只手放这边，一只手放那边。人人都试过，没人承认。
+@ sea hatteras.2 water:hatteras odds:70
+me: One hand warm, one hand cold. I can confirm it. | 一只手暖，一只手凉。属实。
+@ post hatteras.3 by:A_dune_house/沙丘上的房子 odds:60 been:hatteras !water:hatteras
+: The dune has moved again, and our house now stands on the other side of the road. We did not do anything. Please note the new address. It is the old one, looked at from behind. | 沙丘又挪了，我家现在到了路的另一边，我们什么也没做。请记下新地址：就是旧地址，从背面看。
+
+# ---- the Keys ----
+@ home keys.1 water:keys odds:80
+guest1: Our road runs over the sea, from island to island. // In the evening all drive to the last one and clap when the sun goes down. It has not failed us once. | 我们的公路架在海上，一个岛接一个岛。 // 傍晚大家都开到最后一个岛，太阳落下去就鼓掌。它一次也没让我们失望。
+@ sea keys.2 water:keys odds:75 hour:Dusk
+me: The sun went down and from the shore came applause. I bowed a little. One never knows. | 太阳落下去，岸上传来掌声。我微微鞠了一躬，万一呢。
+@ post keys.3 by:A_pelican/一只鹈鹕 odds:60 been:keys !water:keys
+: (No text. Only a large wet footprint, a scale, and the smell of a very good lunch.) | （没有文字，只有一个很大的湿脚印、一片鱼鳞，和一顿很不错的午饭的味道。）
+
+# ---- the Galapagos ----
+@ home galapagos.1 water:galapagos odds:80
+guest4: The animals here have never learned to be afraid. If one lies on your towel, it is no longer your towel. | 这里的动物从没学过害怕。要是有谁躺在你的毛巾上，那就不是你的毛巾了。
+@ sea galapagos.2 water:galapagos odds:75
+me: A lizard has come out of the sea, has sneezed salt at me, and has lain down in the sun. // It looks like something from the beginning, and as if it had not noticed the rest. | 一只蜥蜴从海里爬上来，朝我打了个带盐的喷嚏，躺下晒太阳。 // 它像是最早那会儿就有的，后来的事一概没注意。
+@ post galapagos.3 by:The_barrel_post/木桶邮局 odds:60 been:galapagos !water:galapagos
+: On our island there is a barrel. One puts letters in, and whoever is going that way takes them along. This one lay there for eleven months. Then somebody was going your way. | 我们岛上有只木桶，信放进去，谁顺路谁就带走。这一封躺了十一个月，后来有人顺路去你那里。
++ stamps 15
+
+# ---- Manaus ----
+@ home manaus.1 water:manaus odds:80
+guest2: Two rivers meet here, one black and one brown, and for miles they flow side by side and do not mix. // My parents were like that. It was a good marriage. | 两条河在这里相遇，一条黑，一条黄，并排流好几里也不混在一起。 // 我父母就是这样，那是一段好婚姻。
+@ sea manaus.2 water:manaus odds:75
+me: A dolphin came up beside me. It was pink. // I looked at the bait, at the sun, at my tea. No. It was pink. | 一头海豚在我旁边浮上来，是粉红色的。 // 我看了看饵，看了看太阳，看了看我的茶。没错，是粉红色的。
+@ post manaus.3 by:The_opera_house/雨林歌剧院 odds:60 been:manaus !water:manaus
+: Yesterday it rained so hard on the roof that nobody could hear the singer. She sang to the end. Then the rain stopped at once, and we were not sure whom to applaud. | 昨天雨打在屋顶上，谁也听不见歌手的声音。她唱到了最后一句，雨忽然停了，我们不知道该给谁鼓掌。
+
+# ---- the Pantanal ----
+@ home pantanal.1 water:pantanal odds:80
+guest3: The capybara sits with everybody. With the birds, the turtles, even with the caiman. // We have studied how it does it. It does nothing. | 水豚跟谁都能坐在一起，鸟、龟，连凯门鳄也行。 // 我们研究过它怎么做到的：它什么也不做。
+@ sea pantanal.2 water:pantanal odds:75
+me: A capybara has sat down beside me. We have been looking at the float for an hour. // When it left I felt better, and I could not say about what. | 一只水豚坐到我旁边，我们一起看了一个小时浮漂。 // 它走的时候，我心里好受多了，也说不上是哪件事。
++ luck 1
+@ post pantanal.3 by:A_cowherd/放牛的人 odds:60 been:pantanal !water:pantanal
+: The water has come. Where you walked, one rows now. My horse swims to the pasture and I sit on it and keep my hat dry. It is the most beautiful way to work that I know. | 涨水了，你走过的地方现在要划船。我的马游着去草场，我坐在上面，保持帽子干燥。这是我知道的最美的上班路。
+
+# ---- the Beagle Channel ----
+@ home beagle.1 water:beagle odds:80
+guest1: This is the town at the end of the world. // There is another one on the other bank that says the same. We wave to each other, coolly. | 这里是世界尽头的城镇。对岸还有一个，也这么说。 // 我们互相挥手，客气而冷淡。
+@ sea beagle.2 water:beagle odds:70
+me: All four seasons came by within an hour. // I put on all that I have, took it off, put it on. The sea lions regard it as a performance. | 一个钟头里四个季节都来过了。 // 我把所有衣服穿上，脱下，又穿上。海狮们当成表演来看。
+@ post beagle.3 by:Prison_railway/尽头的小火车 odds:60 been:beagle !water:beagle
+: Our railway is seven kilometres long and leads to the end of the world. There it turns round, because people want their supper. That is the part that nobody writes about. | 我们的铁路七公里长，通到世界尽头。到了那里就掉头，因为大家要回去吃晚饭。这一段，从来没有人写过。
+
+# ---- the Antarctic Peninsula ----
+@ home peninsula.1 water:peninsula odds:80
+guest4: We have a post office. It has three staff, and a great many penguins who queue without wanting anything. | 我们这里有个邮局，一年开四个月，三名职员，还有许多企鹅排队，什么也不办。
+@ sea peninsula.2 water:peninsula odds:75
+me: A penguin brought a pebble and put it down in front of me. I have asked. // It means either "marry me" or "you are standing on my nest". I moved, and I kept the pebble. | 一只企鹅叼来一颗小石子，放在我面前。 // 我打听过，意思是“嫁给我吧”，或者“你站在我的窝上”。我挪开了，石子留着。
++ luck 1
+@ post peninsula.3 by:Southern_post/最南邮局 odds:60 been:peninsula !water:peninsula
+: This letter was stamped by hand, at minus eleven, by somebody in two pairs of gloves. If the postmark is crooked, that was the penguin. He is new. | 这封信是在零下十一度手工盖的戳，盖戳的人戴着两副手套。要是邮戳歪了，那是企鹅盖的，它是新来的。
++ stamps 30
+
+# ---- Kerguelen ----
+@ home kerguelen.1 water:kerguelen odds:80
+guest2: There are no trees here. The wind has asked them not to. There is a cabbage. We are proud of it. | 这里没有树，风请它们别来。有一种卷心菜，我们为它自豪。
+@ sea kerguelen.2 water:kerguelen odds:75
+me: I cast into the wind. The hook came back, passed me and went on. I have caught the harbour. | 我迎着风抛竿。钩子飞回来，越过我，继续往前飞。我钓到了港口。
+@ post kerguelen.3 by:The_station/考察站 odds:60 been:kerguelen !water:kerguelen
+: The next ship comes in four months. We have read your letter in turn, one line a day each. On Sunday we read the stamp. | 下一班船四个月后到。你的信我们轮流读，每人每天一行。星期天读邮票。
+? Write a long one | 写封长的 || Write many short ones | 写很多封短的
+1> me: Eleven pages. The answer was: "That will do until August. Thank you. Please use both sides next time." | 我写了十一页。回信说：“够读到八月了，谢谢。下次请写两面。”
+1> + stamps 30
+2> me: Forty letters, each of one line. The answer was: "Now everybody has post." | 四十封，每封一行。回信说：“现在人人都有信了。”
+2> + stamps 30
+
+# ---- the Azores ----
+@ home azores.1 water:azores odds:80
+guest3: Those who cross the ocean paint a picture on our harbour wall, or else the sea is offended. // There is hardly any room left. The sea is very easily offended. | 横渡大洋的人都要在我们港口的墙上画一幅画，不然海会生气。 // 墙快没地方了，海很容易生气。
+@ sea azores.2 water:azores odds:75
+me: A sperm whale lay on the surface and slept, upright, like a tower that rests. // I rowed past on tiptoe. It can be done. | 一头抹香鲸竖着睡在水面上，像一座歇着的塔。 // 我踮着脚把船划了过去，这是做得到的。
+@ post azores.3 by:The_harbour_wall/港口的墙 odds:60 been:azores !water:azores
+: Your little picture is still there. Beside it somebody has painted a boat, and beside that a third person a sun. Nobody knows anybody. It looks as if you had planned it. | 你画的那幅小画还在。旁边有人添了一条船，再旁边又有人添了太阳。谁也不认识谁，看着却像商量好的。
+
+# ---- the Sargasso Sea ----
+@ home sargasso.1 water:sargasso odds:80
+seven: This sea has no shore. It is the only one. It is bounded by four currents. // I like the thought: held together by movement. | 这片海没有岸，全世界只有它这样，四面都是洋流。 // 我喜欢这个想法：靠流动围成一处地方。
+@ sea sargasso.2 water:sargasso odds:75
+me: All the eels of our rivers come from here, and nobody has ever seen it happen. // I sat above it all night. I have not seen it either. I believe that they waited until I had gone. | 所有河里的鳗鱼都从这里来，可从没有人亲眼见过。 // 我在上面坐了一整夜，也没看见。我想，它们在等我走。
+@ post sargasso.3 by:An_eel/一条鳗鱼 odds:60 been:sargasso !water:sargasso kinds>=120
+: (The paper is thin and quite transparent. It says only: "On the way. Three years. Do not wait up.") | （信纸很薄，几乎透明，上面只有一句：“在路上了，三年。不用等门。”）
+
+# ---- Spitsbergen ----
+@ home svalbard.1 water:svalbard odds:80
+guest1: Here one leaves the car doors unlocked, so that anybody can jump in when a bear comes. // That is also a way to know one's neighbours. | 这里的车门从来不锁，熊来了，谁都可以跳上去。 // 认识邻居，这也是个办法。
+@ sea svalbard.2 water:svalbard odds:75 season:Summer
+me: It is midnight and the sun is shining. // I have fished until yesterday became tomorrow. My watch has given up. | 半夜十二点，太阳照着。 // 我钓到昨天变成了明天，手表已经放弃了。
++ time 20
+@ post svalbard.3 by:The_seed_store/种子库 odds:60 been:svalbard !water:svalbard
+: Deep in our mountain lie the seeds of all fields in the world, in case somebody should need them. It is very quiet work. Sometimes I tell them that it is raining somewhere. | 我们的山里存着全世界田地的种子，以备有人需要。这份工作很安静。有时候我告诉它们，某个地方正在下雨。
+
+# ---- the Sundarbans ----
+@ home sundarbans.1 water:sundarbans odds:80
+guest4: The forest stands in the sea, on its toes. Twice a day it gets wet knees. // There is a tiger in it who swims better than you do. Good night. | 这片森林踮着脚站在海里，一天湿两次膝盖。 // 里面有只老虎，游泳比你好。晚安。
+@ sea sundarbans.2 water:sundarbans odds:75
+me: Fresh footprints in the mud, as large as plates. // They lead to the water. On the other side of my boat they lead out again. | 泥上有新脚印，盘子那么大，一直走到水里。 // 在我的船另一边，又从水里走了出来。
+@ post sundarbans.3 by:A_honey_seeker/采蜜的人 odds:60 been:sundarbans !water:sundarbans
+: In spring we go for honey. We wear a mask on the back of the head, so that the tiger thinks that we are looking at him. He knows, of course. But he appreciates the effort. | 春天我们进林子采蜜，后脑勺上戴个面具，让老虎以为我们在看它。它当然知道，不过它领这份情。
++ stamps 12
+
+# ---- Dakar ----
+@ home dakar.1 water:dakar odds:80
+guest2: Every boat here has painted eyes and a name. // My cousin's is called "Slowly". It has overtaken all the others, in years. | 这里每条船都画着眼睛，有自己的名字。 // 我表弟的船叫“慢慢来”，论年头，它超过了所有的船。
+@ sea dakar.2 water:dakar odds:75 hour:Dawn+Dusk
+me: Two hundred painted boats came home at once, through the surf. The whole beach pulled. // Somebody put a rope into my hand as well, and nobody asked who I was. | 两百条彩色的船一起穿过浪花回来，整个沙滩的人都在拉绳。 // 有人也往我手里塞了一根，没人问我是谁。
++ luck 1
+@ post dakar.3 by:A_boat_painter/画船的人 odds:60 been:dakar !water:dakar
+: You asked what the eyes on the boats are for. So that they find the way, I said. That was for visitors. In truth it is for us: one does not leave somebody who looks at one. | 你问船上画眼睛做什么，我说是为了认路，那是说给客人听的。其实是为了我们自己：它看着你，你就不会丢下它。
+
+# ---- Xochimilco ----
+@ home xochimilco.1 water:xochimilco odds:80
+guest3: The axolotl decided to stay a child for ever, and it can grow back a leg. // The doctors ask how. It smiles. It always smiles. That does not help. | 美西螈决定一辈子当孩子，腿断了还能长回来。 // 医生问它怎么做到的，它笑笑。它一直在笑，这没什么帮助。
+@ sea xochimilco.2 water:xochimilco odds:75
+me: A boat with flowers drifted past, then one with a brass band, then one that sold maize. // I bought maize and got a song with it. The fish waited. They know Sundays. | 漂过来一条花船，又一条载着铜管乐队，又一条卖玉米。 // 我买了玉米，附送一首歌。鱼都等着，它们知道今天是星期天。
++ luck 1
+@ post xochimilco.3 by:Floating_garden/水上菜园 odds:60 been:xochimilco !water:xochimilco
+: My great-grandfather made this field out of reeds and mud, in the middle of the lake. It has been afloat for a hundred years. The lettuce sends its regards. It is a little seasick. | 我曾祖父用芦苇和泥，在湖中央造了这块地，已经浮了一百年。生菜向你问好，它有点晕船。
+
+# ---- on the way, wherever it is ----
+@ dawn abroad.1 abroad odds:70
+me: I woke and did not know where I was. Then the boat creaked on the left side, as always. Ah. At home. | 醒来不知道自己在哪儿，然后船左边吱呀响了一声，跟平时一样。哦，在家。
+@ dawn abroad.2 abroad sailed>=40 odds:60
+seven: We have now travelled once round the earth, if one adds it all up. // We are exactly where one would be without travelling. I find this moving. | 加起来，我们已经绕了地球一圈。 // 现在的位置，和从没出过门是一样的。我觉得这很动人。
+@ night abroad.3 abroad odds:70
+me: I have turned the lamp towards home. That is over the horizon, so it cannot see it. It can surely tell. | 我把灯转向家的方向。隔着海平线，那边看不见，但一定知道。
+@ night abroad.4 abroad sailed>=20 odds:60
+me: Other stars. They have the same job, however. | 星星换了一批，不过做的是同一份工作。
+@ home abroad.5 abroad none odds:80
+seven: A whole day without a fish. // I had prepared a sentence with a {fish} in it. It was a very good sentence. | 今天一条也没有。 // 我本来准备了一句话，里面有一条{fish}。那句话真的很好。
+@ post abroad.6 who:pip abroad odds:80
+: I put my finger on the globe where you are. It is nearly at the edge. Please hold on tight when you go round. Pip | 我把手指放在地球仪上你在的地方，快到边上了。转过去的时候请抓紧。皮皮
+@ post abroad.7 who:ink abroad odds:80
+: Nobody has been here. I have therefore talked to nobody. He is a good listener. When are you coming back? I ask on his behalf. Ink | 你走以后没有人来，所以我只好跟“没有人”聊天，他很会听。你什么时候回来？我替他问的。阿墨
+@ post abroad.8 who:bo abroad odds:80 sailed>=15
+: Does she still leak on the left? Good. As long as she leaks she is not full. Come home before the paint is off. Bo | 左边还漏吗？好，还在漏就说明没灌满。趁漆还没掉光，回家来。老波
+@ post abroad.9 who:keeper abroad odds:80
+: I move the lamp a little further round every night, to where you are. The ships are confused. I have explained it to them. They think that it is right. | 每天夜里，我把灯多转一点，转向你在的地方。船都糊涂了。我跟它们解释过，它们觉得应该这样。
+@ post abroad.10 who:fen abroad odds:80 kinds>=60
+: Kindly note the time zone with each fish. I have found one in your log that was caught before it bit. Fen | 请给每条鱼注明时区。我在您的记录里发现一条，上钩之前就已经被钓到了。芬

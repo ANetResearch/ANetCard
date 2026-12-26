@@ -1,0 +1,169 @@
+# Bottles: people who write once. Some of it was not meant for anybody.
+
+@ bottle one.1 by:A_pilot/一位飞行员 odds:50
+: From up here your lamp is the only thing for two hours. I tip the wing every time. My passengers think that it is the wind. | 从天上看，两个小时的航程里，只有你这一盏灯。每次我都晃一下机翼，乘客以为是风。
+@ bottle one.2 by:Shopping_list/购物清单 odds:50
+: Eggs. Flour. Candles. Something for the cough. Do not forget to say it to her this time. Onions. | 鸡蛋。面粉。蜡烛。治咳嗽的药。这次别忘了告诉她。洋葱。
+@ bottle one.3 by:A_message/一张便条 odds:50
+: If you find this bottle, please return it. It belongs to a set of six. | 捡到这个瓶子请归还，它是一套六只里的一只。
++ stamps 6
+@ bottle one.4 by:A_boy,_nine/男孩，九岁 odds:50
+: I am on an island. I have been here since breakfast. There is no danger. I would only like somebody to look for me a little. | 我在一座岛上，从早饭后就在了。没有危险，我只是想有人来找找我。
+? I am looking | 正在找 || Found you | 找到你了
+1> me: I shouted a name, any name, over the water. From somewhere came a very happy "here". | 我朝水面上随便喊了个名字。不知从哪里传来很高兴的一声：“在这儿。”
+2> me: The answer came back by the next tide: "Already? I had only just hidden." | 下一次涨潮，回信就到了：“这么快？我才刚藏好。”
+@ bottle one.5 by:Nobody/没有人 odds:45
+: (The paper is empty. Somebody has folded it very carefully.) | （纸是空白的，有人把它折得非常仔细。）
++ luck 1
+@ bottle one.6 by:An_old_captain/退休船长 odds:50
+: I have a garden now. I have put the beans in a convoy. The one at the back cannot keep up, so we all grow more slowly. | 我现在有个园子，豆苗排成了船队。最后那棵跟不上，我们大家就都长慢一点。
+@ bottle one.7 by:To_the_sea/致大海 odds:50
+: Dear sea, you still have my left shoe. You may keep it. But then kindly take the right one as well. It has not been itself since. (No shoe is enclosed.) | 亲爱的大海：我左脚的鞋还在你那儿，送你了。那右脚的也请一起收下吧，它一直打不起精神。（信里没有附鞋。）
+@ bottle one.8 by:A_translator/一位译者 odds:50 kinds>=20
+: In my language there is a word for the quiet after a wave. In yours there is none. I have been looking for eleven years. For the time being I leave the place empty, like this:            . | 我的语言里有一个词，指浪过去之后的那阵安静。你们的语言里没有。我找了十一年，暂时先空着，像这样：　　　　。
+@ bottle one.9 by:A_ship's_cook/一名船上厨子 odds:50
+: Day 40. They are complaining about the soup. Day 41. I have made the soup without salt. Day 42. They are now complaining more precisely. | 第四十天，他们抱怨汤。第四十一天，我煮汤没放盐。第四十二天，他们抱怨得更准确了。
+@ bottle one.10 by:Two_sisters/姐妹俩 odds:50
+: We have divided everything. She got the house and I got the view. Now I sit in her kitchen every day and look out. It works very well. | 我们把东西都分好了，房子归她，风景归我。现在我每天坐在她的厨房里往外看，一切都好。
+@ bottle one.11 by:A_piano_tuner/调音师 odds:50 landed>=70
+: I was called to a piano on a sandbank. No house, no owner. I tuned it. When I looked back from the boat, somebody was playing. | 有人叫我去沙洲上给一架钢琴调音。没有房子，也没有主人。我调好了。上船回头一看，有人在弹。
+@ bottle one.12 by:A_message/一张便条 odds:50
+: To whom it may concern: it concerns me. I only wanted to have written that once. | 敬启者：其实是写给我自己的。我只是一直想用一次“敬启者”。
+@ bottle one.13 by:A_gardener/一位园丁 odds:50 season:Spring
+: In this bottle there were eleven seeds. If there are fewer now, then somewhere between me and you there is a flower on the water. | 这个瓶子里原本有十一粒种子。要是少了，那么在我和你之间的水面上，有个地方开着花。
+@ bottle one.14 by:A_night_porter/夜班门房 odds:50
+: In our hotel there is a guest in room nine who has been "leaving tomorrow" since 1979. I carry his suitcase down every morning and up every evening. We are both in very good shape. | 我们旅馆九号房有位客人，从一九七九年起一直说“明天就走”。我每天早上把他的箱子提下来，晚上再提上去。我们俩身体都很好。
+@ bottle one.15 by:An_apprentice/学徒 odds:50
+: Today I was allowed to light the lamp for the first time. My hand trembled. If you saw a light that trembled on the 4th: that was me. It will be better tomorrow. | 今天我第一次获准点灯，手一直抖。四号那天你要是看见一盏发抖的灯，那就是我。明天会好些。
+@ bottle one.16 by:An_old_hand/老师傅 odds:80 after:one.15 day>=30
+: My apprentice does not know that I am writing this. The light on the 4th was the finest one we have had here for forty years. Steady ones there are enough. | 徒弟不知道我写了这封信。四号那天的灯，是这里四十年来最好的一盏。稳的灯，到处都有。
++ luck 1
+@ bottle one.17 by:A_chess_club/棋社 odds:45 landed>=120
+: We are looking for a white knight, wood, 4 cm, last seen in the direction of the sea. He was brave. | 寻白马一匹，木质，高四厘米，最后有人看见它朝海的方向去了。它很勇敢。
+@ bottle one.18 by:A_cartographer/制图师 odds:50 lamps>=3
+: I have drawn this coast eleven times, and every time it was a different one. I used to think that I was bad at it. Now I send it a drawing every year, so that it can see itself. | 这段海岸我画过十一遍，每一遍都不一样。从前我以为是自己画得不好，现在我每年寄给它一张，让它看看自己。
+@ bottle one.19 by:A_bride/新娘 odds:50
+: It rained, the cake fell off the boat, and the priest is still in the wrong bay. It was perfect. I had to tell somebody who was not there. | 下了雨，蛋糕掉进海里，神父到现在还在另一个湾里。一切都完美。我必须告诉一个不在场的人。
+@ bottle one.20 by:The_priest/神父 odds:80 after:one.19 day>=25
+: I waited in the bay until evening. Then I married two gulls. They seemed prepared. | 我在湾里等到傍晚，后来给两只海鸥主持了婚礼。它们看上去早就准备好了。
+@ bottle one.21 by:Instructions/说明书 odds:45
+: Step 4: turn the bottle over and shake. If a message falls out, go back to step 1. Step 1: open the bottle. | 第四步：把瓶子倒过来摇一摇。如有纸条掉出，请回到第一步。第一步：打开瓶子。
+@ bottle one.22 by:A_widower/老人 odds:45 lamps>=4
+: We always argued about which star it is that one sees first in the evening. She was right. I looked it up. I am telling the sea, because it was usually present. | 傍晚最先看见的是哪颗星，我们总为这个拌嘴。她说得对，我查过了。我说给海听，因为每次它都在场。
+@ bottle one.23 by:A_diver/潜水的人 odds:50
+: Under your pier hangs a lamp that nobody hung there. It is a jellyfish. It is there every evening at the same hour. I believe that it takes itself for one of yours. | 你码头底下挂着一盏没人挂过的灯，是只水母，每天傍晚同一个钟点来。我想它把自己当成你的灯了。
+@ bottle one.24 by:A_school_trip/春游的孩子 odds:50
+: We were told to write what we have learned today. That one must not lean out so far. That a jacket floats. That Mr Berg can swim. | 老师让我们写今天学到了什么。身子不能探出去那么远。外套能浮起来。白老师会游泳。
+@ bottle one.25 by:Mr_Berg/白老师 odds:80 after:one.24 day>=25
+: I can swim now. | 我现在会游泳了。
+@ bottle one.26 by:A_weather_man/气象员 odds:50 sky:Rain+Storm
+: Officially I am not allowed to write this: I do not know either. But I have looked out of the window for thirty years, and it has always gone on afterwards. | 按规定我不能这么写：其实我也不知道。不过我往窗外看了三十年，每次雨过之后，日子都接着过。
+@ bottle one.27 by:Advertisement/启事 odds:45
+: For sale: a fog, lightly used, very quiet. Collection only. You will find it when you cannot find anything else. | 出售：雾一片，几乎全新，非常安静，仅限自提。别的什么都找不着的时候，就找到它了。
+@ bottle one.28 by:Advertisement/启事 odds:80 after:one.27 sky:Fog
+: The fog has been sold. Please stop writing. We cannot find your letters. | 雾已售出，请勿再来信，我们找不到您的信。
+@ bottle one.29 by:A_ghost/一个鬼魂 odds:45 day>=15
+: I have haunted the sunken ferry since 1931. Nobody comes. If you ever pass by, please be a little frightened. It need not be much. | 我从一九三一年起在沉船上闹鬼，没有人来。你要是路过，请稍微害怕一下，一点点就行。
+? Be frightened | 害怕一下 || Say hello | 打个招呼
+1> me: I passed and said "oh". From below came a long, contented silence. | 我路过时说了声“哎呀”。底下传来一阵长长的、满意的沉默。
+1> + luck 1
+2> me: I said hello. Something said "hello" and then, quickly, "boo". | 我说你好。底下也说了声“你好”，然后赶紧补了一句“呜——”。
+2> + luck 1
+@ bottle one.30 by:A_bookbinder/装订工 odds:50
+: In the last copy there is a page too many. It is good. It belongs to no book that I know. I enclose it. (The sea has read it before me and kept the ink.) | 最后一本里多了一页，写得很好，不属于我知道的任何一本书。随信附上。（海先读过了，把墨水留下了。）
+@ bottle one.31 by:A_clockmaker/钟表匠 odds:50
+: I have set a clock by your lamp. It runs a little late in autumn and hurries in spring. My customers complain. I tell them that it is the only one in town that is alive. | 我照着你的灯校准了一只钟。秋天它慢一点，春天又赶一点。客人抱怨，我说全城只有这一只是活的。
+@ bottle one.32 by:Bottle_no._2/第二只瓶子 odds:50 day>=10
+: Please ignore the first bottle. | 第一只瓶子里的话，请不要理会。
+@ bottle one.33 by:Bottle_no._1/第一只瓶子 odds:90 after:one.32 day>=22
+: I love you, and I shall never regret having written it. | 我爱你。写下这句话，我永远不会后悔。
++ luck 1
+@ bottle one.34 by:A_beekeeper/养蜂人 odds:50 season:Summer
+: One of my hives has been flying out to sea every morning. In the evening they come home and the honey is a little salty. There must be a meadow out there. If you see it, do not tell anybody. | 我有一箱蜜蜂，每天早上往海上飞，傍晚回来，蜜有点咸。那边一定有片草地。你要是看见了，别告诉别人。
+@ bottle one.35 by:Crossword/填字游戏 odds:45
+: Seven across: "It comes back every day and has never been away". Four letters. I have been sitting here since lunch. | 横七：“天天回来，却从没离开过。”两个字。我从午饭坐到现在。
+? Tide | 潮水 || Home | 家里
+1> me: It fits. The sea gave me a pleased sort of splash. | 填得进去。海高兴地拍了一下。
+1> + stamps 4
+2> me: It fits as well. One should send in both. | 也填得进去。两个都寄去吧。
+2> + stamps 4
+@ bottle one.36 by:A_whaler's_son/捕鲸人之子 odds:45 lamps>=5
+: My father hunted them. I count them. The old one with the notch has come back this year, with a calf. She swam along beside me for an hour. I told her which family I am from. She stayed. | 我父亲捕过鲸，我数鲸。尾巴有缺口的那头老鲸今年回来了，带着孩子，在我船边游了一个小时。我告诉它我是谁家的，它没有走。
+@ bottle one.37 by:A_translator/一位译者 odds:80 after:one.8 day>=50
+: Found it. A child on the beach used it today without knowing it. She said: "Shh, it is thinking." Three words too many, but I shall take it. | 找到了。今天沙滩上有个小孩用了它，自己还不知道。她说：“嘘，它在想事情。”多了几个字，不过我收下了。
++ stamps 20
+@ bottle one.38 by:Terms_of_use/使用条款 odds:45 kinds>=30
+: By opening this bottle you have agreed that it has been opened. | 打开本瓶，即表示您同意本瓶已被打开。
+@ bottle one.39 by:A_seagull?/海鸥？ odds:40 landed>=100
+: krk. krrk. (translated, on the back, in another hand: "Your bread is dry on Tuesdays.") | 嘎。嘎嘎。（背面有另一种字迹的译文：“你的面包每逢星期二都太干。”）
+@ bottle one.40 by:A_painter/画家 odds:50
+: For thirty years I have painted the sea and it has never held still. Yesterday it did, for one second. I did not have my brush. I enclose the second. | 我画了三十年海，它从来不肯停。昨天它停了一秒，我手边没有笔。附上那一秒。
++ luck 1
+@ bottle one.41 by:Tax_office/税务局 odds:45 stamps>=600
+: You are obliged to declare all treasure. As treasure counts: gold, silver, and whatever you would not give away. We expect an honest list. | 您有义务申报全部财宝。财宝包括：金、银，以及一切您舍不得送人的东西。请如实填写。
+? The cat | 猫 || The view | 风景
+1> ink: I have been declared? In which column? | 我被申报了？填在哪一栏？
+1> + stamps 10
+2> me: The answer was: "Tax free, as long as you do look at it." | 回信说：“免税，前提是您真的会去看。”
+2> + stamps 10
+@ bottle one.42 by:A_ferry_child/渡轮上的孩子 odds:50
+: I was allowed to steer. For eleven seconds. I did not hit anything. I am telling everybody. You are number four. | 船长让我掌了舵，十一秒，什么也没撞上。我在告诉所有人，你是第四个。
+@ bottle one.43 by:A_grandmother/一位奶奶 odds:50
+: My grandson has moved to the city and says that he sleeps badly without the sea. I have filled this bottle with it. Should it reach you by mistake, hold it to your ear and send it on. | 孙子搬到城里去了，说听不见海睡不好。我装了一瓶海的声音。要是错送到你那里，先放耳边听听，再替我转过去。
+? Send it on | 转寄 || Listen first | 先听一听
+1> me: I put it on the evening boat. The postman held it to his ear, all the way. | 我交给了晚班船。邮差一路上都把它贴在耳边。
+1> + luck 1
+2> me: It was our sea. But from her side. | 是同一片海，不过是从她那边听的。
+2> + luck 1
+@ bottle one.44 by:A_stowaway/偷渡客 odds:45 boat>=1
+: Do not be frightened. I am in your boat, at the front under the rope. I am a woodlouse. I have come far and it is dry here. | 不要害怕。我在你的船上，前面，绳子底下。我是一只鼠妇，走了很远，这里很干燥。
+@ bottle one.45 by:Bus_timetable/公交时刻表 odds:45
+: Line 4, harbour to upper town: 7.10, 8.10, 9.10, then whenever Elias has finished his coffee. | 四路，港口开往上城：七点十分，八点十分，九点十分，之后等老李喝完咖啡再开。
+@ bottle one.46 by:A_poet/一位诗人 odds:50
+: Here is the poem that I have been working on since March: "Sea". I have taken out everything that was not necessary. | 这首诗我从三月写到现在：“海。”多余的都删掉了。
+@ bottle one.47 by:A_critic/评论家 odds:80 after:one.46 day>=20
+: Too long. | 太长。
+@ bottle one.48 by:A_submariner/潜艇兵 odds:45 lamps>=6
+: We are not allowed to say where we are. It is dark and one can hear shrimps. The one from the radio room says: that is everywhere. But it sounded comforting. | 我们不能说自己在哪里。这里很黑，能听见虾的声音。电报室的那位说：哪儿都这样。不过听着让人安心。
+@ bottle one.49 by:A_locksmith/锁匠 odds:45 find:key
+: You have found a key? Then I have the lock. It is on nothing, by the way. I only wanted to know that it is no longer alone. | 你捡到了一把钥匙？那锁在我这里。它没锁着什么。我只是想知道，它不再是孤零零一个了。
++ stamps 25
+@ bottle one.50 by:The_last_page/最后一页 odds:40 day>=60
+: - and so all of them reached the shore, except for the dog, who had been there for some time. The end. | ——就这样，大家都上了岸，除了那只狗，它早就到了。全书完。
+@ bottle one.51 by:The_first_page/第一页 odds:85 after:one.50 day>=80
+: Once upon a time there was a dog who knew the way. Nobody asked him. | 从前有一只认得路的狗，没有人问过它。
++ luck 1
+@ bottle one.52 by:A_lift_operator/电梯员 odds:45
+: My whole life I have gone up and down and never anywhere. Then I saw the sea. A colleague. | 我一辈子上上下下，哪里也没去过。后来看见了海，原来是同行。
+@ bottle one.53 by:A_neighbour/隔壁邻居 odds:45 day>=20
+: Your lamp shines into my bedroom. I had written a complaint. On the evening when it was dark I could not sleep. I withdraw the complaint, and enclose curtains, for your side. | 你的灯照进我卧室。投诉信我都写好了。有天晚上灯没亮，我反而睡不着。投诉撤回，附上窗帘一副，请装在你那边。
+@ bottle one.54 by:A_cloud_watcher/看云的人 odds:45 sky:Clear+Cloud
+: Seen today: one ship, two whales, my aunt. The aunt was cirrus. | 今日所见：船一艘，鲸两头，我姑姑。姑姑是卷云。
+@ bottle one.55 by:A_boxer/拳击手 odds:45
+: I have won eleven fights. Today a crab took my towel, and I let him have it. One must know when somebody means it. | 我赢过十一场。今天一只螃蟹抢走了我的毛巾，我让给它了。对方是不是认真的，得看得出来。
+@ bottle one.56 by:Lost_dog/寻狗启事 odds:45
+: Lost: a dog, brown, answers to nothing. Please do not catch him. Only tell me whether he looked happy. | 寻狗：棕色，叫什么都不应。请不要抓他，只要告诉我，他看上去开不开心。
+? Very happy | 很开心 || Brown and wet | 棕色，湿的
+1> me: I wrote: very. The answer was a paw print. So he can write home. | 我回信：非常。回信是一个爪印。看来他会往家里写信。
+1> + luck 1
+2> me: "That is him", came the answer. "Then he is." | 回信说：“是他。那就是开心。”
+2> + luck 1
+@ bottle one.57 by:An_ice_cream_man/卖冰棍的人 odds:45 season:Winter
+: It is January. I have sold one. It was me. Still, business is up on last year. | 一月了。卖出一根，是我自己买的。不过比去年强。
+@ bottle one.58 by:A_librarian/图书管理员 odds:50 kinds>=40
+: You borrowed "Fish of our Coast" in the year before you were born. We do not wish to be petty. But it is due on Friday. | 您在出生前一年借走了《本地海岸鱼类》。我们不想斤斤计较，不过星期五到期。
+? Extend it | 续借 || Send my log | 寄我的日志
+1> me: Extended until the end of time. There is a waiting list. | 续到了时间尽头。后面还有人排队。
+1> + stamps 3
+2> me: The answer was: "This is the newer edition. It has more in it, and a coffee stain on the right page." | 回信说：“这是新版。内容更多，咖啡渍也留在对的那一页。”
+2> + stamps 30
+@ bottle one.59 by:A_lighthouse_cat/灯塔的猫 odds:40 lamps>=7
+: (Pressed into the wax: one paw. Under it, in careful letters: "All well. He has fallen asleep. I am keeping the lamp.") | （封蜡上按着一只爪印，底下写得工工整整：“一切都好。他睡着了，灯由我看着。”）
++ luck 1
+@ bottle one.60 by:Somebody/有个人 odds:40 day>=35
+: I throw one of these into the water every year on this day, and nobody has ever answered. That is quite in order. It is enough for me that the sea knows the date. | 每年的今天我都往海里扔一只瓶子，从来没人回过。没关系，海记得这个日子就够了。
+? Write back | 回一封 || Remember the day | 记下日子
+1> me: I wrote: received. In good condition. So was the sea. | 我回信说：收到，完好。海也完好。
+1> + luck 2
+2> me: I have put a small cross in the calendar. Now there are two who know. | 我在日历上画了个小叉。现在有两个人记得了。
+2> + luck 2

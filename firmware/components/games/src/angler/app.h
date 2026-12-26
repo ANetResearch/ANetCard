@@ -50,6 +50,7 @@ void Cat(Pen& p, int x, int y, fl t, int face, uint32_t c = 0x1c1b1f, bool sleep
 
 // ---- the tower, the pier and all that is painted once for many pages ----
 struct Air : Tones { fl day = 0; int sky = 0; fl dark = 0; uint32_t sea = 0, deep = 0, foam = 0, haze = 0; };      // the light of a moment in this weather over this water
+void SetDay(int day);                                                     // for the length of the days beyond the polar circle
 Air AirAt(int minute, int sky, int place);
 void Heaven(Pen& p, const Air& a, int to, fl t, int moon, int minute, int shift = 0);      // sky, sun, moon, stars, clouds
 void Backdrop(Pen& p, const Air& a, int place, int cam, int surf, fl t);      // what stands behind the water; surf: the row of the surface on the display

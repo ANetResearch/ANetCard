@@ -23,7 +23,7 @@ private:
         if (!whole_) { app_.zh = out.Chinese(); return; } app_.out = &out; Keys k; app_.Tick(h, &k); PageId to; if (!app_.Ready()) return; if (!begun_) { begun_ = true; At(app_.page).Enter(); }
         if (app_.LampDue() >= 0 && app_.page == pgHarbour) app_.Go(pgLamp);
         if (close_ > 0) { close_ -= kDt; k = Keys{}; if (close_ <= 0 && app_.Turned(&to)) { app_.Turning(); At(to).Enter(); open_ = kFade; } }
-        else { if (open_ > 0) open_ -= kDt; if (app_.automatic) k = At(app_.page).Play(); At(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
+        else { SetDay(app_.w.s.day); if (open_ > 0) open_ -= kDt; if (app_.automatic) k = At(app_.page).Play(); At(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
         app_.After();
     }
     void Picture(Pen& p) override {

@@ -90,9 +90,12 @@ void FarRock(Tool& g) {
 }
 }  // namespace
 
+int g_day_of_year = 0;
+void SetDay(int day) { g_day_of_year = day; }
 Air AirAt(int minute, int sky, int water) {
     const int place = kWaters[water].scene; const uint32_t sea = water < kPlaces ? kSea[place] : ShoreOf(water).sea, haze = water < kPlaces ? kHaze[place] : ShoreOf(water).haze;
-    const fl day = LightOf(minute); const Tones L = Light(day); Air a; static_cast<Tones&>(a) = L; a.day = day; a.sky = sky; a.dark = Sat((day - 0.78f) / 0.16f) + Sat((0.07f - day) / 0.07f) * 0.6f;
+    fl day = LightOf(minute); if (const fl lat = std::fabs(kWaters[water].lat); lat > 66) { const int q = (g_day_of_year / kSeasonDays + (kWaters[water].lat < 0 ? 2 : 0)) % 4; if (q == kSummer) day = day > 0.79f ? 0.79f : day < 0.1f ? 0.1f : day; else if (q == kWinter) day = day < 0.8f ? 0.86f + 0.06f * std::sin(day * 4) : day; }      // beyond the circle: a summer without night, a winter without day
+    const Tones L = Light(day); Air a; static_cast<Tones&>(a) = L; a.day = day; a.sky = sky; a.dark = Sat((day - 0.78f) / 0.16f) + Sat((0.07f - day) / 0.07f) * 0.6f;
     const fl grey = sky == kCloud ? 0.3f : sky == kRainy ? 0.62f : sky == kFoggy ? 0.55f : sky == kStormy ? 0.82f : sky == kSnowy ? 0.5f : 0, bright = Sat(1 - a.dark * 0.8f);
     const uint32_t g = Tint(0x26242f, sky == kStormy ? 0x55525e : sky == kSnowy ? 0xa9abb4 : sky == kFoggy ? 0xa8a5a8 : 0x7d7a82, bright);
     auto c = [&](uint32_t v, fl k) { return Tint(v, g, grey * k); }; a.top = c(a.top, 1); a.mid = c(a.mid, 1); a.low = Tint(c(a.low, 0.8f), haze, 0.12f * bright); a.back = Tint(c(a.back, 0.45f), haze, 0.1f); a.far = c(a.far, 0.7f); a.edge = c(a.edge, 0.7f); a.shine = c(a.shine, 0.5f);
@@ -104,6 +107,7 @@ void Heaven(Pen& p, const Air& a, int to, fl t, int moon, int minute, int shift)
     if (to <= 0) return;
     extra::Sky(p, a, to); Stars(p, a.top, to - 4, a.dark * (a.sky == kClear ? 1 : a.sky == kCloud || a.sky == kSnowy ? 0.5f : 0), t);
     const bool veiled = a.sky >= kRainy && a.sky != kSnowy;
+    const bool high = minute > 5 * 60 && minute < 19 * 60 + 40; if (high && a.dark > 0.5f && a.day > 0.8f && minute > 6 * 60 && minute < 17 * 60) minute = 0; else if (!high && a.day < 0.8f && a.day > 0.09f && (minute >= 20 * 60 || minute < 4 * 60 + 20)) minute = minute > 720 ? 18 * 60 + 40 : 5 * 60 + 40;      // polar night and midnight sun
     if (minute > 5 * 60 && minute < 19 * 60 + 40 && !veiled) { const fl q = (minute - 300) / 880.0f; const int x = R(16 + 128 * q) - shift / 12, y = R(to - 4 - S(q * 3.14f) * (to - 13)); const fl r = 5.4f + (q < 0.12f || q > 0.86f ? 1.6f : 0); const uint32_t c = Tint(q < 0.1f || q > 0.84f ? 0xf0a27c : 0xfffaf0, a.low, a.sky == kClear ? 0 : 0.4f); for (int j = -R(r); j <= R(r); ++j) if (y + j < to) { const int w = R(std::sqrt(std::max(0.0f, r * r - j * j))); p.Rect(x - w, y + j, 2 * w + 1, 1, c); } }
     if ((minute > 19 * 60 + 30 || minute < 4 * 60 + 40) && !veiled) { const fl q = ((minute < 720 ? minute + 1440 : minute) - 1170) / 560.0f; const int x = R(20 + 120 * q) - shift / 14, y = R(18 - S(q * 3.14f) * 8); Blob(p, x, y, 6.4, Tint(a.top, kWarm, 0.14f)); for (int j = -5; j <= 5; ++j) { const fl w = std::sqrt(27.0f - j * j), k = std::cos(moon * 0.785f) * w; for (int i = -5; i <= 5; ++i) if (std::fabs(static_cast<fl>(i)) <= w && (moon <= 4 ? i > k - 0.01f : i < -k + 0.01f)) p.Dot(x + i, y + j, (i == -2 || i == -1) && (j == -2 || j == -1) ? 0xe8d9b4 : j == 1 && (i == 1 || i == 2) ? 0xe8d9b4 : 0xfff3d6); } }
     // clouds: flat below, one behind the other

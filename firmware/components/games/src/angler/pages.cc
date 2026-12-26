@@ -171,9 +171,9 @@ public:
     explicit NightPage(App& a) : Page(a) {}
     void Enter() override { t_ = 0; phase_ = 0; shown_ = 0; if (told_ && g.before == pgTale) { Wake(); return; } told_ = false; const Saved& s = g.w.s; day_ = s.day; catch_ = s.day_catch; new_ = s.day_new; pay_ = static_cast<int>(s.day_pay); g.Tune(-1); g.Sound("home"); }
     void Step(const Keys& k) override {
-        t_ += kDt; if (phase_ == 0) { const int n = std::min(3, static_cast<int>((t_ - 0.5f) / 0.4f)); if (n > shown_) shown_ = n, g.Sound("count", n * 2), g.Feel(fTick); if (k.a && t_ > 0.6f) { if (!told_ && g.Rnd() < 0.3f && g.Tale(mNight, pgNight, 1)) { told_ = true; return; } Wake(); } return; }
+        t_ += kDt; if (phase_ == 0) { const int n = std::min(3, static_cast<int>((t_ - 0.5f) / 0.4f)); if (n > shown_) shown_ = n, g.Sound("count", n * 2), g.Feel(fTick); if (k.a && t_ > 0.6f) { if (!told_ && (g.Rnd() < 0.3f || Pressing(g.w, mNight)) && g.Tale(mNight, pgNight, 1)) { told_ = true; return; } Wake(); } return; }
         if (phase_ == 1 && k.a && t_ > 0.7f) { bool any = false; for (int i = 0; i < 3; ++i) any |= g.w.Today(i).fish >= 0; if (any) { phase_ = 2; t_ = 0; g.Sound("page"); return; } }
-        if (k.a && t_ > 0.7f) { if (g.LampDue() >= 0) g.Go(pgLamp); else if (g.Rnd() > 0.45f || !g.Tale(mDawn, pgHarbour)) g.Go(pgHarbour); }
+        if (k.a && t_ > 0.7f) { if (g.LampDue() >= 0) g.Go(pgLamp); else if ((g.Rnd() > 0.45f && !Pressing(g.w, mDawn)) || !g.Tale(mDawn, pgHarbour)) g.Go(pgHarbour); }
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const bool zh = g.zh; char b[80];

@@ -101,8 +101,10 @@ int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     Say(p, SenderOf(r, zh), x + 34, 19, kPaperInk);
     DrawStamp(p, r.slot, x + 126, 8, 16);
     Postmark(p, x + 121, 17, 7, 0xb98a96, static_cast<int>(d >> 12 & 3)); p.Rect(x + 5, 27, 138, 1, kPaper2);
-    int text = -1; for (int i = 0; i < r.steps && text < 0; ++i) { const TaleStep& q = StepAt(r, i); if (q.op == eSay) text = q.a + static_cast<int>(Dice(g.w.s.seed + 5, r.slot * 8 + i) % std::max<int>(1, q.n)); }
-    if (text < 0) return 0; Fill(g.w, TaleText(text, zh), r.slot, zh, b, sizeof b); const int lines = SayWrap(p, b, x + 7, 39, 134, 3, kPaperInk, from, 12);
+    // All that is said before the question, one after the other. A letter that comes again and again is put together anew each time: by the day on which it came.
+    int n = 0; if (day < 0 && r.cool) day = g.w.LastTold(r.slot); const int key = r.slot + (r.cool ? 1024 * (day + 1) : 0); b[0] = 0;
+    for (int i = 0; i < r.steps && n < static_cast<int>(sizeof b) - 8; ++i) { const TaleStep& q = StepAt(r, i); if (q.op == eAsk || q.branch) break; if (q.op != eSay) continue; const int text = q.a + static_cast<int>(Dice(g.w.s.seed + 5, key * 8 + i) % std::max<int>(1, q.n)); if (n && !zh) b[n++] = ' '; Fill(g.w, TaleText(text, zh), key, zh, b + n, static_cast<int>(sizeof b) - n); n += static_cast<int>(std::strlen(b + n)); }
+    if (!n) return 0; const int lines = SayWrap(p, b, x + 7, 39, 134, 3, kPaperInk, from, 12);
     if (day >= 0) std::snprintf(b, sizeof b, zh ? "第 %d 天" : "Day %d", day + 1), Say(p, b, x + 7, 76, kFaint); if (r.gift) Money(p, r.gift, x + 92, 69, kFaint);
     if (from + 3 < lines) { const int y = 72 + (static_cast<int>(t * 3) & 1); for (int i = 0; i < 3; ++i) p.Rect(x + 128 + i, y + i, 5 - 2 * i, 1, kBerryC); }
     return lines;
