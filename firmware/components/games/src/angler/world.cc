@@ -1,4 +1,5 @@
 #include "world.h"
+#include "craft.h"
 
 #include <cstdio>
 
@@ -123,6 +124,8 @@ const int kMarkCount = sizeof kMarks / sizeof *kMarks;
 static_assert(sizeof kMarks / sizeof *kMarks == mkMarkCount && mkMarkCount <= 64);
 
 // ---- the state ----
+// One after the other: only when the one before has been practised, and not on the day after it.
+int World::Lesson() const { for (int i = 0; i < kCrafts; ++i) { if (s.crafts >> i & 1) { if (!s.craft[i]) return -1; continue; } return Kinds() >= CraftKinds(i) && s.day >= s.craft_day + 2 ? i : -1; } return -1; }
 void World::Fresh(uint32_t seed) { s = Saved{}; s.seed = seed | 1; s.pen[0] = static_cast<uint8_t>(s.seed >> 5 & 15); s.pen[1] = static_cast<uint8_t>(s.seed >> 9 & 15); MakeUnknown(s.seed, s.names); r = Random(seed ^ 0x51ed27); for (int i = 0; i < kMostTanks; ++i) s.sand[i] = i % 4; const int hello = TaleOf(0); if (hello >= 0) Post(hello, false); news_n_ = 0; }
 namespace {
 constexpr int kFish1 = 288, kOldMail = 12, kOldFinds = 24;
@@ -143,7 +146,7 @@ bool World::Take1(const void* data, int n) {
 void World::Mend() {
     auto top = [](auto& v, int most) { if (v > static_cast<std::remove_reference_t<decltype(v)>>(most)) v = static_cast<std::remove_reference_t<decltype(v)>>(most); };
     top(s.base, kWaterCount - 1); if (s.base < kPlaces) s.base = 0; top(s.place, kWaterCount - 1); top(s.routes, kRoutes - 1); if (s.boat >= kShip) s.routes = std::max<uint8_t>(s.routes, 1); top(s.boat, 5); top(s.rod, kLevels - 1); top(s.line, kLevels - 1); top(s.reel, kLevels - 1); top(s.crate, 3); top(s.tanks, kMostTanks); s.tanks = std::max<uint8_t>(s.tanks, 2); top(s.bait, kBaits - 1); s.baits |= 1; if (!(s.baits >> s.bait & 1)) s.bait = 0;
-    top(s.hold_n, kMostHold); top(s.mail_n, kMostMail); top(s.minute, kDayEnd); top(s.stamps, 999999); top(s.luck, 5); top(s.pen[0], 23); top(s.pen[1], 23); r = Random(s.seed ^ s.day * 7919u ^ s.casts * 31u); MakeUnknown(s.seed, s.names); if (!IsAnimal(s.fled.fish)) s.fled = Caught{};
+    top(s.hold_n, kMostHold); top(s.mail_n, kMostMail); top(s.minute, kDayEnd); top(s.stamps, 999999); top(s.luck, 5); top(s.pen[0], 23); top(s.pen[1], 23); for (int i = 0; i < kCrafts; ++i) if (!(s.crafts >> i & 1)) s.craft[i] = 0; r = Random(s.seed ^ s.day * 7919u ^ s.casts * 31u); MakeUnknown(s.seed, s.names); if (!IsAnimal(s.fled.fish)) s.fled = Caught{};
     int n = 0; for (int i = 0; i < s.hold_n; ++i) if (IsAnimal(s.hold[i].fish)) s.hold[n++] = s.hold[i]; s.hold_n = static_cast<uint8_t>(n);
     for (Pet& p : s.pets) if (!IsAnimal(p.fish) || p.tank >= s.tanks) p = Pet{};
     for (Order& o : s.orders) if (o.who >= kWhos || o.kind > oFree || (o.kind == oFish && o.what >= kFishCount) || (o.kind == oPlace && o.what >= kWaterCount) || (o.kind == oTrait && o.what >= kTraits)) o = Order{};

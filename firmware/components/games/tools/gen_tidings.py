@@ -130,6 +130,7 @@ names_file = src / "flags.txt"; flags, counts, tales, waiting = {}, {}, [], []  
 if names_file.exists():
     for l in names_file.read_text().split("\n"):
         if l and l[0] != "#": k, n, v = l.split(); (flags if k == "flag" else counts)[n] = int(v)
+CRAFTS = "pluck jig pump give rush twice shake trace".split()      # enum Craft
 def flag(n): return flags.setdefault(n, len(flags))
 def slot(n):
     if n not in slots: slots[n] = max(slots.values(), default=-1) + 1
@@ -169,6 +170,7 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
                 elif k in WORDS: a = (WORDS[k][0], sum(look(w, WORDS[k][1], q, k) for q in v.split("+")))
                 elif k == "water": a = ("Water", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
                 elif k == "lamp": a = ("Lamp", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
+                elif k == "lesson": a = ("Lesson", CRAFTS.index(v))
                 elif k == "been": a = ("Been", waters.index(v) if v in waters else fault(f"{w}: unknown water {v}") or 0)
                 elif k == "scene": a = ("Scene", look(w, scene_at, v, "scene"))
                 elif k == "moon": a = ("Moon", {"new": 0, "full": 4}[v])
@@ -200,6 +202,7 @@ for f in sorted(src.glob("tales*.txt"), key=lambda f: (len(f.name), f.name)):
             elif k == "count": step = (ST["Count"], b, 0, 0, counts.setdefault(v, len(counts)), int(c[2]))
             elif k == "post": waiting.append((w, v)); step = (ST["Post"], b, 0, 0, slot(v), int(c[2]))
             elif k == "fish": step = (ST["Catch"], b, 0, 0, look(w, fish_at, v.replace("_", " "), "animal"), int(float(c[2]) * 10))
+            elif k == "craft": step = (ST["Craft"], b, 0, 0, CRAFTS.index(v), 0)
             elif k == "film": film_of.append((w, v, len(cur["step"]))); step = (ST["Film"], b, 0, 0, FILMS.index(v) + 2 if v in FILMS else fault(f"{w}: unknown film {v}") or 0, 0)
             elif k == "sound": step = (ST["Sound"], b, 0, 0, SOUNDS.index(v), 0)
             elif k == "feel": step = (ST["Feel"], b, 0, 0, FEELS.index(v), 0)

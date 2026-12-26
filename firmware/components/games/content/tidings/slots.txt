@@ -551,3 +551,11 @@ again.keeper 548
 again.card 549
 again.seven 550
 again.pip 551
+craft.pluck 552
+craft.jig 553
+craft.pump 554
+craft.give 555
+craft.rush 556
+craft.twice 557
+craft.shake 558
+craft.trace 559

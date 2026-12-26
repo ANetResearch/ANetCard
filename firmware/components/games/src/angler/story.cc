@@ -71,6 +71,7 @@ private:
                 case eFind: find_ = q.a; if (s.finds[q.a] < 255) ++s.finds[q.a]; break;
                 case eFlag: s.flags[q.a >> 3] |= 1 << (q.a & 7); break;
                 case eClear: s.flags[q.a >> 3] &= ~(1 << (q.a & 7)); break;
+                case eCraft: s.crafts |= static_cast<uint8_t>(1u << q.a); s.craft_day = s.day; break;
                 case eLuck: s.luck = static_cast<uint8_t>(std::min<int>(5, s.luck + q.a)); g.Feel(fHeart); break;
                 case eCount: s.counts[q.a & 15] = static_cast<uint8_t>(std::min<int>(255, s.counts[q.a & 15] + q.b)); break;
                 case eTime: s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, s.minute + q.a)); break;

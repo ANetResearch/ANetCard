@@ -78,6 +78,9 @@ void DrawEyes(Pen& p, fl x, fl y, fl s, fl open, uint32_t c) {
     Shaper h{p}; h.ox = 2 * x; h.oy = 2 * y; const fl r = 0.84f * s; for (int d : {-1, 1}) { h.tag = true; h.Oval(d * 2 * s, 0, r * 1.25f, std::max(0.9f, r * open), Dark(c, 0.92f)); h.tag = false; if (r * open > 1.5f) h.Oval(d * 2 * s, 0, r * 0.24f + 0.5f, r * open * 0.93f, 0x050508); }
 }
 
+void FineStroke(Pen& p, fl x0, fl y0, fl x1, fl y1, fl w, uint32_t c) { Shaper h{p}; h.Bar({2 * x0, 2 * y0}, {2 * x1, 2 * y1}, 2 * w, c, false); }
+void FineDot(Pen& p, fl x, fl y, fl r, uint32_t c) { Shaper h{p}; h.Oval(2 * x, 2 * y, 2 * r, 2 * r, c); }
+
 void DrawArm(Pen& p, fl x0, fl y0, fl x1, fl y1, fl w, fl k, fl line) {      // out of the dark: a sleeve, a fist, and one finger that means it
     Shaper s{p}; x0 *= 2; y0 *= 2; x1 *= 2; y1 *= 2; w *= 2; const fl e = 2 * line, dx = x1 - x0, dy = y1 - y0, n = std::sqrt(dx * dx + dy * dy) + 0.01f, ux = -dx / n, uy = -dy / n, side = ux > 0 ? 1 : -1; const uint32_t red = Dark(kSignal, k), white = Dark(0xffffff, k);
     s.ox = x1; s.oy = y1; s.xx = ux; s.yx = uy; s.xy = -uy * side; s.yy = ux * side;                      // along the arm, measured back from the tip; across it, towards the palm

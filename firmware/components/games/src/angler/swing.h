@@ -22,7 +22,8 @@ struct SwingRules {
     fl perfect = 0.84f;        // let go at this part of the highest speed, or faster
     fl crisp = 0.045f;         // without A: the stroke has to stop within this time to be perfect
     fl jerk = 190, jerk_pull = 0.3f, wild = 300;                                  // the hook is set; the same while there is no bite (an honest mistake)
-    fl lean = 0.42f;           // g for a full lean of the card
+    fl nod = 45;               // a small turn up or down that counts
+    fl lean = 0.42f;           // a full lean of the card: g to the side, radians up and down (about 24 degrees)
 };
 extern const SwingRules kSwing;
 
@@ -42,12 +43,16 @@ public:
     void Settle(bool now) { settle_ = now; }                       // how the card is held now is how it is held; false: from here on a lean counts
     fl LeanX() const { return lean_x_; }                           // -1..1, right side down is 1
     fl LeanY() const { return lean_y_; }                           // -1..1, lower edge down (the card held up) is 1
+    // How far the card has pointed aside since the last question, in degrees: x to the right, y down, whichever way it is held (it knows where up is).
+    void Aim(fl* x, fl* y) { *x = aim_x_; *y = aim_y_; aim_x_ = aim_y_ = 0; }
+    int Nods() { const int n = nods_; nods_ = 0; return n; }       // small turns up and down that changed their direction since the last question
+    bool Quiet() const { return busy_ < 0.25f; }                   // nobody has moved the card for a while: whoever plays, plays with the keys
     bool Alive() const { return seen_ > 0; }                       // there is a sensor and it speaks
 
 private:
     fl Power() const;
     int phase_ = 0;                                                // 0 rest 1 back 2 forward 3 forward, past its fastest
     fl ux_ = 0, uy_ = 0, uz_ = 0, back_ = 0, angle_ = 0, peak_ = 0, now_ = 0, pull_ = 0, rest_ = 0, slow_ = 0, calm_ = 0, jerk_ = 0, over_ = 0;
-    fl gx_ = 0, gy_ = 0, gz_ = 0, nx_ = 0, ny_ = 0, lean_x_ = 0, lean_y_ = 0; bool settle_ = true, fired_ = false, side_ = false; int seen_ = 0; Cast cast_;
+    fl gx_ = 0, gy_ = 0, gz_ = 0, nx_ = 0, ny_ = 0, nz_ = 1, lean_x_ = 0, lean_y_ = 0; fl aim_x_ = 0, aim_y_ = 0, busy_ = 0; int nods_ = 0, nod_ = 0; bool settle_ = true, fired_ = false, side_ = false; int seen_ = 0; Cast cast_;
 };
 }  // namespace games::tide

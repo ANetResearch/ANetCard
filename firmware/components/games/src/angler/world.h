@@ -36,6 +36,7 @@ struct Saved {
      uint16_t empty = 0, empties = 0;      // the last ones told; letters that will come; days in a row, and in all, without a fish
     int32_t date = 0;                                                   // the day outside whose postcard has been read
     uint8_t films[64] = {}; uint64_t been = 0;                                         // how often each short film has been shown, up to 15 times, two in a byte; the waters one has fished in
+    uint16_t craft[8] = {}, craft_day = 0; uint8_t crafts = 0, craft_next = 0;                    // how often each technique has been done well; the day of the last lesson; which have been told of (bits)
     uint16_t free_fish[kMostFish / 16] = {};                            // species that have been let go once, bits
 };
 
@@ -189,6 +190,7 @@ public:
     void OrderText(const Order& o, bool zh, char* out, int size) const;
     int DateFish() const;                                                // the fish of the day outside (or of this day)
     int Certify();                                                       // announces the certificates that have been earned since; the row of the best of them, or -1
+    int Lesson() const;                                                  // the technique that somebody would tell of now, or -1
     int outside = 0;                                                     // the day outside, 0: not known
 
     void Check();                                                        // postmarks, lamps and letters that are due now

@@ -17,5 +17,7 @@ struct Near {
 void DrawNear(Pen& p, fl x, fl y, fl s, const Near& f);                  // x, y: the middle, s: the width of the face, in pixels of the picture
 void DrawArm(Pen& p, fl x0, fl y0, fl x1, fl y1, fl w, fl light, fl line);      // from the shoulder to the tip of the finger; line: how thick its outline is, that of the face it belongs to (LineOf)
 void DrawEyes(Pen& p, fl x, fl y, fl s, fl open, uint32_t c);            // eyes that are nobody's yet
+void FineStroke(Pen& p, fl x0, fl y0, fl x1, fl y1, fl w, uint32_t c);   // a smooth line and a smooth dot, in pixels of the picture
+void FineDot(Pen& p, fl x, fl y, fl r, uint32_t c);
 constexpr fl LineOf(fl s) { return s * 37 / 1114; }
 }  // namespace games::tide

@@ -12,12 +12,17 @@ void Swing::Read(const Motion* m, int n, bool armed, bool held) {
     const SwingRules& k = kSwing;
     for (int i = 0; i < n; ++i) {
         const Motion& s = m[i]; const fl dt = Sat(s.dt, 0.001f, 0.05f), w = std::sqrt(s.gx * s.gx + s.gy * s.gy + s.gz * s.gz), a = std::sqrt(s.ax * s.ax + s.ay * s.ay + s.az * s.az), pull = std::fabs(a - 1);
-        if (!seen_) gx_ = s.ax, gy_ = s.ay, gz_ = s.az, nx_ = gx_, ny_ = gy_;
+        if (!seen_) gx_ = s.ax, gy_ = s.ay, gz_ = s.az, nx_ = gx_, ny_ = gy_, nz_ = gz_;
         seen_ = 1;
         // where down is, and how the card leans against how it was held
         const fl g = Sat(dt * (pull < 0.25f ? 7 : 1.5f)); gx_ += (s.ax - gx_) * g; gy_ += (s.ay - gy_) * g; gz_ += (s.az - gz_) * g;
-        if (settle_) { const fl q = Sat(dt * 2.5f); nx_ += (gx_ - nx_) * q; ny_ += (gy_ - ny_) * q; }
-        const fl q = Sat(dt * 14); lean_x_ += (Sat(-(gx_ - nx_) / k.lean, -1, 1) - lean_x_) * q; lean_y_ += (Sat((gy_ - ny_) / k.lean, -1, 1) - lean_y_) * q;
+        if (settle_) { const fl q = Sat(dt * 2.5f); nx_ += (gx_ - nx_) * q; ny_ += (gy_ - ny_) * q; nz_ += (gz_ - nz_) * q; }
+        const fl q = Sat(dt * 14); lean_x_ += (Sat(-(gx_ - nx_) / k.lean, -1, 1) - lean_x_) * q; fl up = std::atan2(gy_, gz_) - std::atan2(ny_, nz_); if (up > kPiF) up -= 2 * kPiF; else if (up < -kPiF) up += 2 * kPiF;      // an angle, so that a card held upright can be raised as well
+        lean_y_ += (Sat(up / k.lean, -1, 1) - lean_y_) * q;
+        // where it points: turned about what is upright, and about what lies level and to the right
+        const fl l = 1 / std::max(0.2f, std::sqrt(gx_ * gx_ + gy_ * gy_ + gz_ * gz_)), ux = gx_ * l, uy = gy_ * l, uz = gz_ * l, yaw = s.gx * ux + s.gy * uy + s.gz * uz; fl rx = 1 - ux * ux, ry = -ux * uy, rz = -ux * uz; const fl rl = std::sqrt(rx * rx + ry * ry + rz * rz); if (rl > 0.2f) rx /= rl, ry /= rl, rz /= rl; else rx = 1, ry = rz = 0;
+        const fl pitch = s.gx * rx + s.gy * ry + s.gz * rz; if (w > 6) aim_x_ -= yaw * dt, aim_y_ -= pitch * dt; if (pitch > k.nod && nod_ != 1) nod_ = 1, ++nods_; else if (pitch < -k.nod && nod_ != -1) nod_ = -1, ++nods_;
+        busy_ += ((w > 25 ? 1.0f : 0.0f) - busy_) * Sat(dt * (w > 25 ? 6 : 0.35f));
         // a jerk: from quiet to fast at once
         if (w > k.jerk && pull > k.jerk_pull && calm_ > 0.12f) jerk_ = std::max(jerk_, w);
         if (w < k.jerk * 0.6f) calm_ += dt; else if (w > k.jerk) calm_ -= dt * 3;
