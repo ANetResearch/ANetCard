@@ -31,6 +31,7 @@
 #include <freertos/task.h>
 
 #include "app.h"
+#include "blelink.h"
 #include "card.h"
 #include "power.h"
 #include "haptic.h"
@@ -62,6 +63,7 @@ char* NextToken(char** cursor) {
 }
 
 void Handle(char* line) {
+    if (line[0] == '@' && line[1] == 'W' && line[2] == ' ') { blelink::Line(line + 3); return; }      // a frame, sixty times a second: no echo
     // Product commands first (voice, power, inbox, screenshots).
     if (card::HandleConsole(line)) return;
     char* cursor = line;

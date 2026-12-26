@@ -1,4 +1,5 @@
 #include "arcade_page.h"
+#include "blelink.h"
 
 #include "sdkconfig.h"
 #if !CONFIG_IDF_TARGET_ESP32C6
@@ -305,6 +306,10 @@ public:
         xTaskNotifyGive(desk_task);
     }
     games::Sink::Picture PictureState() override { return picture_state.load(); }
+    void Wire(bool on) override { if (on) blelink::Start(nullptr); else blelink::Stop(); }
+    int WireState() override { return blelink::Connected() ? 2 : blelink::Running() ? 1 : 0; }
+    bool WireSend(const uint8_t* frame, int n) override { return blelink::Send(frame, static_cast<size_t>(n)); }
+    int WireTake(uint8_t* frame, int most) override { return blelink::Take(frame, static_cast<size_t>(most)); }
     // How the card is held, against how it was held when the game began. A ball on the display would roll that way.
     void Feel() {
         if (!tilt_) return;
@@ -433,7 +438,7 @@ public:
     games::Arcade* arcade() { return arcade_; }
 
 private:
-    static bool IsExtra(const char* id) { for (const char* k : {"stack", "boat", "lantern", "fish", "lights", "radio", "tidings"}) if (!std::strcmp(id, k)) return true; return false; }
+    static bool IsExtra(const char* id) { for (const char* k : {"stack", "boat", "lantern", "fish", "lights", "radio", "tidings", "remote"}) if (!std::strcmp(id, k)) return true; return false; }
     // Warm white, only when something has changed, thirty times a second at most.
     void Lamps(const double l[6]) {
         const int64_t now = esp_timer_get_time();
