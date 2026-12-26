@@ -64,7 +64,7 @@ void Cyclades(Tool& g) {
     Shape o(g); g.Ridge(0.05f, 15, 70, g.C(0xa08a80, 0.6f), 251); g.Ridge(0.16f, 11, 90, g.C(0xb09a7c, 0.25f), 252);
     for (int i = 0; i < 17; ++i) { const int k = i % 3, x = g.X(18 + i * 7 + H(i, 253) % 4, 0.24f), y = o.s - (2 - k) * 8, w = 8 + H(i, 254) % 5, h = 7 + H(i, 255) % 4; if (!g.Seen(x, 0, 14)) continue; const uint32_t c = g.C(i & 1 ? 0xf7f3ea : 0xe9e4da, 0.03f); g.p.Rect(x, y - h, w, h, c); g.p.Rect(x + w - 2, y - h, 2, h, Tint(c, 0x55606e, 0.18f)); g.p.Rect(x + 2, y - h + 3, 2, 3, g.Lit(i * 5) ? kLit : g.C(0x3f6c94, 0)); if (i % 5 == 1) { for (int j = 0; j < 4; ++j) { const int q = R(std::sqrt(static_cast<fl>(16 - (4 - j) * (4 - j) + 1))); g.p.Rect(x + w / 2 - q, y - h - 4 + j, 2 * q + 1, 1, g.C(0x3f6c94, 0)); } g.p.Rect(x + w / 2, y - h - 6, 1, 2, c); } }
     for (int i = 0; i < 2; ++i) { const int x = g.X(154 + i * 17, 0.24f), y = o.s - 10; const uint32_t c = g.C(0xf7f3ea, 0.05f); g.p.Rect(x - 3, y - 9, 7, 19, c); for (int j = 0; j < 4; ++j) g.p.Rect(x - 4 + j, y - 10 - j, 9 - 2 * j, 1, g.C(0x8a7450, 0.05f)); for (int k = 0; k < 6; ++k) { const fl a = g.t * 0.5f + k * 1.047f; g.p.Line(x, y - 8, x + R(std::cos(a) * 8), y - 8 + R(S(a) * 8), g.C(0x6b5a50, 0.05f)); } }
-    const int w = g.X(60, 0.34f); g.p.Rect(w, o.s - 4, 34, 4, g.C(0xe9e4da, 0)); Cat(g.p, w + 9, o.s - 4, g.t, 1); if (std::fmod(g.t, 14) < 9) Cat(g.p, w + 25, o.s - 4, g.t * 0.7f + 2, -1);
+    const int w = g.X(122, 0.34f); g.p.Rect(w, o.s - 4, 34, 4, g.C(0xe9e4da, 0)); Cat(g.p, w + 9, o.s - 4, g.t, 1); if (std::fmod(g.t, 14) < 9) Cat(g.p, w + 25, o.s - 4, g.t * 0.7f + 2, -1);
 }
 void Nile(Tool& g) {
     Shape o(g); g.Ridge(0.05f, 6, 90, g.C(0xb49a70, 0.55f), 261);

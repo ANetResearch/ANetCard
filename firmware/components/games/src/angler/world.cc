@@ -149,7 +149,7 @@ struct Saved1 {      // as version 1 wrote it
 };
 }  // namespace
 bool World::Take1(const void* data, int n) {
-    if (n != static_cast<int>(sizeof(Saved1))) return false; static Saved1 a; std::memcpy(&a, data, sizeof a); s = Saved{};
+    if (n != static_cast<int>(sizeof(Saved1))) return false; const Saved1& a = *static_cast<const Saved1*>(data); new (&s) Saved;
     s.seed = a.seed; s.stamps = a.stamps; s.earned = a.earned; s.day = a.day; s.minute = a.minute; s.boat = a.boat; s.rod = a.rod; s.line = a.line; s.reel = a.reel; s.crate = a.crate; s.lantern = a.lantern; s.tanks = a.tanks; s.baits = a.baits; s.bait = a.bait; s.opened = a.opened; s.luck = a.luck; s.hold_n = a.hold_n; s.mail_n = a.mail_n; s.told = a.told; s.spare = a.spare;
     s.lights = a.lights; s.seen_day = a.seen_day; s.story = a.story; std::memcpy(s.finds, a.finds, sizeof a.finds); std::memcpy(s.hold, a.hold, sizeof a.hold); std::memcpy(s.pets, a.pets, sizeof a.pets); std::memcpy(s.decor, a.decor, sizeof a.decor); std::memcpy(s.sand, a.sand, sizeof a.sand); std::memcpy(s.orders, a.orders, sizeof a.orders); std::memcpy(s.mail, a.mail, sizeof a.mail); std::memcpy(s.marks, a.marks, sizeof a.marks);
     for (int i = 0; i < kFish1; ++i) s.count[i] = a.count[i], s.best[i] = a.best[i], s.first[i] = a.first[i]; std::memcpy(s.free_fish, a.free_fish, sizeof a.free_fish);

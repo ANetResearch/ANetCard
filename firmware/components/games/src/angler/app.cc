@@ -68,11 +68,13 @@ void App::DrawToast(Pen& p) {
 }
 void App::Clock(fl minutes) { part += minutes; const int m = static_cast<int>(part); part -= m; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + m)); }
 void App::Load() {
-    loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; static Saved s; const int n = keep_.Read(*out, &s, sizeof s, &version);
-    if (n < 0) { loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
-    if (n > 0 && version == kSaveVersion && n == sizeof s) { w.s = s; w.Mend(); }
-    else if (n > 0 && version == 1 && w.Take1(&s, n)) {}
+    loaded_ = true; if (automatic) { w.FillOrders(); return; } const games::Clock c = out->Outside(); if (c.known) w.outside = c.day; uint16_t version = 0; auto* s = static_cast<Saved*>(std::malloc(sizeof(Saved)));      // from the heap, which is the large memory: it is needed once
+    const int n = s ? keep_.Read(*out, s, sizeof *s, &version) : -1;
+    if (n < 0) { std::free(s); loaded_ = false; if (++tries_ < 6) { wait_ = 0.5f; return; } loaded_ = lost_ = true; w.FillOrders(); Toast(T("The log is out of reach", "暂时读不到记录"), T("Nothing is kept today", "这次不会保存")); return; }
+    if (n > 0 && version == kSaveVersion && n == sizeof *s) { std::memcpy(&w.s, s, sizeof *s); w.Mend(); }
+    else if (n > 0 && version == 1 && w.Take1(s, n)) {}
     else if (w.s.day == 0) w.FillOrders();
+    std::free(s);
 }
 void App::Save() { dirty_ = false; saved_ = 0; if (!automatic && loaded_ && !lost_) keep_.Write(*out, &w.s, sizeof w.s, kSaveVersion); }
 }  // namespace games::tide

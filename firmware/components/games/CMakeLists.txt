@@ -9,8 +9,8 @@ if(NOT CONFIG_GAMES_WEB)
 endif()
 idf_component_register(SRCS ${sources} INCLUDE_DIRS "include" PRIV_INCLUDE_DIRS "src" PRIV_REQUIRES heap esp_partition)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE GAMES_WITH_EXTRA=1 $<$<BOOL:${CONFIG_GAMES_WEB}>:GAMES_WITH_WEB=1>)
-# what is not drawn sixty times a second may be small rather than fast
-foreach(file app book film home pages tanks text tidings ui voyage world)
-    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/angler/${file}.cc" PROPERTIES COMPILE_OPTIONS "-Os")
-endforeach()
+# "Tidings" is large, and little of it is drawn sixty times a second: small rather than fast, but for the globe, which reckons every pixel
+file(GLOB tidings RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/src/angler/*.cc")
+list(FILTER tidings EXCLUDE REGEX "/globe\\.cc$")
+set_source_files_properties(${tidings} PROPERTIES COMPILE_OPTIONS "-Os")
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2 -Wno-misleading-indentation -Wno-format-truncation)
