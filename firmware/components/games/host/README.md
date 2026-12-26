@@ -10,6 +10,11 @@ The games know no hardware. The files in `src/` are the same on the card and her
 | `look <id> <seed> <out.ppm> <columns> <step>...` | A sheet of pictures of a game that plays itself. |
 | `look <id> rounds <n>` | How far that player gets in n rounds, and which sounds were heard. |
 | `arcade <out.ppm> <columns> <word>...` | The shelf, the title, pause and end, driven by a list of keys. |
+| `angler play <seed> <minutes>` | "Tidings" plays itself: a line for every hour (those with `@` are meant for a table), and at the end what it has met. |
+| `angler saves <n>`, `angler old <file>` | Writing, reading, damage and loss of power; a saved game of version 1. |
+| `angler grades <n>` | How rare things really are in each water. |
+| `angler sheet <out.ppm> <columns> <word>...` | Pictures of any page; the words are in `angler.cc`. |
+| `swings`, `waters` | Casts and techniques with made-up readings of the sensor; every water at every hour and in every weather. |
 | `sounds <folder>` | Every sound as a file. |
 
 After a new text, run `tools/gen_font.py`: the typeface holds only the characters that the games use. After a change of the sounds of

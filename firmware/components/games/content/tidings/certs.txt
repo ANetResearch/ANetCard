@@ -16,7 +16,7 @@ kinds | 200 | silver | Naturalist | 博物学者 | has seen {n} kinds and still 
 kinds | 300 | silver | Doctor of Small Things | 细微差别博士 | can explain what a goby is, and to whom. | 说得清什么是虾虎鱼，也知道该说给谁听。
 kinds | 450 | gold | Living Log Book | 活图鉴 | is consulted by the log book when it is unsure. | 图鉴拿不准的时候，会来问这个人。
 kinds | 600 | lamp | Curator of the Sea | 海的馆长 | keeps {n} kinds in mind and none of them in a drawer. | 把 {n} 种放在心里，一种也没放进抽屉。
-kinds | 684 | lamp | The Whole Book | 全书 | has met everybody. There is nothing left but to begin again. | 每一位都见过了。剩下的事，只有从头再来一遍。
+kinds | 695 | lamp | The Whole Book | 全书 | has met everybody. There is nothing left but to begin again. | 每一位都见过了。剩下的事，只有从头再来一遍。
 family | 1 | silver | The Family Complete | 全科证书 | has met every member of the family: {what}. | 见过这一科的每一位成员：{what}。
 water | 1 | gold | Native of the Water | 本地人 | knows everybody who lives here: {what}. | 认识住在这里的每一位：{what}。
 old | 1 | gold | Audience with an Old One | 老家伙接见书 | was received by {what} and has kept quiet about the rest. | 曾蒙{what}接见，其余的事没有多说。
@@ -25,7 +25,7 @@ lamps | 1 | paper | One Light | 一盏灯 | has lit a lamp where it was dark. | 
 lamps | 6 | copper | Lighter of Lamps | 点灯人 | has lit {n} lamps. Ships say good evening again. | 点亮了 {n} 盏灯，船又开始互道晚安。
 lamps | 12 | silver | The Coast Is Lit | 海岸长明 | has lit the whole home coast. It can be seen from afar that somebody lives here. | 点亮了整片家乡海岸，远远就看得出这里有人。
 lamps | 30 | gold | Lamps of the World | 四海之灯 | has left {n} lamps burning behind. | 走过的地方，留下 {n} 盏亮着的灯。
-lamps | 51 | lamp | No Dark Water | 再无暗水 | has lit every lamp there is. The night has complained. | 点亮了世上每一盏灯，黑夜已提出抗议。
+lamps | 55 | lamp | No Dark Water | 再无暗水 | has lit every lamp there is. The night has complained. | 点亮了世上每一盏灯，黑夜已提出抗议。
 empty | 7 | copper | Clean Bucket, 2nd Class | 空桶勋章，二等 | has come home {n} times with nothing, and has always come home. | 空手而归 {n} 次，每次都回来了。
 empty | 20 | gold | Clean Bucket, 1st Class | 空桶勋章，一等 | has brought back the sea {n} times exactly as it was. | {n} 次把海原封不动地还了回来。
 turtles | 4 | silver | Friend of the Turtles | 龟友 | has met {n} turtles and has sighed in time with them. | 遇见过 {n} 次龟，叹气已能与它们同步。

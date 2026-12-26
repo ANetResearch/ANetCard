@@ -294,6 +294,9 @@ for i, l in enumerate((src / "certs.txt").read_text().split("\n"), 1):
     cert_rows.append(struct.pack("<BBH", look(w, CKEY, c[0], "key"), look(w, CGRADE, c[2], "grade"), int(c[1])))
     say("Cert", c[3], 150, len(c[3]) < 24); say("Cert", c[4], 130, True); say("Cert", c[5], 560); say("Cert", c[6], 420)
 if len(cert_rows) > 64: fault("more than 64 certificates")
+for k, n in (("kinds", len(fish)), ("lamps", len(waters))):      # the last certificate of each is for all of them: it has to grow with them
+    top = max(struct.unpack("<BBH", r)[2] for r in cert_rows if r[0] == look("certs.txt", CKEY, k, "key"))
+    if top != n: fault(f"certs.txt: the last row of {k} says {top}, there are {n}")
 if len(pens["one"]) != len(pens["two"]): fault("certs.txt: not as many first words as second ones")
 for k in ("one", "two"):
     for e, z in pens[k]: say("Pen", e, 66, True); say("Pen", z, 66, True)
