@@ -31,6 +31,7 @@
 #include "i18n.h"
 #include "json.h"
 #include "rec.h"
+#include "mind.h"
 #include "mm.h"
 #include "nearby.h"
 #include "power.h"
@@ -1186,7 +1187,7 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
     const bool listen = false;   // a tap on A is a question as well (see TurnMode)
     const char* mode_text = m == Mode::kTalk || m == Mode::kListen ? "talk（用户按键后对你说话）"
                                                                    : "conversation（上一轮回答之后的追问）";
-    constexpr size_t kSize = 1600;
+    constexpr size_t kSize = 3000;
     auto* system = static_cast<char*>(std::malloc(kSize));
     auto* answer = static_cast<char*>(std::malloc(kSize));
     if (!system || !answer) {
@@ -1195,7 +1196,13 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
         SetNote(T("Out of memory", "内存不足"));
         return;
     }
-    std::snprintf(system, kSize, kRouterPrompt, now, listen ? "" : "当前模式下不要输出 capture。", mode_text);
+    const int used = std::snprintf(system, kSize, kRouterPrompt, now, listen ? "" : "当前模式下不要输出 capture。", mode_text);
+    {
+        // What the owner once said about it goes along with the question.
+        char known[1100];
+        mind::Recall(transcript, known, sizeof(known));
+        if (known[0]) std::snprintf(system + used, kSize - used, "\n卡片记得关于主人的这些事，只在与问题有关时使用，回答时可以说出日期，不要逐条复述：%s", known);
+    }
     mm::Turn turns[8];
     int n = 0;
     for (int i = 0; i < history_count; ++i) turns[n++] = {history[i].user, history[i].text};
@@ -1238,6 +1245,7 @@ void Route(const char* transcript, Mode m, uint16_t seq_no) {
         // by the Chinese voice, like the model's own answers.
         if (kind == 'A' && !when) std::snprintf(say, sizeof(say), "%s", "请说出闹钟的具体时间。");
         else AddTodo(title, detail[0] ? detail : transcript, when, kind);
+        if (kind == 'N') mind::Note(mind::Kind::kWords, detail[0] ? detail : transcript, "", "voice note");
         if (!say[0]) std::snprintf(say, sizeof(say), "%s", "好的，记下了。");
         Lock();
         std::snprintf(status.reply, sizeof(status.reply), "%s", say);
@@ -1671,13 +1679,14 @@ void Summarize(uint32_t ended_session) {
     SetNote(T("Summarizing", "正在整理记录"));
     char now[40];
     FormatNow(now, sizeof(now));
-    auto* system = static_cast<char*>(std::malloc(900));
-    auto* answer = static_cast<char*>(std::malloc(1200));
+    auto* system = static_cast<char*>(std::malloc(2200));
+    auto* answer = static_cast<char*>(std::malloc(3200));
     esp_err_t result = ESP_ERR_NO_MEM;
     if (system && answer) {
-        std::snprintf(system, 900, kSummaryPrompt, now);
+        const int n = std::snprintf(system, 2200, kSummaryPrompt, now);
+        if (mind::Learning()) std::snprintf(system + n, 2200 - n, "%s", mind::KeepRules());
         const mm::Turn turn{true, capture_text};
-        result = mm::Chat(system, &turn, 1, 500, answer, 1200);
+        result = mm::Chat(system, &turn, 1, 1100, answer, 3200);
     }
     if (result == ESP_OK) {
         char title[72], summary[160];
@@ -1686,6 +1695,9 @@ void Summarize(uint32_t ended_session) {
         std::snprintf(item.title, sizeof(item.title), "%s", title[0] ? title : T("Recording", "随身记录"));
         std::snprintf(item.detail, sizeof(item.detail), "%s%s%d %s · %s", started, started[0] ? " · " : "", capture_segments,
                       Parts(capture_segments), summary[0] ? summary : T("Transcribed", "已转写"));
+        char source[24];
+        std::snprintf(source, sizeof(source), "voice C%lu", static_cast<unsigned long>(ended_session));
+        mind::Keep(answer, source);
         // To-dos, each optionally "| YYYY-MM-DD HH:MM".
         int todos = 0;
         for (const char* line = answer; line && *line && todos < 3;) {
@@ -1942,13 +1954,14 @@ esp_err_t SummarizeRecording(const char* id) {
     }
     char now[40];
     FormatNow(now, sizeof(now));
-    auto* system = static_cast<char*>(std::malloc(900));
-    auto* answer = static_cast<char*>(std::malloc(1600));
+    auto* system = static_cast<char*>(std::malloc(2300));
+    auto* answer = static_cast<char*>(std::malloc(3600));
     esp_err_t result = ESP_ERR_NO_MEM;
     if (system && answer) {
-        std::snprintf(system, 900, kMeetingPrompt, now);
+        const int n = std::snprintf(system, 2300, kMeetingPrompt, now);
+        if (mind::Learning()) std::snprintf(system + n, 2300 - n, "%s", mind::KeepRules());
         const mm::Turn turn{true, text};
-        result = mm::Chat(system, &turn, 1, 700, answer, 1600);
+        result = mm::Chat(system, &turn, 1, 1300, answer, 3600);
     }
     std::free(text);
     if (result == ESP_OK) {
@@ -1994,6 +2007,10 @@ esp_err_t SummarizeRecording(const char* id) {
         todos[used++] = ']';
         todos[used] = '\0';
         rec::SaveResult(id, title, summary[0] ? summary : T("Transcribed.", "已转写。"), todos);
+        char source[24];
+        std::snprintf(source, sizeof(source), "rec %s", id);
+        mind::Keep(answer, source);
+        mind::Backup();
         std::snprintf(entry.title, sizeof(entry.title), "%s", title);
         std::snprintf(entry.detail, sizeof(entry.detail), T("%s%s%lu min · %s", "%s%s%lu 分钟 · %s"), started,
                       started[0] ? " · " : "", minutes, summary[0] ? summary : T("Transcribed", "已转写"));

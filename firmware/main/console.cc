@@ -33,6 +33,7 @@
 #include "app.h"
 #include "blelink.h"
 #include "card.h"
+#include "mind.h"
 #include "power.h"
 #include "haptic.h"
 #include "hw.h"
@@ -63,6 +64,7 @@ char* NextToken(char** cursor) {
 }
 
 void Handle(char* line) {
+    if (line[0] == '@' && line[1] == 'M' && line[2] == ' ') { mind::Line(line + 3); return; }         // a tool that asks the memory (docs/context.rst)
     if (line[0] == '@' && line[1] == 'W' && line[2] == ' ') { blelink::Line(line + 3); return; }      // a frame, sixty times a second: no echo
     // Product commands first (voice, power, inbox, screenshots).
     if (card::HandleConsole(line)) return;
@@ -218,7 +220,7 @@ void Handle(char* line) {
 }
 
 void Task(void*) {
-    char line[320];
+    static char line[1100];      // a memory of a tool is the longest
     size_t length = 0;
     while (true) {
         uint8_t byte;

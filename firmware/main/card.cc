@@ -40,6 +40,7 @@
 #include "morph.h"
 #include "blelink.h"
 #include "nearby.h"
+#include "mind.h"
 #include "passing.h"
 #include "wake.h"
 #include "pairlab.h"
@@ -2005,7 +2006,7 @@ void OnPing(const char* from) {
 // kAlarm (0.6) follows the eight of the Mac's layout (home_screens), which
 // ANet Local arranges, and so do the games (YaKa v4.0 and later).
 enum Action : uint8_t {
-    kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kAlarm,
+    kMessages, kRecord, kContacts, kTodo, kAsk, kToday, kNetwork, kSettings, kAlarm, kMemory,
 #if !CONFIG_IDF_TARGET_ESP32C6
     kGames, kCartridges,
 #endif
@@ -2040,15 +2041,15 @@ void SetFirstScreen(const Action first[4]) {
 // Functions in the order of the Mac's layout (first screen, then the rest),
 // shown one at a time in large type; the icon morphs from one to the next.
 const uint8_t* const kActionIconsSmall[kActions] = {kIconMessage, kIconRec,     kIconFriends, kIconTodo, kIconAsk,
-                                                    kIconToday,   kIconNetwork, kIconGear,    kIconAlarm,
+                                                    kIconToday,   kIconNetwork, kIconGear,    kIconAlarm, kIconMemory,
                                                     WITH_GAMES(kIconGames, kIconCartridge)};
 const uint8_t* const kActionIconsBig[kActions] = {kIconMessageBig, kIconRecBig,     kIconFriendsBig,
                                                   kIconTodoBig,    kIconAskBig,     kIconTodayBig,
-                                                  kIconNetworkBig, kIconGearBig,    kIconAlarmBig,
+                                                  kIconNetworkBig, kIconGearBig,    kIconAlarmBig, kIconMemoryBig,
                                                   WITH_GAMES(kIconGamesBig, kIconCartridgeBig)};
 const anet_outline_t* const kActionOutlines[kActions] = {&kOutlineMessage, &kOutlineRec,     &kOutlineFriends,
                                                          &kOutlineTodo,    &kOutlineAsk,     &kOutlineToday,
-                                                         &kOutlineNetwork, &kOutlineGear,    &kOutlineAlarm,
+                                                         &kOutlineNetwork, &kOutlineGear,    &kOutlineAlarm, &kOutlineMemory,
                                                          WITH_GAMES(&kOutlineGames, &kOutlineCartridge)};
 
 class HomePage : public ui::Page {
@@ -2141,6 +2142,7 @@ public:
             case kNetwork: ui::Push(social::NetworkPage()); break;
             case kSettings: ui::Push(&settings_page); break;
             case kAlarm: ui::Push(alarms::ListPage()); break;
+            case kMemory: ui::Push(mind::Page()); break;
             WITH_GAMES(case kGames: ui::Push(arcade_page::Page()); break;
                        case kCartridges: ui::Push(emu_page::Page()); break;)
             case kActions: break;
@@ -2255,7 +2257,7 @@ void UnlockTo(Sig kind) {
 bool IsProductPage(const ui::Page* page) {
     return page == &home_page || page == &lock_page || page == &peek_page || page == &voice_page || page == &capture_page ||
            page == &inbox_page || page == &task_page || page == &settings_page || page == &pair_page ||
-           social::IsSocialPage(page) || setup_page::IsSetupPage(page) || rec_page::IsRecPage(page) ||
+           social::IsSocialPage(page) || setup_page::IsSetupPage(page) || rec_page::IsRecPage(page) || mind::IsMindPage(page) ||
            alarms::IsAlarmPage(page) || arcade_page::IsArcadePage(page) || emu_page::IsEmuPage(page) || avatar_page::IsAvatarPage(page) || celebrate::IsCelebratePage(page);
 }
 
@@ -2352,7 +2354,7 @@ void OnPaired(const char* card, const char* aid, const char* name) {
 // --------------------------------------------------------- state sync ----
 
 constexpr const char* kActionKeys[kActions] = {"messages", "records", "contacts", "todos", "ask",
-                                                "today",    "anet",    "settings", "alarm", WITH_GAMES("games", "cartridges")};
+                                                "today",    "anet",    "settings", "alarm", "memory", WITH_GAMES("games", "cartridges")};
 char network_setting[8] = "ask";   // Mac offline: use ANet network services (ask, allow, deny)
 
 void SaveSyncedPrefs() {
@@ -3228,6 +3230,14 @@ void UiCommand(const char* line) {
         ui::Push(alarms::ListPage());
         return;
     }
+    if (strcasecmp(page, "mindask") == 0) {
+        mind::Ask();
+        return;
+    }
+    if (strcasecmp(page, "mindpage") == 0) {
+        if (!mind::IsMindPage(ui::TopPage())) ui::Push(mind::Page());
+        return;
+    }
     if (strcasecmp(page, "voicepage") == 0) {
         while (ui::TopPage() == &lock_page) ui::Pop(false);
         if (ui::TopPage() != &voice_page) ui::Push(&voice_page);
@@ -3559,6 +3569,8 @@ bool HandleConsole(const char* line) {
         voice::PrintStatus();
     } else if (strcasecmp(word, "nearby") == 0) {
         nearby::Console(rest);
+    } else if (strcasecmp(word, "mind") == 0) {
+        mind::Console(rest);
     } else if (strcasecmp(word, "passing") == 0) {
         passing::Console(rest);
     } else if (strcasecmp(word, "link") == 0) {
@@ -4023,6 +4035,7 @@ void Run(bool boot_animation_shown) {
         nearby::Init();
         HeapMark("nearby");
         passing::Init();
+        mind::Init();
         wake::Init();
         HeapMark("wake");
         anode::PrintStatus();

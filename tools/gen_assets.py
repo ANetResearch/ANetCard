@@ -843,7 +843,7 @@ PRODUCT_LUCIDE = [
     ("Ask", "sparkles"), ("Today", "calendar"), ("Network", "network"), ("Gear", "settings"),
     ("Update", "download"), ("Cloud", "cloud"), ("Bell", "bell"), ("WifiOff", "wifi-off"),
     ("Add", "user-plus"), ("Tap", "nfc"), ("Code", "rectangle-ellipsis"), ("Alarm", "alarm-clock"),
-    ("Games", "gamepad-2"), ("Cartridge", "anet-cartridge"),      # the second is ours, drawn in the same way
+    ("Memory", "anet-memory"), ("Games", "gamepad-2"), ("Cartridge", "anet-cartridge"),      # those of anet- are ours, drawn in the same way
 ]
 MORPH_POINTS = 32
 
