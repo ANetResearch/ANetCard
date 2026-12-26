@@ -18,7 +18,7 @@ near | bo | It sees the boat now. Be ready. | 它看见船了，当心。
 near | tuesday | Nearly. This is where everybody hurries. | 快了。人都是在这时候急的。
 broke | bo | Bring the reel by. I have more line than fish. | 轮子拿来，我这儿线比鱼多。
 broke | tuesday | When the line sings, the hand rests. | 线一唱，手就歇。
-broke | seven | Noted: one fish, with jewellery. | 已记录：一条鱼，戴着首饰。
+broke | seven | Noted: one fish, with jewellery. | 已记录：一条鱼，带首饰。
 off | tuesday | It has gone home. It knows the way. | 它回家了，它认得路。
 off | pip | Did it wave? | 它挥手了吗？
 off | bo | Look at the hook before you blame it. | 先看看钩子，再怪它。
