@@ -138,6 +138,9 @@ void Dim(uint8_t amount);
 
 esp_err_t Flush();
 esp_err_t FlushRect(const Rect& rect);
+// A whole picture straight to the panel, past the picture memory: rows() is asked for `n` rows from `top` on (n: 5 at most, and a divisor of the height), as the panel wants
+// them, the high byte first.
+esp_err_t Stream(void (*rows)(void* context, int top, int n, uint16_t* to), void* context, int n);
 // Drawing and sending at the same time, on the boards with memory for two pictures (elsewhere without effect). While it is on, every picture is
 // drawn whole after NextFrame(), and FlushRect() returns as soon as the picture before has arrived.
 void Overlap(bool on);

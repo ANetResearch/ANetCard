@@ -11,7 +11,7 @@ struct Earth {
     fl rim = 0; uint32_t rim_c = 0x7ca0c0;      // the light from behind
     bool lamps = false;                // the lights of cities are not shown, only ours
 };
-void DrawEarth(Pen& p, fl cx, fl cy, fl r, const Earth& e);
+void DrawEarth(Pen& p, fl cx, fl cy, fl r, const Earth& e, int half = -1);      // half: 0 only the upper one, 1 only the lower one
 // where a place stands on it; false: on the far side
 bool OnEarth(const Earth& e, fl lat, fl lon, fl cx, fl cy, fl r, int* x, int* y);
 fl Between(fl lat1, fl lon1, fl lat2, fl lon2);      // kilometres

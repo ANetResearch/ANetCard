@@ -8,18 +8,21 @@ constexpr fl kDeg = kPiF / 180;
 // Good to half a degree, and some ten times as quick as the ones of the library: four thousand of each go into one picture.
 inline fl Atan2(fl y, fl x) { const fl a = std::fabs(x), b = std::fabs(y), m = std::max(a, b) + 1e-6f, q = std::min(a, b) / m, s = q * q; fl r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * q + q; if (b > a) r = 1.57079637f - r; if (x < 0) r = kPiF - r; return y < 0 ? -r : r; }
 inline fl Asin(fl v) { return Atan2(v, std::sqrt(std::max(0.0f, 1 - v * v))); }
-inline int Land(fl lat, fl lon) { int x = static_cast<int>((lon + 540) * (kEarthW / 360.0f)) % kEarthW, y = static_cast<int>((90 - lat) * (kEarthH / 180.0f)); y = std::clamp(y, 0, kEarthH - 1); const int i = y * kEarthW + x; return earth[i >> 2] >> (i & 3) * 2 & 3; }
+// The row of the map for a height over the equator (-1 the south pole, 1 the north pole): asked for each pixel, so it is reckoned once.
+struct Row_ { uint8_t of[1025]; Row_() { for (int i = 0; i <= 1024; ++i) of[i] = static_cast<uint8_t>(std::clamp(static_cast<int>((90 - Asin(i / 512.0f - 1) / kDeg) * (kEarthH / 180.0f)), 0, kEarthH - 1)); } };
+inline int Land(int y, fl lon) { const int x = static_cast<int>((lon + 540) * (kEarthW / 360.0f)) % kEarthW; const int i = y * kEarthW + x; return earth[i >> 2] >> (i & 3) * 2 & 3; }
 }  // namespace
 
-void DrawEarth(Pen& p, fl cx, fl cy, fl r, const Earth& e) {
+void DrawEarth(Pen& p, fl cx, fl cy, fl r, const Earth& e, int half) {
+    static const Row_ row;
     if (!earth) { const Pack::Block b = Content("earth"); if (b.size < kEarthW * kEarthH / 4) return; earth = b.data; }
     static constexpr uint32_t day[4] = {0x41648e, 0x7c9559, 0xd9c39a, 0xf1ece2}, dusk[4] = {0x33466e, 0x5b6b4e, 0xa98568, 0xbcb4c6}, night[4] = {0x1c2340, 0x36414b, 0x4a4148, 0x5f6478};
     const fl sl = std::sin(e.lat * kDeg), cl = std::cos(e.lat * kDeg), sx = std::sin((e.sun - e.lon) * kDeg) * std::cos(e.tilt * kDeg), sz0 = std::cos((e.sun - e.lon) * kDeg) * std::cos(e.tilt * kDeg), sy0 = std::sin(e.tilt * kDeg);
     const fl sy = sy0 * cl - sz0 * sl, sz = sz0 * cl + sy0 * sl;      // the sun as one sees it from in front
-    const int x0 = std::max(0, R(cx - r)), x1 = std::min(p.w - 1, R(cx + r)), y0 = std::max(0, R(cy - r)), y1 = std::min(p.h - 1, R(cy + r)); const fl k = 1 / r;
+    const int x0 = std::max(0, R(cx - r)), x1 = std::min(p.w - 1, R(cx + r)), mid = R(cy), y0 = half == 1 ? mid : std::max(0, R(cy - r)), y1 = half == 0 ? mid - 1 : std::min(p.h - 1, R(cy + r)); const fl k = 1 / r;
     for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) {
         const fl u = (x - cx) * k, v = (cy - y) * k, d = u * u + v * v; if (d > 1) continue; const fl z = std::sqrt(1 - d);
-        const fl wy = v * cl + z * sl, wz = z * cl - v * sl; const int what = Land(Asin(wy) / kDeg, e.lon + Atan2(u, wz) / kDeg);
+        const fl wy = v * cl + z * sl, wz = z * cl - v * sl; const int what = Land(row.of[static_cast<int>(Sat(wy * 512 + 512.5f, 0, 1024))], e.lon + Atan2(u, wz) * (1 / kDeg));
         const fl s = u * sx + v * sy + z * sz + ((x + y) & 1 ? 0.045f : -0.045f); uint32_t c = s > 0.16f ? day[what] : s > -0.1f ? dusk[what] : night[what];
         if (what == 0 && s > 0.16f) { const fl g = u + 0.42f, h = v - 0.42f; if (g * g + h * h < 0.05f) c = Tint(c, 0xbcd4de, 0.45f); else if (s < 0.45f) c = Tint(c, dusk[0], 0.4f); }
         if (d > 0.86f) c = Tint(c, 0x9fc0d4, (d - 0.86f) * 2.2f * Sat(s + 0.4f)); if (e.light < 1) c = Tint(0x030306, c, e.light * Sat(0.35f + 0.8f * v + 0.3f * z) * 1.2f);

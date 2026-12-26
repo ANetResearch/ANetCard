@@ -14,6 +14,7 @@ bool Bit(const uint8_t* b, int i) { return b[i >> 3] >> (i & 7) & 1; }
 // Which season asks for which, differs from water to water. No animal is on two labels of the same water, unless so few live there.
 Label LabelAt(const World& w, int water, int season) {
     static constexpr struct { uint8_t from, to; fl size; } kAsk[4] = {{rCommon, rCommon, 0.68f}, {rUncommon, rUncommon, 0.55f}, {rUncommon, rRare, 0.42f}, {rRare, rVeryRare, 0}};
+    if (kPocket) return {};      // the first pocket edition has no album to put them in
     int had[4] = {-1, -1, -1, -1}; const uint32_t own = Dice(static_cast<uint32_t>(water) * 131 + 7, w.s.seed); Label l;
     for (int q = 0; q <= season; ++q) {
         const auto& a = kAsk[(own + q) & 3]; int best = -1; uint32_t top = 0; int near = 99;
@@ -54,10 +55,14 @@ static void Print(Pen& p, const World& w, int water, int season, int x, int y) {
     for (int v = 0; v < s.h; ++v) for (int u = 0; u < s.w; ++u) if (const uint32_t c = s.data[v * s.w + u]) p.Dot(x + 3 + u, y + 3 + v, c & 0xffffff);
 }
 // An animal costs milliseconds; the last four labels are therefore kept, as many as the page of the log book shows.
+#if TIDE_POCKET
+void DrawLabel(Pen&, const World&, int, int, int, int) {}      // no matchbox labels in the pocket, and no memory for them
+#else
 void DrawLabel(Pen& p, const World& w, int water, int season, int x, int y) {
     constexpr int W = kLW + 1, H = kLH + 1; struct Kept { uint32_t seed = 0; int key = -1; Few few{W, H}; }; static Kept kept[4]; static int next = 0;
     const int i = water * 4 + season, key = i * 4 + HasLabel(w.s, i) + HasLabel(w.s, i, true) * 2; Kept* k = nullptr; for (Kept& q : kept) if (q.key == key && q.seed == w.s.seed) k = &q;
     if (!k) { static Pen one(W, H); one.Clear(); Print(one, w, water, season, 0, 0); k = &kept[next]; next = (next + 1) & 3; k->key = key; k->seed = w.s.seed; k->few.Take(one); }
     for (int v = 0; v < H; ++v) for (int u = 0; u < W; ++u) if (const int c = k->few.at[v * W + u]) p.Dot(x + u, y + v, k->few.Shade(c) & 0xffffff);
 }
+#endif
 }  // namespace games::tide

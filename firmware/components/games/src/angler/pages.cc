@@ -150,7 +150,7 @@ public:
         if (k.a && t_ > 2) { if (g.LampDue() >= 0) Enter(); else { int n = 0; for (uint64_t q = g.w.s.lights; q; q &= q - 1) ++n; if (!g.Reel(n > 2 && g.Rnd() < 0.5f ? fiTwolamps : fiLamplit, 0, back_)) g.Go(back_); } }
     }
     void Draw(Pen& p) override {
-        World& w = g.w; const uint64_t all = w.s.lights; const bool on = t_ > 1.2f; if (!on) w.s.lights &= ~(1ull << lamp_); const bool far = lamp_ >= kPlaces; struct { int x, y; } a = {80, 43}; if (far) Globe(p, w); else ChartPage::Map(p, w, g.t, false), a = {kHomes[lamp_].x, kHomes[lamp_].y}; w.s.lights = all;
+        World& w = g.w; const uint64_t all = w.s.lights; const bool on = t_ > 1.2f; if (!on) w.s.lights &= ~(1ull << lamp_); const bool far = !kPocket && lamp_ >= kPlaces; struct { int x, y; } a = {80, 43}; if (far) Globe(p, w); else ChartPage::Map(p, w, g.t, false), a = {kHomes[lamp_].x, kHomes[lamp_].y}; w.s.lights = all;
         if (on) { const fl q = t_ - 1.2f; if (q < 0.9f) for (int i = 0; i < 2; ++i) Hoop(p, a.x, a.y, q * 60 - i * 8 > 1 ? q * 60 - i * 8 : 1, Tint(0x1b1c2a, kWarm, 0.7f * (1 - q / 0.9f))); if (q < 0.12f) Blob(p, a.x, a.y, 12, 0xfffbe8); }
         const int y = far ? 16 : a.y > 44 ? 14 : 66; if (on) { Say(p, WaterName(lamp_, g.zh), 80, y, kWarm, Align::kCenter, 1, 0x14131c); int n = 0; for (int i = 0; i < kWaterCount; ++i) n += w.s.lights >> i & 1; char b[48]; std::snprintf(b, sizeof b, g.zh ? "这里的灯亮了，共 %d 盏" : n == 1 ? "The first lamp burns again" : "The lamp burns. %d by now", n); Say(p, b, 80, far ? 80 : y + 14, kPale, Align::kCenter, 1, 0x14131c); }
     }

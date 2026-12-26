@@ -1,0 +1,69 @@
+// The pocket edition of "Tidings" on a computer (built with -DTIDE_POCKET=1, see build_pocket.sh):
+//   pocket play <seed> <minutes> [zh]                   it plays by itself at twenty pictures a second, with every sound mixed; prints how far it got, its memory, and what was missing
+//   pocket sheet <out.ppm> <columns> <word>...          pictures, driven by words: l r u d a b s (a short press), L R U D A (held until .), start, wait<steps>, shot, zh, en, time<min>, sky<n>,
+//                                                       seed<n>, know<n>, fight<n>, sign<n>, fish<n>:<mm10> (it has just been caught), day<n>
+//   pocket saves <rounds>                               a record is damaged, or cannot be read, or there is no memory
+#include <malloc.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "../src/angler/app.h"
+#include "../src/angler/pocket_test.h"
+#include "games/pocket.h"
+#include "games/pocket_sound.h"
+using namespace games;
+using namespace games::tide;
+namespace {
+struct Card : Sink {
+    bool zh = false, shut = false; std::map<std::string, std::vector<uint8_t>> disk; int saves = 0, rumble = 0; PocketMixer mix;
+    void Sound(const char* s, int n) override { const uint32_t was = mix.missed; mix.Start(s, n); if (mix.missed != was) std::printf("no sound: %s %d\n", s, n); }
+    void Rumble(int ms) override { rumble += ms; if (ms > 120 || ms < 1) std::printf("motor %d ms\n", ms); }
+    void Hold(float hz, float level, float noise) override { mix.Hold(hz, level, noise); }
+    int Load(const char* n, void* d, int most) override { if (shut) return -1; auto i = disk.find(n); if (i == disk.end()) return 0; const int k = std::min<int>(most, static_cast<int>(i->second.size())); std::memcpy(d, i->second.data(), k); return k; }
+    bool Save(const char* n, const void* d, int k) override { auto* b = static_cast<const uint8_t*>(d); disk[n].assign(b, b + k); ++saves; return true; }
+    bool Chinese() override { return zh; }
+};
+struct Fingers : HandSource { Hands h; Hands Next() override { return h; } };
+alignas(8) uint8_t frame[kPocketFrame + 64];      // what lies behind it must never change
+void Shown(const Pen& p, std::vector<uint32_t>* d) { d->resize(320 * 172); uint16_t two[640]; for (int y = 0; y < 86; ++y) { Pocket::Row(p, y, two, false); for (int i = 0; i < 640; ++i) { const uint32_t v = two[i]; (*d)[y * 640 + i] = (v & 0xf800) << 8 | (v & 0x07e0) << 5 | (v & 31) << 3; } } }
+void Know(World& w, int n) { for (int i = 0; i < kFishCount && n > 0; ++i) if (w.Lives(i, 0) && kFish[i].rare != kLegend && !w.s.count[i]) w.s.count[i] = 1 + i % 9, w.s.first[i] = 1, w.s.best[i] = w.SizeOf(i, 0.6f), --n; }
+}  // namespace
+int main(int argc, char** v) {
+    if (argc < 3) return 1; const std::string what = v[1]; std::memset(frame + kPocketFrame, 0x5a, 64); const auto used = [] { const struct mallinfo2 m = mallinfo2(); return m.uordblks + m.hblkhd; };
+    if (what == "play") {
+        const uint32_t seed = std::strtoul(v[2], nullptr, 10); const int minutes = std::atoi(v[3]); Card c; c.zh = argc > 4; const Pack::Block s = OpenContent() ? Content("sounds") : Pack::Block{}; if (!c.mix.Open(s.data, s.size)) return 2; int16_t b[240]; Fingers f; const size_t before = used();
+        Pocket* g = Pocket::Open(seed, frame); if (!g) return 3; g->Auto(); App& a = PocketApp(*g); if (const char* q = std::getenv("CLUMSY")) a.clumsy = std::atoi(q); size_t most = 0; int drawn = 0; double loud = 0; long quiet = 0, blocks = 0; std::map<std::string, int> seen;
+        for (int m = 1; m <= minutes; ++m) {
+            for (int i = 0; i < 1200; ++i) { g->Run(0.05 + 1e-7, f, c); if (g->Fresh()) g->Draw(), ++drawn; if (i % 97 == 0) g->Spread(); if (g->Anew(), false) {} for (int k = 0; k < 3; ++k) { const bool on = c.mix.Mix(b, 240); if (i % 3 && k == 2) break; ++blocks; quiet += !on; for (int16_t q : b) loud = std::max(loud, std::fabs(q / 32768.0)); } most = std::max(most, used() - before); ++seen[g->Where()]; }
+            if (m % 10 == 0 || m == minutes) std::printf("%4d min  day %3d  %2d kinds  %4u landed  %3u lost  %u stamps  lamp %d\n", m, a.w.s.day + 1, a.w.Kinds(), a.w.s.landed, a.w.s.lost, a.w.s.stamps, static_cast<int>(a.w.s.lights & 1));
+        }
+        const auto& q = a.tally; std::printf("fights %d  signs %d  answered %d  eaten %d, and won %d  sharks %d, and taken %d  leaps that hurt %d  loudest %.2f  pictures %d\npages:", q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], loud, drawn); for (auto& [k, n] : seen) std::printf(" %s %d", k.c_str(), n);
+        std::printf("\nmemory %zu bytes at most (pointers of 8 bytes), one piece of %d; ", most, Pocket::Largest()); g->Rest(c); delete g; std::printf("after it is closed %zd\n", static_cast<ssize_t>(used() - before)); for (int i = 0; i < 64; ++i) if (frame[kPocketFrame + i] != 0x5a) return std::printf("written behind the picture memory\n"), 4;
+        return 0;
+    }
+    if (what == "saves") {
+        int bad = 0; OpenContent(); for (int k = 0; k < std::atoi(v[2]); ++k) {
+            Card c; Fingers f; { Pocket* g = Pocket::Open(k + 1, frame); for (int i = 0; i < 20; ++i) g->Run(0.05, f, c); PocketApp(*g).w.s.stamps = 77; g->Rest(c); PocketApp(*g).w.s.stamps = 78; g->Rest(c); delete g; }
+            auto it = c.disk.begin(); if (k & 1) ++it; const bool newer = it->first == "tidepock.0"; it->second[k * 37 % it->second.size()] ^= 1 << (k & 7); if (k % 3 == 0) it->second.resize(k * 13 % it->second.size());
+            Pocket* g = Pocket::Open(99, frame); for (int i = 0; i < 20; ++i) g->Run(0.05, f, c); const uint32_t s = PocketApp(*g).w.s.stamps; bad += s != 77 && s != 78; (void)newer; delete g;
+        }
+        Card c; c.shut = true; Fingers f; Pocket* g = Pocket::Open(5, frame); for (int i = 0; i < 200; ++i) g->Run(0.05, f, c), g->Draw(); g->Rest(c); bad += c.saves != 0; delete g; std::printf("%s rounds, %d wrong; one record %zu bytes\n", v[2], bad, sizeof(Saved) + kKeepHead); return bad;
+    }
+    Card c; Fingers f; uint32_t seed = 7; int from = 4; if (argc > from && !std::strncmp(v[from], "seed", 4)) seed = std::atoi(v[from++] + 4); OpenContent(); const Pack::Block s = Content("sounds"); c.mix.Open(s.data, s.size); int16_t b[240];
+    Pocket* g = Pocket::Open(seed, frame); if (!g) return 3; App& a = PocketApp(*g); World& w = a.w; std::vector<std::vector<uint32_t>> shots; int turn = 0; auto step = [&](int n) { while (n-- > 0) { g->Run(kStep + 1e-7, f, c); if (++turn % 3 == 0 && g->Fresh()) g->Draw(); c.mix.Mix(b, 240); } }; step(3);
+    for (int i = from; i < argc; ++i) {
+        const std::string q = v[i]; const auto is = [&](const char* p) { return q.rfind(p, 0) == 0; }; const auto n = [&](int at) { return std::atoi(q.c_str() + at); };
+        if (q.size() == 1 && std::strchr("lrudabs", q[0])) { bool& k = q[0] == 'l' ? f.h.left : q[0] == 'r' ? f.h.right : q[0] == 'u' ? f.h.up : q[0] == 'd' ? f.h.down : q[0] == 'a' ? f.h.a : q[0] == 'b' ? f.h.b : f.h.select; k = true; step(3); k = false; step(3); }
+        else if (q == "L") f.h.left = true; else if (q == "R") f.h.right = true; else if (q == "U") f.h.up = true; else if (q == "D") f.h.down = true; else if (q == "A") f.h.a = true; else if (q == ".") f.h = Hands{}; else if (q == "start") g->Start();
+        else if (is("wait")) step(n(4)); else if (q == "zh") c.zh = true; else if (q == "en") c.zh = false; else if (is("time")) w.s.minute = static_cast<uint16_t>(n(4)); else if (is("sky")) w.sky_test = n(3); else if (is("day")) w.s.day = static_cast<uint16_t>(n(3)); else if (is("know")) Know(w, n(4));
+        else if (is("fight")) a.fight_test = n(5); else if (is("sign")) a.sign_test = n(4); else if (is("fish")) { a.got.fish = n(4); a.got.find = -1; a.got.mm10 = n(static_cast<int>(q.find(':')) + 1); a.Go(pgCatch); } else if (is("find")) { a.got.fish = -1; a.got.find = n(4); a.Go(pgCatch); }
+        else if (q == "auto") g->Auto(); else if (q == "shot") { g->Anew(); const Pen& p = g->Draw(); std::vector<uint32_t> d; Shown(p, &d); shots.push_back(d); g->Spread(); auto* r = reinterpret_cast<uint16_t*>(frame); for (int k = 0; k < 320 * 172; ++k) { const uint32_t x = r[k]; if (((x & 0xf800) << 8 | (x & 0x07e0) << 5 | (x & 31) << 3) != d[k]) return std::printf("Spread differs at %d\n", k), 5; } }
+        else std::printf("? %s\n", v[i]);
+    }
+    const int cols = std::atoi(v[3]), rows = (static_cast<int>(shots.size()) + cols - 1) / cols, W = cols * 328, H = rows * 180; std::vector<uint32_t> img(static_cast<size_t>(W) * H, 0x101010); for (size_t k = 0; k < shots.size(); ++k) for (int y = 0; y < 172; ++y) for (int x = 0; x < 320; ++x) img[(k / cols * 180 + y + 4) * W + k % cols * 328 + x + 4] = shots[k][y * 320 + x];
+    FILE* o = std::fopen(v[2], "wb"); if (!o) return 1; std::fprintf(o, "P6 %d %d 255\n", W, H); for (uint32_t p : img) { const uint8_t e[3] = {static_cast<uint8_t>(p >> 16), static_cast<uint8_t>(p >> 8), static_cast<uint8_t>(p)}; std::fwrite(e, 1, 3, o); } std::fclose(o); delete g; return 0;
+}

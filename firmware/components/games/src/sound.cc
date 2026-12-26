@@ -27,10 +27,13 @@ constexpr int TideCount() { int n = 0; for (const TideRow& r : kTideRows) n += r
 struct TideTable { Entry e[TideCount()]; };
 constexpr TideTable Index() { TideTable t{}; int n = -1; for (int i = 0; i < kTideRowsN; ++i) { if (kTideRows[i].name) ++n, t.e[n] = {kTideRows[i].name, static_cast<int16_t>(kLouds + n), 1, static_cast<int16_t>(i), 0}; ++t.e[n].parts; } return t; }
 constexpr TideTable kTide = Index();
+struct TideLoud { float v[TideCount()]; };      // apart from the rows: the pocket edition has recorded sounds, asks only for this, and leaves the rows out of its program
+constexpr TideLoud Louds() { TideLoud t{}; int n = 0; for (const TideRow& r : kTideRows) if (r.name) t.v[n++] = r.loud; return t; }
+constexpr TideLoud kTideLoud = Louds();
 constexpr int kCount = kOwn + TideCount();
 const Entry& Of(int i) { return i < kOwn ? kSounds[i] : kTide.e[i - kOwn]; }
 bool Second(const Entry& e) { return e.loud >= kLouds; }
-float LoudOf(const Entry& e, int step) { return Second(e) ? kTideRows[e.part].loud : kLoud[e.loud + step]; }
+float LoudOf(const Entry& e, int step) { return Second(e) ? kTideLoud.v[e.loud - kLouds] : kLoud[e.loud + step]; }
 constexpr float kPi2 = 6.2831853f, kNone = 1e8f;      // kNone and more: not given
 constexpr int kTakes = 3;                              // of the sounds that come often no two presses are alike
 constexpr int R = kSoundRate;
@@ -203,6 +206,7 @@ int Resolve(const char* what, int n, float soft, Tone out[2]) {
     out[0] = {i, step, lean, soft * LoudOf(e, step)};
     return 1;
 }
+const char* NameOf(const Tone& t) { return Of(t.sound).name; }
 bool Made(const Tone& t) { return takes[Of(t.sound).loud + t.step] > 0; }
 const Pcm* Take(const Tone& t) {
     const Entry& e = Of(t.sound); const int at = e.loud + t.step; uint8_t& n = takes[at]; asked[at] = Seconds();

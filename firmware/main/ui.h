@@ -124,6 +124,8 @@ struct Overlay {
 void SetOverlay(const Overlay* overlay);
 // Something lies over the page: a toast, or an overlay that moves. For a page that sends its pictures to the panel by itself.
 bool Above();
+// The page has sent a picture to the panel by itself: what the panel shows is no longer what the runtime sent.
+void PanelTaken();
 
 // Power integration; the hooks run on the UI task.
 struct PowerHooks {

@@ -145,15 +145,25 @@ SemaphoreHandle_t desk = nullptr;      // guards the above
 TaskHandle_t desk_task = nullptr;
 std::atomic<int> to_write{0};
 
+// While a sector of the flash is erased, neither core can run what lies in the flash: a stall of some 50 ms. A record is therefore written over the old one of the same length,
+// which leaves the table of the files alone, one sector at a time, with a rest of a few pictures after each. What is torn by a loss of power, the checksum finds (games/keep.h).
+constexpr int kSector = 4096;
+constexpr TickType_t kRestTicks = pdMS_TO_TICKS(80);
 bool WriteBlob(const Blob& b) {
     store::Pin(true);
     bool ok = false;
     if (store::Available()) {
         char path[40];
         std::snprintf(path, sizeof(path), "%s/%s", kSaves, b.name);
-        FILE* f = std::fopen(path, "wb");
+        struct stat old;
+        FILE* f = !stat(path, &old) && old.st_size == b.n ? std::fopen(path, "r+b") : nullptr;
+        if (!f) f = std::fopen(path, "wb");
         if (!f) { mkdir(kSaves, 0775); f = std::fopen(path, "wb"); }
-        if (f) { ok = std::fwrite(b.data, 1, b.n, f) == static_cast<size_t>(b.n) && !std::fflush(f) && !fsync(fileno(f)); ok = !std::fclose(f) && ok; }
+        if (f) {
+            std::setvbuf(f, nullptr, _IONBF, 0); ok = true;
+            for (int at = 0; at < b.n && ok; at += kSector) { const int n = std::min(kSector, b.n - at); ok = std::fwrite(b.data + at, 1, n, f) == static_cast<size_t>(n); vTaskDelay(kRestTicks); }
+            ok = !fsync(fileno(f)) && ok; vTaskDelay(kRestTicks); ok = !std::fclose(f) && ok;
+        }
     }
     store::Pin(false);
     return ok;
@@ -467,6 +477,8 @@ ArcadePage page;
 ui::Page* Page() { return &page; }
 bool IsArcadePage(const ui::Page* p) { return p == &page; }
 bool WantsKeys() { return open.load() && ui::TopPage() == &page; }
+bool Playing() { return false; }      // here the mail may come and go meanwhile
+void Show() {}
 bool WantsWheel() { return WantsKeys() && page.arcade() && page.arcade()->Running() && (page.arcade()->WantsWheel() || !std::strcmp(page.arcade()->Id(), "radio")); }
 void Turn(int notches) { if (page.arcade()) page.arcade()->Turn(notches, Now()); }
 
@@ -493,13 +505,4 @@ void Command(const char* a) {
 
 }  // namespace arcade_page
 
-#else
-namespace arcade_page {
-ui::Page* Page() { return nullptr; }
-bool IsArcadePage(const ui::Page*) { return false; }
-bool WantsKeys() { return false; }
-bool WantsWheel() { return false; }
-void Turn(int) {}
-void Command(const char*) {}
-}  // namespace arcade_page
-#endif
+#endif      // the ESP32-C6: pocket_page.cc

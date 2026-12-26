@@ -133,6 +133,7 @@ int World::Kinds() const { int n = 0; for (int i = 0; i < kFishCount; ++i) n += 
 int World::Known(int place, int* of) const { int n = 0, all = 0; for (int i = 0; i < kFishCount; ++i) if (Lives(i, place) && kFish[i].rare != kLegend) ++all, n += s.count[i] > 0; if (of) *of = all; return n; }
 int World::LightAt(int place) const { int all; Known(place, &all); return place < kPlaces ? std::clamp(all * 45 / 100, 4, place == kPier ? 10 : 18) : std::clamp(all * 55 / 100, 5, 55); }
 bool World::Open(int p) const {
+    if (kPocket && p >= kPocketWaters) return false;
     if (s.base) return p == s.base; if (p >= kPlaces) return false; const Home& w = kHomes[p]; if (s.boat < w.boat) return false; if (p == kFarLight) { int n = 0; for (int i = 0; i < kFarLight; ++i) n += s.lights >> i & 1; return n >= 9; }
     return Kinds() >= w.kinds;
 }
@@ -149,7 +150,12 @@ bool World::LegendReady(int place) const { const int i = LegendOf(place); return
 // ---- how rare something is ----
 // Every water has a table of its own (tools/gen_tidings.py makes it of the records of that water and of how rare the kind is at all). First the grade is drawn, then one
 // of that grade that is there at this hour, this deep, in this weather. So a rare one stays rare in a water with many kinds and in one with few.
-int World::GradeOf(int i, int water) const { if (IsUnknown(i)) return rUnknown; if (kFish[i].rare == kLegend) return rLegendary; static const Pack::Block b = Content("grade"); return b.size ? b.data[water * kFishCount + i] : kFish[i].rare; }
+int World::GradeOf(int i, int water) const { if (IsUnknown(i)) return rUnknown; if (kFish[i].rare == kLegend) return rLegendary; static const Pack::Block b = Content("grade"); 
+#if TIDE_POCKET
+    static const int rows = static_cast<int>(Content("fish").size / sizeof(Species)); return b.data[water * rows + kFish.of[i]]; }
+#else
+    return b.size ? b.data[water * kFishCount + i] : kFish[i].rare; }
+#endif
 const char* GradeName(int g, bool zh) { static constexpr const char *en[kGrades] = {"Common here", "Not so common here", "Rare here", "Very rare here", "Hardly believed here", "In no book"}, *z[kGrades] = {"这里常见", "这里不多见", "这里少见", "这里罕见", "这里只有传说", "书里没有"}; return (zh ? z[std::clamp(g, 0, kGrades - 1)] : en[std::clamp(g, 0, kGrades - 1)]); }
 fl World::Tide(int water) const { const int c = kWaters[water].scene; if (c == kReed || c == kBrook || c == kRain) return 0; return std::sin((s.minute + s.day * 1440) / 745.0f * 2 * kPiF); }
 bool World::Storm(int sky) const { return sky != kStormy && SkyAt(s.day, std::min(kDayEnd, s.minute + 60), Now()) == kStormy; }

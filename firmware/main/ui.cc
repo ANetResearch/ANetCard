@@ -695,6 +695,8 @@ void StartWatchdog() {
 
 }  // namespace
 
+void PanelTaken() { std::fill(std::begin(panel_hash), std::end(panel_hash), 0u); }
+
 void Run(Page* root, Page* first) {
     ui_task = xTaskGetCurrentTaskHandle();
     // The loop runs on app_main's task, which starts at priority 1: below the

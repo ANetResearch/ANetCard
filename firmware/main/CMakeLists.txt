@@ -1,7 +1,7 @@
 # The fonts with packed Chinese glyphs: 0.33 MB less.
 set(fonts "${CMAKE_CURRENT_BINARY_DIR}/fonts_packed.c")
 if(IDF_TARGET STREQUAL "esp32c6")
-    set(board_requires esp_driver_parlio)
+    set(board_requires esp_driver_parlio games)
 else()
     set(board_requires esp_driver_pcnt esp_driver_sdmmc esp_psram games mgba)
 endif()
@@ -9,7 +9,7 @@ idf_component_register(
     SRCS "anet_card_main.cc" "app.cc" "bootanim.cc" "ui.cc" "gfx.cc" "console.cc" "haptic.cc" "stress.cc"
          "card.cc" "power.cc" "island.cc" "uianim.cc" "tasks.cc" "voice.cc" "fx.cc" "readfont.cc" "pair.cc" "hlink.cc" "anet.cc" "macpair.cc" "json.cc" "mm.cc" "battlog.cc"
          "board.cc" "board_c6.cc" "board_r30.cc" "board_szpi.cc" "devpad.cc" "display.cc" "display_spi.cc" "leds.cc" "audio.cc" "imu.cc" "nfc.cc" "storage.cc" "net.cc" "nfc_pn532.cc" "store.cc" "social.cc" "turn.cc" "anode.cc" "cardsync.cc" "ota.cc"
-         "qr.cc" "portal.cc" "rec.cc" "setup_page.cc" "pager.cc" "rec_page.cc" "alarm.cc" "avatar.cc" "avatar_page.cc" "celebrate.cc" "diag.cc" "i18n.cc" "standby.cc" "nearby.cc" "passing.cc" "mind.cc" "mind_core.cc" "blelink.cc" "wake.cc" "nothrow_new.cc" "memmode.cc" "ultra.cc" "pairlab.cc" "melody.cc" "morph.cc" "look.cc" "arcade_page.cc" "emu_page.cc" "prof.cc"
+         "qr.cc" "portal.cc" "rec.cc" "setup_page.cc" "pager.cc" "rec_page.cc" "alarm.cc" "avatar.cc" "avatar_page.cc" "celebrate.cc" "diag.cc" "i18n.cc" "standby.cc" "nearby.cc" "passing.cc" "mind.cc" "mind_core.cc" "blelink.cc" "wake.cc" "nothrow_new.cc" "memmode.cc" "ultra.cc" "pairlab.cc" "melody.cc" "morph.cc" "look.cc" "arcade_page.cc" "pocket_page.cc" "emu_page.cc" "prof.cc"
          "${fonts}" "assets/icons.c"
     INCLUDE_DIRS "."
     LDFRAGMENTS "linker.lf"

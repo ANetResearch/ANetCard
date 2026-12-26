@@ -41,7 +41,7 @@ void BaitSign(Pen& p, int bait, int x, int y, bool on = true);          // 9 x 9
 void Tag(Pen& p, Mark what, const char* text, int x, int y, bool down, bool right, uint32_t ink = kCardWhite, int edge = 1);      // a key and what it does; right: the key stands at x, the text to its left
 void Postmark(Pen& p, int x, int y, int r, uint32_t c, int turn = 0);   // a round stamp with waves
 void Medal(Pen& p, int rank, int x, int y);                             // 7 x 7
-Pen& Scratch(int which);                                                // two sheets of the size of the display that pages may draw on
+Pen& Scratch(int which);                                                // two sheets of the size of the display that pages may draw on; the pocket edition has none (edition.h)
 void Dim(Pen& p, int k);                                                // the picture steps back: k of 256 of its light stays
 void LittleMark(Pen& p, int x, int y);                                  // the smiley, 11 x 10, as on printed matter
 
@@ -147,6 +147,7 @@ public:
     bool Ready() const { return loaded_; }
     void Turning() { if (dirty_ && saved_ > 45) Save(); }               // between two pages, while it is dark: writing may hold everything up for a moment
     void Save();
+    void* Desk(); void Put(void* s);                                     // where a record lies while it is read or written
     bool Jump(const char* word);                                         // jump.cc, in test builds only
     void Clock(fl minutes);                                             // the day goes on
     fl part = 0;                                                        // of a minute
@@ -157,7 +158,7 @@ private:
     struct { uint8_t ms[10]; uint8_t n = 0, at = 0, rank = 0; fl wait = 0; } feel_; fl hum_ = 0, hum_t_ = 0;
     fl shake_t_ = 0, shake_ = 0, stop_ = 0; int tune_ = -1, beat_ = 0; fl beat_t_ = 0, rest_ = 0; fl air_hz_ = 0, air_ = 0, air_noise_ = 0;
     struct News { char a[40], b[64]; int icon; } news_[6]; int news_n_ = 0; fl news_t_ = 0;
-    int fed_tank_ = -1; fl fed_t_ = 0; Keep keep_{"tidings"}; bool dirty_ = false, loaded_ = false, lost_ = false; int tries_ = 0; fl wait_ = 0; int lamp_ = -1; fl saved_ = 0, reel_t_ = 0;
+    int fed_tank_ = -1; fl fed_t_ = 0; Keep keep_{kPocket ? "tidepock" : "tidings"}; bool dirty_ = false, loaded_ = false, lost_ = false; int tries_ = 0; fl wait_ = 0; int lamp_ = -1; fl saved_ = 0, reel_t_ = 0;
     bool was_[7] = {}; fl held_[4] = {};
 };
 

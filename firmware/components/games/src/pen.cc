@@ -16,7 +16,7 @@ Pen::Pen(int w_, int h_) : w(w_), h(h_) {
     data = static_cast<uint32_t*>(std::calloc(1, bytes));
 #endif
 }
-Pen::~Pen() { std::free(data); }
+Pen::~Pen() { if (own_) std::free(data); }
 
 void Pen::RectInt(int x0, int y0, int x1, int y1, uint32_t v) {
     if (x1 <= x0) return;

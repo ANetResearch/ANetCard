@@ -9,7 +9,7 @@ const uint32_t kHue[kHues] = {
     0x8d3751, 0x5e2740, 0x5a3f60, 0x8b7192, 0xbca6c4, 0x3d3550, 0x2b3a5a, 0x41648e, 0x7ca0c0, 0xbcd4de, 0x2f676e, 0x5f9c9a, 0xa6cbb9, 0x2f4a42, 0x55663e, 0x7b7842, 0x7c9559, 0xb5bd74, 0x4a3630, 0x6b4c3a, 0x8f6b50, 0xb8946c, 0xffe2a0, 0x9be0d0};
 
 namespace {
-constexpr int SW = 156, SH = 104;                    // the small picture
+constexpr int SW = kSmallW, SH = kSmallH;                    // the small picture
 constexpr fl kKnot[9] = {0, 0.05f, 0.12f, 0.25f, 0.4f, 0.55f, 0.7f, 0.85f, 1};
 // up, low: the outline above and below the axis at the knots, a digit of base 36 is 1.5 % of the body. The fins: kind, from, to (% of the body), height
 // (% of the body). tail: kind, length, half height. pec: 0 none 1 small 2 long 3 wing 4 fan; where, length. eye: where, height (% of the upper side), size (1/1000).
@@ -112,7 +112,11 @@ struct Brush {
     }
     void Disc(fl x, fl y, fl r, uint32_t c) { for (int j = -static_cast<int>(r); j <= r; ++j) { const int q = static_cast<int>(std::sqrt(std::max(0.0f, r * r - j * j)) + 0.35f); for (int i = -q; i <= q; ++i) Dot(R(x) + i, R(y) + j, c); } }
 };
+#if TIDE_POCKET
+Pen& Small() { static Pen s(SW, SH, nullptr); s.data = reinterpret_cast<uint32_t*>(pocket_room.small); return s; }
+#else
 Pen& Small() { static Pen s(SW, SH); return s; }
+#endif
 
 // how high a fin stands at t (0 in front, 1 behind), 0..1.4; i: the column, for the rays
 fl FinAt(int kind, fl t, int i, bool fine) {

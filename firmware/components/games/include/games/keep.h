@@ -18,10 +18,13 @@ public:
     int Read(Sink& out, void* data, int most, uint16_t* version);
     bool Write(Sink& out, const void* data, int n, uint16_t version);
     uint32_t Number() const { return number_; }
+    // Memory for one record with its head, for a card that has none to give for the moment of reading or writing. Without it the heap is asked.
+    void Desk(void* room) { desk_ = room; }
 
 private:
     const char* name_;                         // at most 10 letters
     uint32_t number_ = 0;
+    void* desk_ = nullptr;
 };
 
 // A picture as a PNG file, each pixel two by two. put is handed one piece after the other; returns the length of the file.

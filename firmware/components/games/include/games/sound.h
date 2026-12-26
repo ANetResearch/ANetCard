@@ -14,6 +14,7 @@ struct Pcm { int16_t* data = nullptr; int n = 0; };
 // One sound of the pack to be played: name of the page, n: which one or how many.
 struct Tone { int sound; int step; float lean; float loud; };      // lean: pitch as a factor
 int Resolve(const char* what, int n, float soft, Tone out[2]);      // how many, 0: no such name
+const char* NameOf(const Tone& t);                                  // of the sound that is played: "splash" may stand for one of two
 // The samples of a tone; made when they are not there yet (some milliseconds on the card). One task at a time.
 const Pcm* Take(const Tone& t);
 bool Made(const Tone& t);

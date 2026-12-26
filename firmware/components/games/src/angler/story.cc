@@ -118,6 +118,6 @@ int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     return lines;
 }
 bool Asks(const World& w, int row) { const TaleRow& t = TaleAt(row); if (w.s.done[t.slot >> 3] >> (t.slot & 7) & 1) return false; for (int k = 0; k < t.steps; ++k) if (StepAt(t, k).op == eAsk) return true; return false; }
-bool App::Tale(int moment, PageId then, int a, int just, int mm10) { const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (const TaleRow& q = TaleAt(row); q.steps && StepAt(q, 0).op == eFilm && Reel(StepAt(q, 0).a, 0, pgTale)) return true; if (moment == mBottle && Reel(Rnd() < 0.5f ? fiLetter : fiBottle2, 0, pgTale, 0, 0.5f)) return true; Go(pgTale); return true; }
+bool App::Tale(int moment, PageId then, int a, int just, int mm10) { if (kPocket) return false; const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (const TaleRow& q = TaleAt(row); q.steps && StepAt(q, 0).op == eFilm && Reel(StepAt(q, 0).a, 0, pgTale)) return true; if (moment == mBottle && Reel(Rnd() < 0.5f ? fiLetter : fiBottle2, 0, pgTale, 0, 0.5f)) return true; Go(pgTale); return true; }
 Page* NewTale(App& a) { return new TalePage(a); }
 }  // namespace games::tide

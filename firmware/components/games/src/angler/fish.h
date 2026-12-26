@@ -55,7 +55,13 @@ struct Species {                     // names and sentences: FishName, FishLine
     uint8_t high = 0;                  // how high it is drawn, in hundredths of its length; measured by tools/gen_tidings.py
 };
 static_assert(sizeof(Species) % 8 == 0);
+#if TIDE_POCKET
+// The pocket edition keeps only the animals it has, where the program lies: which row belongs to a number stands in a table of its own, row 0 is nobody.
+struct FishTable { const Species* row = nullptr; const uint16_t* of = nullptr; const Species& operator[](int i) const { return row[of[i]]; } };
+extern FishTable kFish;
+#else
 extern const Species* kFish;           // kMostFish rows: those of the packed file (text.h; kFishCount is in pack_ids.inc), then nothing, then the unknown ones
+#endif
 constexpr int kUnknown = 24, kMostFish = 720, kFirstUnknown = kMostFish - kUnknown;      // the unknown: made from the seed of the player, in no book         // room in a saved game: rows may be added at the end, never moved
 void MakeUnknown(uint32_t seed, const uint8_t (*names)[2]);      // names: what the player has called them (two words, 0: not yet); must stay where it is
 extern const char* const kWordEn[2][24];
