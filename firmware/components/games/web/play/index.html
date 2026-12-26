@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src blob: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0f0d13">
+<link rel="icon" href="data:,">
+<title>海上来信 Tidings</title>
+<style>
+:root{color-scheme:dark;--s:2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#0f0d13;color:#e9e0d1;font:16px/1.6 "PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#all{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template:auto auto 1fr/1fr;justify-items:center;gap:0}
+nav{width:100%;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;max-width:1000px}
+nav b{margin-right:auto;font-weight:600;font-size:17px}
+nav button,dialog button,dialog label.b{font:inherit;font-size:15px;color:#cbbfae;background:none;border:0;min-height:44px;padding:0 10px;cursor:pointer;border-radius:4px}
+nav button[aria-pressed=true]{color:#ffe2a0}
+#card{background:#17141c;border-radius:14px;padding:10px 10px 0;position:relative}
+#see{display:block;width:calc(320px*var(--s));height:calc(172px*var(--s));image-rendering:pixelated;background:#14131c;border-radius:3px;touch-action:none}
+#card.felt{box-shadow:0 0 0 2px #dda54c}
+#row{display:flex;gap:14px;justify-content:center;align-items:center;height:22px}
+#row i{width:8px;height:8px;border-radius:50%;background:#ffd890;opacity:.06}#row i:last-child{margin-left:18px}
+#cover{position:absolute;inset:10px 10px 22px;border-radius:3px;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px;background:#14131cb0;padding:12px}
+#cover p{margin:0;max-width:22em}#cover button{font:inherit;min-height:48px;padding:0 26px;border:0;border-radius:4px;background:#8d3751;color:#fbf3e2;cursor:pointer}#cover small{color:#b3a6a8;font-size:14px}
+[hidden]{display:none!important}
+#hands{align-self:center;gap:4px;width:100%;max-width:520px;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 14px;touch-action:none}
+#pad{width:144px;height:144px;position:relative}#pad i{position:absolute;background:#2a2630;border-radius:8px}#pad .h{left:0;right:0;top:48px;height:48px}#pad .v{top:0;bottom:0;left:48px;width:48px}
+#pad u{position:absolute;width:0;height:0;border:7px solid transparent}#pad .l{left:12px;top:65px;border-right-color:#8a7d8c;border-left-width:0}#pad .r{right:12px;top:65px;border-left-color:#8a7d8c;border-right-width:0}#pad .t{top:12px;left:65px;border-bottom-color:#8a7d8c;border-top-width:0}#pad .d{bottom:12px;left:65px;border-top-color:#8a7d8c;border-bottom-width:0}
+#mid{display:grid;gap:14px;justify-items:center}
+#roll{width:34px;height:104px;border-radius:8px;background:repeating-linear-gradient(#2a2630 0 6px,#17141c 6px 9px);touch-action:none}
+#ab{justify-self:end;position:relative;width:138px;height:150px}
+.k{position:absolute;border:0;border-radius:50%;color:#fbf3e2;font:600 20px system-ui,sans-serif;touch-action:none;padding:0}
+#a{width:80px;height:80px;right:0;top:4px;background:#8d3751}#b{width:60px;height:60px;left:6px;bottom:4px;background:#3b3543}.k.on{filter:brightness(1.35)}
+#sel{border:0;border-radius:12px;background:#2a2630;color:#a99da6;font:600 11px system-ui,sans-serif;min-width:64px;height:36px;touch-action:none}
+#keys{color:#9b8d96;font-size:14px;align-self:start;margin:14px 0;text-align:center;padding:0 12px}
+kbd{font:600 13px system-ui,sans-serif;color:#e9e0d1;background:#2a2630;border-radius:3px;padding:1px 6px;margin:0 2px}
+#hands{display:none}@media(pointer:coarse){#keys{display:none}#hands{display:grid}}@media(max-width:480px){nav{padding:6px 4px;gap:0}nav b{padding-left:8px}nav button{padding:0 8px}}
+@media(pointer:coarse) and (orientation:landscape){#all{grid-template:auto 1fr/1fr auto 1fr}nav{grid-column:1/-1;padding:0 12px}#card{grid-row:2;grid-column:2;align-self:center;padding:6px 6px 0}#cover{inset:6px 6px 22px}#hands{display:contents}#pad{grid-row:2;grid-column:1;align-self:center}#ab{grid-row:2;grid-column:3;align-self:center;justify-self:center}#mid{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:6px;grid-auto-flow:column;align-items:end}#roll{height:44px;width:60px;background:repeating-linear-gradient(90deg,#2a2630 0 6px,#17141c 6px 9px)}}
+dialog{border:0;border-radius:8px;background:#f1e8d8;color:#2b2430;max-width:min(36em,calc(100vw - 24px));max-height:86dvh;overflow:auto;padding:20px 22px;user-select:text;-webkit-user-select:text}dialog::backdrop{background:#0009}
+dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:16px;margin:16px 0 2px}dialog p,dialog ul{margin:0 0 8px}dialog ul{padding-left:1.1em}dialog button,dialog label.b{color:#8d3751;border:1px solid #8d3751;margin:4px 6px 4px 0;padding:0 16px;display:inline-grid;place-items:center}dialog input[type=file]{position:absolute;opacity:0;width:1px;height:1px}dialog label.b:focus-within,button:focus-visible{outline:2px solid #dda54c;outline-offset:2px}dialog button.first{background:#8d3751;color:#fbf3e2}
+</style>
+</head>
+<body>
+<div id="all">
+<nav><b id="name"></b><button id="snd" aria-pressed="true"></button><button id="mot" aria-pressed="false" hidden></button><button id="lang"></button><button id="files"></button><button id="help"></button></nav>
+<div id="card"><canvas id="see" width="320" height="172" aria-label="海上来信"></canvas><div id="cover"><p id="say" role="status"></p><button id="go" hidden></button><small id="sub"></small></div><div id="row" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<p id="keys"></p>
+<div id="hands"><div id="pad" aria-hidden="true"><i class="h"></i><i class="v"></i><u class="l"></u><u class="r"></u><u class="t"></u><u class="d"></u></div><div id="mid"><div id="roll" aria-hidden="true"></div><button id="sel">SELECT</button></div><div id="ab"><button class="k" id="a">A</button><button class="k" id="b">B</button></div></div>
+</div>
+<dialog id="box"></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), store = 'tidings.save.', WORDS = {
+ zh: { name: '海上来信', snd: '声音', mot: '动作', lang: 'English', files: '存档', help: '说明', load: '正在展开海图', go: '出海', on: '继续', paused: '已暂停', fail: '游戏没有加载成功，请刷新页面。', two: '另一个窗口正在使用这份存档。请只保留一个窗口。', nostore: '此浏览器不允许保存。关闭页面后，进度将会消失。', nomove: '没有取得动作传感器的许可。按键仍可完成一切。', sub: '在手机上，可以挥动手机抛竿',
+  keys: '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 方向　<kbd>Z</kbd> 或 <kbd>空格</kbd> A　<kbd>X</kbd> B　<kbd>C</kbd> SELECT　鼠标滚轮或 <kbd>Q</kbd><kbd>E</kbd> 滚轮　<kbd>P</kbd> 暂停',
+  save: '<h2>存档</h2><p>进度自动保存在此浏览器中。清除浏览器数据、更换浏览器或设备之后，进度不会跟随，请先导出为文件。</p><p id="st"></p><button id="out" class="first">导出为文件</button><label class="b">从文件恢复<input type="file" id="in" accept=".json,application/json"></label><button id="wipe">清除存档</button><button id="shut">关闭</button>', kinds: n => n ? `目前记录了 ${n} 种。` : '目前还没有记录。', bad: '这不是《海上来信》的存档文件。', sure: '再按一次，清除全部进度', wrote: '已导出。', 
+  about: '<h2>说明</h2><p>这是《海上来信》的完整内容，与卡片上的程序相同。</p><h3>抛竿</h3><ul><li>按住 A，再松开，即可抛出。只用按键，最远为 68%。</li><li>在手机上打开“动作”，按住 A 向后摆，再向前挥，松开。挥得好，抛得更远。请握紧手机。</li><li>咬钩时按 A，或把手机向上一提。</li></ul><h3>搏斗</h3><ul><li>按住 A 收线。它拉的时候松开。</li><li>它动之前会有预兆：按方向键，或倾斜手机，作出箭头所示的动作。</li></ul><h3>与卡片不同之处</h3><ul><li>电脑没有动作传感器，不能挥竿。</li><li>iPhone 与 iPad 的浏览器不支持震动；画面的边框会在震动时亮起。</li><li>震动的轻重由手机决定，与卡片的手感不同。</li><li>存档尚不能与卡片互换。</li></ul><p>页面不发送任何数据，也不使用统计。</p><button id="shut" class="first">关闭</button>' },
+ en: { name: 'Tidings', snd: 'Sound', mot: 'Motion', lang: '中文', files: 'Saves', help: 'Help', load: 'Unfolding the chart', go: 'Set out', on: 'Go on', paused: 'Paused', fail: 'The game did not load. Please reload the page.', two: 'Another window is using this log. Please keep only one open.', nostore: 'This browser does not allow saving. Your progress will be gone when the page is closed.', nomove: 'The motion sensor was not allowed. The keys can do everything.', sub: 'On a phone you can cast by swinging it',
+  keys: '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> cross　<kbd>Z</kbd> or <kbd>space</kbd> A　<kbd>X</kbd> B　<kbd>C</kbd> SELECT　mouse wheel or <kbd>Q</kbd><kbd>E</kbd> wheel　<kbd>P</kbd> pause',
+  save: '<h2>Saves</h2><p>Your progress is kept in this browser. It does not follow you to another browser or device, and it is lost when the data of the browser are cleared. Export it to a file first.</p><p id="st"></p><button id="out" class="first">Export to a file</button><label class="b">Restore from a file<input type="file" id="in" accept=".json,application/json"></label><button id="wipe">Erase</button><button id="shut">Close</button>', kinds: n => n ? `${n} species are in the log.` : 'The log is empty.', bad: 'This is not a saved game of Tidings.', sure: 'Press again to erase everything', wrote: 'Exported.',
+  about: '<h2>Help</h2><p>This is the whole of Tidings, the same program as in the card.</p><h3>Casting</h3><ul><li>Hold A, then let go. With keys alone you reach 68% of the distance.</li><li>On a phone, switch on “Motion”, hold A, swing back, then forward, and let go. A good swing goes farther. Hold the phone tightly.</li><li>When something bites, press A or jerk the phone upwards.</li></ul><h3>Fighting</h3><ul><li>Hold A to reel in. Let go while it pulls.</li><li>Every move is announced: press the arrow that is shown, or tilt the phone that way.</li></ul><h3>What differs from the card</h3><ul><li>A computer has no motion sensor and cannot swing.</li><li>Browsers on iPhone and iPad cannot vibrate; the frame lights up instead.</li><li>How strong a vibration feels depends on the phone.</li><li>Saves cannot be exchanged with a card yet.</li></ul><p>The page sends nothing and counts nothing.</p><button id="shut" class="first">Close</button>' } };
+let zh = true; try { const v = localStorage.getItem('tidings.lang'); zh = v ? v === 'zh' : /^zh/i.test(navigator.language || ''); } catch (e) { zh = /^zh/i.test(navigator.language || ''); }
+const T = () => WORDS[zh ? 'zh' : 'en'];
+let w = null, running = false, locked = false, canSave = true, sound = true, audio = null, port = null, waiting = 0, last = 0, felt = 0, moving = false, buffer = null, state = 'load';
+const see = $('see'), ink = see.getContext('2d', { alpha: false }), image = ink.createImageData(320, 172), bytes = () => new Uint8Array(w.memory.buffer);
+
+// ---- what the game asks of the page ----
+const word = at => { const m = bytes(); let e = at; while (m[e]) e++; return new TextDecoder().decode(m.slice(at, e)); };
+const b64 = d => { let s = ''; for (const v of d) s += String.fromCharCode(v); return btoa(s); }, unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const page = {
+  rumble(ms) { felt = performance.now() + Math.max(60, ms); if (navigator.vibrate) navigator.vibrate(ms); },
+  load(name, to, most) { let v; try { v = localStorage.getItem(store + word(name)); } catch (e) { return 0; } if (!v) return 0; const d = unb64(v).slice(0, most); bytes().set(d, to); return d.length; },
+  save(name, at, n) { if (locked) return 0; try { localStorage.setItem(store + word(name), b64(bytes().slice(at, at + n))); return 1; } catch (e) { canSave = false; return 0; } },
+  clock() { const d = new Date(); return Math.floor(d.getTime() / 60000) - d.getTimezoneOffset(); },
+  chinese() { return zh ? 1 : 0; },
+  picture(at, n) { give(new Blob([bytes().slice(at, at + n)], { type: 'image/png' }), 'tidings.png'); } };
+function give(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+
+// ---- the words round the game ----
+function cover(kind) { state = kind; const t = T(); $('cover').hidden = !kind; if (!kind) return; $('say').textContent = kind === 'go' ? t.name : t[kind]; const go = kind === 'go' || kind === 'paused' || kind === 'nostore' || kind === 'nomove'; $('go').hidden = !go; $('go').textContent = kind === 'go' ? t.go : t.on; $('sub').textContent = kind === 'go' && matchMedia('(pointer:coarse)').matches ? t.sub : ''; }
+function words() { const t = T(); document.documentElement.lang = zh ? 'zh-CN' : 'en'; document.title = zh ? '海上来信 Tidings' : 'Tidings'; for (const k of ['name', 'snd', 'mot', 'lang', 'files', 'help']) $(k).textContent = t[k]; $('keys').innerHTML = t.keys; cover(state); }
+
+// ---- time ----
+function frame(now) {
+  if (!running) return; requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; w.keys(pressed()); w.run(dt); paint();
+  const lit = w.lamps(), l = new Float32Array(w.memory.buffer, lit, 6), row = $('row').children; for (let i = 0; i < 6; i++) row[i].style.opacity = Math.min(1, 0.06 + l[i]).toFixed(2);
+  $('card').classList.toggle('felt', !navigator.vibrate && now < felt); pump(); once = 0;
+}
+function paint() { const at = w.draw(); image.data.set(new Uint8ClampedArray(w.memory.buffer, at, 320 * 172 * 4)); ink.putImageData(image, 0, 0); }      // first the call, then the view: the memory may have grown
+function pump() { const want = 2200 - waiting; if (!port || !audio || audio.state !== 'running' || want < 240) return; const n = Math.min(4096, want), at = w.mix(n), s = sound ? new Int16Array(w.memory.buffer, at, n).slice() : new Int16Array(n); waiting += n; port.postMessage(s.buffer, [s.buffer]); }
+async function hear() {
+  if (audio) return audio.resume(); const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+  try { audio = new A({ sampleRate: 16000, latencyHint: 'interactive' }); audio.resume(); await audio.audioWorklet.addModule('sound.js'); const n = new AudioWorkletNode(audio, 'ring', { numberOfInputs: 0, outputChannelCount: [1] }); n.port.onmessage = e => { waiting = e.data; }; n.connect(audio.destination); port = n.port; } catch (e) { $('snd').hidden = true; }
+}
+function start() { hear(); cover(''); if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); see.focus?.(); }
+function stop(why) { if (!w || state === 'two') return; w.rest(); if (running || why === 'two') { running = false; down.clear(); touch = 0; $('card').classList.remove('felt'); if (audio) audio.suspend(); cover(why); } }
+
+// ---- hands ----
+const KEY = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4, ArrowDown: 8, KeyZ: 16, Space: 16, Enter: 16, KeyX: 32, Backspace: 32, KeyC: 64 }, down = new Set(); let touch = 0, once = 0, rolled = 0;
+const pressed = () => { let v = touch | once; for (const k of down) v |= KEY[k]; return v; };
+addEventListener('keydown', e => { if ($('box').open || e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyP' || e.code === 'Escape') { if (running) stop('paused'); else if (state === 'paused') start(); return; } if (!running) { if ((e.code === 'KeyZ' || e.code === 'Space' || e.code === 'Enter') && !$('go').hidden && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); start(); } return; } if (e.code === 'KeyQ' || e.code === 'KeyE') w.turn(e.code === 'KeyQ' ? -1 : 1); if (KEY[e.code]) { e.preventDefault(); if (!e.repeat) down.add(e.code), once |= KEY[e.code]; } });
+addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => { down.clear(); touch = 0; });
+see.addEventListener('wheel', e => { e.preventDefault(); if (!running) return; rolled += e.deltaY; while (Math.abs(rolled) >= 40) { const s = Math.sign(rolled); w.turn(s); rolled -= 40 * s; } }, { passive: false });
+const hold = (el, bit) => { const off = () => { touch &= ~bit; el.classList.remove('on'); }; el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); touch |= bit; once |= bit; el.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, off); };
+hold($('a'), 16); hold($('b'), 32); hold($('sel'), 64);
+{ const pad = $('pad'), at = e => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.x) / r.width - 0.5, y = (e.clientY - r.y) / r.height - 0.5; let v = 0; if (Math.hypot(x, y) > 0.12) { if (Math.abs(x) > Math.abs(y) * 0.5) v |= x < 0 ? 1 : 2; if (Math.abs(y) > Math.abs(x) * 0.5) v |= y < 0 ? 4 : 8; } once |= v & ~touch; touch = touch & ~15 | v; }; pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); at(e); }); pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) at(e); }); for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, () => { touch &= ~15; }); }
+{ const roll = $('roll'); let y = 0; const p = e => matchMedia('(orientation:landscape)').matches ? e.clientX : e.clientY; roll.addEventListener('pointerdown', e => { e.preventDefault(); roll.setPointerCapture(e.pointerId); y = p(e); }); roll.addEventListener('pointermove', e => { if (!roll.hasPointerCapture(e.pointerId) || !w) return; while (Math.abs(p(e) - y) >= 11) { const s = Math.sign(p(e) - y); w.turn(s); y += 11 * s; } }); }
+document.addEventListener('contextmenu', e => { if (!$('box').open) e.preventDefault(); }); document.addEventListener('gesturestart', e => e.preventDefault());
+
+// ---- the motion of a phone, as the sensor of the card would give it: g and degrees a second, x to the right of the picture, y up, z out of it ----
+const asks = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';      // Chromium has this too: it says nothing about the maker
+const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);      // there the acceleration has the other sign
+const wrong = [0, 0]; let was = null, seen = 0;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity, r = e.rotationRate; if (!running || !moving || !a || a.x == null) return; const now = performance.now(), dt = Math.min(0.05, Math.max(0.004, seen ? (now - seen) / 1000 : 0.016)); seen = now;
+  const k = (apple ? -1 : 1) / 9.81, A = [a.x * k, a.y * k, a.z * k], w1 = r && r.alpha != null ? [[r.alpha, r.beta, r.gamma], [r.beta, r.gamma, r.alpha]] : [[0, 0, 0], [0, 0, 0]];
+  // Browsers do not agree on which axis "alpha" is. The one is right whose turning explains how the weight wanders.
+  if (was) { const q = Math.PI / 180; for (let i = 0; i < 2; i++) { const g = w1[i].map(v => v * q), t = [was[1] * g[2] - was[2] * g[1], was[2] * g[0] - was[0] * g[2], was[0] * g[1] - was[1] * g[0]]; if (Math.hypot(...g) > 0.7 && Math.abs(Math.hypot(...A) - 1) < 0.25) wrong[i] = wrong[i] * 0.995 + Math.hypot(...t.map((v, j) => A[j] - was[j] - v * dt)); } } was = A;
+  const G = w1[wrong[0] > wrong[1] * 1.15 ? 1 : 0], turn = ((screen.orientation ? screen.orientation.angle : window.orientation || 0) + 360) % 360, to = v => turn === 90 ? [-v[1], v[0], v[2]] : turn === 270 ? [v[1], -v[0], v[2]] : turn === 180 ? [-v[0], -v[1], v[2]] : v;
+  w.motion(...to(A), ...to(G), dt);
+}
+async function move(on) { if (on && asks) { let ok = ''; try { ok = await DeviceMotionEvent.requestPermission(); } catch (e) { } if (ok !== 'granted') { stop('nomove'); if (!running) cover('nomove'); return; } } moving = on; $('mot').setAttribute('aria-pressed', on); removeEventListener('devicemotion', onMotion); if (on) addEventListener('devicemotion', onMotion); }
+
+// ---- the log as a file ----
+const names = ['tidings.0', 'tidings.1'];
+function log() {
+  stop('paused'); const t = T(), box = $('box'); box.innerHTML = t.save; const st = box.querySelector('#st'); st.textContent = t.kinds(w ? w.score() : 0);
+  box.querySelector('#out').onclick = () => { const files = {}; for (const n of names) { const v = localStorage.getItem(store + n); if (v) files[n] = v; } give(new Blob([JSON.stringify({ game: 'tidings', format: 1, date: new Date().toISOString(), files })], { type: 'application/json' }), `tidings-${new Date().toISOString().slice(0, 10)}.json`); st.textContent = t.wrote; };
+  box.querySelector('#in').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (d.game !== 'tidings' || d.format !== 1) throw 0; const got = names.filter(n => typeof d.files[n] === 'string'); if (!got.length || got.some(n => unb64(d.files[n]).length > 9000)) throw 0; locked = true; for (const n of names) { const old = localStorage.getItem(store + n); if (old) localStorage.setItem('tidings.before.' + n, old); if (got.includes(n)) localStorage.setItem(store + n, d.files[n]); else localStorage.removeItem(store + n); } location.reload(); } catch (x) { st.textContent = t.bad; } };
+  const wipe = box.querySelector('#wipe'); let sure = false; wipe.onclick = () => { if (!sure) { sure = true; wipe.textContent = t.sure; return; } locked = true; for (const n of names) localStorage.removeItem(store + n); location.reload(); }; open();
+}
+function open() { const box = $('box'); box.querySelector('#shut').onclick = () => box.close(); box.showModal(); }
+$('files').onclick = log; $('help').onclick = () => { stop('paused'); $('box').innerHTML = T().about; open(); };
+$('go').onclick = start; $('snd').onclick = e => { sound = !sound; e.currentTarget.setAttribute('aria-pressed', sound); }; $('mot').onclick = () => move(!moving); $('lang').onclick = () => { zh = !zh; try { localStorage.setItem('tidings.lang', zh ? 'zh' : 'en'); } catch (e) { } words(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop('paused'); }); addEventListener('pagehide', () => { if (w && !locked && state !== 'two') w.rest(); });
+addEventListener('storage', e => { if (e.key?.startsWith(store) && !locked) { stop('two'); locked = true; cover('two'); } });
+function size() { const coarse = matchMedia('(pointer:coarse)').matches, land = innerWidth > innerHeight, room = coarse ? land ? Math.min((innerWidth - 340) / 320, (innerHeight - 88) / 172) : (innerWidth - 24) / 320 : Math.min((innerWidth - 60) / 320, (innerHeight - 190) / 172); const d = devicePixelRatio || 1; document.documentElement.style.setProperty('--s', Math.max(0.8, Math.floor(room * d) / d >= 0.8 ? Math.floor(room * d) / d : room)); }
+addEventListener('resize', size); size(); if (matchMedia('(pointer:coarse)').matches && typeof DeviceMotionEvent !== 'undefined') $('mot').hidden = false; words();
+
+(async () => {
+  try {
+    const [code, pack] = await Promise.all(['play.wasm', 'tidings.pak'].map(async f => { const r = await fetch(f, { credentials: 'omit' }); if (!r.ok) throw new Error(f); return r.arrayBuffer(); }));
+    const quiet = new Proxy({}, { get: (_, n) => n === 'proc_exit' ? () => { throw new Error('exit'); } : n === 'environ_sizes_get' || n === 'args_sizes_get' ? (a, b) => { const v = new DataView(w.memory.buffer); v.setUint32(a, 0, true); v.setUint32(b, 0, true); return 0; } : n === 'random_get' ? (at, len) => { crypto.getRandomValues(bytes().subarray(at, at + len)); return 0; } : () => 0 });
+    const m = await WebAssembly.instantiate(code, { wasi_snapshot_preview1: quiet, page }); w = m.instance.exports; if (w._initialize) w._initialize(); const at = w.room(pack.byteLength + 8), even = (at + 7) & ~7; bytes().set(new Uint8Array(pack), even); if (!w.begin(even, pack.byteLength, crypto.getRandomValues(new Uint32Array(1))[0])) throw new Error('contents');
+    try { localStorage.setItem('tidings.test', '1'); localStorage.removeItem('tidings.test'); } catch (e) { canSave = false; }
+    w.run(0.05); paint(); cover(canSave ? 'go' : 'nostore');
+  } catch (e) { console.error(e); cover('fail'); }
+})();
+</script>
+</body>
+</html>
