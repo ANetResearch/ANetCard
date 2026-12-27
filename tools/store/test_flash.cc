@@ -55,10 +55,13 @@ int fat_unlink(const char* p) { return f_unlink(p) == FR_OK ? 0 : -1; }
 int fat_truncate(const char* p, long n) { FIL f; if (f_open(&f, p, FA_WRITE) != FR_OK) return -1; const bool ok = f_lseek(&f, n) == FR_OK && f_truncate(&f) == FR_OK; return f_close(&f) == FR_OK && ok ? 0 : -1; }
 int fat_fsync(int) { return !last || f_sync(last) == FR_OK ? 0 : -1; }
 
-struct Contact { char name[84]; uint32_t at; };
+struct Contact { char name[172]; uint32_t at; };      // as large as on the card
 using List = std::vector<Contact>;
 static bool SaveList(const List& l, bool old) {
     if (old) { FILE* f = std::fopen("0:CONTACTS.BIN", "wb"); if (!f) return false; const bool ok = std::fwrite(l.data(), sizeof(Contact), l.size(), f) == l.size(); return !std::fclose(f) && ok; }
+    static size_t there = 0; const size_t size = l.size() * sizeof(Contact);
+    if (FILE* f = std::fopen("0:CONTACTS.BIN", "rb")) { std::fseek(f, 0, SEEK_END); there = std::ftell(f); std::fclose(f); } else there = 0;
+    if (size && size <= 4096 && there == size) { FILE* f = std::fopen("0:CONTACTS.BIN", "r+b"); if (!f) return false; const bool ok = std::fwrite(l.data(), 1, size, f) == size; return !std::fclose(f) && ok; }
     FILE* f = std::fopen("0:CONTACTS.NEW", "wb"); if (!f) return false; const bool ok = std::fwrite(l.data(), sizeof(Contact), l.size(), f) == l.size(); if (std::fclose(f) || !ok) return false;
     unlink("0:CONTACTS.BIN"); return !std::rename("0:CONTACTS.NEW", "0:CONTACTS.BIN");
 }
@@ -70,6 +73,11 @@ int main(int argc, char** argv) {
     const bool use = argc > 1 && !std::strcmp(argv[1], "safe"), old = argc > 2 && !std::strcmp(argv[2], "old"); const int rounds = argc > 3 ? std::atoi(argv[3]) : 300;
     chip = new Chip; if (use) { safe = new SafeBlock; safe->Begin(chip, kSpare, kVolume); }
     std::vector<BYTE> work(B * 2); MKFS_PARM how{FM_ANY | FM_SFD, 1, 0, 0, B}; if (f_mkfs("0:", &how, work.data(), work.size()) != FR_OK) { std::printf("no volume\n"); return 1; }
+    if (argc > 4) {      // what one incoming message costs: added to its conversation, the list of contacts written anew
+        fs = new FATFS{}; f_mount(fs, "0:", 1); List l(argc > 5 ? std::atoi(argv[5]) : 20); SaveList(l, old);
+        for (int n = 0; n < 12; ++n) { const long w = writes; FILE* f = std::fopen("0:TALK.MSG", "ab"); std::string add(700, 'x'); std::fwrite(add.data(), 1, 700, f); std::fclose(f); const long t = writes; SaveList(l, old); if (n > 8) std::printf("message %ld blocks, contacts %ld blocks\n", t - w, writes - t); }
+        return 0;
+    }
     uint8_t key[32]; for (auto& k : key) k = rng(); auto chance = [](uint8_t* p, size_t n) { while (n--) *p++ = rng(); };
     std::map<uint32_t, std::string> known; List list, list_next; std::string talk, talk_next; int serial = 0, no_mount = 0, no_open = 0, lost_memory = 0, lost_list = 0, lost_talk = 0, whole = 0; long blocks = 0, ops = 0, adds = 0, starts_cut = 0;
     auto fresh = [&] { auto* n = new Chip; delete chip; chip = n; if (safe) { delete safe; safe = new SafeBlock; safe->Begin(chip, kSpare, kVolume); } f_mkfs("0:", &how, work.data(), work.size()); known.clear(); list.clear(); talk.clear(); };

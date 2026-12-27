@@ -170,7 +170,17 @@ void SortContacts() {
 
 esp_err_t WriteContacts() {
     Recount();
-    // A new file, then in place of the old one: emptied and filled again it would be lost with the power.
+    // A short list lies in one block of the flash, and a block changes as a whole (safe_store.cc): as long as its length stays, it is written where it is.
+    struct stat st;
+    const size_t size = contact_count * sizeof(Contact);
+    if (size && size <= 4096 && stat(kContacts, &st) == 0 && static_cast<size_t>(st.st_size) == size) {
+        FILE* f = std::fopen(kContacts, "r+b");
+        if (!f) return ESP_FAIL;
+        const bool ok = std::fwrite(contacts, 1, size, f) == size;
+        changed = true;
+        return std::fclose(f) == 0 && ok ? ESP_OK : ESP_FAIL;
+    }
+    // Otherwise a new file, then in place of the old one: emptied and filled again it would be lost with the power.
     FILE* f = std::fopen(kContactsNew, "wb");
     if (!f) return ESP_FAIL;
     const size_t n = std::fwrite(contacts, sizeof(Contact), contact_count, f);
