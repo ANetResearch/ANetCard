@@ -22,18 +22,22 @@ void SeaRules::Enter() {
 void SeaRules::Step(const Keys& k) {
     World& w = g.w; if (minute_ != w.s.minute / 2) { minute_ = w.s.minute / 2; sky_ = w.SkyNow(); air_ = AirAt(w.s.minute, sky_, place_); clear_ = w.ClearAt(place_); run_ = w.Here(place_, pRun); bloom_ = w.Here(place_, pBloom); }
     g.swing.Read(k.motion, k.motions, do_ == dReady || do_ == dMeter, k.ha);
-    g.busy = (do_ >= dBite && do_ <= dLost) || trial_.On(); if (g.Stopped()) return;
+    g.busy = (do_ >= dBite && do_ <= dLost) || do_ == dPond || trial_.On(); if (g.Stopped()) return;
     do_t_ += kDt; for (Drop& d : drops_) if (d.life > 0) { d.x += d.vx * kDt; d.y += d.vy * kDt; d.vy += 130 * kDt; d.life -= kDt; }
     if (do_ <= dWait) { g.Clock(K.minutes * (Whole(w.s, psClock) ? 0.9f : 1) * kDt * (do_ == dWait ? 1 : 0.6f)); g.Dirty(); }
     Sounds();
     for (int i = 0; i < kMany; ++i) if (i != on_ || do_ == dWait) Swim(i);
     if (g.sign_test >= 0) { const int i = g.sign_test; g.sign_test = -1; const bool top = i == gsRings || i == gsSwirl || i == gsBirds || i == gsFin || i == gsSheen; Put(i, 112, top ? 0.0f : i == gsWeed ? 44.0f : 24, i == gsBirds ? 9 : i == gsFlash ? 0.34f : 2.6f, i == gsBubbles ? 4 : 9, i == gsShadow ? 22 : i == gsSwirl ? 26 : i == gsBirds ? 3 : i == gsFin ? 6 : i == gsRings ? 3 : i == gsFlash ? 6 : i == gsWeed ? 15 : i == gsBubbles ? 5 : 7); }
     if (g.trial_test >= 0) { const int c = g.trial_test; g.trial_test = -1; on_ = 0; for (int i = 0; i < 40 && all_[0].fish < 0; ++i) Spawn(0, true); bx_ = 118; clean_ = false; if (c <= cfJig) { Set(dWait); hook_ = 22; on_ = 0; tell_ = 0.1f; force_ = 6; } else { Hooked(1); do_t_ = 1; } wants_ = 0; lesson_ = c; Ask(c); }
-    if (g.fight_test >= 0) { const int c = g.fight_test; g.fight_test = -1; for (int i = 0; i < 60 && (all_[0].fish < 0 || (c != 22 && all_[0].mm10 < 600)); ++i) Spawn(0, true); if (c >= 1000) all_[0].fish = c - 1000, all_[0].find = -1, all_[0].mm10 = g.w.SizeOf(c - 1000, 0.5f); on_ = 0; bx_ = 118; grade_ = 1; Hooked(1); line_ = c >= 1000 ? 30 : 14; if (c < wWays) { soon_ = static_cast<Way>(c); soon_t_ = 1; way_t_ = 0; } else if (c == 20) { inner_ = all_[0].fish; swallow_ = K.swallow; hasty_ = 0; ate_ = true; } else if (c == 21) { hunted_ = true; shark_ = K.shark; loose_ = 0; g.Voice(rcShark); } else if (c < 22) over_ = K.burst, pull_ = 1.2f, way_ = wRun; }
+    if (g.fight_test >= 0) {      // 0..3 one of the four ways, 5 a leap, 6 a snag, 7 a gull, 20 it is eaten, 21 a shark, 22 any large one, from 1000 on this animal
+        const int c = g.fight_test; g.fight_test = -1; for (int i = 0; i < 60 && (all_[0].fish < 0 || (c >= 20 && c != 22 && all_[0].mm10 < 600)); ++i) Spawn(0, true); if (c >= 1000) all_[0].fish = c - 1000, all_[0].find = -1, all_[0].mm10 = g.w.SizeOf(c - 1000, 0.5f); on_ = 0; bx_ = 138; grade_ = 1; Hooked(1);
+        if (c < 4) bout_.Force(static_cast<Bout1>(c)); else if (c < 8) bout_.Force(static_cast<Event1>(c - 4)); else if (c == 20) inner_ = all_[0].fish, swallow_ = K.swallow, hasty_ = 0, ate_ = true; else if (c == 21) hunted_ = true, shark_ = K.shark, loose_ = 0, g.Voice(rcShark);
+    }
     for (Sign& q : signs_) if (q.life > 0) { q.t += kDt; q.life -= kDt; q.x += q.v * kDt; } sign_t_ += kDt;
     switch (do_) {
         case dReady: Ready(k); break; case dMeter: Meter(k); break; case dFly: Fly(); break; case dWait: Wait(k); break; case dBite: Bite(k); break; case dFight: Fight(k); break; case dLand: Land(); break;
-        case dLost: if (do_t_ > (broke_ ? 1.5f : 2.4f) || (k.a && do_t_ > 0.5f)) { if (broke_ && g.Reel(fiSnap, 0, pgSea, 0, force_ > 7 ? 0.8f : 0.3f)) stay_ = true; broke_ = false; Set(dReady); } break;
+        case dPond: Pond(k); break;
+        case dLost: if (felt_ != fTick && do_t_ > 0.9f) g.Feel(felt_), felt_ = fTick; if (practice_ >= 0) { if (do_t_ > 2.2f || (k.a && do_t_ > 0.5f)) Set(dPond); break; } if (do_t_ > (broke_ ? 1.5f : 2.4f) || (k.a && do_t_ > 0.5f)) { if (broke_ && g.Reel(fiSnap, 0, pgSea, 0, force_ > 7 ? 0.8f : 0.3f)) stay_ = true; broke_ = false; Set(dReady); } break;
         case dHome: if (k.a) Leave(); else if (k.b) Set(dReady); break;
     }
     const fl cq = do_ == dFight || do_ == dLand ? 9 : do_ == dFly ? 7 : 4.5f; cam_ += (cam_to_ - cam_) * std::min(1.0f, cq * kDt); cam_y_ += (cam_y_to_ - cam_y_) * std::min(1.0f, 3.2f * kDt);
@@ -47,15 +51,18 @@ Keys SeaRules::Play() {
     switch (do_) {
         case dReady: if (do_t_ < 0.5f) { to_ = g.Rnd(0.4f, 0.97f); break; } if (g.w.s.hold_n >= g.w.HoldRoom() || (g.w.s.minute > kOpenFrom + 90 && g.w.s.minute < kNightFall + 60 && !g.w.s.opened) || trip_ > 13) { k.b = true; break; } if (const int old = g.w.LegendOf(place_); old >= 0 && g.w.Trail(place_) == 3 && !g.w.s.count[old] && g.w.LegendReady(place_)) { const int want = kFish[old].bait; if (g.w.s.bait != want && g.w.s.baits >> want & 1 && do_t_ < 3) { if (bait_t_ <= 1.4f) k.right = true; break; } } else if (do_t_ > 0.6f && g.Pick(3) == 0) { Best(&k); } if (do_t_ > 1.1f) k.a = k.ha = true; break;
         case dMeter: k.ha = !(power_ > to_ || do_t_ > 2.2f); k.a_up = !k.ha; break;
-        case dWait: { if (trial_.On()) { trial_.Play(&k, g); break; } if (g.deep_test && on_ < 0) { k.hdown = true; break; } const Fishy& o = all_[0]; const bool old = o.old && o.fish >= 0 && g.w.Trail(place_) == 3; if (on_ < 0 && old) { k.hup = depth_ > o.y - 1; k.hdown = depth_ < o.y - 5; } else if (const Fishy& z = all_[kMany - 1]; on_ < 0 && z.fish == -1 && z.find >= kPieceFind) { k.hdown = depth_ < z.y - 5; k.hup = depth_ > z.y; const fl d = z.x - bx_; if (std::fmod(g.t, 0.2f) < kDt) k.right = d > 6, k.left = d < -6; } else if (on_ < 0) { if (sign_t_ < 6 && sign_y_ > 0) { k.hup = depth_ > sign_y_ + 3; k.hdown = depth_ < sign_y_ - 3; } else { if (depth_ > Deep() - 9) sweep_ = -1; if (depth_ < 9) sweep_ = 1; if (std::fmod(do_t_, 3) < 0.35f) (sweep_ > 0 ? k.hdown : k.hup) = true; } } if (do_t_ > 26 && on_ < 0 && !(old && do_t_ < 70)) k.b = true; break; }
-        case dBite: if (do_t_ < 0.03f) hand_t_ = g.Rnd(0.14f, 0.62f); k.a = hand_t_ <= 0; break;
-        case dFight: if (trial_.On() && !g.clumsy) { trial_.Play(&k, g); break; } if (g.clumsy == 1) { k.ha = true; break; } if (g.clumsy == 3) { if (soon_t_ > 0 ? way_t_ < kDt * 1.5f : way_t_ < kDt * 1.5f && !answered_) hand_t_ = 0.3f, held_a_ = g.Rnd() < 0.5f; const bool sees = held_a_ && hand_t_ <= 0; k.ha = pull_ < 0.72f && !(sees && (need_ == 3 || shark_ > 0 || swallow_ > 0)) && !(shark_ > 0 && shark_ < 6) && !(swallow_ > 0 && swallow_ < 2.2f && g.w.s.landed & 1); k.hleft = sees && need_ == 1; k.hup = sees && need_ == 2; k.hdown = sees && need_ == 3; if (hand_t_ > 0) k.ha = k.ha && need_ != 3; break; } if (g.clumsy == 2 && way_t_ < 0.45f) { k.ha = held_a_; break; } { const bool hard = way_ == wRun || way_ == wDive || way_ == wShake || way_ == wSulk || way_ == wSpin || way_ == wCling || way_ == wSuck || way_ == wJet; k.ha = swallow_ > 0 || shark_ > 0 || need_ == 3 ? false : pull_ < (need_ == 4 ? 0.8f : turned_head_ > 0 ? 0.8f : (high_at_ < 0.6f ? 0.42f : hard ? 0.62f : 0.78f)); k.hleft = need_ == 1; k.hup = need_ == 2; k.hdown = need_ == 3; held_a_ = k.ha; if (g.clumsy) k.hleft = k.hup = k.hdown = false; break; }
+        case dWait: { if (trial_.On()) { trial_.Play(&k, g); break; } if (g.deep_test && on_ < 0) { k.hdown = true; break; } const Fishy& o = all_[0]; const bool old = o.old && o.fish >= 0 && g.w.Trail(place_) == 3; if (on_ < 0 && old) { k.hup = depth_ > o.y - 1; k.hdown = depth_ < o.y - 5; } else if (const Fishy& z = all_[kMany - 1]; on_ < 0 && z.fish == -1 && z.find >= kPieceFind) { k.hdown = depth_ < z.y - 5; k.hup = depth_ > z.y; const fl d = z.x - bx_; if (std::fmod(g.t, 0.2f) < kDt) k.right = d > 6, k.left = d < -6; } else if (on_ < 0) { if (sign_t_ < 6 && sign_y_ > 0) { k.hup = depth_ > sign_y_ + 3; k.hdown = depth_ < sign_y_ - 3; } else { if (depth_ > Deep() - 9) sweep_ = -1; if (depth_ < 9) sweep_ = 1; if (std::fmod(do_t_, 3) < 0.35f) (sweep_ > 0 ? k.hdown : k.hup) = true; } } if (fooled_ > 0 && (fooled_ -= kDt) <= 0) k.a = on_ >= 0; if (do_t_ > 26 && on_ < 0 && !(old && do_t_ < 70)) k.b = true; break; }
+        case dBite: if (do_t_ < 0.03f) hand_t_ = 0.18f + 0.16f * (g.Rnd() + g.Rnd()); k.a = hand_t_ <= 0; break;
+        case dFight: {
+            if (trial_.On() && !g.clumsy) { trial_.Play(&k, g); break; } const Press p = hand_.Step(bout_, kDt); if (swallow_ > 0 || shark_ > 0) { k.ha = k.a = g.clumsy == hHold || g.clumsy == hHammer; break; }
+            k.a = p.a; k.ha = p.ha || p.a; k.left = p.left; k.right = p.right; k.hdown = p.down; k.b = p.b; break;
+        }
         case dHome: k.a = do_t_ > 0.4f; break;
         default: break;
     }
     return k;
 }
-void SeaRules::Set(Do d) { do_ = d; do_t_ = 0; soon_t_ = swallow_ = shark_ = 0; if (d != dLost) why_[0] = 0; if (d != dFight) trial_.Stop(); if (d == dReady) { cam_to_ = cam_y_to_ = 0; on_ = -1; g.swing.Reset(); g.swing.Settle(true); Mood(); } }
+void SeaRules::Set(Do d) { do_ = d; do_t_ = 0; swallow_ = shark_ = 0; if (d != dLost) why_[0] = 0; if (d != dFight) trial_.Stop(); if (d == dPond && practice_ >= 0) all_[0] = Fishy{}, all_[0].shy = 2, practice_ = -1, broke_ = false; if (d == dReady || d == dPond) { cam_to_ = cam_y_to_ = 0; on_ = -1; g.swing.Reset(); g.swing.Settle(true); Mood(); } }
 void SeaRules::Mood() { const int m = g.w.s.minute; g.Tune(scene_ == kTrench ? 5 : m < 8 * 60 ? 0 : m < 16 * 60 ? 1 : m < kNightFall + 30 ? 2 : 3); }
 void SeaRules::Spray(fl x, fl y, int n, fl hard, uint32_t c) { for (int i = 0; i < n; ++i) { Drop& d = drops_[drop_++ % 36]; const fl a = g.Rnd(-2.6f, -0.5f); d = {x + g.Rnd(-2, 2), y, std::cos(a) * hard * g.Rnd(0.4f, 1), std::sin(a) * hard * g.Rnd(0.5f, 1.1f), g.Rnd(0.35f, 0.8f), c ? c : i % 3 ? air_.foam : 0xf1f4f4}; } }
 void SeaRules::Leave() { World& w = g.w; w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + w.Trip(place_) / 2)); w.s.place = w.s.base; g.Save(); if (!w.s.day_catch && w.s.day_cast && g.Reel(w.s.empties > 1 && g.Rnd() < 0.5f ? fiEmpty2 : fiEmpty, 0, pgHarbour, 0, 0.8f)) return; if (w.s.hold_n >= w.HoldRoom() && g.Reel(fiFull, 0, pgHarbour, 0, 0.25f)) return; if ((g.Rnd() > (w.s.day_catch ? 0.3f : 0.85f) && !Pressing(w, mHome)) || !g.Tale(mHome, pgHarbour)) g.Go(pgHarbour); }
@@ -78,6 +85,7 @@ void SeaRules::Spawn(int i, bool anywhere) {
         f.mm10 = g.w.SizeOf(s, std::max(far, cast_far_)); f.form = g.w.FormOf(); if (const Saved& q = g.w.s; q.fled.fish != kNoFish && q.fled_at == place_ && q.day > q.fled_day && g.Rnd() < 0.05f && kFish[q.fled.fish].layers >> layer & 1) f.fish = q.fled.fish, f.mm10 = std::min(30000, q.fled.mm10 + q.fled.mm10 / 40), f.form = oAgain;      // it has grown since
         f.n = Scale(f.mm10); f.sign = g.Rnd(0.4f, 5); f.y = layer * kLayer + g.Rnd(7, 21); f.y = std::max<fl>(f.y, FishHeight(f.fish, f.n) / 2 + 3); break;
     }
+    if (g.w.s.landed < 4 && !g.w.Abroad()) { static constexpr uint8_t first[] = {1, 0, 13, 9}; if (const int k = first[g.w.s.landed]; g.w.Lives(k, place_)) f = Fishy{}, f.fish = k, f.mm10 = g.w.SizeOf(k, 0), f.n = Scale(f.mm10), f.sign = g.Rnd(0.4f, 5), f.y = g.Rnd(12, 30); }      // anchovy, mackerel, puffer, flounder: each teaches one of the four ways
     if (f.fish == -2) { f.shy = 3; return; }
     const bool right = g.Rnd() < 0.5f; f.v = (right ? 1 : -1) * (6 + 11 * g.Rnd()) * (kFish_(i).fight == gRun ? 1.4f : kFish_(i).fight == gDrift ? 0.55f : 1); f.face = right ? 1 : -1; f.x = anywhere ? g.Rnd(64, kWide) : right ? std::max<fl>(56, cam_ - f.n) : cam_ + 170 + f.n * 0.5f;
 }
@@ -107,6 +115,7 @@ void SeaRules::Emit(const Fishy& f) {
 void SeaRules::Ready(const Keys& k) {
     World& w = g.w; if (k.b) { Set(dHome); g.Sound("tick"); return; } if (k.select) { g.Go(pgBook, 1); return; }
     if (k.left || k.right || k.wheel) { const int d = k.left || k.wheel < 0 ? kBaits - 1 : 1; do w.s.bait = static_cast<uint8_t>((w.s.bait + d) % kBaits); while (!(w.s.baits >> w.s.bait & 1)); g.Sound("wheel", 6); bait_t_ = 1.6f; g.Dirty(); }
+    if (k.down && place_ == 0) { Set(dPond); g.Sound("page"); return; }
     bait_t_ = std::max(0.0f, bait_t_ - kDt); Cast c; if (g.swing.Free(&c)) { Throw(c.power, c.perfect, true, c.side); return; }
     if (k.a) { Set(dMeter); swung_ = false; power_ = 0; g.Sound("creak-rod"); g.Feel(fTick); }
 }
@@ -161,20 +170,23 @@ void SeaRules::Wait(const Keys& k) {
         }
         return;
     }
-    if (trial_.On()) { cam_to_ = Eye(); trial_.What() == cfPluck ? dip_ = 1.2f * trial_.Pull() : nudge_ = 1; if (trial_.Step(k, g)) { Learn(trial_.Well()); if (!trial_.Well()) { all_[on_].shy = 3; on_ = -1; tell_ = 0; Tell(g.T("It turns away", "它游开了"), 1.1f); g.Sound("flee"); } trial_.Stop(); g.swing.Jerk(); } return; }
+    if (trial_.On()) { cam_to_ = Eye(); nudge_ = 1; if (trial_.Step(k, g)) { Learn(trial_.What(), trial_.Well()); if (!trial_.Well()) { all_[on_].shy = 3; on_ = -1; tell_ = 0; Tell(g.T("It turns away", "它游开了"), 1.1f); g.Sound("flee"); } trial_.Stop(); g.swing.Jerk(); } return; }
     Fishy& f = all_[on_]; const Species& s = kFish_(on_); const fl nose = f.find >= 0 ? 0 : f.n * 0.46f; const fl to = bx_ - f.face * nose, dx = to - f.x, dy = hook_ + 3 - f.y, d = std::sqrt(dx * dx + dy * dy);
     if (f.find >= 0) { tell_ += kDt; if (tell_ > 0.7f) { Hooked(0.9f); } return; }
     if (tell_ == 0) {      // it comes nearer, slower and slower
-        const fl v = (s.bite == iTake ? 46 : 20) * Sat(0.25f + d / 26); if (d > 1.5f) f.x += dx / d * v * kDt, f.y += dy / d * v * kDt; else { tell_ = 0.01f; tells_ = s.bite == iNibble ? 2 + g.Pick(3) : s.bite == iTake ? 0 : s.bite == iSide ? 1 : 1 + g.Pick(2); next_ = s.bite == iTake ? g.Rnd(0.05f, 0.4f) : g.Rnd(0.4f, 1.0f); } if (std::fabs(dx) > 2 && std::fabs(bx_ - f.x) > nose * 0.7f) f.face = bx_ > f.x ? 1 : -1;
+        const fl v = (s.bite == iTake ? 46 : 20) * Sat(0.25f + d / 26); if (d > 1.5f) f.x += dx / d * v * kDt, f.y += dy / d * v * kDt; else { tell_ = 0.01f; tells_ = s.bite == iNibble ? 2 + g.Pick(4) : s.bite == iTake ? 0 : s.bite == iSide ? 1 : 1 + g.Pick(3); false_ = w.s.landed < 4 ? 0 : g.Rnd() * 9 < TemperOf(f.fish).nerve ? 1 + (g.Rnd() * 14 < TemperOf(f.fish).nerve) : 0; next_ = s.bite == iTake ? g.Rnd(0.05f, 0.4f) : g.Rnd(0.4f, 1.0f); } if (std::fabs(dx) > 2 && std::fabs(bx_ - f.x) > nose * 0.7f) f.face = bx_ > f.x ? 1 : -1;
         if (std::fabs(depth_ - hook_) > 6 && g.Rnd() < kDt * 0.8f) { f.shy = 2.5f; on_ = -1; } return;      // the bait runs away from it
     }
-    if (wants_ & (1u << cfPluck | 1u << cfJig)) { const int c = wants_ >> cfPluck & 1 ? cfPluck : cfJig; wants_ &= ~(1u << c); Ask(c); return; }      // it looks at the bait, and waits for something
+    if (wants_ >> cfJig & 1) { wants_ &= ~(1u << cfJig); Ask(cfJig); return; }      // it looks at the bait, and waits for something
     tell_ += kDt; f.x += dx * 0.12f; f.y += dy * 0.12f; if ((next_ -= kDt) > 0) { if (s.bite == iSide && tells_ == 0) bx_ += f.face * 7 * kDt; if (s.bite == iLift && tells_ == 0) lift_ = std::min(4.0f, lift_ + 6 * kDt); return; }
+    if (false_ > 0 && g.Pick(tells_ + 1) < false_) {      // it only tastes: under goes the float, once and shortly, and up again. The real one pulls twice, and stays
+        --false_; dip_ = 6; g.Feel(fPull); g.Sound("dip-small"); g.Light(2, 0.7f); if (hook_ < 60 && !calm_) Spray(bx_, 0, 4, 22); next_ = g.Rnd(0.55f, 1.3f); if (g.automatic && g.clumsy != hHold && g.Rnd() < 0.12f) fooled_ = 0.24f; return;
+    }
     if (tells_-- > 0) {      // what the float says before
         switch (s.bite) { case iNibble: dip_ = 2.4f; g.Feel(fPeck); g.Sound("bob"); break; case iLift: dip_ = -1.6f; g.Feel(fLift); g.Sound("bob", 1); break; case iSide: dip_ = 1; bx_ += f.face * 2; g.Feel(fLift); g.Sound("bob"); break; default: dip_ = 3.2f; g.Feel(fSlow); g.Sound("bob", 1); break; }
         for (int i = 1; i < 4; ++i) g.Light(i, 0.45f); if (hook_ < 60 && !calm_) Spray(bx_, 0, 2, 14); next_ = s.bite == iSide || s.bite == iLift ? g.Rnd(0.5f, 0.9f) : g.Rnd(0.28f, 0.95f); return;
     }
-    static constexpr fl kOpen[] = {0.78f, 0.62f, 1.05f, 0.9f, 1.3f}; window_ = kOpen[s.bite] + (w.s.landed < 6 ? 0.45f : 0) + (f.old ? 0.25f : 0); Set(dBite); g.swing.Jerk(); g.Sound("gulp"); g.Feel(fBite); if (hook_ < 60 && !calm_) Spray(bx_, 0, 8, 36);
+    static constexpr fl kOpen[] = {0.66f, 0.52f, 0.86f, 0.74f, 0.95f}; window_ = std::max(0.36f, kOpen[s.bite] - 0.02f * TemperOf(f.fish).nerve) + (w.s.landed < 6 ? 0.45f : w.s.landed < 40 ? 0.15f : 0) + (f.old ? 0.25f : 0); Set(dBite); g.swing.Jerk(); g.Sound("gulp"); g.Feel(fBite); if (hook_ < 60 && !calm_) Spray(bx_, 0, 8, 36);
 }
 void SeaRules::Notice(int i) { Wants(i); if (sign_kind_ >= 0 && sign_t_ < 9 && std::fabs(sign_x_ - bx_) < 46 && g.w.s.signs[sign_kind_] < 250) ++g.w.s.signs[sign_kind_], sign_kind_ = -1; on_ = i; tell_ = 0; lift_ = 0; all_[i].keen = true; g.Sound("notice"); }
 void SeaRules::Pull_in() { on_ = -1; g.Sound("reel-in"); Set(dReady); lift_ = 0; }
@@ -185,110 +197,132 @@ void SeaRules::Bite(const Keys& k) {
 }
 
 // ---- the techniques ----
-// What this one will ask for: what is being learned just now; else what its kind can ask for and the hand knows, two at the most, not every time.
+// Five of the eight are part of every fight now (Part): plucking is the beat, the net the hammering, pumping the heavy rod, giving line the dive, shaking free the snag. The other
+// three stand beside it: jigging before the bite, the second strike right after it, and the drawn line, which only the old ones ask for.
 void SeaRules::Wants(int i) {
-    const World& w = g.w; const Fishy& f = all_[i]; wants_ = 0; asked_ = 0; lesson_ = -1; if (f.find >= kPieceFind) wants_ = w.s.crafts & (1u << cfPump | 1u << cfShake) & (w.s.craft[cfPump] ? ~0u : ~(1u << cfPump)) & (w.s.craft[cfShake] ? ~0u : ~(1u << cfShake)); if (f.find >= 0 || !w.s.crafts) return; for (int c = 0; c < kCrafts; ++c) if (w.s.crafts >> c & 1 && !w.s.craft[c]) { lesson_ = c; wants_ = 1u << c; return; }
-    uint32_t can = CraftsOf(f.fish, f.mm10, place_) & w.s.crafts; int n = f.old ? 3 : 2; if (f.old) can |= w.s.crafts & (1u << cfTrace | 1u << cfRush); for (int c = kCrafts - 1; c >= 0 && n > 0; --c) if (can >> c & 1 && g.Rnd() < (c == cfTrace ? 0.9f : 0.55f)) wants_ |= 1u << c, --n;
+    const World& w = g.w; const Fishy& f = all_[i]; wants_ = 0; asked_ = 0; lesson_ = -1; if (f.find >= 0 || !w.s.crafts) return; for (int c = 0; c < kCrafts; ++c) if (w.s.crafts >> c & 1 && !w.s.craft[c]) { lesson_ = c; wants_ = 1u << c; return; }
+    const uint32_t can = (CraftsOf(f.fish, f.mm10, place_) | (f.old ? 1u << cfTrace : 0)) & w.s.crafts & (1u << cfJig | 1u << cfTwice | (f.old ? 1u << cfTrace : 0)); for (int c = 0; c < kCrafts; ++c) if (can >> c & 1 && g.Rnd() < (c == cfTrace ? 0.9f : 0.45f)) wants_ |= 1u << c;
 }
 void SeaRules::Ask(int c) { said_t_ = 0; const int level = CraftLevel(g.w.s.craft[c]); trial_.Begin(c, lesson_ == c, level, do_ == dFight ? force_ : kFish_(on_).force, Dice(static_cast<uint32_t>(g.w.s.casts), static_cast<uint32_t>(c + 97))); asked_ |= 1u << c; g.swing.Jerk(); g.swing.Nods(); fl x, y; g.swing.Aim(&x, &y); g.Sound("notice"); g.Feel(fPeck); }
-void SeaRules::Learn(bool well) {
-    World& w = g.w; const int c = trial_.What(); if (!well) return; const int was = CraftLevel(w.s.craft[c]); if (w.s.craft[c] < 65000) ++w.s.craft[c]; lesson_ = lesson_ == c ? -1 : lesson_; if (const int now = CraftLevel(w.s.craft[c]); now > was) { static constexpr const char *en[] = {"", "Learned", "Well used to it", "A good hand", "Master"}, *zh[] = {"", "学会了", "熟练了", "很有手感", "大师"}; char b[60]; std::snprintf(b, sizeof b, g.zh ? "%s：%s" : "%s: %s", CraftName(c, g.zh), g.zh ? zh[now] : en[now]); g.Toast(b); g.Sound("fanfare"); g.Feel(fNew); } else g.Sound("perfect"); g.Dirty();
+void SeaRules::Learn(int c, bool well) {
+    World& w = g.w; if (!well || !(w.s.crafts >> c & 1)) return; const int was = CraftLevel(w.s.craft[c]); if (w.s.craft[c] < 65000) ++w.s.craft[c]; lesson_ = lesson_ == c ? -1 : lesson_; if (const int now = CraftLevel(w.s.craft[c]); now > was) { static constexpr const char *en[] = {"", "Learned", "Well used to it", "A good hand", "Master"}, *zh[] = {"", "学会了", "熟练了", "很有手感", "大师"}; char b[60]; std::snprintf(b, sizeof b, g.zh ? "%s：%s" : "%s: %s", CraftName(c, g.zh), g.zh ? zh[now] : en[now]); g.Toast(b); g.Sound("fanfare"); if (do_ != dFight || trial_.On()) g.Feel(fNew); } else if (trial_.On()) g.Sound("perfect"); g.Dirty();
 }
-// The moment for one of them during a fight.
-int SeaRules::Due() const {
-    auto want = [&](int c) { return wants_ >> c & 1; }; const bool learn = lesson_ >= 0; if (want(cfTwice) && do_t_ < 0.1f) return cfTwice; if (do_t_ < 0.8f) return -1; if (want(cfGive) && (way_ == wRun || (learn && do_t_ > 1.2f)) && way_t_ < 0.3f) return cfGive; if (want(cfPump) && (way_ == wCling || way_ == wSulk || way_ == wDead || way_ == wDive || learn) && way_t_ > 0.2f) return cfPump;
-    if (want(cfShake) && stam_ < 0.72f && (way_ == wDive || way_ == wCling || way_ == wSuck || do_t_ > 4)) return cfShake; if (want(cfTrace) && stam_ < 0.55f) return cfTrace; return want(cfRush) && line_ < 5.5f && !winds_ && !chain_ ? cfRush : -1;
-}
-bool SeaRules::Trying(const Keys& k) {      // true: the fight stands still for it
-    if (!trial_.On()) { if (jump_ >= 0 || soon_t_ > 0 || swallow_ > 0 || shark_ > 0) return false; const int c = Due(); if (c < 0) return false; wants_ &= ~(1u << c); Ask(c); }
-    const bool over = trial_.Step(k, g); pull_ += (trial_.Pull() - pull_) * std::min(1.0f, kDt * 12); line_ = Sat(line_ + trial_.Gives() * kDt, 3.2f, g.w.Spool() - 1.0f); need_ = 0; good_ = 0; over_ = slack_ = 0; if (!over) return true;
-    const int c = trial_.What(); const bool well = trial_.Well(); Learn(well); trial_.Stop(); g.swing.Jerk(); way_t_ = 0; way_end_ = 0.8f; pull_ = 0.5f;
-    if (well) { stam_ = std::max(0.0f, stam_ - (c == cfTrace ? 0.45f : c == cfTwice ? 0.16f : 0.26f)); way_ = wRest; g.Feel(fThud); if (c == cfRush) line_ = 2.9f, last_ = true; if (c == cfPump) depth_px_ = std::max(6.0f, depth_px_ - 16); }
-    else { stam_ = std::min(1.0f, stam_ + 0.1f); if (c == cfTwice) slack_ = K.slip * 0.4f, Tell(g.T("The hook sits loosely", "钩子挂得不牢"), 1.2f); else way_ = wRun, way_end_ = 1.1f, g.Sound("run"), g.Feel(fPull), line_ = std::min(g.w.Spool() - 2.0f, line_ + 1.5f); }
-    return true;
+// The moment for one of the two that belong to a fight. While it lasts nothing else happens.
+int SeaRules::Due() const { if (wants_ >> cfTwice & 1 && do_t_ < 0.1f) return cfTwice; return wants_ >> cfTrace & 1 && !bout_.Showing() && stam_ < 0.55f ? cfTrace : -1; }
+bool SeaRules::Trying(const Keys& k) {
+    if (!trial_.On()) { if (jump_ >= 0 || swallow_ > 0 || shark_ > 0 || bout_.Between()) return false; const int c = Due(); if (c < 0) return false; wants_ &= ~(1u << c); Ask(c); }
+    const bool over = trial_.Step(k, g); pull_ += (trial_.Pull() - pull_) * std::min(1.0f, kDt * 12); if (!over) return true;
+    const int c = trial_.What(); const bool well = trial_.Well(); Learn(c, well); trial_.Stop(); g.swing.Jerk(); bout_.Shift(well ? c == cfTrace ? -0.45f : -0.16f : 0.1f, well ? 0.1f : c == cfTwice ? -0.25f : -0.1f); g.Feel(well ? fThud : fPull);
+    if (!well && c == cfTwice) Tell(g.T("The hook sits loosely", "钩子挂得不牢"), 1.2f); return true;
 }
 
 // ---- the fight ----
+// How it is, in five numbers from 0 to 9: steady, dash, weave, dive, nerve (Temper). First by its way of fighting, then by its family, then each kind a little by itself.
+Temper TemperOf(int fish) {
+    static constexpr int8_t way[gSoft + 1][5] = {{8, 3, 3, 3, 2}, {4, 8, 4, 4, 4}, {5, 3, 3, 8, 3}, {4, 6, 5, 3, 8}, {3, 5, 7, 3, 5}, {7, 1, 3, 7, 4}, {5, 3, 8, 4, 3}, {8, 3, 6, 2, 1}, {4, 7, 6, 1, 5}, {7, 1, 2, 8, 6}, {3, 4, 3, 7, 2}, {6, 1, 4, 8, 5}, {9, 0, 1, 2, 2}, {7, 2, 8, 1, 0}};
+    if (!IsAnimal(fish)) return {9, 0, 3, 1, 0};
+    // The well-known ones have a temper of their own: Atlantic mackerel, European anchovy, Spotted sea bass, Garfish, European flounder, Starry puffer ... (docs/fight.md).
+    struct Own { uint16_t fish; uint8_t t[5]; }; static constexpr Own own[] = {{0, {4, 9, 4, 4, 3}}, {1, {9, 2, 2, 1, 1}}, {5, {4, 6, 5, 3, 7}}, {7, {3, 7, 6, 0, 8}}, {9, {7, 0, 2, 8, 1}}, {13, {8, 1, 7, 1, 0}}, {18, {7, 5, 3, 6, 4}}, {21, {2, 8, 5, 2, 7}}, {30, {8, 1, 3, 9, 4}}, {40, {4, 6, 5, 4, 6}}, {41, {3, 7, 4, 1, 9}}, {44, {4, 8, 4, 5, 9}}, {55, {3, 0, 9, 6, 6}}, {65, {3, 7, 4, 3, 9}}, {78, {8, 1, 3, 7, 1}}, {83, {6, 2, 2, 9, 6}}, {84, {9, 1, 5, 2, 0}}, {85, {9, 0, 2, 3, 3}}, {91, {7, 0, 1, 9, 9}}, {98, {2, 9, 5, 2, 6}}, {115, {5, 1, 8, 9, 6}}, {145, {5, 4, 3, 6, 9}}, {146, {1, 8, 9, 2, 3}}, {149, {2, 2, 9, 5, 4}}, {168, {7, 2, 2, 9, 3}}, {171, {9, 0, 1, 7, 0}}, {187, {5, 7, 3, 9, 2}}, {188, {6, 8, 3, 9, 3}}, {189, {2, 8, 7, 1, 8}}, {190, {3, 9, 4, 6, 9}}, {191, {2, 9, 6, 2, 9}}, {192, {4, 7, 4, 9, 6}}, {194, {9, 1, 8, 4, 1}}, {195, {3, 9, 5, 5, 9}}, {196, {6, 4, 9, 5, 2}}, {197, {3, 9, 3, 4, 3}}, {205, {2, 6, 4, 8, 5}}, {213, {7, 0, 9, 6, 0}}, {214, {8, 0, 4, 8, 1}}, {235, {3, 9, 7, 3, 5}}, {236, {5, 7, 3, 8, 8}}, {240, {4, 8, 5, 7, 7}}, {477, {8, 2, 3, 9, 6}}, {495, {6, 6, 5, 6, 4}}};
+    for (const Own& o : own) if (o.fish == fish) return {o.t[0], o.t[1], o.t[2], o.t[3], o.t[4]};
+    const Species& s = kFish[fish]; int v[5]; for (int i = 0; i < 5; ++i) v[i] = way[std::min<int>(s.fight, gSoft)][i]; const auto add = [&](int a, int b, int c, int d, int e) { v[0] += a; v[1] += b; v[2] += c; v[3] += d; v[4] += e; };
+    switch (s.kin) { case famShark: add(0, 2, 1, 1, 0); break; case famBillfish: add(-1, 2, 0, 0, 4); break; case famEel: add(0, -1, 3, 1, 2); break; case famFlat: case famRay: add(1, -1, 0, 2, 0); break; case famSalmon: add(-1, 1, 0, 0, 3); break; case famMackerel: case famJack: add(0, 2, 0, 1, 0); break; case famGrouper: add(1, 0, -1, 2, 2); break; case famPuffer: add(1, -1, 2, 0, 0); break; default: break; }
+    for (int i = 0; i < 5; ++i) v[i] += static_cast<int>(Dice(static_cast<uint32_t>(fish), static_cast<uint32_t>(i + 41)) % 3) - 1; const auto q = [&](int i) { return static_cast<uint8_t>(std::clamp(v[i], 0, 9)); }; return {q(0), q(1), q(2), q(3), q(4)};
+}
 void SeaRules::Hooked(fl) {
-    Fishy& f = all_[on_]; const Species& s = kFish_(on_); lift_ = 0; line_ = std::max(6.0f, (bx_ - kFirst) / kPx + 4); depth_px_ = f.y; pull_ = 0.4f; over_ = slack_ = 0; way_ = wSwim; way_t_ = 0; way_end_ = g.Rnd(0.3f, 0.7f); last_ = false; look_ = -99; jump_ = -1; good_ = 0;
-    ++g.tally[0]; g.w.Fight(); Weigh(); hooked_ = f.find >= 0 ? 1 : K.bite[grade_]; ate_ = false; hunted_ = false; { const World& w = g.w; const bool sea = scene_ != kReed && scene_ != kBrook && scene_ != kRain && scene_ != kIceEdge && DeepOf(place_) != 1, may = sea && f.find < 0 && !f.old && f.mm10 >= 600 && s.fight < gFlick && w.s.landed >= 20; hunt_at_ = may && g.Rnd() < (!(w.s.told >> 4 & 1) && w.s.landed > 60 ? 0.5f : 0.035f) ? g.Rnd(1.5f, 3.5f) : 0; } row_ = 0; well_ = 0; half_ = false; inner_ = -1; soon_ = wRest; winds_ = f.find >= 0 ? 0 : force_ > K.huge ? 2 : force_ > K.large ? 1 : 0; chain_ = 0; away_ = 0;
-    stam_ = clean_ ? 0.82f : grade_ == 1 ? 0.92f : 1; Set(dFight); if (force_ > 7 && f.find < 0) g.Voice(rcBig, 0.6f); cam_to_ = 0; cam_y_to_ = 0; g.swing.Settle(false); g.Stop(0.085f); g.Shake(0.22f, 1.6f); g.Sound("strike"); g.Feel(fStrike); if (force_ > 5) g.Tune(6); else g.Tune(-1);
+    Fishy& f = all_[on_]; const Species& s = kFish_(on_); lift_ = 0; line_ = std::max(6.0f, (bx_ - kFirst) / kPx + 4); depth_px_ = f.y; pull_ = 0.4f; way_ = wSwim; way_t_ = 0; look_ = -99; jump_ = -1;
+    ++g.tally[0]; g.w.Fight(); Weigh(); hooked_ = f.find >= 0 ? 1 : K.bite[grade_]; ate_ = false; hunted_ = false; { const World& w = g.w; const bool sea = scene_ != kReed && scene_ != kBrook && scene_ != kRain && scene_ != kIceEdge && DeepOf(place_) != 1, may = sea && f.find < 0 && !f.old && f.mm10 >= 600 && s.fight < gFlick && w.s.landed >= 20; hunt_at_ = may && g.Rnd() < (!(w.s.told >> 4 & 1) && w.s.landed > 60 ? 0.5f : 0.035f) ? g.Rnd(3.5f, 6.5f) : 0; } half_ = false; inner_ = -1;
+    Set(dFight); Begin(); if (force_ > 7 && f.find < 0) g.Voice(rcBig, 0.6f); cam_to_ = 0; cam_y_to_ = 0; g.swing.Settle(false); g.swing.Nods(); g.Stop(0.085f); g.Shake(0.22f, 1.6f); g.Sound("strike"); g.Feel(fStrike); if (force_ > 5) g.Tune(6); else g.Tune(-1);
 }
-void SeaRules::Weigh() {      // how hard it pulls, and for how long
-    const Fishy& f = all_[on_]; const Species& s = kFish_(on_); if (f.find >= 0) { force_ = f.find >= kPieceFind ? 5 : 2; tough_ = f.find >= kPieceFind ? 3.2f : 2; } else { const fl q = Sat((f.mm10 * 0.1f - s.from) / std::max(1, s.to - s.from)); force_ = s.force * (0.72f + 0.5f * q); tough_ = 3.2f + force_ * 0.92f; if (f.old) tough_ *= 1.35f; } ratio_ = force_ / g.w.Strength(); g.force_test = force_; g.fish_test = f.find >= 0 ? -1 : f.fish;
+// The fight with this one, with what one has in the hands. The first four teach one way each.
+void SeaRules::Begin() {
+    const World& w = g.w; const Fishy& f = all_[on_]; const RodRow& rod = w.Rod(); const LineRow& line = w.Line(); const ReelRow& reel = w.Reel(); const bool thing = f.find >= 0; const uint32_t seed = Dice(static_cast<uint32_t>(g.w.s.casts * 7 + g.tally[0]), g.w.s.seed + 5);
+    Tackle t; t.wait = line.warn * (w.s.landed < 12 ? 1.25f : 1); t.heat = 4.9f + 0.16f * line.strength; t.light = 0.86f + 0.14f * rod.quick; t.metres = 0.55f + 0.095f * reel.speed; t.spool = std::max<fl>(reel.spool, line_ + 24); t.tire = 0.55f + 0.32f * rod.press; t.leap = rod.leap * line.leap; t.give = reel.give; t.jar = line.jar;
+    bout_.Begin(TemperOf(thing ? -1 : f.fish), (w.s.landed < 4 || practice_ >= 0) && !thing ? std::min(force_, 1.3f) : force_, w.Strength(), std::min(line_, w.s.landed < 4 ? 15.0f : 99.0f), w.s.landed < 4 ? 1 : hooked_, t, seed, practice_ >= 0 ? practice_ : thing ? static_cast<int>(boRhythm) : w.s.landed < 4 ? static_cast<int>(w.s.landed) : -1, w.s.landed >= 60, &orders_, thing ? kFishCount : f.fish); hand_.Begin(g.clumsy, seed ^ 0x55aa); parts_ = wrongs_ = 0; warned_ = false; loud_ = nod_ = hit_ = 0;
 }
-// What it does next. Whatever has an answer is announced: for a moment it holds its breath, the tip of the rod trembles, and hand and ear are told what is coming.
-void SeaRules::Next() {
-    const Way w = Choose(); if (!kNeed[w] || all_[on_].find >= 0) { Start(w); return; } ++g.tally[1]; soon_ = w; soon_t_ = K.warn * g.w.Line().warn * (g.w.s.landed < 12 ? 1.5f : 1); ++g.w.s.hand_now.asked; answered_ = false; way_ = wRest; way_t_ = 0; way_end_ = 9; static constexpr Beat feel[] = {fTick, fSoonRun, fSoonDive, fSoonJump, fSoonNear}; g.Feel(feel[kNeed[w]]); static constexpr int note[] = {0, 12, 3, 9, 6}; g.Sound(kNeed[w] == 2 ? "pluck-low" : "pluck", note[kNeed[w]]); if (w == wJump) Spray(FishX(), 0, 3, 16), g.Voice(rcJump, 0.35f);
+// The pond at the pier: one of the four is chosen, and felt while it is; then a small fish that knows only this. No time passes, and nothing is counted.
+void SeaRules::Pond(const Keys& k) {
+    const int was = pond_; if (k.left || k.right) pond_ ^= 1; if (k.up || k.down) pond_ ^= 2; if (k.wheel) pond_ = (pond_ + (k.wheel > 0 ? 1 : 3)) & 3; if (pond_ != was) g.Sound("tick"), g.Feel(static_cast<Beat>(fSoonBeat + pond_)); if (k.b) { g.Sound("tick"); Set(dReady); return; } if (k.a && do_t_ > 0.2f) Practise(pond_);
 }
-// Answered in time: it is only half as strong. Three in a row, and it turns its head: then one reels as fast as one can.
-void SeaRules::Met() {
-    answered_ = true; ++g.tally[2]; ++g.w.s.hand_now.answered; well_ = 0.45f; g.Feel(fGot); g.Sound("pluck", 14 + std::min(row_, 2)); stam_ = std::max(0.0f, stam_ - 0.05f); if (++row_ >= (force_ > 6 ? 3 : 2)) row_ = 0, turned_head_ = 2.2f, Tell(g.T("It turns. Reel now", "它转头了，快收"), 1.3f), g.Sound("perfect"), g.Feel(fThud);
+void SeaRules::Practise(int kind) {
+    static constexpr uint8_t with[kBouts] = {1, 0, 13, 9}; Fishy& f = all_[0]; f = Fishy{}; f.fish = with[kind]; f.mm10 = g.w.SizeOf(f.fish, 0); f.n = Scale(f.mm10); f.y = 18; on_ = 0; bx_ = 106; line_ = 14; depth_px_ = 18; pull_ = 0.4f; hooked_ = 1; way_ = wSwim; way_t_ = 0; look_ = -99; jump_ = -1; ate_ = hunted_ = true; hunt_at_ = 0; half_ = true; inner_ = -1; wants_ = 0; grade_ = 1; practice_ = kind;
+    Weigh(); Set(dFight); Begin(); g.swing.Settle(false); g.swing.Nods(); g.Sound("strike"); g.Feel(fStrike); g.Tune(-1);
+}
+void SeaRules::Weigh() {      // how hard it pulls
+    const Fishy& f = all_[on_]; const Species& s = kFish_(on_); if (f.find >= 0) force_ = f.find >= kPieceFind ? 3 : 1.5f; else force_ = s.force * (0.72f + 0.5f * Sat((f.mm10 * 0.1f - s.from) / std::max(1, s.to - s.from))) * (f.old ? 1.15f : 1); ratio_ = force_ / g.w.Strength(); g.force_test = force_; g.fish_test = f.find >= 0 ? -1 : f.fish;
+}
+// One part of a fight begins, or is over: without a mistake it counts for the hand, and for the technique that it is made of.
+void SeaRules::Part(bool begins) {
+    if (begins) { wrongs_ = bout_.Wrongs(); return; } if (practice_ >= 0) return; ++g.tally[1]; if (g.w.s.hand_now.asked < 60000) ++g.w.s.hand_now.asked; if (bout_.Wrongs() != wrongs_) return; ++g.tally[2]; if (g.w.s.hand_now.answered < 60000) ++g.w.s.hand_now.answered; static constexpr uint8_t craft[kBouts] = {cfPluck, cfRush, cfPump, cfGive}; Learn(craft[bout_.Now()], true);
 }
 // Something large takes the small one off the hook. One must let it swallow; whoever reels has nothing in the end.
 bool SeaRules::Eaten() {
-    const World& w = g.w; const Fishy& f = all_[on_]; if (ate_ || f.find >= 0 || f.old || force_ > 4.5f || do_t_ < 2 || line_ < 5 || w.s.landed < 12) return false; const bool first = !(w.s.told >> 7 & 1) && w.s.landed > 30; if (g.Rnd() > kDt * (first ? 0.05f : 0.009f)) return false; ate_ = true;
+    const World& w = g.w; const Fishy& f = all_[on_]; if (ate_ || f.find >= 0 || f.old || force_ > 4.5f || do_t_ < 3 || line_ < 5 || w.s.landed < 12 || bout_.Between()) return false; const bool first = !(w.s.told >> 7 & 1) && w.s.landed > 30; if (g.Rnd() > kDt * (first ? 0.05f : 0.009f)) return false; ate_ = true;
     int best = -1, mm = f.mm10 * 5 / 2; for (int i = 0; i < 24; ++i) { const int k = g.w.Choose(place_, std::clamp(To(f.y) / kLayer, 0, kWaters[place_].layers - 1), 1, w.s.bait); if (k < 0 || kFish[k].fight >= gFlick || kFish[k].force < force_ * 1.5f || kFish[k].force > w.Strength() * 1.3f) continue; const int n = g.w.SizeOf(k, 1); if (n > mm) best = k, mm = n; }
-    if (best < 0) return false; inner_ = f.fish; Fishy& a = all_[on_]; a.fish = best; a.mm10 = mm; a.form = 0; a.n = Scale(mm); swallow_ = K.swallow; ++g.tally[3]; hasty_ = 0; soon_t_ = 0; way_ = wRest; pull_ = 0; g.w.Hint(7); g.Tune(-1); g.Hum(0); g.Shake(0.12f, 1); g.Sound("gulp"); return true;
+    if (best < 0) return false; inner_ = f.fish; Fishy& a = all_[on_]; a.fish = best; a.mm10 = mm; a.form = 0; a.n = Scale(mm); swallow_ = K.swallow; ++g.tally[3]; hasty_ = 0; way_ = wRest; pull_ = 0; g.w.Hint(7); g.Tune(-1); g.Hum(0); g.Shake(0.12f, 1); g.Sound("gulp"); return true;
 }
 bool SeaRules::Swallows(bool reel) {
-    if (swallow_ <= 0 && !Eaten()) return false; const fl was = swallow_; swallow_ -= kDt; pull_ += ((reel ? 0.5f : 0.08f) - pull_) * kDt * 6; need_ = 0; good_ = 0; over_ = slack_ = 0; if (was > K.swallow - 0.7f && swallow_ <= K.swallow - 0.7f) g.Feel(fSlow), g.Sound("old"), g.Voice(rcEaten), Tell(g.T("Your fish was eaten", "钩上的鱼被吃掉了"), 1.6f);
+    if (swallow_ <= 0 && !Eaten()) return false; const fl was = swallow_; swallow_ -= kDt; pull_ += ((reel ? 0.5f : 0.08f) - pull_) * kDt * 6; if (was > K.swallow - 0.7f && swallow_ <= K.swallow - 0.7f) g.Feel(fSlow), g.Sound("old"), g.Voice(rcEaten), Tell(g.T("Your fish was eaten", "钩上的鱼被吃掉了"), 1.6f);
     if (swallow_ < K.swallow - 1.2f) { if (reel) hasty_ += kDt; if (std::fmod(swallow_, 0.7f) < kDt) g.Feel(fPeck); } if (hasty_ > 0.4f) { ++g.w.s.lost; g.Sound("flee"); Gone(g.T("Both are gone", "两条都没了"), g.T("It had not swallowed yet", "收得太早，它还没咽下去"), rcEatenOff); return true; }
-    if (swallow_ <= 0) { swallow_ = 0; Weigh(); hooked_ = 0.8f; stam_ = 1; line_ = std::min(g.w.Spool() - 4, line_ + 6); way_ = wRun; way_t_ = 0; way_end_ = 1.6f; pull_ = 0.6f; g.Stop(0.1f); g.Shake(0.3f, 2); g.Sound("strike"); g.Sound("run"); g.Feel(fStrike); g.Tune(6); Spray(FishX(), 0, 14, 50); Tell(g.T("Now it is on", "它咽下去了"), 1.0f); } return true;
+    if (swallow_ <= 0) { swallow_ = 0; Weigh(); hooked_ = 0.8f; line_ = std::min(g.w.Spool() - 24, line_ + 4); way_ = wRun; Begin(); g.Stop(0.1f); g.Shake(0.3f, 2); g.Sound("strike"); g.Sound("run"); g.Feel(fStrike); g.Tune(6); Spray(FishX(), 0, 14, 50); Tell(g.T("Now it is on", "它咽下去了"), 1.0f); } return true;
 }
 // A shark follows a large one. Only a loose line lets the fish swim for its life; whoever is nearly done may also be quicker.
 bool SeaRules::Hunted(bool reel) {
     if (shark_ <= 0) {
-        if (hunted_ || hunt_at_ <= 0 || do_t_ < hunt_at_ || line_ < 6) return false;
-        hunted_ = true; ++g.tally[5]; shark_ = K.shark; loose_ = 0; soon_t_ = 0; way_ = wRun; way_t_ = 0; way_end_ = 3; g.w.Hint(4); g.Tune(-1); g.Sound("old"); g.Feel(fOld); g.Voice(rcShark); Tell(g.T("A shark. Let go", "有鲨鱼。松开线，让鱼跑"), 2.4f); hush_ = 3; return false;
+        if (hunted_ || hunt_at_ <= 0 || do_t_ < hunt_at_ || line_ < 6 || bout_.Between()) return false;
+        hunted_ = true; ++g.tally[5]; shark_ = K.shark; loose_ = 0; way_ = wRun; g.w.Hint(4); g.Tune(-1); g.Sound("old"); g.Feel(fOld); g.Voice(rcShark); Tell(g.T("A shark. Let go", "有鲨鱼。松开线，让鱼跑"), 2.4f); hush_ = 3; return true;
     }
-    const fl was = shark_; shark_ -= kDt; slack_ = 0; if (!reel) loose_ += kDt; else loose_ = std::max(0.0f, loose_ - kDt * 0.5f); if (was > 3.8f && shark_ <= 3.8f) g.Voice(line_ < 8 ? rcSharkNear : rcSharkLet); if (std::fmod(shark_, 0.9f) < kDt) g.Feel(fSlow);
-    if (loose_ > K.loose) { shark_ = 0; stam_ = std::min(1.0f, stam_ + 0.12f); line_ = std::min(g.w.Spool() - 3, line_ + 3); g.Voice(rcSharkGone); Tell(g.T("It swims away", "它游走了"), 1.4f); g.Sound("friend"); g.Feel(fHeart); if (force_ > 5) g.Tune(6); return false; }
-    if (shark_ <= 0) { shark_ = 0; ++g.tally[6]; ++g.w.s.lost; g.Sound("strike"); g.Feel(fSnap); g.Shake(0.35f, 2.4f); Spray(FishX(), 0, 24, 70); Gone(g.T("The shark took it", "被鲨鱼吃了"), g.T("A loose line lets it flee", "松开线，鱼才逃得掉"), rcSharkTook); return true; } return false;
+    const fl was = shark_; shark_ -= kDt; line_ += (reel ? -1.6f : 1.4f) * kDt; pull_ += ((reel ? 0.7f : 0.1f) - pull_) * kDt * 6; bout_.Set(line_); if (!reel) loose_ += kDt; else loose_ = std::max(0.0f, loose_ - kDt * 0.5f); if (was > 3.8f && shark_ <= 3.8f) g.Voice(line_ < 8 ? rcSharkNear : rcSharkLet); if (std::fmod(shark_, 0.9f) < kDt) g.Feel(fSlow);
+    if (loose_ > K.loose) { shark_ = 0; g.Voice(rcSharkGone); Tell(g.T("It swims away", "它游走了"), 1.4f); g.Sound("friend"); g.Feel(fHeart); if (force_ > 5) g.Tune(6); return true; }
+    if (line_ < 3) { shark_ = 0; return false; }
+    if (shark_ <= 0) { shark_ = 0; ++g.tally[6]; ++g.w.s.lost; g.Sound("strike"); g.Feel(fSnap); g.Shake(0.35f, 2.4f); Spray(FishX(), 0, 24, 70); Gone(g.T("The shark took it", "被鲨鱼吃了"), g.T("A loose line lets it flee", "松开线，鱼才逃得掉"), rcSharkTook); } return true;
 }
-Way SeaRules::Choose() {
-    if (chain_ > 0) { static constexpr Way back[] = {wRun, wSulk, wDive}; const Way w = back[--chain_]; if (w == wRun) away_ = 1.6f; return w; }
-    const Species& s = kFish_(on_); static constexpr uint8_t k[gSoft + 1][wWays] = {{35, 45, 20}, {24, 14, 62}, {28, 18, 8, 46}, {24, 14, 22, 0, 40}, {24, 6, 22, 0, 0, 48}, {12, 0, 0, 32, 0, 0, 56}, {28, 6, 0, 18, 0, 0, 0, 48}, {24, 70, 6},
-        {30, 8, 0, 0, 0, 0, 0, 0, 62}, {26, 8, 0, 6, 0, 0, 0, 0, 0, 60}, {20, 6, 10, 0, 0, 0, 0, 0, 0, 0, 64}, {22, 10, 0, 6, 0, 0, 0, 0, 0, 0, 0, 62}, {16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 84}, {24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 76}};
-    const uint8_t* q = k[all_[on_].find >= 0 ? static_cast<int>(gDrift) : s.fight]; int v = g.Pick(100), i = 0; while (i < wWays - 1 && v >= q[i]) v -= q[i++]; if (i == way_ && i == wRest) i = wSwim; if (i == wSwim && force_ > 2.5f && line_ > 11 && s.fight <= gSpin && g.Rnd() < 0.22f) i = wNear; if (stam_ < 0.12f) i = i == wJump ? wSwim : wRest; return static_cast<Way>(i);
-}
-void SeaRules::Start(Way w) {
-    if (way_ == wRun || w != wRun) away_ = 0; const int i = way_ = w; way_t_ = 0; static constexpr fl a[wWays] = {0.8f, 0.7f, 0.9f, 0.9f, 0.95f, 0.9f, 1.4f, 1.0f, 0.9f, 1.5f, 1.8f, 1.4f, 2.0f, 1.5f, 1.2f}, b[wWays] = {1.7f, 1.6f, 2.1f, 1.9f, 0.95f, 1.9f, 2.8f, 1.9f, 1.8f, 2.8f, 3.6f, 2.6f, 4.0f, 3.0f, 2.0f}; way_end_ = g.Rnd(a[i], b[i]) * (0.65f + 0.35f * stam_); jump_ = way_ == wJump ? 0 : -1; if (answered_ && way_ != wJump && way_ != wNear) way_end_ *= 0.65f, good_ = 1;
-    switch (way_) { case wRun: g.Sound("run"); g.Feel(fPull); Spray(FishX(), 0, 5, 34); break; case wDive: g.Sound("dive"); g.Feel(fPull); break; case wJump: g.Sound("splash", 0); g.Feel(fPull); Spray(FishX(), 0, 12, 60); break; case wSulk: case wCling: case wSuck: g.Sound("dive"); g.Feel(fSlow); break; case wJet: g.Sound("run"); Spray(FishX(), FishY(), 9, 16, Tint(0x1c1824, air_.sea, 0.25f)); break; default: break; }
+// What the fight says, for hand and ear. The four warnings differ in both; what is right is quiet.
+void SeaRules::Feels(Bout::Say s, int n) {
+    const fl heavy = Sat(0.25f + force_ * 0.05f); switch (s) {
+        case Bout::sShow: g.Sound("run"); g.Feel(n ? fPull : fPeck); if (all_[on_].find < 0) { static constexpr const char *en[] = {"A light one", "It has some weight", "A heavy one", "Something very large"}, *zh[] = {"个头不大", "有点分量", "很沉", "是个大家伙"}; Tell(g.zh ? zh[n] : en[n], 1.4f); } break;
+        case Bout::sSoonRhythm: g.Feel(fSoonBeat); g.Sound("pluck", 7); break; case Bout::sSoonHammer: g.Feel(fSoonNear); g.Sound("pluck", 12); break; case Bout::sSoonHold: g.Feel(fSoonSway); g.Sound("pluck", 9); break; case Bout::sSoonGive: g.Feel(fSoonDive); g.Sound("pluck-low", 3); break;
+        case Bout::sNod: g.Feel(fNod); g.Sound("tick"); nod_ = 1; break; case Bout::sOn: hit_ = 1; g.Sound("pluck", 5 + n); if (n > 4) g.Feel(fPeck); Spray(FishX(), 0, 2, 20); break; case Bout::sOff: g.Sound("strain"); g.Feel(fPull); hit_ = -1; break; case Bout::sMiss: g.Sound("drag"); break;
+        case Bout::sWind: g.Sound("wheel", 3 + n); break; case Bout::sKnock: g.Sound("strain"); g.Feel(fPeck); break; case Bout::sFlutter: g.Sound("bob"); g.Feel(fTick); break; case Bout::sHot: g.Sound("wheel", 5 + n); break;
+        case Bout::sLow: g.Feel(fLow); if (n) g.Sound("bob", 1); break; case Bout::sHigh: g.Feel(fHigh); if (n) g.Sound("strain"); break; case Bout::sTick: g.Sound("wheel", 2 + n); g.Feel(fTick); break; case Bout::sBrake: g.Sound("drag"); g.Feel(fPeck); break;
+        case Bout::sJump: g.Feel(fSoonJump); g.Sound("pluck", 14); Spray(FishX(), 0, 3, 16); g.Voice(rcJump, 0.35f); Tell(g.T("It leaps. Lower the rod", "它要跳，放低竿子"), 1.2f); break; case Bout::sJumped: jump_ = 0; g.Sound("splash", 0); g.Feel(fPull); Spray(FishX(), 0, 12, 60); break; case Bout::sSlap: jump_ = -1; g.Sound("slap"); g.Feel(fThud); g.Stop(0.05f); g.Shake(0.2f, 1.8f); Spray(FishX(), 0, 16, 66); break;
+        case Bout::sSnag: g.Sound("drag"); g.Feel(fThud); Tell(g.T("Snagged. Try left, right", "挂住了，左右试试"), 1.6f); break; case Bout::sWarmer: g.Sound("pluck", 7 + 3 * n); g.Feel(fTick); break; case Bout::sColder: g.Sound("pluck-low", 0); g.Feel(fPull); break; case Bout::sFree: g.Sound("lift"); g.Feel(fThud); Learn(cfShake, bout_.Wrongs() == wrongs_); break;
+        case Bout::sBird: g.Sound("gull", 1); g.Feel(fSlow); Tell(g.T("A gull. Press B, fast", "海鸥来抢，快按 B"), 1.6f); break; case Bout::sBirdGone: g.Sound("gull", 2); g.Feel(fPeck); break; case Bout::sTurn: Spray(FishX(), 0, 5, 34); break; case Bout::sLoose: g.Feel(fLoose); g.Sound("creak-rod"); if (n < 2) Tell(g.T("The hook hardly holds", "钩子快挂不住了"), 1.1f); break;
+        default: break;
+    } (void)heavy;
 }
 void SeaRules::Fight(const Keys& k) {
-    if (Trying(k)) return;
-    World& w = g.w; Fishy& f = all_[on_]; way_t_ += kDt;
-    const fl lx = g.swing.Alive() ? g.swing.LeanX() : k.tilt_x, ly = g.swing.Alive() ? g.swing.LeanY() : k.tilt_y; const bool left = k.hleft || lx < -0.4f, up = k.hup || ly > 0.4f, down = k.hdown || ly < -0.4f;
-    const bool reeling = k.ha || k.wheel < 0 || turned_ > 0; if (Swallows(reeling)) return; if (Hunted(reeling)) return; well_ = std::max(0.0f, well_ - kDt); turned_head_ = std::max(0.0f, turned_head_ - kDt);
-    if (soon_t_ > 0) { soon_t_ -= kDt; if (!answered_ && way_t_ > 0.08f && Answers(kNeed[soon_], left, up, down, reeling)) Met(); if (soon_t_ <= 0) { if (!answered_ && kNeed[soon_] != 4) row_ = 0; Start(soon_); } } else if (way_t_ > way_end_) { answered_ = false; if (turned_head_ > 0) Start(wRest); else Next(); }
-    need_ = soon_t_ > 0 ? kNeed[soon_] : kNeed[way_]; const bool against = need_ && need_ != 4 && Answers(need_, left, up, down, k.ha); good_ = against ? std::min(1.0f, good_ + kDt * 5) : std::max(0.0f, good_ - kDt * 4);
-    const bool reel = k.ha || k.wheel < 0 || (turned_ > 0); if (k.wheel) turned_ = 0.16f; turned_ = std::max(0.0f, turned_ - kDt);
-    fl level = kPull[way_] * std::min(1.0f, 0.25f + way_t_ * 3) * (0.38f + 0.62f * stam_); if (way_ == wShake) level += 0.22f * std::sin(way_t_ * 26) * stam_; if (answered_ && soon_t_ <= 0) level *= 0.6f; if (way_ == wSpin) level += 0.16f * std::sin(way_t_ * 13) * stam_;
-    const bool soft = f.find < 0 && kFish_(on_).fight == gSoft; low_at_ = soft ? 0.16f : K.low; high_at_ = soft ? 0.5f : K.high; const fl part = std::fmod(way_t_, way_ == wJet ? 0.9f : 0.46f);
-    if (way_ == wFlick) level *= part < 0.15f ? 1.25f : 0.2f; if (way_ == wJet) level *= part < 0.36f ? 1.15f : 0.12f; if (way_ == wSuck) level *= std::min(1.3f, 0.5f + 0.5f * way_t_);
-    if (way_ == wJump) { jump_ += kDt; if (jump_ > 0.95f && jump_ - kDt <= 0.95f) { g.Sound("slap"); g.Feel(fThud); g.Stop(0.05f); g.Shake(0.2f, 1.8f); Spray(FishX(), 0, 16, 66); } if (jump_ > 0.34f && jump_ - kDt <= 0.34f && !answered_ && reel && !down && f.find < 0) { ++g.tally[7]; hooked_ -= K.leap * w.Rod().leap * w.Line().leap; g.Feel(fSnap); if (hooked_ <= 0) { ++w.s.lost; g.Sound("flee"); Gone(g.T("It shook the hook off", "跳起来，把钩甩掉了"), grade_ > 1 ? g.T("A late strike sits shallow", "提竿迟了，钩得浅") : g.T("Lower the rod when it leaps", "它跳时，竿要放低"), rcOff); return; } } if (jump_ < 0.95f) { if (reel && !down) level += 0.75f; else stam_ -= kDt * 0.14f; } }
-    const fl to = level * ratio_ * 0.8f + (reel ? (soft ? 0.62f : K.reel) : -K.ease) - (against && way_ != wJump ? 0.1f : 0); pull_ += (to - pull_) * kDt * (to > pull_ ? K.up : K.down * w.Reel().give); pull_ = Sat(pull_, 0, 1.25f);
-    const fl hold = Sat(level * std::sqrt(ratio_)), was = line_; if (reel) line_ -= w.ReelSpeed() * (turned_head_ > 0 ? 1.9f : way_ == wNear ? 1.5f : 1) * (1 - 0.92f * Sat(hold * 1.05f)) * (pull_ > 0.95f ? 0.5f : 1) * kDt; line_ += hold * (4.2f + force_ * 0.32f) * (reel ? 0.12f : 0.85f) * (against ? 0.5f : 1) * kDt * (way_ == wRest ? 0.3f : 1); if (way_ == wNear) line_ = std::max(4.0f, line_ - 1.5f * kDt), slack_ += reel ? 0 : kDt * 0.8f; clicks_ += std::fabs(line_ - was);
-    depth_px_ += (way_ == wDive ? 20 : way_ == wSulk || way_ == wDead ? 8 : way_ == wCling || way_ == wSuck ? 14 : way_ == wFlick ? (part < 0.15f ? -30 : 6) : reel ? -13 : 3) * kDt * (against ? 0.4f : 1); depth_px_ = Sat(depth_px_, 6, static_cast<fl>(kWaters[place_].layers * kLayer - 8));
-    stam_ -= kDt / tough_ * (pull_ > high_at_ ? 1.5f : pull_ > low_at_ ? 1.4f : 0.4f) * (1 + (w.Rod().press - 1) * good_); stam_ = std::max(0.0f, stam_); if (!half_ && stam_ < 0.45f && force_ > 5) half_ = true, g.Voice(rcHalf, 0.5f);
-    // The largest are not stronger for longer, they behave: down to the ground, a rest there, and off once more. Whoever answers the dive gives it less of a rest.
-    if (winds_ > 0 && !chain_ && away_ <= 0 && (stam_ < K.tired || line_ < K.close) && soon_t_ <= 0 && jump_ < 0) --winds_, chain_ = 3, stam_ = K.breath, turned_head_ = 0, row_ = 0, way_t_ = way_end_ + 1, Tell(g.T("It gets its breath back", "它缓过来了"), 1.4f), g.Sound("old"), g.Feel(fSlow);
-    // what the hand feels: each way of fighting has its own
-    const fl heavy = Sat(0.25f + force_ * 0.045f); if (soon_t_ > 0) g.Hum(0); else switch (way_) { case wNear: break; case wRun: g.Hum(heavy * (0.5f + 0.5f * pull_)); break; case wDive: g.Hum(heavy * 0.7f * (0.6f + 0.4f * std::sin(way_t_ * 9))); break; case wShake: g.Hum(std::sin(way_t_ * 26) > 0.2f ? heavy : 0); break; case wSpin: g.Hum(std::sin(way_t_ * 13) > 0.5f ? heavy * 0.8f : 0); break; case wSulk: g.Hum(std::fmod(way_t_, 0.8f) < 0.14f ? heavy : 0); break; case wJump: case wSoft: break; case wFlick: g.Hum(part < 0.15f ? 0.35f + heavy : 0); break; case wCling: g.Hum(std::fmod(way_t_, 0.13f) < 0.045f ? 0.25f + heavy * 0.5f : 0); break; case wJet: g.Hum(part < 0.36f ? heavy * (1 - part * 1.6f) : 0); break;
-        case wSuck: g.Hum(heavy * Sat(0.3f + 0.5f * way_t_)); break; case wDead: g.Hum(std::fmod(way_t_, 1.5f) < 0.5f ? heavy * 0.45f : 0); break; default: g.Hum(way_ == wSwim ? heavy * 0.22f : 0); break; }
-    if (away_ > 0 && way_ == wRun) away_ -= kDt, line_ += K.off * (against ? 0.45f : 1) * kDt; if (winds_ || chain_) line_ = std::max(line_, 4.5f);      // it does not come to the boat before that
-    // A line that does not stretch: it holds, the hook does not. Only for those who go on reeling although it has been running for half a second.
-    if (const fl jar = w.Line().jar; jar > 0 && reel && !against && (need_ == 1 || need_ == 2) && soon_t_ <= 0 && way_t_ > 0.5f && ratio_ > 0.6f && pull_ > 0.72f && (hooked_ -= jar * kDt) <= 0) { ++w.s.lost; g.Sound("flee"); g.Feel(fSnap); Gone(g.T("The hook tore out", "钩子拉脱了"), g.T("Steel has no give. Let it run", "钢线没弹性，别硬收"), rcOff); return; }
-    if (clicks_ > 0.42f) { clicks_ = 0; if (line_ > was) g.Sound("drag"); else g.Sound("wheel", 3 + R(pull_ * 9)); }
-    const fl most = soft ? 0.62f : 1; const bool alarm = pull_ > most - 0.1f; for (int i = 0; i < 5; ++i) g.Light(i, pull_ * 5 > i ? (alarm && std::fmod(g.t, 0.14f) < 0.07f ? 0.15f : 0.8f) : 0.03f); g.Light(5, alarm ? 1 : 0); if (alarm && std::fmod(g.t, 0.22f) < kDt) g.Sound("strain"), g.Feel(fTick);
-    over_ = pull_ > most ? over_ + kDt : std::max(0.0f, over_ - 2 * kDt); slack_ = pull_ < 0.06f ? slack_ + kDt : std::max(0.0f, slack_ - kDt * 2);
-    if (static_cast<int>(g.t * 60) % 7 == 0 && (way_ == wRun || way_ == wShake) && depth_px_ < 40) Spray(FishX(), 0, 2, 26);
-    if (over_ > K.burst || line_ > w.Spool()) { ++w.s.snapped; ++w.s.lost; g.Sound("snap"); g.Feel(fSnap); g.Shake(0.25f, 2); broke_ = true; if (line_ > w.Spool()) Gone(g.T("No line left", "线放完了"), g.T("Hold the rod against its run", "它冲的时候，向反方向压竿"), rcBroke); else if (soft) Gone(g.T("Too rough. It slipped off", "太用力，它滑走了"), g.T("Reel this one softly", "这一种要轻轻地收"), rcOff);
-        else Gone(g.T("The line broke", "线断了"), way_ == wJump ? g.T("Reeled in while it leapt", "它跳起来，你还在收") : reel && (way_ == wRun || way_ == wJet) ? g.T("Reeled in while it ran", "它往外冲，你还在收") : reel && need_ == 2 ? g.T("Reeled in while it dived", "它往下钻，你还在收") : ratio_ > 1.6f ? g.T("Stronger than the line. Let it run", "它比线结实，要让它跑") : g.T("Pulled too hard for too long", "拉得太紧，太久"), rcBroke); return; }
-    if (slack_ > K.slip * (0.55f + 0.45f * hooked_)) { ++w.s.lost; g.Sound("flee"); g.Feel(fPeck); Gone(g.T("It let go", "脱钩了"), way_ == wNear ? g.T("It came closer. Reel then", "它朝你游来时，要快收") : grade_ > 1 ? g.T("A late strike sits shallow", "提竿迟了，钩得浅") : g.T("The line hung loose too long", "线松得太久"), rcOff); return; }
-    if (line_ < 3) { if (force_ > 7.5f && !last_ && stam_ > 0.02f) { last_ = true; way_ = wRun; way_t_ = 0; way_end_ = 0.9f; line_ = 5; stam_ = std::max(stam_, 0.25f); g.Sound("run"); g.Feel(fPull); Spray(FishX(), 0, 10, 50); g.Voice(rcNear, 0.6f); return; } if (inner_ >= 0) ++g.tally[4], g.Voice(rcEatenGot), g.Toast(g.T("Inside it", "它肚子里有"), FishName(inner_, g.zh)); if (ratio_ > 0.95f && f.find < 0 && inner_ < 0) g.Voice(rcThin, 0.5f); Set(dLand); g.Tune(-1); g.Sound("lift"); g.Stop(0.06f); g.Feel(fPull); Spray(64, 0, 16, 60); slap_ = false; }
-    (void)f;
+    if (Trying(k)) return; const bool reeling = k.ha || k.wheel < 0; if (Swallows(reeling)) return; if (Hunted(reeling)) return;
+    World& w = g.w; const Fishy& f = all_[on_]; way_t_ += kDt; nod_ = std::max(0.0f, nod_ - 5 * kDt); hit_ = hit_ > 0 ? std::max(0.0f, hit_ - 4 * kDt) : std::min(0.0f, hit_ + 4 * kDt); if (jump_ >= 0) jump_ += kDt;
+    if (practice_ >= 0 && k.b) { g.Sound("tick"); Set(dPond); return; }
+    if (bout_.Showing() && k.b && f.find < 0) { g.Sound("flee"); Gone(g.T("You let it go", "你放了它"), "", rcOff); return; }      // whoever feels what it is may leave it be
+    const bool alive = g.swing.Alive(); const fl lx = alive ? g.swing.LeanX() : k.tilt_x, ly = alive ? g.swing.LeanY() : k.tilt_y; Press p; p.a = k.a || k.wheel < 0; p.ha = k.ha; p.left = k.left || (lx < -0.4f && !(shown_ & 1)); p.right = k.right || (lx > 0.4f && !(shown_ & 2)); p.down = k.hdown || ly < -0.4f; p.b = k.b; p.nods = g.swing.Nods(); shown_ = static_cast<uint8_t>((lx < -0.4f) | (lx > 0.4f) << 1);
+    const fl was = line_; const Bout1 before = bout_.Now(); bout_.Step(p, kDt); Bout::Say s; int n; while (bout_.Next(&s, &n)) Feels(s, n), hand_.Hear(s, n);
+    if (bout_.Parts() != parts_) parts_ = bout_.Parts(), warned_ = false, Part(true), way_t_ = 0; if (bout_.Warned() > 0 && parts_ && !warned_) warned_ = true, Part(false);
+    line_ = bout_.Line(); pull_ = bout_.Pull(); stam_ = bout_.Fresh(); hooked_ = bout_.Hook(); const Bout1 now = bout_.Now(); way_ = jump_ >= 0 ? wJump : bout_.Showing() ? wRun : now == boHammer ? wNear : now == boGive ? kFish_(on_).fight == gRun || Dice(static_cast<uint32_t>(parts_), g.w.s.casts) & 1 ? wRun : wDive : wSwim; (void)before;
+    depth_px_ += (way_ == wDive ? 20 : now == boHammer ? -14 : -3) * kDt; depth_px_ = Sat(depth_px_, 6, static_cast<fl>(kWaters[place_].layers * kLayer - 8)); if (!half_ && stam_ < 0.45f && force_ > 5) half_ = true, g.Voice(rcHalf, 0.5f);
+    g.Hum(bout_.Hum()); clicks_ += std::fabs(line_ - was); if (clicks_ > 0.5f) { clicks_ = 0; if (now == boHold && line_ < was) g.Sound("wheel", 4); }
+    const fl hot = std::max(pull_, bout_.Heat()); const bool alarm = hot > 0.88f; for (int i = 0; i < 5; ++i) g.Light(i, now == boRhythm && !alarm ? nod_ * 0.7f : hot * 5 > i ? (alarm && std::fmod(g.t, 0.14f) < 0.07f ? 0.15f : 0.8f) : 0.03f); g.Light(5, alarm ? 1 : 0); if (alarm && std::fmod(g.t, 0.22f) < kDt) g.Sound("strain");
+    if (static_cast<int>(g.t * 60) % 7 == 0 && way_ == wRun && depth_px_ < 40) Spray(FishX(), 0, 2, 26);
+    if (bout_.Over() == Bout::eNone) return; if (bout_.Over() != Bout::eLanded) { Lost(); return; }
+    if (practice_ >= 0) { on_ = -1; Set(dLost); felt_ = fTick; Tell(g.T("That is how it goes", "就是这样"), 2.2f); g.Sound("perfect"); g.Feel(fNew); return; }
+    if (inner_ >= 0) ++g.tally[4], g.Voice(rcEatenGot), g.Toast(g.T("Inside it", "它肚子里有"), FishName(inner_, g.zh)); if (ratio_ > 0.95f && f.find < 0 && inner_ < 0) g.Voice(rcThin, 0.5f); Set(dLand); g.Tune(-1); g.Sound("lift"); g.Stop(0.06f); g.Feel(fPull); Spray(64, 0, 16, 60); slap_ = false; w.Check();
+}
+// It is gone, and why: in the hand (a cut line burns, and then there is nothing), and in one short sentence.
+void SeaRules::Lost() {
+    World& w = g.w; const bool counts = practice_ < 0; w.s.lost += counts; const Bout1 in = bout_.Fault(); const char *what, *why = ""; Call call = rcOff; const auto cut = [&] { w.s.snapped += counts; g.Sound("snap"); g.Feel(fBurn); g.Shake(0.25f, 2); broke_ = true; call = rcBroke; };
+    switch (bout_.Over()) {
+        case Bout::eCut: cut(); what = g.T("The line broke", "线断了"); why = in == boGive ? g.T("It dived, and A was held", "它往下钻，A 还按着") : in == boHold ? g.T("The rod was too high for too long", "竿子抬得太高，太久") : in == boHammer ? g.T("The line was tight already", "线已经绷紧，还在收") : g.T("Pressed between the nods", "没按在竿尖点头的时候"); break;
+        case Bout::eHeat: cut(); what = g.T("The line burnt through", "线磨断了"); why = g.T("Too fast. Slower when it hums", "收得太快。手里发麻就要慢"); break;
+        case Bout::eEmpty: cut(); what = g.T("No line left", "线放完了"); why = g.T("Short taps on A brake it", "短短地点按 A，它才停得住"); break;
+        case Bout::eTaken: g.Sound("gull", 0); g.Feel(fPull); what = g.T("The gull has it", "被海鸥叼走了"); why = g.T("B three times drives it off", "连按三下 B 能赶走它"); break;
+        case Bout::eSlack: g.Sound("flee"); g.Feel(fPeck); what = g.T("It let go", "脱钩了"); why = in == boHold ? g.T("The rod was too low", "竿子放得太低") : g.T("It came closer. Press faster", "它朝你游来，要按得更快"); break;
+        default: {
+            g.Sound("flee"); g.Feel(fPeck); what = g.T("The hook came loose", "钩子松脱了"); if (bout_.Between() == evJump) why = g.T("Lower the rod when it leaps", "它跳时，竿要放低"); else if (bout_.Between() == evSnag) why = g.T("Feel which side gives", "试试哪一边会松"); else if (grade_ > 2) why = g.T("A late strike sits shallow", "提竿迟了，钩得浅");
+            else why = in == boRhythm ? g.T("Too often beside the beat", "好几次没跟上节奏") : in == boHammer ? g.T("The line hung loose too often", "线松了好几次") : in == boHold ? g.T("The rod did not follow it", "竿子没跟上它") : g.T("The spool ran too fast", "线轮转得太快"); break;
+        }
+    }
+    // First how it was lost, then nothing, then in which of them: the same beat that announces it. So the hand knows it without a look.
+    const Event1 e = bout_.Between(); const Beat told = e == evJump ? fSoonJump : e == evSnag ? fThud : e == evBird ? fSlow : static_cast<Beat>(static_cast<int>(fSoonBeat) + static_cast<int>(in)); if (counts) Gone(what, why, call); else { on_ = -1; Set(dLost); Tell(what, 2.2f); std::snprintf(why_, sizeof why_, "%s", why); } felt_ = told;
 }
 void SeaRules::Gone(const char* what, const char* why, Call c) { Fishy& f = all_[on_]; if (f.find < 0 && (f.mm10 >= 700 || g.w.GradeOf(f.fish, place_) >= rRare)) g.w.Fled(f.fish, f.mm10); f.x = 150; f.shy = 7; f.v = 16; if (f.old) f.fish = -2, f.shy = 5; on_ = -1; Set(dLost); g.Tune(-1); Tell(what, 2.4f); std::snprintf(why_, sizeof why_, "%s", why); g.Voice(c, c >= rcEaten ? 1 : 0.4f); g.w.Check(); g.Dirty(); }
 void SeaRules::Land() {      // out of the water, slowly, into the arms

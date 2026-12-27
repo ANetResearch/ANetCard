@@ -22,12 +22,8 @@ int CraftLevel(int times);                                               // 0..4
 
 // What can be tuned on the real card.
 struct CraftRules {
-    fl beat = 0.66f, near = 0.15f;             // pluck: seconds between two beats, and how far beside one a tap may be
     fl nod_low = 2.4f, nod_high = 7.5f;        // jig: so many turns up and down in a second are right (SwingRules::nod: what counts as one)
-    fl lift = 0.4f, drop = 0.12f;              // pump: how far the card has to be raised (of a full lean) and lowered again
-    fl give = -0.35f;                          // give: how far it has to be lowered
     fl twice_from = 0.42f, twice = 0.36f;      // twice: when the second strike is due, and how long
-    fl shake = 170;                            // shake: turning this fast (on average, degrees a second) frees the line in the shortest time
     fl reach = 2.1f, radius = 9;               // trace: pixels for a degree, and how close to a mark one has to come
 };
 extern const CraftRules kCraft;
@@ -40,7 +36,6 @@ public:
     int What() const { return craft_; }
     bool Step(const Keys& k, App& g);                                    // true: it is over now
     bool Well() const { return well_; }
-    bool Up() const { return up_; }                                      // pump: it has been raised, and is to come down
     void Aim(num* dx, num* dy) const { *dx = mark_[at_ < marks_ ? at_ : 0].x - x_; *dy = mark_[at_ < marks_ ? at_ : 0].y - y_; }      // trace: where to, for tests
     fl Pull() const { return pull_; }                                    // how tight the line is meanwhile, for rod and line
     fl Gives() const { return gives_; }                                  // the line that goes out (> 0) or comes in, metres a second
@@ -51,9 +46,8 @@ private:
     void Path(uint32_t seed);
     struct Spot { fl x, y; };
     Spot At(fl q) const;                                                 // the line to draw, q from 0 to 1
-    fl Beat() const { return std::fmod(t_, beat_); }
-    int craft_ = -1, hits_ = 0, need_ = 3, side_ = 0, shape_ = 0, at_ = 0; bool learning_ = false, well_ = false, up_ = false, open_ = false, hit_ = false;
-    fl t_ = 0, most_ = 5, leeway_ = 1, beat_ = 0.66f, fill_ = 0, pace_ = 0, pull_ = 0.5f, gives_ = 0, last_ = 9, glow_ = 0, x_ = 0, y_ = 0, idle_ = 0, force_ = 1;
+    int craft_ = -1, hits_ = 0, need_ = 3, shape_ = 0, at_ = 0; bool learning_ = false, well_ = false, open_ = false, hit_ = false;
+    fl t_ = 0, most_ = 5, leeway_ = 1, fill_ = 0, pace_ = 0, pull_ = 0.5f, gives_ = 0, last_ = 9, glow_ = 0, x_ = 0, y_ = 0, idle_ = 0, force_ = 1;
     static constexpr int kMarks = 13; Spot mark_[kMarks] = {}; int marks_ = 0; fl turn_ = 0, flip_ = 1;
 };
 }  // namespace games::tide

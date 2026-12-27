@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "games/portrait.h"
 #include "piece.h"
 #include "tale.h"
 
@@ -43,8 +44,9 @@ public:
         Stage(p); const World& w = g.w; const fl t = g.t;
         if (find_ >= 0) { const fl q = EaseOut(t_all_() / 0.3f); DrawFind(p, find_, 80, R(kFloor - 10 - q * 6)); }
         if (fish_ >= 0) { Dress d; d.t = t; d.swim = 0.4f; DrawFish(p, fish_, 80, 25, 54, d); }
-        Face f; f.eyes = std::fmod(t, 3.4f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (find_ >= 0 && t_ < 0.8f) f.mouth = Mouth::kOpen; Smiley(p, who_ < 0 && find_ < 0 && fish_ < 0 ? 80 : 40, kFloor, f);
+        Face f; f.eyes = std::fmod(t, 3.4f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (find_ >= 0 && t_ < 0.8f) f.mouth = Mouth::kOpen; const bool me = said_ && who_ < 0 && find_ < 0 && fish_ < 0; if (!me) Cole(p, 40, kFloor, f);
         if (who_ >= 0) { const bool talks = said_ && t_ < 1.1f; const int up = talks ? static_cast<int>(t_ * 9) & 1 : 0; if (who_ < 16) Somebody(p, who_, 118, kFloor - up, t, -1, -1, talks); else Guest(p, who_ - 16, 118, kFloor - up, t, -1, -1, talks); }
+        if (me) Portrait(p, fcCole, false, 46, t_ / 0.2f);
         Sheet(p, 2, 46, 156, 40);
         if (asking_) { const TaleStep& s = StepAt(T_(), at_); const int y0 = 46 + (40 - s.n * 13) / 2; for (int i = 0; i < s.n; ++i) { if (i == pick_) p.Rect(6, y0 + i * 13, 148, 13, kPaper2), p.Rect(6, y0 + i * 13, 2, 13, kBerryC); Say(p, TaleText(s.a + i, g.zh), 12, y0 + 11 + i * 13, i == pick_ ? kPaperInk : kFaint); } DrawSign(p, Mark::kA, 144, y0 + pick_ * 13 + 1, 0); return; }
         if (said_) { char b[420]; Fill(w, TaleText(text_, g.zh), T_().slot, g.zh, b, sizeof b); lines_ = SayWrap(p, b, 8, 58, 137, 3, kPaperInk, from_, 12); }

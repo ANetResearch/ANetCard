@@ -48,24 +48,23 @@ struct Mute : Sink { void Sound(const char*, int) override {} };
 int Crafts(int rounds) {
     std::printf("---- the techniques, by movement alone (keys only where they belong to it)\n"); int bad = 0; Mute mute; App app(3); app.out = &mute; static const char* names[] = {"upright", "slanted", "flat", "still", "swaying", "wild"}; const double held[3][3] = {{0, 0.98, 0.17}, {0.05, 0.6, 0.8}, {0.03, 0.12, 0.99}};
     for (int c = cfJig; c < kCrafts; ++c) {
-        if (c == cfRush) continue; for (int way = 0; way < 6; ++way) {      // 3: the hand keeps still, with the keys held; 4: it only sways; 5: it shakes wildly, whatever is asked
+        if (c != cfJig && c != cfTwice && c != cfTrace) continue; for (int way = 0; way < 6; ++way) {      // 3: the hand keeps still, with the keys held; 4: it only sways; 5: it shakes wildly, whatever is asked
             int well = 0; double secs = 0; for (int i = 0; i < rounds; ++i) {
                 Take t(200); for (int k = 0; k < 3; ++k) t.g[k] = held[way % 3][k]; app.swing = Swing(); app.swing.Settle(true); t.Rest(1); app.swing.Read(t.m.data(), static_cast<int>(t.m.size()), false, false); app.swing.Settle(false); fl x, y; app.swing.Aim(&x, &y); app.swing.Jerk(); app.swing.Nods();
-                Trial q; q.Begin(c, false, 1, 9, static_cast<uint32_t>(i * 7919 + 13)); const double f = Rnd(1.7, 3.0), a = Rnd(90, 190), late = Rnd(0.45, 0.7), slow = Rnd(0.85, 1.2), gain = Rnd(0.75, 1.3); double now = 0, sway = Rnd(0, 6); bool over = false; int lifts = 0; double angle = 0, goal = 0;
+                Trial q; q.Begin(c, false, 1, 9, static_cast<uint32_t>(i * 7919 + 13)); const double f = Rnd(1.7, 3.0), a = Rnd(90, 190), late = Rnd(0.45, 0.7), slow = Rnd(0.85, 1.2), gain = Rnd(0.75, 1.3); double now = 0, sway = Rnd(0, 6); bool over = false;
                 while (!over && now < 14) {
                     const size_t from = t.m.size(); Keys k; for (int j = 0; j < 3 + (static_cast<int>(now * 60) % 3 == 0); ++j) {
                         const double T = t.m.size() * t.dt, tremor = 5 * std::sin(T * 50 + sway) + 4 * std::sin(T * 31);
                         // about what lies level and to the right, and about what is upright, as the arm would do it
                         const double gx = t.g[0], gy = t.g[1], gz = t.g[2]; double rx = 1 - gx * gx, ry = -gx * gy, rz = -gx * gz; const double l = std::sqrt(rx * rx + ry * ry + rz * rz) + 1e-9; rx /= l; ry /= l; rz /= l; double pitch = tremor, yaw = tremor * 0.7, ax = 0;
-                        if (c == cfJig) pitch += a * std::sin(T * f * 6.283); if (c == cfTwice && now > late && now < late + 0.12) pitch += 330, ax = 0.9; if (c == cfShake) pitch += 300 * std::sin(T * 24), yaw += 220 * std::cos(T * 21);
-                        if (c == cfPump || c == cfGive) { goal = c == cfGive ? (now > 0.35 ? -40 : 0) : q.Up() ? -4 : 40; const double w = std::max(-140.0, std::min(140.0, (goal - angle) * 6)); angle += w * t.dt; pitch += w; }
+                        if (c == cfJig) pitch += a * std::sin(T * f * 6.283); if (c == cfTwice && now > late && now < late + 0.12) pitch += 330, ax = 0.9;
                         if (c == cfTrace) { double dx, dy; q.Aim(&dx, &dy); const double d = std::hypot(dx, dy) + 1e-6, v = std::min(26.0, d * 3.2) * slow; yaw += -dx / d * v * gain; pitch += -dy / d * v * gain; k.ha = true; k.hdown = now < 0.5; k.a = now < 0.02; }
                         if (way == 3) pitch = tremor, yaw = tremor * 0.7, ax = 0; if (way == 4) pitch = tremor + 25 * std::sin(T * 4 + sway), yaw = 25 * std::cos(T * 3 + sway), ax = 0; if (way == 5) pitch = 320 * std::sin(T * 45 + sway), yaw = 260 * std::cos(T * 39), ax = 0;
                         t.Add(rx * pitch + gx * yaw, ry * pitch + gy * yaw, rz * pitch + gz * yaw, ax, ax * 0.5, 0);
                     }
-                    if (c == cfShake) k.ha = k.hb = true; if (c == cfPump) k.ha = q.Up(); app.swing.Read(&t.m[from], static_cast<int>(t.m.size() - from), false, k.ha); over = q.Step(k, app); now += 1 / 60.0;
+                    app.swing.Read(&t.m[from], static_cast<int>(t.m.size() - from), false, k.ha); over = q.Step(k, app); now += 1 / 60.0;
                 }
-                (void)lifts; well += over && q.Well(); secs += now;
+                well += over && q.Well(); secs += now;
             }
             const double part = 100.0 * well / rounds; std::printf("%-18s %-8s well %5.1f %%  %.1f s\n", CraftName(c, false), names[way], part, secs / rounds); if (way < 3 ? part < 85 : way < 5 && part > 10) ++bad;
         }

@@ -116,7 +116,11 @@ void SendTask(void*) {
         const int64_t t0 = esp_timer_get_time(); esp_err_t result = ESP_OK; int rows = 0;
         for (int i = 0; i < r.count && result == ESP_OK; ++i) {
             const auto& q = r.runs[i]; result = hw::DisplayBegin(0, q.from * 2, gfx::kWidth, q.n * 2); if (result != ESP_OK) break;
-            for (int y = q.from; y < q.from + q.n && result == ESP_OK; ++y) result = hw::DisplayDoubled(r.from->Copy(y), gfx::kWidth / 2);
+            for (int y = q.from; y < q.from + q.n && result == ESP_OK; ++y) {
+                uint16_t fine[gfx::kWidth]; bool face = false;      // a portrait stands there: both rows of the panel are different
+                for (int half = 0; half < 2 && result == ESP_OK && r.from->Faced(y, half, fine); ++half) { face = true; for (uint16_t& v : fine) v = __builtin_bswap16(v); result = hw::DisplayStream(fine, sizeof fine); }
+                if (!face) result = hw::DisplayDoubled(r.from->Copy(y), gfx::kWidth / 2);
+            }
             const esp_err_t end = hw::DisplayEnd(); if (result == ESP_OK) result = end; rows += q.n;
         }
         const uint32_t us = static_cast<uint32_t>(esp_timer_get_time() - t0); r.send_us.fetch_add(us); if (us > r.send_most.load()) r.send_most.store(us); r.rows.fetch_add(rows); r.windows.fetch_add(r.count);
@@ -255,12 +259,12 @@ public:
 
     void Report() {
         const int64_t now = esp_timer_get_time(); const double n = std::max<uint32_t>(1, pictures_), s = std::max<int64_t>(1, now - since_) / 1e6;
-        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f wait_ms=%.1f copy_ms=%.1f send_ms=%.1f send_most=%.1f rows=%.1f windows=%.1f gaps=%u sound_ms=%.0f sound_least=%.0f readings=%u rate=%.0f late=%u longest_ms=%.1f lost=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u send_stack=%u\n",
+        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f wait_ms=%.1f copy_ms=%.1f send_ms=%.1f send_most=%.1f rows=%.1f windows=%.1f gaps=%u sound_ms=%.0f sound_least=%.0f readings=%u rate=%.0f late=%u longest_ms=%.1f lost=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u send_stack=%u pulses=%u\n",
                     game_ ? game_->Paused() ? "pause" : "run" : "-", game_ ? game_->Where() : "", game_ ? game_->Score() : 0, pictures_ / s, step_us_ / 1000.0 / n, step_most_ / 1000.0, draw_us_ / 1000.0 / n, draw_most_ / 1000.0, wait_us_ / 1000.0 / n, copy_us_ / 1000.0 / n,
                     room ? room->send_us.load() / 1000.0 / n : 0.0, room ? room->send_most.load() / 1000.0 : 0.0, room ? room->rows.load() / n : 0.0, room ? room->windows.load() / n : 0.0,
                     static_cast<unsigned>(room ? room->gaps.load() : 0), room ? room->level.load() / 10.0 / std::max<uint32_t>(1, room->blocks.load()) : 0.0, room && room->blocks.load() ? room->level_least.load() / 1000.0 : 0.0, static_cast<unsigned>(room ? room->readings.load() : 0), room ? room->readings.load() / s : 0.0, static_cast<unsigned>(room ? room->late.load() : 0), room ? room->longest.load() / 1000.0 : 0.0, static_cast<unsigned>(room ? room->lost.load() : 0), static_cast<unsigned>(card.saves), static_cast<unsigned>(card.save_ms),
                     static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
-                    static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)), static_cast<unsigned>(Left(room ? room->mix.load() : nullptr)), static_cast<unsigned>(Left(room ? room->motion.load() : nullptr)), static_cast<unsigned>(Left(room ? room->send.load() : nullptr)));
+                    static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)), static_cast<unsigned>(Left(room ? room->mix.load() : nullptr)), static_cast<unsigned>(Left(room ? room->motion.load() : nullptr)), static_cast<unsigned>(Left(room ? room->send.load() : nullptr)), static_cast<unsigned>(card.pulses));
         Count();
     }
     // How long this processor takes for a million instructions, for a picture of the game, and for sending one. The shortest of three, since the radio and the clock interrupt.
@@ -309,7 +313,7 @@ private:
         TaskHandle_t t = nullptr;
         if (hw::AudioHold(true) == ESP_OK && xTaskCreate(MixTask, "game_mix", 3072, nullptr, 8, &t) == pdPASS) room->mix.store(t); else return false;
         if (!(room->idle = xSemaphoreCreateBinary())) return false;
-        xSemaphoreGive(room->idle); room->from = game_; if (xTaskCreate(SendTask, "game_send", 2560, nullptr, 6, &t) == pdPASS) room->send.store(t); else return false;
+        xSemaphoreGive(room->idle); room->from = game_; if (xTaskCreate(SendTask, "game_send", 3072, nullptr, 6, &t) == pdPASS) room->send.store(t); else return false;
         game_->Wait(UntilSent); gfx::BeforeFrame(UntilSent);
         if (xTaskCreate(MotionTask, "game_motion", 2560, nullptr, 7, &t) == pdPASS) room->motion.store(t);      // without it the keys are left
         return true;
@@ -420,8 +424,12 @@ void Command(const char* a) {
 extern "C" {
 esp_err_t __real_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size);
 esp_err_t __real_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size);
-static bool Holds(const esp_partition_t* p) { return p && p->type == ESP_PARTITION_TYPE_DATA && (p->subtype == 0x40 || p->subtype == 0x41); }
-esp_err_t __wrap_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size) { return Holds(p) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_write(p, at, data, size); }
-esp_err_t __wrap_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size) { return Holds(p) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_erase_range(p, at, size); }
+// Only where the content itself lies: behind it in "fonts" the store of the card writes all the time.
+static bool Holds(const esp_partition_t* p, size_t at, size_t size) {
+    games::Pocket::Part q; if (p && p->type == ESP_PARTITION_TYPE_DATA) for (int i = 0; games::Pocket::PartAt(i, &q); ++i) if (p->subtype == q.kind && at < q.at + q.room && at + size > q.at) return true;
+    return false;
+}
+esp_err_t __wrap_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size) { return Holds(p, at, size) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_write(p, at, data, size); }
+esp_err_t __wrap_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size) { return Holds(p, at, size) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_erase_range(p, at, size); }
 }
 #endif

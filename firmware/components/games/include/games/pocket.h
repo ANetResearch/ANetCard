@@ -34,6 +34,8 @@ public:
     static constexpr int kMostRuns = 6;
     virtual int Changed(Rows* runs) = 0;
     virtual const uint16_t* Copy(int y) const = 0;
+    // A row of the copy with a portrait on it: its two rows of the display, 320 pixels each, 16 bits. false: it has none, and is shown two by two like the others.
+    virtual bool Faced(int y, int half, uint16_t* row) const = 0;
     virtual void Forget() = 0;                                 // the panel shows something else: all rows are to be sent
     virtual void Wait(void (*until_sent)()) = 0;
     virtual void Keep(Sink& out) = 0;                          // writes the record at once; not while it plays by itself

@@ -406,7 +406,7 @@ def render_fonts() -> None:
 #           ASCII bitmap (8-bit alpha), CJK glyphs (count x 12 bytes),
 #           CJK bitmap (4-bit alpha), u32 total size
 READ_SIZE = 20
-READ_PARTITION = 0xE0000      # the partition has 0x100000; its last 128 KB are the spare blocks of the store (firmware/main/safe_store.cc)
+READ_PARTITION = 0xD0000      # of 0x100000: behind it lie the portraits of the fishing game, and blocks of the store (firmware/partitions.csv)
 # The pager face (0.5): 28 px, the full GB2312 set, for conversations, answers
 # and messages in large type. It lives in the "pagerfont" partition (subtype
 # 0x43), carved from the boot-animation partition, in the same format.

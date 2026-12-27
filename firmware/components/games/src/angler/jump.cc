@@ -20,7 +20,7 @@ bool App::Jump(const char* word) {
     if (s.models[0].fish == kNoFish) for (int i = 0; i < kMostModels; ++i) { Model& m = s.models[i]; m.fish = static_cast<uint16_t>(i * 37 + 5); m.mm10 = static_cast<uint16_t>(kFish[m.fish].to * 8); m.look = static_cast<uint8_t>(i * 29); m.state = static_cast<uint8_t>(i % 7); SetPhase(&m, mpStands); }
     w.Check(); for (Told t; w.News(&t);) {} news_n_ = 0;                                                  // what all this has earned is not told
     stay_test = deep_test = false; w.sky_test = -1; film.then = pgHarbour; auto sea = [&](int place, int minute) { s.place = static_cast<uint8_t>(place); s.base = static_cast<uint8_t>(place >= kPlaces ? place : 0); s.minute = static_cast<uint16_t>(minute); Go(pgSea); };
-    if (is("storm")) w.sky_test = kStormy, fight_test = 0, s.opened = 1, sea(kBlueWater, 21 * 60);                      // night, a large one is on the line; afterwards it goes on fishing in the storm
+    if (is("storm")) w.sky_test = kStormy, fight_test = 22, s.opened = 1, sea(kBlueWater, 21 * 60);                      // night, a large one is on the line; afterwards it goes on fishing in the storm
     else if (is("hole")) deep_test = true, sea(kPlaces + 39, 13 * 60);                                     // the first of the four deep waters
     else if (!std::strncmp(word, "film ", 5)) { const int n = std::atoi(word + 5); if (n < 0 || n >= FilmCount()) return false; Show(n, 5, pgHarbour); }
     else if (is("model")) stay_test = true, Go(pgModel);
