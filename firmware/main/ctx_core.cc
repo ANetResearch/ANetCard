@@ -215,7 +215,7 @@ May Consent(const Caller& c, Need need, const char* reason, uint64_t mark, Sens*
         if (o.computer != c.computer || std::strcmp(o.wish.app, c.app) || o.wish.need != need || o.mark != mark) {
             if (o.said == Said::kNothing) return May::kBusy;
         } else {
-            if (o.said == Said::kNothing) return May::kWait;
+            if (o.said == Said::kNothing) { host->ask(); return May::kWait; }      // again until the page stands
             o = {};
             return May::kNo;
         }
@@ -610,6 +610,7 @@ void Request(uint8_t* f, size_t n, Out& out) {
         s->last = count;
         s->used = host->ms();
         if (s->state == 1 && (open_wish.session != s->id || Late())) { if (open_wish.session == s->id) open_wish = {}; s->state = 3; }
+        if (s->state == 1) host->ask();
         copy = *s;
         if (s->state == 3) crypto_wipe(s, sizeof(Session));
     }
@@ -739,6 +740,37 @@ void Take(uint8_t* f, size_t n, bool cable, Out& out) {
         case 4: return Request(f, n, out);
         default: return Refuse(out, kBad);
     }
+}
+
+bool ReadHttp(char* text, Http* out) {
+    *out = {0, 0, false, {"", "", "", "", "", "", "", "", {nullptr, nullptr, nullptr}}};
+    char* line = std::strstr(text, "\r\n");
+    if (!line) return false;
+    *line = 0;
+    if (!std::strcmp(text, "POST /ctx HTTP/1.1")) out->kind = 'c';
+    else if (!std::strcmp(text, "POST /mcp HTTP/1.1")) out->kind = 'm';
+    for (line += 2; *line && std::strncmp(line, "\r\n", 2);) {
+        char* end = std::strstr(line, "\r\n");
+        char* colon = end ? static_cast<char*>(std::memchr(line, ':', end - line)) : nullptr;
+        if (!colon || colon == line || colon[-1] == ' ') return false;
+        *end = *colon = 0;
+        char* value = colon + 1;
+        while (*value == ' ' || *value == '\t') ++value;
+        for (char* p = end; p > value && (p[-1] == ' ' || p[-1] == '\t'); --p) p[-1] = 0;
+        const auto is = [&](const char* name) { return strcasecmp(line, name) == 0; };
+        if (is("Content-Length")) { char* rest; if (out->length || *value < '0' || *value > '9') return false; out->length = std::strtol(value, &rest, 10); if (*rest || out->length < 0) return false; }
+        else if (is("Transfer-Encoding")) return false;                  // nobody who asks this card needs it
+        else if (is("Origin")) { out->origin = true; out->head.origin = "?"; }
+        else if (is("Host")) out->head.host = value;
+        else if (is("Content-Type")) out->head.type = value;
+        else if (is("Authorization")) { if (!strncasecmp(value, "Bearer ", 7)) out->head.bearer = value + 7; }
+        else if (is("MCP-Protocol-Version")) out->head.version = value;
+        else if (is("Mcp-Method")) out->head.method = value;
+        else if (is("Mcp-Name")) out->head.name = value;
+        else if (is("User-Agent")) out->head.agent = value;
+        line = end + 2;
+    }
+    return true;
 }
 
 void Direct(const Head& h, const char* body, size_t n, Sink& out) {
@@ -888,6 +920,12 @@ void SetDirect(bool on) {
     }
     host->save("token", token, sizeof(token));
     TakeBack(kDirect);
+}
+void Fingerprint(char out[9]) {
+    uint8_t pub[32], h[32];
+    anetlite::noise_public(secret, pub);
+    anetlite::noise_digest(pub, 32, h);
+    std::snprintf(out, 9, "%02x%02x%02x%02x", h[0], h[1], h[2], h[3]);
 }
 void Token(char out[27]) { Guard g; std::memcpy(out, token, 27); }
 

@@ -32,6 +32,7 @@
 #include "json.h"
 #include "rec.h"
 #include "mind.h"
+#include "mind_keep.h"
 #include "mm.h"
 #include "nearby.h"
 #include "power.h"

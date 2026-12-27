@@ -18,12 +18,12 @@
 #include <time.h>
 #include <unistd.h>
 #include "../../../firmware/main/ctx_core.h"
-static std::string dir; static long later = 0; static std::recursive_mutex state, store; static mind::Vault vault; static std::mt19937_64 rng{std::random_device{}()};
+static std::string dir; static long later = 0; static bool answered = true; extern ctx::Host host; static std::recursive_mutex state, store; static mind::Vault vault; static std::mt19937_64 rng{std::random_device{}()};
 static void Rand(uint8_t* p, size_t n) { while (n--) *p++ = rng(); }
 static int B64(const char* s, uint8_t* out, int cap) { static const char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; int n = 0, bits = 0; unsigned v = 0; for (; *s && *s != '=' && *s > ' '; ++s) { const char* p = std::strchr(k, *s); if (!p) return -1; v = v << 6 | (p - k); if ((bits += 6) >= 8) { if (n >= cap) return -1; out[n++] = v >> (bits -= 8); } } return n; }
 static std::string To64(const uint8_t* p, size_t n) { static const char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; std::string r; for (size_t i = 0; i < n; i += 3) { unsigned v = p[i] << 16 | (i + 1 < n ? p[i + 1] << 8 : 0) | (i + 2 < n ? p[i + 2] : 0); r += k[v >> 18]; r += k[v >> 12 & 63]; r += i + 1 < n ? k[v >> 6 & 63] : '='; r += i + 2 < n ? k[v & 63] : '='; } return r; }
-static ctx::Host host{[]() -> uint32_t { return time(nullptr) + later / 1000; }, []() -> int64_t { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000LL + t.tv_nsec / 1000000 + later; }, Rand,
-    []() -> mind::Vault* { store.lock(); static const uint8_t key[32] = {1}; if (!vault.Ready()) vault.Open((dir + "/mind.log").c_str(), key, Rand); return vault.Ready() ? &vault : nullptr; }, [] { store.unlock(); }, [] {}, [] { ctx::Wish w; if (ctx::Waiting(&w)) std::printf("ask %d|%s|%s|%s|%04d\n", int(w.need), w.computer, w.app, w.reason, w.number); std::fflush(stdout); },
+ctx::Host host{[]() -> uint32_t { return time(nullptr) + later / 1000; }, []() -> int64_t { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000LL + t.tv_nsec / 1000000 + later; }, Rand,
+    []() -> mind::Vault* { store.lock(); static const uint8_t key[32] = {1}; if (!vault.Ready()) vault.Open((dir + "/mind.log").c_str(), key, Rand); return vault.Ready() ? &vault : nullptr; }, [] { store.unlock(); }, [] {}, [] { static ctx::Wish last; static int64_t at = -100000; ctx::Wish w; if (!ctx::Waiting(&w) || (!std::memcmp(&w, &last, sizeof w) && !answered && host.ms() - at < 60000)) return; last = w; at = host.ms(); answered = false; std::printf("ask %d|%s|%s|%s|%04d\n", int(w.need), w.computer, w.app, w.reason, w.number); std::fflush(stdout); },
     [](const char* name, void* p, size_t n) { FILE* f = std::fopen((dir + "/" + name).c_str(), "rb"); if (!f) return false; const bool ok = std::fread(p, 1, n + 1 > n ? n : n, f) == n; std::fclose(f); return ok; }, [](const char* name, const void* p, size_t n) { FILE* f = std::fopen((dir + "/" + name).c_str(), "wb"); if (!f) return false; std::fwrite(p, 1, n, f); std::fclose(f); return true; }, [](bool on) { if (on) state.lock(); else state.unlock(); }, "ANet Card TEST", false};
 struct Tty : ctx::Out { int fd; bool Frame(const uint8_t* p, size_t n) override { const std::string s = "log line\r\n@c " + To64(p, n) + "\r\n"; return write(fd, s.data(), s.size()) == ssize_t(s.size()); } };
 struct Http : ctx::Out { int fd; bool Frame(const uint8_t* p, size_t n) override { char h[24]; std::string s; const int k = std::snprintf(h, sizeof h, "%zx\r\n", n + 2); s.append(h, k); s += char(n); s += char(n >> 8); s.append(reinterpret_cast<const char*>(p), n); s += "\r\n"; return send(fd, s.data(), s.size(), MSG_NOSIGNAL) > 0; } };
@@ -32,13 +32,12 @@ static void Serve(int fd) {
     std::string in; char b[2048]; ssize_t n; size_t end;
     while ((end = in.find("\r\n\r\n")) == in.npos && (n = recv(fd, b, sizeof b, 0)) > 0) in.append(b, n);
     if (end == in.npos) { close(fd); return; }
-    auto head = [&](const char* k) { std::string low = in.substr(0, end + 2), w = std::string("\r\n") + k + ":"; for (char& c : low) c = std::tolower(c); size_t i = low.find(w); if (i == low.npos) return std::string(); i += w.size(); while (in[i] == ' ') ++i; return in.substr(i, in.find("\r\n", i) - i); };
-    const size_t want = std::strtoul(head("content-length").c_str(), nullptr, 10); std::string body = in.substr(end + 4);
-    while (body.size() < want && (n = recv(fd, b, sizeof b, 0)) > 0) body.append(b, n);
-    if (in.compare(0, 9, "POST /ctx") == 0) { const char* h = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"; send(fd, h, std::strlen(h), MSG_NOSIGNAL); Http o; o.fd = fd; std::string f = body; ctx::Take(reinterpret_cast<uint8_t*>(f.data()), f.size(), false, o); send(fd, "0\r\n\r\n", 5, MSG_NOSIGNAL); }
-    else { Plain o; if (in.compare(0, 9, "POST /mcp") == 0) { const std::string a = head("authorization"), ho = head("host"), og = head("origin"), ct = head("content-type"), v = head("mcp-protocol-version"), me = head("mcp-method"), na = head("mcp-name"), ua = head("user-agent"); ctx::Head h{ho.c_str(), og.c_str(), ct.c_str(), a.compare(0, 7, "Bearer ") ? "" : a.c_str() + 7, v.c_str(), me.c_str(), na.c_str(), ua.c_str(), {"127.0.0.1", "anet-test.local", nullptr}}; ctx::Direct(h, body.c_str(), body.size(), o); } else o.http = 405;
-        const std::string r = "HTTP/1.1 " + std::to_string(o.http) + " X\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(o.b.size()) + "\r\nConnection: close\r\n\r\n" + o.b; send(fd, r.data(), r.size(), MSG_NOSIGNAL); }
-    close(fd);
+    std::string head = in.substr(0, end + 4), body = in.substr(end + 4); ctx::Http h; Plain o;
+    if (!ctx::ReadHttp(head.data(), &h)) o.http = 400; else if (!h.kind) o.http = 405; else if (h.origin) o.http = 403; else if (h.length <= 0 || h.length > long(ctx::kMostFrame)) o.http = 413;
+    while (!o.http && body.size() < size_t(h.length) && (n = recv(fd, b, sizeof b, 0)) > 0) body.append(b, n);
+    if (!o.http && h.kind == 'c') { const char* k = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"; send(fd, k, std::strlen(k), MSG_NOSIGNAL); Http p; p.fd = fd; ctx::Take(reinterpret_cast<uint8_t*>(body.data()), body.size(), false, p); send(fd, "0\r\n\r\n", 5, MSG_NOSIGNAL); close(fd); return; }
+    if (!o.http) { h.head.own[0] = "127.0.0.1"; h.head.own[1] = "anet-test.local"; ctx::Direct(h.head, body.c_str(), body.size(), o); }
+    const std::string r = "HTTP/1.1 " + std::to_string(o.http) + " X\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(o.b.size()) + "\r\nConnection: close\r\n\r\n" + o.b; send(fd, r.data(), r.size(), MSG_NOSIGNAL); close(fd);
 }
 int main(int, char** argv) {
     dir = argv[1]; mkdir(dir.c_str(), 0700); ctx::Init(&host);
@@ -49,6 +48,7 @@ int main(int, char** argv) {
     char l[200];
     while (std::fgets(l, sizeof l, stdin)) {
         char w[4][40] = {}; std::sscanf(l, "%39s %39s %39s", w[0], w[1], w[2]); const std::string c = w[0];
+        if (c == "yes" || c == "no") answered = true;
         if (c == "yes") { const std::string t = w[1]; ctx::Answer(true, t == "hour" ? ctx::Term::kHour : t == "day" ? ctx::Term::kDay : t == "always" ? ctx::Term::kAlways : ctx::Term::kOnce, !std::strcmp(w[2], "private")); }
         else if (c == "no") ctx::Answer(false, ctx::Term::kOnce, false); else if (c == "code") { char k[17]; ctx::NewCode(k); std::printf("code %s\n", k); } else if (c == "direct") ctx::SetDirect(!std::strcmp(w[1], "on")); else if (c == "token") { char k[27]; ctx::Token(k); std::printf("token %s\n", k); }
         else if (c == "back") ctx::TakeBack(std::atoi(w[1])); else if (c == "remove") ctx::Remove(std::atoi(w[1])); else if (c == "later") later += std::atol(w[1]); else if (c == "quit") break;

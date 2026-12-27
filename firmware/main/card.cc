@@ -40,6 +40,7 @@
 #include "morph.h"
 #include "blelink.h"
 #include "nearby.h"
+#include "ctx.h"
 #include "mind.h"
 #include "passing.h"
 #include "wake.h"
@@ -240,6 +241,12 @@ void DrawStatus(int right, int y) {
     for (int i = 0; i < 3; ++i) {
         const int h = 3 + i * 3;
         gfx::Fill(wx + i * 4, y + 11 - h, 3, h, i < bars ? look::kFg : look::kBorder);
+    }
+    // A program may read the memory until the owner takes it back: that stays in sight.
+    if (ctx::Standing()) {
+        const char* const mark = T("shared", "记忆可读");
+        const int w = look::PillWidth(mark);
+        look::Pill(wx - 10 - w, y - 3, mark, look::Badge::kOutline);
     }
 }
 
@@ -2577,7 +2584,7 @@ void OnSleep() {
     // session keeps the fast setting until it ends. (The screen still counts
     // as on during this callback.)
     if (voice::Current() == voice::Mode::kIdle && !voice::Get().busy && !hw::NetApActive()) {
-        esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
+        esp_wifi_set_ps(ctx::OnNet() ? WIFI_PS_MIN_MODEM : WIFI_PS_MAX_MODEM);      // a card that computers may ask over the network listens to every beacon
     }
     if (voice::Current() == voice::Mode::kIdle) fx::Play(fx::Cue::kLock);
     // The lock page is the product: its key layout and lights apply in the dark.
@@ -3237,7 +3244,7 @@ void UiCommand(const char* line) {
         return;
     }
     if (strcasecmp(page, "mindask") == 0) {
-        mind::Ask();
+        ctx::Ask();
         return;
     }
     if (strcasecmp(page, "mindpage") == 0) {
@@ -3575,6 +3582,8 @@ bool HandleConsole(const char* line) {
         voice::PrintStatus();
     } else if (strcasecmp(word, "nearby") == 0) {
         nearby::Console(rest);
+    } else if (strcasecmp(word, "ctx") == 0) {
+        ctx::Console(rest);
     } else if (strcasecmp(word, "mind") == 0) {
         mind::Console(rest);
     } else if (strcasecmp(word, "passing") == 0) {
@@ -4042,6 +4051,7 @@ void Run(bool boot_animation_shown) {
         HeapMark("nearby");
         passing::Init();
         mind::Init();
+        ctx::Start();
         wake::Init();
         HeapMark("wake");
         anode::PrintStatus();

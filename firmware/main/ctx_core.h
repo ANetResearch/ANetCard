@@ -41,7 +41,7 @@ struct Host {
     mind::Vault* (*hold)();                  // the open vault for one piece of work, nullptr when it cannot be had
     void (*drop)();
     void (*changed)();                       // memories were changed
-    void (*ask)();                           // a question waits: show it
+    void (*ask)();                           // a question waits: show it (called again while it waits)
     bool (*load)(const char* name, void* data, size_t n);     // exactly n bytes, else false
     bool (*save)(const char* name, const void* data, size_t n);
     void (*lock)(bool on);                   // recursive
@@ -60,6 +60,10 @@ struct Head { const char *host, *origin, *type, *bearer, *version, *method, *nam
 class Sink { public: virtual ~Sink() = default; virtual void Status(int http) = 0; virtual bool Write(const char* text, size_t n) = 0; };
 void Direct(const Head& head, const char* body, size_t n, Sink& out);
 
+// Reads the head of an HTTP request (text up to and with the empty line) in place. kind: 'c' for POST /ctx, 'm' for POST /mcp, 0 for anything else.
+struct Http { char kind; long length; bool origin; Head head; };
+bool ReadHttp(char* text, Http* out);
+
 // ---- the owner
 bool Waiting(Wish* out);                     // the question that waits, if any
 void Answer(bool yes, Term term, bool with_private);
@@ -76,5 +80,6 @@ void NoCode();
 bool DirectOn();
 void SetDirect(bool on);                     // a new token each time
 void Token(char out[27]);
+void Fingerprint(char out[9]);               // of this card's key: how a computer knows its card in a network
 
 }  // namespace ctx

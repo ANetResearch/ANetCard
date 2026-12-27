@@ -43,5 +43,6 @@ bool noise_seal(const uint8_t key[32], uint64_t count, const uint8_t* ad, size_t
 bool noise_open(const uint8_t key[32], uint64_t count, const uint8_t* ad, size_t ad_n, const uint8_t* in, size_t n, uint8_t* out);
 void noise_public(const uint8_t secret[32], uint8_t out[32]);
 void noise_hash(const char* label, const char* text, uint8_t out[32]);   // SHA-256 of both
+void noise_digest(const uint8_t* p, size_t n, uint8_t out[32]);
 
 }  // namespace anetlite

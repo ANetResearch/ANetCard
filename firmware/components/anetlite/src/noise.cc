@@ -177,5 +177,6 @@ void noise_hash(const char* label, const char* text, uint8_t out[32]) {
     s.update_str(text);
     s.final(out);
 }
+void noise_digest(const uint8_t* p, size_t n, uint8_t out[32]) { sha256(p, n, out); }
 
 }  // namespace anetlite

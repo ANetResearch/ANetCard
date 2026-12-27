@@ -16,9 +16,7 @@ bool Learning();                   // "keep by itself" is on
 void SetLearning(bool on);
 Vault::Stats GetStats();
 
-// The lines a model is asked for when it reads a transcript, to be put behind its instructions, and the reader of its answer:
-//   KEEP: kind | open or private | text | why
-const char* KeepRules();
+// What a model found worth keeping in a transcript (mind_keep.h).
 int Keep(const char* answer, const char* source);        // number of new or better memories
 // One memory by the owner's own word (a voice note).
 bool Note(Kind kind, const char* text, const char* why, const char* source);
@@ -28,16 +26,19 @@ void Recall(const char* question, char* out, size_t size);
 // The TF card is mounted: the sealed file is copied there if it changed (ANET/MIND.BAK).
 void Backup();
 
-// A line "@M {…}" from the cable. Answers are lines "@M {…}".
-void Line(const char* json);
+// For the context server (ctx.cc): the open vault for one piece of work; Return() after each Borrow() that gave one.
+Vault* Borrow();
+void Return();
+void Changed();
 void Console(const char* args);    // "mind", "mind list|find <text>|add <text>|forget <id>|tidy|learn on|off|code|restore <code>|page"
 
 ui::Page* Page();
 bool IsMindPage(const ui::Page* page);
-void Ask();                        // UI task: shows the question of a tool to the owner
 
 // The next key comes from the serial console. A computer can press keys there, so such a press never counts as consent.
 void NotByHand();
+bool ByHand();                     // no key came from there within the last two seconds
+bool TestImage();                  // a bench image, where such keys count
 // False for a page with memories on it: no picture of it goes over the cable (test builds excepted).
 bool MayShow(const ui::Page* page);
 
