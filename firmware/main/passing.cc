@@ -321,7 +321,7 @@ void OnWave(const Item& it) {
 
 void Radio(bool open) {
     esp_wifi_connectionless_module_set_wake_interval(open ? kIntervalMs : 0);
-    esp_now_set_wake_window(open ? kWindowMs : 65535);
+    esp_now_set_wake_window(open ? kWindowMs : power::ScreenOn() ? 65535 : 0);
 }
 
 bool Open() {

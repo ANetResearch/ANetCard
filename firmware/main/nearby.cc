@@ -28,6 +28,7 @@
 #include "hw.h"
 #include "monocypher.h"
 #include "passing.h"
+#include "power.h"
 #include "social.h"
 #include "ultra.h"
 #include "voice.h"
@@ -979,6 +980,7 @@ void Task(void*) {
     delete work;
     work = nullptr;
     running = false;
+    Listen(power::ScreenOn());
     voice::UpdateWifiPower();
     esp_pm_lock_release(awake);
     vTaskDelete(nullptr);
@@ -999,9 +1001,12 @@ void Start() {
         return;
     }
     accepting = true;
+    nearby::Listen(true);
 }
 
 }  // namespace
+
+void Listen(bool on) { if (ready && !passing::On()) esp_now_set_wake_window(on || running.load() ? 65535 : 0); }
 
 void Init() {
     if (ready) return;

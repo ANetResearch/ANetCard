@@ -2586,6 +2586,7 @@ void OnSleep() {
     if (voice::Current() == voice::Mode::kIdle && !voice::Get().busy && !hw::NetApActive()) {
         esp_wifi_set_ps(ctx::OnNet() ? WIFI_PS_MIN_MODEM : WIFI_PS_MAX_MODEM);      // a card that computers may ask over the network listens to every beacon
     }
+    nearby::Listen(false);
     if (voice::Current() == voice::Mode::kIdle) fx::Play(fx::Cue::kLock);
     // The lock page is the product: its key layout and lights apply in the dark.
     power::SetDiagnostics(false);
@@ -2611,6 +2612,7 @@ void OnWake(power::Reason reason) {
     fx::Mute(false);
     // Interactive: round trips without the beacon wait (a TLS handshake drops
     // from about three seconds to well under one).
+    nearby::Listen(true);
     voice::UpdateWifiPower();
     fx::Poke();
     const int64_t dark_us = esp_timer_get_time() - screen_off_at;

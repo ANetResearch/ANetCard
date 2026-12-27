@@ -317,18 +317,19 @@ void Start(Sink& out, const Ask& a, const char* project, Sens most, bool resourc
 }
 
 void Search(Sink& out, const Ask& a, const char* question, int n, Sens most) {
-    auto* m = Room<Memory>(n);
+    auto* m = Room<Memory>();
+    uint32_t places[12];
     Held h;
     if (!h.v || !m) { std::free(m); return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds."); }
-    const int got = h.v->Find(question, most, m, n);
+    const int got = h.v->Find(question, most, places, n);
     out.Status(200);
     {
         Say s(out, a);
         s.p.Text(got ? kDataNote : "Nothing on the card fits this question. What is not on the card is not known; do not guess it.");
         if (got) s.p.Text("\n");
-        for (int i = 0; i < got; ++i) Line(s.p, m[i]);
+        for (int i = 0; i < got; ++i) if (h.v->At(places[i], m)) Line(s.p, *m);
     }
-    crypto_wipe(m, n * sizeof(Memory));
+    crypto_wipe(m, sizeof(Memory));
     std::free(m);
 }
 
@@ -573,6 +574,7 @@ public:
     Sealed(Out& out, const Session& s, uint64_t count) : out_(out), id_(s.id), count_(count << 20) { std::memcpy(key_, s.out, 32); b_ = static_cast<uint8_t*>(std::malloc(kHead + 1 + kPiece + 16)); ok_ = b_ != nullptr; }
     ~Sealed() override { Send(true); crypto_wipe(key_, 32); std::free(b_); }
     void Status(int) override {}
+    void Begun() { Send(false); }            // an empty piece at once: the other side knows that somebody is at work, and need not wait long when nobody is
     bool Write(const char* t, size_t n) override {
         while (n && ok_) { const size_t k = std::min(n, kPiece - n_); std::memcpy(b_ + kHead + 1 + n_, t, k); n_ += k; t += k; n -= k; if (n_ == kPiece) Send(false); }
         return ok_;
@@ -624,6 +626,7 @@ void Request(uint8_t* f, size_t n, Out& out) {
         } else {
             Caller who{copy.computer, "", true};
             std::snprintf(who.app, sizeof(who.app), "%s", copy.app[0] ? copy.app : "program");
+            say.Begun();
             Rpc(text, n - 13 - 16, who, nullptr, say);
         }
     }
@@ -872,6 +875,7 @@ void TakeBack(int computer) {
 void Remove(int computer) {
     Guard g;
     TakeBack(computer);
+    if (open_wish.used && open_wish.computer == computer) open_wish = {};
     if (computer < 0 || computer >= kComputers) return;
     for (Session& s : sessions) if (s.computer == computer) crypto_wipe(&s, sizeof(s));
     crypto_wipe(&computers[computer], sizeof(Computer));

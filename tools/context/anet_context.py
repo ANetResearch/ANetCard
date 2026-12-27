@@ -186,6 +186,7 @@ class Cable:
         self.rest = b''
 
     def frames(self, frame, wait):
+        # `wait` is for the first sign; an answer that has begun may take longer
         self.hold(True)
         try:
             b = base64.b64encode(frame).decode(); parts = [b[i:i + 900] for i in range(0, len(b), 900)]
@@ -218,7 +219,7 @@ class Cable:
                 if k < 0: continue
                 try: f = base64.b64decode(w[k + 3:].strip(), validate=True)
                 except ValueError: raise CardError('A line of the cable was damaged.')
-                end = time.time() + wait; yield f
+                end = time.time() + max(wait, 25); yield f
         raise CardError('The card does not answer.')
 
 
@@ -247,7 +248,7 @@ class Net:
                 if len(n) < 2: raise CardError('The answer broke off.')
                 n = struct.unpack('<H', n)[0]; b = read(n)
                 if len(b) < n: raise CardError('The answer broke off.')
-                yield b
+                s.settimeout(max(wait, 25)); yield b
 
     @staticmethod
     def body(f, head):
@@ -352,13 +353,13 @@ class Card:
     """The way to one's card: finds it, opens the channel, and finds it again when the cable goes or comes."""
 
     def __init__(self, port=None, app='Command line', log=lambda s: None, notes=None, net=True):
-        self.want, self.app, self.log, self.notes, self.net = port, app[:24], log, notes or Notes(), net; self.link = self.keys = None; self.sid, self.count, self.not_cards, self.looked = 0, 0, {}, 0; self.lock = threading.RLock()
+        self.want, self.app, self.log, self.notes, self.net = port, app[:24], log, notes or Notes(), net; self.link = self.keys = None; self.sid, self.count, self.not_cards, self.were, self.looked = 0, 0, {}, set(), 0; self.lock = threading.RLock()
 
     def ports(self):
         if self.want: return [self.want] if os.path.exists(self.want) else []
         found = sorted(p for g in ('/dev/cu.wchusbserial*', '/dev/cu.usbserial*', '/dev/cu.usbmodem*', '/dev/ttyUSB*', '/dev/ttyACM*') for p in glob.glob(g))
         self.not_cards = {p: t for p, t in self.not_cards.items() if p in found}                 # pulled out and put in again: look anew
-        return [p for p in found if time.time() - self.not_cards.get(p, 0) > 60]
+        return [p for p in found if time.time() - self.not_cards.get(p, 0) > (3 if p in self.were else 60)]       # a card that starts anew is back soon; other devices are left alone
 
     def drop(self):
         if self.link: self.link.close()
@@ -397,7 +398,7 @@ class Card:
         if self.link.kind == 'network' and [c.get('address'), c.get('at')] != [self.link.host, self.link.port]: c.update(address=self.link.host, at=self.link.port)
         self.notes.save()
 
-    def exchange(self, text, wait=25):
+    def exchange(self, text, wait=6):
         self.count += 1; head = b'\x04' + self.sid + struct.pack('<Q', self.count); out, want = b'', self.count << 20
         for f in self.link.frames(head + seal(self.keys[0], self.count, head, text.encode()), wait):
             if f[0] == 0xEE: raise Refused(f[1])
@@ -413,14 +414,14 @@ class Card:
             try:
                 link = Cable(p)
                 for pub in known or [bytes([9]) + bytes(31)]:          # unknown to each other: any key shows whether a card is there
-                    try: self.hello(link, pub, 2.5); self.log(f'card on {p}'); return
+                    try: self.hello(link, pub, 2.5); self.were.add(p); self.log(f'card on {p}'); return
                     except Refused as e:
                         if e.n != 2: raise
                 stranger = stranger or p
             except (CardError, OSError) as e: why = f'{p}: {e}'; self.not_cards[p] = time.time()
             finally:
                 if link and self.link is not link: link.close()
-        if stranger: self.log('this computer is new to the card: asking its owner'); self.pair(Cable(stranger)); return
+        if stranger: self.log('this computer is new to the card: asking its owner'); self.were.add(stranger); self.pair(Cable(stranger)); return
         if self.net and known:
             for k, c in self.notes.cards.items():
                 if c.get('address') and self.try_net(c['address'], c['at'], bytes.fromhex(k)): return

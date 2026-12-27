@@ -36,6 +36,9 @@ namespace nearby {
 
 // After the network is initialised (Wi-Fi started).
 void Init();
+// Whether the radio listens for other cards all the time. It then never rests and the chip cannot sleep, so it is off while the screen is dark; a message
+// from a card nearby comes over the relay then.
+void Listen(bool on);
 
 // Tap to add. `mine` is this card's identity line ("anet-card:1;aid=…").
 struct Exchange {

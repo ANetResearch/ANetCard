@@ -377,12 +377,12 @@ bool Vault::Get(uint32_t id, Memory* out) {
     return k.found;
 }
 
-int Vault::Find(const char* question, Sens most, Memory* out, int capacity) {
-    struct Look { Units q, o; Sens most; Memory* out; int capacity, n; int score[24]; };
+int Vault::Find(const char* question, Sens most, uint32_t* places, int capacity) {
+    struct Look { Units q, o; Sens most; uint32_t* out; int capacity, n; int score[24]; };
     auto* k = static_cast<Look*>(std::calloc(1, sizeof(Look)));
     if (!k) return 0;
     Take(question, &k->q);
-    k->most = most; k->out = out; k->capacity = std::min(capacity, 24);
+    k->most = most; k->out = places; k->capacity = std::min(capacity, 24);
     Each([](const Memory& m, void* arg) {
         auto* k = static_cast<Look*>(arg);
         if (m.sens > k->most) return true;
@@ -397,13 +397,21 @@ int Vault::Find(const char* question, Sens most, Memory* out, int capacity) {
         if (at >= k->capacity) return true;
         const int last = std::min(k->n, k->capacity - 1);
         for (int i = last; i > at; --i) { k->out[i] = k->out[i - 1]; k->score[i] = k->score[i - 1]; }
-        k->out[at] = m; k->score[at] = score;
+        k->out[at] = m.place; k->score[at] = score;
         k->n = last + 1;
         return true;
     }, k);
     const int n = k->n;
     std::free(k);
     return n;
+}
+
+int Vault::Find(const char* question, Sens most, Memory* out, int capacity) {
+    uint32_t places[24];
+    const int n = Find(question, most, places, capacity);
+    int got = 0;
+    for (int i = 0; i < n; ++i) got += At(places[i], out + got);
+    return got;
 }
 
 bool Vault::Tidy() {

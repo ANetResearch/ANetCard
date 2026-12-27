@@ -68,6 +68,8 @@ public:
     bool At(uint32_t place, Memory* out);
     // The best matches for a question, best first; up to `most` sensitivity. Returns the number.
     int Find(const char* question, Sens most, Memory* out, int capacity);
+    // The same as places for At(): eight whole memories are 7 KB, more than a small card has to spare. At most 24.
+    int Find(const char* question, Sens most, uint32_t* places, int capacity);
     // A new file without replaced and forgotten records. False: the old file stays.
     bool Tidy();
     struct Stats { int living, gone; uint32_t bytes; uint32_t newest; };

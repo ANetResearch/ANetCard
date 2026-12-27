@@ -21,6 +21,7 @@
 #include <freertos/task.h>
 #include <lwip/api.h>
 #include <lwip/igmp.h>
+#include <lwip/tcp.h>
 #include <lwip/tcpip.h>
 #include <lwip/udp.h>
 #include <mbedtls/base64.h>
@@ -125,7 +126,15 @@ std::atomic<bool> working{false};
 class Wire {
 public:
     explicit Wire(netconn* c) : c_(c) {}
-    bool Put(const void* p, size_t n) { ok = ok && netconn_write(c_, p, n, NETCONN_COPY) == ERR_OK; return ok; }
+    bool Put(const void* p, size_t n) {
+        const auto* b = static_cast<const char*>(p);
+        while (ok && n) {
+            size_t sent = 0;
+            ok = netconn_write_partly(c_, b, n, NETCONN_COPY, &sent) == ERR_OK && sent;      // with a time limit it may take less than all
+            b += sent; n -= sent;
+        }
+        return ok;
+    }
     bool Text(const char* t) { return Put(t, std::strlen(t)); }
     void Head(int http, const char* type, bool parts) {
         char b[190];
@@ -310,7 +319,7 @@ void OnQuery(void*, udp_pcb* pcb, pbuf* p, const ip_addr_t* from, u16_t port) {
         ReadName(in, size, at, full, &c);
         const int type = in[next] << 8 | in[next + 1];
         service |= (a && (type == 12 || type == 255)) || (c && (type == 33 || type == 16 || type == 255));
-        address |= b && (type == 1 || type == 255);
+        address |= b && (type == 1 || type == 28 || type == 255);
         alone |= (in[next + 2] & 0x80) != 0;
         at = next + 4;
     }
@@ -334,6 +343,9 @@ void OnQuery(void*, udp_pcb* pcb, pbuf* p, const ip_addr_t* from, u16_t port) {
     out[n++] = 0; out[n++] = 4;
     std::memcpy(out + n, &ip.ip.addr, 4);
     n += 4;
+    // There is no other address: whoever asks for the longer one as well (macOS does) would wait five seconds for it.
+    head(local, 47, true);
+    { const int k = PutName(out + n + 2, local); out[n] = 0; out[n + 1] = k + 3; out[n + 2 + k] = 0; out[n + 3 + k] = 1; out[n + 4 + k] = 0x40; n += 5 + k; }
     out[7] = count;
     pbuf* r = pbuf_alloc(PBUF_TRANSPORT, n, PBUF_RAM);
     if (!r) return;
