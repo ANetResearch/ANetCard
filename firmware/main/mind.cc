@@ -453,6 +453,54 @@ void Console(const char* args) {
     else if (starts("keep ")) std::printf("HC mind keep=%d\n", Keep(args, "hand"));      // a line as the model writes it
     else if (starts("forget ")) { Hold h; const bool ok = h.ok && vault->Forget(std::strtoul(args, nullptr, 10)); changed = true; std::printf("HC mind forget ok=%d\n", ok); }
     else if (starts("tidy")) { Hold h; const int64_t t = esp_timer_get_time(); const bool ok = h.ok && vault->Tidy(); std::printf("HC mind tidy ok=%d ms=%lld\n", ok, (esp_timer_get_time() - t) / 1000); }
+#ifdef ANET_TEST_BUILD
+    else if (starts("fill ")) {   // invented memories, each with a check sum of its own; "+" searches for a like one first, as in earnest
+        const bool look = *args == '+';
+        const int n = std::atoi(args + look);
+        static const char* const kWords[] = {"housing", "screen", "supplier", "contract", "paint", "garden", "violin", "invoice", "lamp", "dimmer", "外壳", "屏幕", "供应商", "合同", "木头", "油漆", "会议", "图纸", "旅行", "咖啡"};
+        const int64_t t = esp_timer_get_time(); int64_t worst = 0; int done = 0; uint32_t last = 0;
+        for (int i = 0; i < n; ++i) {
+            auto m = Room<Memory>();
+            if (!m) break;
+            int k = 0;
+            for (int w = 0; w < 7; ++w) k += std::snprintf(m->text + k, sizeof(m->text) - k, "%s %lu ", kWords[esp_random() % 20], static_cast<unsigned long>(esp_random() % 100000));
+            std::snprintf(m->text + k, sizeof(m->text) - k, "sum %u", TopicMark(m->text));
+            m->kind = static_cast<Kind>(i % 9); m->at = Now(); std::snprintf(m->source, sizeof(m->source), "tool bench");
+            const int64_t t1 = esp_timer_get_time();
+            { Hold h; if (!h.ok || (look ? vault->Add(m.get()) == Vault::Added::kFailed : !vault->Replace(m.get()))) break; }
+            Settle();
+            worst = std::max(worst, esp_timer_get_time() - t1);
+            last = m->id; ++done;
+            if (i % 10 == 0) { std::printf("HC mind id=%lu\n", static_cast<unsigned long>(last)); vTaskDelay(1); }
+        }
+        const auto f = home::Take();
+        std::printf("HC mind fill done=%d last=%lu ms_each=%lld worst_ms=%lld writes=%lu write_ms=%lu flushes=%lu flush_ms=%lu reads=%lu read_ms=%lu\n", done, static_cast<unsigned long>(last), (esp_timer_get_time() - t) / 1000 / std::max(done, 1), worst / 1000, static_cast<unsigned long>(f.writes), static_cast<unsigned long>(f.write_us / 1000), static_cast<unsigned long>(f.flushes), static_cast<unsigned long>(f.flush_us / 1000), static_cast<unsigned long>(f.reads), static_cast<unsigned long>(f.read_us / 1000));
+    }
+    else if (starts("verify")) {
+        struct Count { int n, wrong; uint32_t last; } c{};
+        Hold h;
+        const int64_t t = esp_timer_get_time();
+        const bool ok = h.ok && vault->Each([](const Memory& m, void* a) { auto* c = static_cast<Count*>(a); char s[mind::kMaxText + 1]; std::snprintf(s, sizeof(s), "%s", m.text); char* p = std::strstr(s, "sum "); if (p) { const unsigned sum = std::strtoul(p + 4, nullptr, 10); *p = 0; c->wrong += sum != TopicMark(s); } ++c->n; c->last = m.id; return true; }, &c);
+        std::printf("HC mind verify ok=%d n=%d wrong=%d last=%lu living=%d tf=%d ms=%lld\n", ok, c.n, c.wrong, static_cast<unsigned long>(c.last), h.ok ? vault->GetStats().living : -1, static_cast<int>(home::State()), (esp_timer_get_time() - t) / 1000);
+    }
+    else if (starts("time")) {
+        uint32_t ms[20], most = 0; home::Take();
+        uint32_t low = UINT32_MAX;
+        for (auto& x : ms) { char q[64]; std::snprintf(q, sizeof(q), "supplier contract %lu 油漆 garden", static_cast<unsigned long>(esp_random() % 100000)); uint32_t places[8]; const int64_t t = esp_timer_get_time(); { Hold h; if (h.ok) vault->Find(q, Sens::kPrivate, places, 8); } x = (esp_timer_get_time() - t) / 1000; most = std::max(most, x); low = std::min<uint32_t>(low, heap_caps_get_free_size(MALLOC_CAP_8BIT)); vTaskDelay(1); }
+        std::sort(ms, ms + 20);
+        const auto f = home::Take();
+        int64_t t = esp_timer_get_time(); { Hold h; if (h.ok) vault->Metas([](const Meta&, void*) { return true; }, nullptr); } t = esp_timer_get_time() - t;
+        std::printf("HC mind time median_ms=%lu most_ms=%lu reads_each=%lu read_ms_each=%lu overview_ms=%lld free=%lu lowest=%lu\n", static_cast<unsigned long>(ms[10]), static_cast<unsigned long>(most), static_cast<unsigned long>(f.reads / 20), static_cast<unsigned long>(f.read_us / 20000), t / 1000, static_cast<unsigned long>(low), static_cast<unsigned long>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)));
+    }
+    else if (starts("slot ")) { Hold h; if (vault) home::Block(vault, !std::strcmp(args, "out")); }
+    else if (starts("let go")) { const int64_t t = esp_timer_get_time(); { Hold h; if (vault) home::Idle(vault, true); } const int64_t t1 = esp_timer_get_time(); { Hold h; } std::printf("HC mind again: let_go_ms=%lld come_ms=%lld\n", (t1 - t) / 1000, (esp_timer_get_time() - t1) / 1000); }
+    else if (starts("wipe")) {     // the bench's own store and folder
+#ifdef ANET_TEST_STORE
+        Hold h;
+        if (vault) { home::Wipe(vault); vault->Close(); unlink(kFile); }
+#endif
+    }
+#endif
     else if (starts("tf")) {      // only numbers: what lies on the owner's card is nobody's business
         const int64_t t0 = esp_timer_get_time();
         const esp_err_t r = hw::StorageMount();

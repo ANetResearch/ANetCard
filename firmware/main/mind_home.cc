@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <new>
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -69,6 +70,11 @@ Archive* archive = nullptr;
 bool mounted = false;
 Tf state = Tf::kUnknown;
 uint32_t asked = 0, used = 0;
+#ifdef ANET_TEST_BUILD
+bool blocked = false;
+#else
+constexpr bool blocked = false;
+#endif
 bool doubted = false;                      // a page could not be read once already; the next time it is not the slot
 esp_timer_handle_t rest = nullptr;
 
@@ -104,7 +110,7 @@ void Come(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random) {
     asked = Ms();
     if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < 40 * 1024) return;      // a game or a call has the memory; the newest part answers
     int64_t t = Us();
-    if (hw::StorageMount() != ESP_OK) { state = Tf::kOut; doubted = false; return; }
+    if (blocked || hw::StorageMount() != ESP_OK) { state = Tf::kOut; doubted = false; return; }
     fig.mount_ms = (Us() - t) / 1000;
     mounted = true;
     for (const char* f : kFolders) mkdir(f, 0777);
@@ -133,6 +139,27 @@ void Come(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random) {
     std::printf("HC mind tf: here, living=%d taken=%lu mount=%lums open=%lums attach=%lums\n", archive->Living(), static_cast<unsigned long>(archive->Last() - last), static_cast<unsigned long>(fig.mount_ms), static_cast<unsigned long>(fig.open_ms), static_cast<unsigned long>(fig.attach_ms));
     Awake();
 }
+
+#ifdef ANET_TEST_BUILD
+void Block(Vault* v, bool out) { blocked = out; asked = 0; if (out) { Go(v); state = Tf::kOut; } }
+void Wipe(Vault* v) {
+    Go(v);
+    asked = 0;
+#ifdef ANET_TEST_STORE
+    if (hw::StorageMount() != ESP_OK) return;
+    char path[48];
+    for (int i = 0; i < 5000; ++i) {
+        DIR* d = opendir(kFolder);
+        const dirent* e = d ? readdir(d) : nullptr;
+        if (e) std::snprintf(path, sizeof(path), "%s/%.14s", kFolder, e->d_name);
+        if (d) closedir(d);
+        if (!e || unlink(path) != 0) break;
+    }
+    std::printf("HC mind wipe folder=%d\n", rmdir(kFolder));
+    hw::StorageUnmount();
+#endif
+}
+#endif
 
 bool Tend(Vault* v) { return v->Attached() && archive->Tend(); }
 

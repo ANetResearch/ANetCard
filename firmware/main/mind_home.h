@@ -22,6 +22,10 @@ bool Idle(Vault* vault, bool now = false);                                     /
 void Retry();                                                                  // the slot may have changed: ask again at once
 Tf State();
 struct Figures { uint32_t mount_ms, open_ms, attach_ms, reads, read_us, writes, write_us, flushes, flush_us; };
+#ifdef ANET_TEST_BUILD
+void Block(Vault* vault, bool out);                                            // as if the slot were empty
+void Wipe(Vault* vault);                                                       // the folder of the bench, only that
+#endif
 Figures Take();                                                                // since the last call
 
 }  // namespace mind::home
