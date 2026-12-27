@@ -1,6 +1,7 @@
 #include "mind.h"
 #include "mind_home.h"
 #include "mind_keep.h"
+#include "mind_move.h"
 
 #include <algorithm>
 #include <atomic>
@@ -42,10 +43,12 @@ namespace {
 
 #ifdef ANET_TEST_STORE                     // a bench image keeps its hands off the owner's memories
 constexpr char kFile[] = "/store/mindtest.log";
+constexpr char kSide[] = "/store/mindtest.old";
 constexpr char kBackup[] = "/sdcard/MINDTEST/MINDTEST.BAK";
 constexpr char kSpace[] = "mindtest";
 #else
 constexpr char kFile[] = "/store/mind.log";
+constexpr char kSide[] = "/store/mind.old";
 constexpr char kBackup[] = "/sdcard/ANET/MIND.BAK";
 constexpr char kSpace[] = "mind";
 #endif
@@ -72,11 +75,13 @@ public:
         if (!vault) return;
         if (!vault->Ready()) {
             uint8_t key[32];
+            Halfway();
             if (Key(key)) vault->Open(kFile, key, Chance);
             crypto_wipe(key, sizeof(key));
         }
         ok = vault->Ready();
         if (ok) home::Come(vault, Key, Chance);
+        if (ok && aside) TakeAside();
     }
     ~Hold() {
         if (!lock) return;
@@ -84,6 +89,38 @@ public:
         xSemaphoreGiveRecursive(lock);
     }
     bool ok = false;
+
+    // Taking over the memory of another card: "old" gets this card's key, its file goes aside, "key" gets the other one, what is aside is added, "old" goes.
+    // A restart finds one of those states and goes on, or back when the new key is not there yet.
+    static bool Blob(const char* name, uint8_t key[32]) { nvs_handle_t h; if (nvs_open(kSpace, NVS_READONLY, &h) != ESP_OK) return false; size_t n = 32; const bool ok = nvs_get_blob(h, name, key, &n) == ESP_OK && n == 32; nvs_close(h); return ok; }
+    static bool Blob(const char* name, const uint8_t* key) { nvs_handle_t h; if (nvs_open(kSpace, NVS_READWRITE, &h) != ESP_OK) return false; bool ok = (key ? nvs_set_blob(h, name, key, 32) : nvs_erase_key(h, name)) == ESP_OK && nvs_commit(h) == ESP_OK; nvs_close(h); return ok; }
+    static void Halfway() {
+        uint8_t old[32], key[32];
+        aside = false;
+        if (Blob("old", old)) {
+            struct stat s;
+            const bool there = stat(kSide, &s) == 0;
+            if (there && Blob("key", key) && crypto_verify32(old, key) == 0) { if (std::rename(kSide, kFile) == 0) Blob("old", static_cast<const uint8_t*>(nullptr)); }
+            else if (there) aside = true;
+            else Blob("old", static_cast<const uint8_t*>(nullptr));
+        }
+        crypto_wipe(old, sizeof(old));
+        crypto_wipe(key, sizeof(key));
+    }
+    static void TakeAside() {
+        uint8_t old[32];
+        auto* v = new (std::nothrow) Vault;
+        int n = -1;
+        if (v && Blob("old", old) && v->Open(kSide, old, Chance)) n = vault->TakeOver(v);
+        delete v;
+        crypto_wipe(old, sizeof(old));
+        aside = false;                              // not again in this run; after a restart, if it did not work
+        if (n < 0) { std::printf("HC mind aside: not all taken, kept\n"); return; }
+        unlink(kSide);
+        Blob("old", static_cast<const uint8_t*>(nullptr));
+        std::printf("HC mind aside: taken=%d\n", n);
+    }
+    static inline bool aside = false;
 
     static bool Key(uint8_t key[32]) {
         nvs_handle_t h;
@@ -123,7 +160,7 @@ Hold* lent = nullptr;        // to the context server, under the lock
 Vault::Added Put(Memory* m) {
     Hold h;
     if (!h.ok) return Vault::Added::kFailed;
-    if (vault->GetStats().bytes > kMaxFile * 3 / 4 && vault->GetStats().gone > 40) vault->Tidy();
+    if (!vault->Attached() && vault->GetStats().bytes > kMaxFile * 3 / 4 && vault->GetStats().gone > 40) vault->Tidy();      // with a TF card the file is cut back in home::Come
     const auto r = vault->Add(m);
     if (r == Vault::Added::kNew || r == Vault::Added::kBetter) changed = true;
     return r;
@@ -274,7 +311,7 @@ public:
         if (i < count_) { one_page.Open(rows_[i].id); return; }
         if (i == count_) { ui::Push(ctx::Page()); return; }
         if (i == count_ + 1) { SetLearning(!Learning()); return; }
-        ui::Push(&code_page);
+        ui::Push(i == count_ + 2 ? &code_page : MovePage());
     }
 private:
     static constexpr int kVisible = 3;
@@ -284,7 +321,7 @@ private:
     static constexpr int kMost = 300;
 #endif
     struct Item { uint32_t id, at; Kind kind; Sens sens; char text[70]; };
-    int Rows() const { return count_ + 3; }
+    int Rows() const { return count_ + 3 + (tf_ == home::Tf::kOther); }
     void Row(int i, const Rect& r) const {
         look::Card(r.x, r.y, r.w, r.h, focus == i);
         const int mid = r.y + (r.h - 20) / 2;
@@ -299,6 +336,10 @@ private:
         }
         if (i == count_ + 2) {
             gfx::Text(readfont::Get(), r.x + 12, mid, T("Recovery code", "恢复码"), look::kFg);
+            return;
+        }
+        if (i == count_ + 3) {
+            gfx::Text(readfont::Get(), r.x + 12, mid, T("Take over the memory on the TF card", "接收 TF 卡上的记忆"), look::kFg);
             return;
         }
         const Item& m = rows_[i];
@@ -432,6 +473,33 @@ void Rest() {
     xSemaphoreGiveRecursive(lock);
 }
 
+bool OwnTf() { Hold h; return h.ok && vault->Linked(); }
+
+Moved Adopt(const char* code) {
+    struct Keys { uint8_t now[32], other[32]; ~Keys() { crypto_wipe(this, sizeof(*this)); } } k;
+    if (!CodeToKey(code, k.other)) return Moved::kCode;
+    {
+        Hold h;
+        if (!h.ok || !Hold::Key(k.now)) return Moved::kFailed;
+        struct stat s;
+        if (stat(kSide, &s) == 0) return Moved::kFailed;                  // the last time is not finished: a restart does that
+        switch (home::Try(vault, k.other, Chance)) {
+            case home::Opens::kYes: break;
+            case home::Opens::kNoCard: return Moved::kNoCard;
+            case home::Opens::kNoFolder: return Moved::kNoFolder;
+            case home::Opens::kOther: return Moved::kOther;
+            default: return Moved::kFailed;
+        }
+        if (crypto_verify32(k.now, k.other) == 0) return Moved::kDone;
+        vault->Close();
+        if (!Hold::Blob("old", static_cast<const uint8_t*>(k.now)) || std::rename(kFile, kSide) != 0 || !Hold::Blob("key", static_cast<const uint8_t*>(k.other))) { Hold::Halfway(); return Moved::kFailed; }
+    }
+    { Hold h; if (!h.ok || !vault->Attached()) return Moved::kFailed; }
+    Settle();
+    changed = true;
+    return Moved::kDone;
+}
+
 bool ByHand() { const uint32_t t = cable_key.load(); return kTest || !t || NowMs() - t > 2000; }
 bool TestImage() { return kTest; }
 
@@ -536,9 +604,9 @@ void Console(const char* args) {
 }
 
 ui::Page* Page() { return &list_page; }
-bool IsMindPage(const ui::Page* p) { return p == &list_page || p == &one_page || p == &code_page || ctx::IsPage(p); }
+bool IsMindPage(const ui::Page* p) { return p == &list_page || p == &one_page || p == &code_page || p == MovePage() || ctx::IsPage(p); }
 
-bool MayShow(const ui::Page* p) { return kTest || !(IsMindPage(p) || ui::Contains(&list_page) || ui::Contains(&one_page) || ui::Contains(&code_page) || ctx::Secret()); }
+bool MayShow(const ui::Page* p) { return kTest || !(IsMindPage(p) || ui::Contains(&list_page) || ui::Contains(&one_page) || ui::Contains(&code_page) || ui::Contains(MovePage()) || ctx::Secret()); }
 void NotByHand() { cable_key = NowMs(); }
 
 }  // namespace mind

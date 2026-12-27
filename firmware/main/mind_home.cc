@@ -102,7 +102,12 @@ void Retry() { asked = 0; }
 Figures Take() { const Figures f = fig; fig = {}; return f; }
 
 void Come(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random) {
-    if (v->Attached() && !archive->Damaged()) { Awake(); return; }
+    if (v->Attached() && !archive->Damaged()) {
+        Awake();
+        if (v->FileBytes() <= 2 * kFront) return;
+        v->Detach();                       // everything in it is on the TF card: attaching cuts it back to the newest part
+        if (v->Attach(archive)) return;
+    }
     const bool lost = archive && archive->Ready();          // was attached and failed: look at once whether the card is still there
     const bool damaged = lost && archive->Damaged();
     if (lost) Go(v);
@@ -160,6 +165,20 @@ void Wipe(Vault* v) {
 #endif
 }
 #endif
+
+Opens Try(Vault* v, const uint8_t key[32], Vault::Random random) {
+    Go(v);
+    asked = 0;
+    if (hw::StorageMount() != ESP_OK) return Opens::kNoCard;
+    Opens r = Opens::kFailed;
+    if (auto* a = new (std::nothrow) Archive) {
+        const auto f = a->Open(&disk, key, random);
+        r = f == Archive::Found::kOk || f == Archive::Found::kDamaged ? Opens::kYes : f == Archive::Found::kNone ? Opens::kNoFolder : f == Archive::Found::kOtherKey ? Opens::kOther : Opens::kFailed;
+        delete a;
+    }
+    hw::StorageUnmount();
+    return r;
+}
 
 bool Tend(Vault* v) { return v->Attached() && archive->Tend(); }
 

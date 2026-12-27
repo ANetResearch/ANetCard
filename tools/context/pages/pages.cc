@@ -66,6 +66,8 @@ static void Shot(const char* name) {
 }
 static void Key(int focus) { clock_us += 1000000; ui::Page* p = ui::TopPage(); p->focus = focus; p->Update(0.02f); p->Activate(focus); }
 
+#include "mind_move.h"
+namespace mind { Moved Adopt(const char*) { return Moved::kOther; } bool OwnTf() { return false; } }
 namespace ctx { void DrawTest(bool cable, const char* computer, const char* app); void DrawChange(const char* app, const char* text); void DrawUse(int computer, const char* app, char what); }
 int main(int argc, char** argv) {
     if (argc < 3 || !LoadFont(argv[1])) return 1;
@@ -75,4 +77,5 @@ int main(int argc, char** argv) {
     ctx::DrawTest(false, "Thinkpad", "Codex"); ctx::Ask(); Shot("without-cable"); Key(1); ui::toast.clear(); ctx::PagesChanged(); ui::Page* m = ui::TopPage();
     m->focus = 0; Shot("second-brain"); m->focus = 4; Shot("computers"); Key(3); Shot("one-computer"); ui::Pop(); Key(1); Shot("usb"); ui::Pop(); m->Update(0); Key(5); Shot("last-uses"); ui::Pop(); m->focus = m->FocusCount() - 1; Shot("more"); 
     ctx::DrawChange("Claude Code", "爸爸教我焊接时说：先看懂，再动手"); ctx::Ask(); Shot("change-by-a-program");
+    ui::toast.clear(); ui::stack.clear(); ui::Push(mind::MovePage()); Shot("other-card"); for (int i = 0; i < 27; ++i) Key(i * 7 % 32); Shot("other-card-code"); for (int i = 27; i < 52; ++i) Key(i * 7 % 32); Shot("other-card-wrong");
 }

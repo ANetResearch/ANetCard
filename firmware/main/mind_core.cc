@@ -421,6 +421,24 @@ bool Vault::Metas(bool (*sink)(const Meta&, void*), void* arg) {
 Vault::Stats Vault::GetStats() const { return tf_ ? Stats{tf_->Living(), tf_->Records() - tf_->Living(), tf_->Bytes(), tf_->Newest()} : stats_; }
 uint32_t Vault::Waiting() const { return linked_ ? next_ - 1 - sent_ : 0; }
 
+int Vault::TakeOver(Vault* from) {
+    struct Copy { Vault* to; int n; bool ok; } c{this, 0, true};
+    const bool whole = from->Each([](const Memory& m, void* arg) {
+        auto* c = static_cast<Copy*>(arg);
+        auto* n = static_cast<Memory*>(std::malloc(sizeof(Memory)));
+        if (!n) { c->ok = false; return false; }
+        *n = m;
+        n->replaces = 0;
+        const auto r = c->to->Add(n);
+        c->n += r == Added::kNew || r == Added::kBetter;
+        c->ok = r != Added::kFailed && r != Added::kFull;
+        crypto_wipe(n, sizeof(Memory));
+        std::free(n);
+        return c->ok;
+    }, &c);
+    return whole && c.ok ? c.n : -1;
+}
+
 bool Vault::Behind(const Archive& a) const { return base_ > a.Last() + 1; }
 
 bool Vault::Attach(Archive* a) {

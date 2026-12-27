@@ -17,6 +17,8 @@ enum class Tf : uint8_t {
 };
 
 void Come(Vault* vault, bool (*key)(uint8_t out[32]), Vault::Random random);   // attaches when it can; asks an empty slot once a minute at most
+enum class Opens : uint8_t { kYes, kNoCard, kNoFolder, kOther, kFailed };
+Opens Try(Vault* vault, const uint8_t key[32], Vault::Random random);          // whether this key opens the folder in the slot; nothing is written
 bool Tend(Vault* vault);                                                       // one step of index work; true when there is more
 bool Idle(Vault* vault, bool now = false);                                     // after 15 s without use the TF card is let go; true when it was
 void Retry();                                                                  // the slot may have changed: ask again at once

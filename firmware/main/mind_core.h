@@ -89,6 +89,8 @@ public:
     // for it lacks some that are not here any more (an old copy of the folder), or it could not be written.
     bool Attach(Archive* archive);
     void Detach() { tf_ = nullptr; }
+    uint32_t FileBytes() const { return end_; }    // of this file, whatever is attached
+    int TakeOver(Vault* from);                         // what another one holds, without doubles; may be done again after a break. -1: not all of it
     bool Attached() const { return tf_ != nullptr; }
     bool Linked() const { return linked_; }        // was attached before: this file alone may not be complete
     bool Behind(const Archive& archive) const;    // it lacks memories that are not here any more
