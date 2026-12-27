@@ -54,6 +54,7 @@ void LittleMark(Pen& p, int x, int y);                                  // the s
 
 // ---- people: cards with legs, like the one who plays; and a cat ----
 void Somebody(Pen& p, int who, int x, int y, fl t, int face, int frame = -1, bool glad = false);      // Who; x: middle, y: feet
+void Cole(Pen& p, int x, int y, const Face& f, bool rod = false);        // the one who plays, 15 pixels high; x: middle, y: feet; rod: the hands are at it
 void Guest(Pen& p, int kind, int x, int y, fl t, int face, int frame, bool glad, bool sit = false);
 void Cat(Pen& p, int x, int y, fl t, int face, uint32_t c = 0x1c1b1f, bool sleeps = false);
 
@@ -76,7 +77,17 @@ void Tower(Pen& p, int x, int y, const Air& a, bool lamp, fl t);        // y: it
 // ---- the motor ----
 enum Beat : uint8_t { fTick, fPeck, fPull, fLift, fSlow, fBite, fStrike, fThud, fSnap, fNew, fRare, fOld, fCoin, fHeart, fPage, fLamp, fSoonBeat, fSoonNear, fSoonSway, fSoonDive, fSoonJump, fNod, fLow, fHigh, fLoose, fBurn, fBeats };      // fSoon..: what an animal is about to do, felt before it does it; fNod: the tip of the rod; fLow, fHigh: the rod is; fLoose: the hook; fBurn: the line is cut, and then there is nothing
 
+// ---- those whose portrait is shown (games/portrait.h) ----
+void Portrait(Pen& p, int who, bool right, int rows, fl in);              // at the left or the right edge, coming in from there (in: 0..1)
 class App;
+class Visit {                                                           // somebody stands there for a moment when one comes, once a day; any key goes on
+public:
+    void Begin(App& g, int who);
+    bool Step(App& g, const Keys& k);                                    // true: only this now
+    bool Draw(Pen& p, App& g) const;
+private:
+    int who_ = -1; fl t_ = 0;
+};
 class Page {
 public:
     explicit Page(App& a) : g(a) {}
@@ -117,6 +128,7 @@ public:
     void Stop(fl s) { stop_ = std::max(stop_, s); }                     // everything stands still for a moment (hit stop)
     Radio radio;
     void Voice(Call c, fl chance = 1) { radio.Say(*this, c, chance); }
+    int visited[4] = {-1, -1, -1, -1};                                   // the day on which this one was last seen (Visit)
     bool busy = false;                                                  // a page sets it in a step in which no news may slide in
     bool Stopped() const { return stop_ > 0; }
     void Tune(int n) { if (tune_ != n) tune_ = n, beat_ = 0, beat_t_ = 0, rest_ = 1.2f; }      // -1: silence

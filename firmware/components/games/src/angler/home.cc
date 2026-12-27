@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "games/portrait.h"
 #include "label.h"
 #include "works.h"
 #include "text.h"
@@ -58,7 +59,7 @@ public:
         if (!deck && w.s.works) DrawWorksBehind(p, w, cam, kGround, t, dark, a.back, 0.18f + 0.2f * a.dark);
         // who is about
         Somebody(p, kBo, X(222), kGround + 1, t, x_ > 222 ? 1 : -1); Somebody(p, kInkCat, X(268), kGround - 14, t, x_ > 268 ? 1 : -1); const int who = Pick_who(1); if (who >= 0) { const fl walk = pip_ + std::sin(t * 0.13f) * 26; Somebody(p, who, X(R(who == kPip ? walk : 160)), kGround + 1, t, who == kPip ? (std::cos(t * 0.13f) > 0 ? 1 : -1) : x_ > 160 ? 1 : -1, who == kPip ? static_cast<int>(t * 5) & 3 : -1); }
-        Face f; f.face = face_; f.frame = moving_ ? static_cast<int>(x_ / 5) & 3 : -1; f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (w.s.hold_n && !moving_ && t_ < 2 && g.before == pgSea) f.mouth = Mouth::kOpen; Smiley(p, R(x_) - cam, kGround + 1, f);
+        Face f; f.face = face_; f.frame = moving_ ? static_cast<int>(x_ / 5) & 3 : -1; f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (w.s.hold_n && !moving_ && t_ < 2 && g.before == pgSea) f.mouth = Mouth::kOpen; Cole(p, R(x_) - cam, kGround + 1, f);
         Weather(p, a, t, 2, kGround + 3);
         // in front: the day, the money, what A does
         char b[24]; const int m = w.s.minute % 1440; std::snprintf(b, sizeof b, "%d:%02d", m / 60, m % 60 / 10 * 10); SkySign(p, sky, w.Moon(), a.dark > 0.5f, 3, 2); int bx = Tiny(p, b, 17, 4, kCardWhite, kCardInk); if (Whole(w.s, psGlass)) { bx = 17 + TinyWidth(b) + 5; p.Rect(bx, 5, 1, 1, kPale); p.Rect(bx + 2, 5, 1, 1, kPale); p.Rect(bx + 1, 6, 1, 1, kPale); SkySign(p, w.SkyAt(w.s.day + 1, 720, w.Now()), w.Moon(), false, bx + 5, 2); }      // the barometer: tomorrow
@@ -243,14 +244,14 @@ private:
 class MailPage final : public Page {
 public:
     explicit MailPage(App& a) : Page(a) {}
-    void Enter() override { t_ = 0; from_ = 0; at_ = 0; Saved& s = g.w.s; sent_ = s.delivered; New_ = s.mail_n - std::min<int>(s.spare, s.mail_n); if (New_ > 0) at_ = Orders(); s.spare = s.mail_n; g.Dirty(); g.Tune(2); Gift(); }
+    void Enter() override { visit_.Begin(g, fcBartleby); t_ = 0; from_ = 0; at_ = 0; Saved& s = g.w.s; sent_ = s.delivered; New_ = s.mail_n - std::min<int>(s.spare, s.mail_n); if (New_ > 0) at_ = Orders(); s.spare = s.mail_n; g.Dirty(); g.Tune(2); Gift(); }
     void Step(const Keys& k) override {
-        World& w = g.w; t_ += kDt; const int n = Orders() + w.s.mail_n; if (!n) { g.Go(pgHarbour); return; } at_ = std::min(at_, n - 1); const int was = at_; if (k.right || k.wheel > 0) at_ = (at_ + 1) % n; if (k.left || k.wheel < 0) at_ = (at_ + n - 1) % n; if (at_ != was) { g.Sound("page"); t_ = 0; from_ = 0; Gift(); return; }
+        if (visit_.Step(g, k)) return; World& w = g.w; t_ += kDt; const int n = Orders() + w.s.mail_n; if (!n) { g.Go(pgHarbour); return; } at_ = std::min(at_, n - 1); const int was = at_; if (k.right || k.wheel > 0) at_ = (at_ + 1) % n; if (k.left || k.wheel < 0) at_ = (at_ + n - 1) % n; if (at_ != was) { g.Sound("page"); t_ = 0; from_ = 0; Gift(); return; }
         if (k.down && from_ + 3 < lines_) ++from_, g.Sound("tick"); if (k.up && from_ > 0) --from_, g.Sound("tick"); if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; }
         if (k.a && t_ > 0.2f) { const int o = At(at_); if (o < 0) { if (from_ + 3 < lines_) from_ = std::min(from_ + 3, lines_ - 3), g.Sound("page"); else if (Asks(at_)) { const int row = Row(at_); g.tale = {row, pgMail, 0, -1, -1, true}; g.Sound("page"); g.Go(pgTale); } else { at_ = (at_ + 1) % n; from_ = 0; g.Sound("page"); t_ = 0; Gift(); } return; } if (!Fit(o)) { g.Sound("nope"); return; } const uint32_t had = w.s.stamps; w.Give(o); g.Sound("stamp"); g.Feel(fThud); g.Shake(0.16f, 1.5f); if (w.s.stamps > had) g.Sound("coin", 6), g.Feel(fNew); g.Dirty(); t_ = 0; if (w.s.delivered > sent_) sent_ = w.s.delivered, g.Reel(fiOrder, 0, pgMail, 0, 0.4f); }
     }
     void Draw(Pen& p) override {
-        const World& w = g.w; const bool zh = g.zh; char b[220]; p.Rect(0, 0, 160, 86, 0x4a3a36); for (int j = 0; j < 86; j += 11) p.Rect(0, j, 160, 1, 0x3e302d); const int n = Orders() + w.s.mail_n; if (!n) return; const int at = std::min(at_, n - 1), o = At(at); const int in = R((1 - EaseOut(t_ / 0.18f)) * 24);
+        if (visit_.Draw(p, g)) return; const World& w = g.w; const bool zh = g.zh; char b[220]; p.Rect(0, 0, 160, 86, 0x4a3a36); for (int j = 0; j < 86; j += 11) p.Rect(0, j, 160, 1, 0x3e302d); const int n = Orders() + w.s.mail_n; if (!n) return; const int at = std::min(at_, n - 1), o = At(at); const int in = R((1 - EaseOut(t_ / 0.18f)) * 24);
         p.Rect(9, 8, 146, 74, 0xd9cdb8);
         if (o < 0) { const Stub& l = Letter_(at); lines_ = DrawLetter(p, g, TaleOf(l.slot), l.day, 5 + in, from_, t_); std::snprintf(b, sizeof b, "%d/%d", at + 1, n); if (from_ + 3 >= lines_ && Asks(at)) Tag(p, Mark::kA, g.T("Answer", "回信"), 142 + in, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); for (int i = 0; i < n && n <= 15; ++i) p.Rect(158, 43 - n * 2 + i * 4, 2, 2, i == at ? kWarm : 0x7a655c); return; }
         Sheet(p, 5 + in, 4, 148, 76); const int who = w.s.orders[o].who; Head(p, who, 13 + in, 8); Say(p, zh ? kPeople[who].zh : kPeople[who].en, 34 + in, 19, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", at + 1, n);
@@ -261,6 +262,7 @@ public:
     Keys Play() override { Keys k; if (t_ > 0.6f) { const int o = At(std::min(at_, std::max(0, Orders() + g.w.s.mail_n - 1))); if (o >= 0 && Fit(o)) k.a = true; else if (o < 0 && from_ + 3 >= lines_ && Asks(at_)) k.a = true; else if (++seen_ > Orders() + 1) k.b = true, seen_ = 0; else k.right = true; t_ = 0.2f; } return k; }
 
 private:
+    Visit visit_;
     int Orders() const { int n = 0; for (const Order& o : g.w.s.orders) n += o.kind > 0; return n; }
     int At(int i) const { for (int k = 0; k < kOrders; ++k) if (g.w.s.orders[k].kind && i-- == 0) return k; return -1; }
     const Stub& Letter_(int i) const { return g.w.s.mail[std::clamp(g.w.s.mail_n - 1 - (i - Orders()), 0, kMostMail - 1)]; }

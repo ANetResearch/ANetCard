@@ -115,7 +115,11 @@ void SendTask(void*) {
         const int64_t t0 = esp_timer_get_time(); esp_err_t result = ESP_OK; int rows = 0;
         for (int i = 0; i < r.count && result == ESP_OK; ++i) {
             const auto& q = r.runs[i]; result = hw::DisplayBegin(0, q.from * 2, gfx::kWidth, q.n * 2); if (result != ESP_OK) break;
-            for (int y = q.from; y < q.from + q.n && result == ESP_OK; ++y) result = hw::DisplayDoubled(r.from->Copy(y), gfx::kWidth / 2);
+            for (int y = q.from; y < q.from + q.n && result == ESP_OK; ++y) {
+                uint16_t fine[gfx::kWidth]; bool face = false;      // a portrait stands there: both rows of the panel are different
+                for (int half = 0; half < 2 && result == ESP_OK && r.from->Faced(y, half, fine); ++half) { face = true; for (uint16_t& v : fine) v = __builtin_bswap16(v); result = hw::DisplayStream(fine, sizeof fine); }
+                if (!face) result = hw::DisplayDoubled(r.from->Copy(y), gfx::kWidth / 2);
+            }
             const esp_err_t end = hw::DisplayEnd(); if (result == ESP_OK) result = end; rows += q.n;
         }
         const uint32_t us = static_cast<uint32_t>(esp_timer_get_time() - t0); r.send_us.fetch_add(us); if (us > r.send_most.load()) r.send_most.store(us); r.rows.fetch_add(rows); r.windows.fetch_add(r.count);
@@ -308,7 +312,7 @@ private:
         TaskHandle_t t = nullptr;
         if (hw::AudioHold(true) == ESP_OK && xTaskCreate(MixTask, "game_mix", 3072, nullptr, 8, &t) == pdPASS) room->mix.store(t); else return false;
         if (!(room->idle = xSemaphoreCreateBinary())) return false;
-        xSemaphoreGive(room->idle); room->from = game_; if (xTaskCreate(SendTask, "game_send", 2560, nullptr, 6, &t) == pdPASS) room->send.store(t); else return false;
+        xSemaphoreGive(room->idle); room->from = game_; if (xTaskCreate(SendTask, "game_send", 3072, nullptr, 6, &t) == pdPASS) room->send.store(t); else return false;
         game_->Wait(UntilSent); gfx::BeforeFrame(UntilSent);
         if (xTaskCreate(MotionTask, "game_motion", 2560, nullptr, 7, &t) == pdPASS) room->motion.store(t);      // without it the keys are left
         return true;

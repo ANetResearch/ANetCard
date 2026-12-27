@@ -2,6 +2,7 @@
 // the old pier. What happens on the water, what was caught, the lamp and the end of a day are the pages of the full edition.
 #include "edition.h"
 #if TIDE_POCKET
+#include "games/portrait.h"
 #include "games/pocket.h"
 
 #include <cstdio>
@@ -40,7 +41,7 @@ public:
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; const int surf = 66; char b[40]; const bool zh = g.zh; Heaven(p, air_, surf, t, w.Moon(), w.s.minute); Backdrop(p, air_, kPier, 0, surf, t); for (int y = surf; y < 86; ++y) p.Rect(0, y, 160, 1, Tint(air_.sea, air_.deep, (y - surf) / 60.0f)); Skin(p, air_, kPier, 0, surf, t); Bank(p, air_, kPier, 0, surf);
-        Face f; f.pose = Pose::kSit; f.leg = R(std::sin(t * 1.4f)); f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; f.mouth = Mouth::kSmile; f.look[0] = 1; Smiley(p, 30, surf - 10, f); Cat(p, 12, surf - 10, t, 1); Weather(p, air_, t, w.SkyNow() == kStormy ? 4 : 1, surf);
+        Face f; f.pose = Pose::kSit; f.leg = R(std::sin(t * 1.4f)); f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; f.mouth = Mouth::kSmile; f.look[0] = 1; Cole(p, 30, surf - 10, f); Cat(p, 12, surf - 10, t, 1); Weather(p, air_, t, w.SkyNow() == kStormy ? 4 : 1, surf);
         Letters(p, zh ? "海上来信" : "Tidings", 6, 24, 2, {kCardWhite, kCardInk, 1, Align::kLeft});
         const char *en[kItems] = {"Fish", "Log", "Sleep", "Chart"}, *z[kItems] = {"钓鱼", "图鉴", "睡到明天", "海图"}; const int x = 100, y = 17; Panel(p, x, y, 56, 4 * 14 + 4); for (int i = 0; i < kItems; ++i) { const bool on = i == at_, can = i == kFish_ ? !Late() : i != kChart; const int v = y + 13 + i * 14; if (on) p.Rect(x + 2, v - 11, 52, 14, kBerryC); Say(p, zh ? z[i] : en[i], x + 6 + (on && no_ > 0 ? R(std::sin(no_ * 60)) : 0), v, can ? kCardWhite : kDim); if (i == kLog) { std::snprintf(b, sizeof b, "%d", w.Kinds()); Tiny(p, b, x + 52 - TinyWidth(b), v - 7, on ? kCardWhite : kHoneyC); } }
         std::snprintf(b, sizeof b, "%d:%02d", w.s.minute % 1440 / 60, w.s.minute % 60 / 10 * 10); const int cx = 157 - TinyWidth(b); Tiny(p, b, cx, 4, kCardWhite, kCardInk); SkySign(p, w.SkyNow(), w.Moon(), air_.dark > 0.5f, cx - 14, 2); std::snprintf(b, sizeof b, zh ? "%s，第 %d 天" : "%s, day %d", SeasonName(w.SeasonNow(), zh), w.s.day + 1); Say(p, b, 6, 82, kPale, Align::kLeft, 1); if (t_ < 6 && g.before != pgSea) Say(p, g.T("pocket", "口袋版"), 56, 40, kWarm, Align::kLeft, 1);
@@ -104,12 +105,16 @@ public:
     int Changed(Rows* runs) override {
         PocketRoom& r = pocket_room; if (r.wait) r.wait(); r.soiled = true; auto* to = reinterpret_cast<uint32_t*>(r.small); const uint32_t* s = p_.data; int n = 0, last = -99;
         for (int y = 0; y < kViewH; ++y) {
-            uint32_t sum = 0x9e3779b9;      // of what the row looks like on the panel; two pixels at a time
-            for (int x = 0; x < kViewW / 2; ++x, s += 2) { const uint32_t a = s[0], b = s[1], v = (a >> 8 & 0xf800) | (a >> 5 & 0x07e0) | (a >> 3 & 0x001f) | (b << 8 & 0xf8000000) | (b << 11 & 0x07e00000) | (b << 13 & 0x001f0000); *to++ = v; sum = ((sum << 5 | sum >> 27) ^ v) * 0x9e3779b1u; }
+            uint32_t sum = 0x9e3779b9; bool face = false;      // of what the row looks like on the panel; two pixels at a time
+            for (int x = 0; x < kViewW / 2; ++x, s += 2) { const uint32_t a = s[0], b = s[1]; face |= IsFace(a) | IsFace(b); uint32_t v = (a >> 8 & 0xf800) | (a >> 5 & 0x07e0) | (a >> 3 & 0x001f) | (b << 8 & 0xf8000000) | (b << 11 & 0x07e00000) | (b << 13 & 0x001f0000); if (face) v = Keyed(a, v & 0xffff) | Keyed(b, v >> 16) << 16; *to++ = v; sum = ((sum << 5 | sum >> 27) ^ v) * 0x9e3779b1u; }
+            if (face) sum ^= static_cast<uint32_t>(face_at.who * 7 + face_at.x * 131 + face_at.y * 65537 + 1);
             if (sum == sent_[y] && !all_) continue; sent_[y] = sum;
             if (n && (y - last <= kGap || n == kMostRuns)) runs[n - 1].n = static_cast<uint8_t>(y - runs[n - 1].from + 1); else runs[n++] = {static_cast<uint8_t>(y), 1}; last = y;
         }
-        all_ = false; return n;
+        all_ = false; shown_ = face_at; return n;
+    }
+    bool Faced(int y, int half, uint16_t* row) const override {
+        const uint16_t* s = Copy(y); int from = 0; while (from < kViewW && s[from] != kKey) ++from; if (from == kViewW) return false; for (int x = 0; x < kViewW; ++x) row[2 * x] = row[2 * x + 1] = s[x]; return FaceOver(shown_, 2 * y + half, s, kViewW, kKey, row);
     }
     const uint16_t* Copy(int y) const override { return reinterpret_cast<const uint16_t*>(pocket_room.small) + y * kViewW; }
     void Forget() override { all_ = true; }
@@ -131,7 +136,7 @@ public:
     const char* Where() const override { static constexpr const char* n[] = {"quay", "chart", "sea", "catch", "stall", "shop", "mail", "log", "tanks", "evening", "card", "lamp", "night", "film", "globe", "tale"}; return app_.page < 16 ? n[app_.page] : "?"; }
     void Spread() override {      // from above: row y lies at 640 y behind the middle and goes to 1280 y, so that only the last one would write over itself
         auto* to = static_cast<uint16_t*>(static_cast<void*>(frame_)); for (int y = 0; y < kViewH - 1; ++y) Row(p_, y, to + y * 640);
-        uint32_t last[kViewW]; std::memcpy(last, p_.data + (kViewH - 1) * kViewW, sizeof last); Row(Pen(kViewW, 1, last), 0, to + (kViewH - 1) * 640); Anew();
+        uint32_t last[kViewW]; std::memcpy(last, p_.data + (kViewH - 1) * kViewW, sizeof last); { const FaceAt was = face_at; face_at.y = static_cast<int16_t>(face_at.y - (kViewH - 1)); Row(Pen(kViewW, 1, last), 0, to + (kViewH - 1) * 640); face_at = was; } Anew();
     }
     App& app() { return app_; }
 
@@ -156,7 +161,9 @@ private:
     void Gift() { Saved& s = app_.w.s; s.lantern = 1; s.baits |= 1 << bWorm | 1 << bShrimp | 1 << bSpoon; }      // there is no workshop to buy them in: a lamp for the night, and three baits
     static void Move(Pen& p, int dx, int dy) { const int w = p.w, h = p.h; for (int j = 0; j < h; ++j) { const int y = dy > 0 ? h - 1 - j : j, from = std::clamp(y - dy, 0, h - 1); std::memmove(p.data + y * w + std::max(0, dx), p.data + from * w + std::max(0, -dx), (w - std::abs(dx)) * 4); } }
     static constexpr fl kFade = 0.13f; static constexpr int kGap = 4;
-    uint32_t sent_[kViewH] = {}; bool all_ = true;
+    // In the copy a pixel under a portrait has this colour, the darkest blue but one; one that is really so is made black.
+    static constexpr uint16_t kKey = 0x0001; static uint32_t Keyed(uint32_t pixel, uint32_t v) { return IsFace(pixel) ? kKey : v == kKey ? 0u : v; }
+    uint32_t sent_[kViewH] = {}; bool all_ = true; FaceAt shown_;
     uint32_t* frame_; Pen p_; App app_; std::unique_ptr<Page> pages_[pgPages]; fl rest_ = 0, close_ = 0, open_ = 0; bool stay_ = false, begun_ = false, paused_ = false, over_ = false, now_ = true, faded_ = false, told_ = false, was_a_ = true, was_b_ = true;
 };
 }  // namespace
@@ -179,7 +186,8 @@ bool Pocket::Sounds(const uint8_t** data, uint32_t* size) { const Pack::Block b 
 void Pocket::Row(const Pen& p, int y, uint16_t* two) {
     const uint32_t* s = p.data + y * kViewW; auto* d = reinterpret_cast<uint32_t*>(two);
     for (int x = 0; x < kViewW; ++x) { const uint32_t v = s[x], c = (v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f); d[x] = c | c << 16; }
-    std::memcpy(two + 320, two, 640);
+    std::memcpy(two + 320, two, 640); bool face = false; for (int x = 0; x < kViewW && !face; x += 1) face = IsFace(s[x]); if (!face) return; uint32_t f[128];
+    for (int half = 0; half < 2; ++half) if (FaceRow(face_at.who, 2 * (y - face_at.y) + half, f)) for (int x = 0; x < kViewW; ++x) if (const int i = 2 * (x - face_at.x); IsFace(s[x]) && i >= 0 && i < 128) for (int k = 0; k < 2; ++k) { const uint32_t v = f[i + k]; two[half * 320 + 2 * x + k] = static_cast<uint16_t>((v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f)); }
 }
 }  // namespace games
 #endif

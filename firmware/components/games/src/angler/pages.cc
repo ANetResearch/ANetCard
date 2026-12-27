@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "games/portrait.h"
 #include "label.h"
 #include "piece.h"
 #include "cert.h"
@@ -108,15 +109,15 @@ void Land(Pen& p, uint32_t c, uint32_t edge) {      // the coast: the hill with 
 class ChartPage final : public Page {
 public:
     explicit ChartPage(App& a) : Page(a) {}
-    void Enter() override { at_ = std::clamp<int>(last_, 0, kPlaces - 1); if (!g.w.Open(at_)) at_ = 0; t_ = 0; }
+    void Enter() override { visit_.Begin(g, fcYong); at_ = std::clamp<int>(last_, 0, kPlaces - 1); if (!g.w.Open(at_)) at_ = 0; t_ = 0; }
     void Step(const Keys& k) override {
-        World& w = g.w; t_ += kDt; const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % kPlaces; if (k.left || k.up || k.wheel < 0) at_ = (at_ + kPlaces - 1) % kPlaces; if (at_ != was) { g.Sound("tick"); t_ = 0.2f; }
+        if (visit_.Step(g, k)) return; World& w = g.w; t_ += kDt; const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % kPlaces; if (k.left || k.up || k.wheel < 0) at_ = (at_ + kPlaces - 1) % kPlaces; if (at_ != was) { g.Sound("tick"); t_ = 0.2f; }
         if (k.b) { g.Sound("page"); g.Go(pgHarbour); return; } if (k.select) { g.Go(pgBook, 2 + at_ * 4); return; }
         if (k.a) { if (!w.Open(at_)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } last_ = at_; w.s.place = static_cast<uint8_t>(at_); w.s.minute = static_cast<uint16_t>(std::min<int>(kDayEnd, w.s.minute + kHomes[at_].trip / 2)); g.Sound(w.s.boat >= 3 && !kHomes[at_].shore ? "horn" : "set-out"); g.Feel(fPull); g.Dirty(); if (w.s.been >> at_ & 1 || !g.Arrive()) g.Go(pgSea); }
         no_ = std::max(0.0f, no_ - kDt);
     }
     void Draw(Pen& p) override {
-        const World& w = g.w; const bool zh = g.zh; char b[72]; Map(p, w, g.t, true); const Home& a = kHomes[at_]; const bool open = w.Open(at_);
+        if (visit_.Draw(p, g)) return; const World& w = g.w; const bool zh = g.zh; char b[72]; Map(p, w, g.t, true); const Home& a = kHomes[at_]; const bool open = w.Open(at_);
         { const int x = a.x + (no_ > 0 ? R(std::sin(no_ * 60) * 2) : 0), y = a.y; const int o = 5 + (std::fmod(g.t, 0.8f) < 0.4f); for (int s : {-1, 1}) for (int q : {-1, 1}) { p.Rect(x + s * o - (s > 0 ? 2 : 0), y + q * o, 3, 1, kBerryC); p.Rect(x + s * o, y + q * o - (q > 0 ? 2 : 0), 1, 3, kBerryC); } }
         const int top = a.y > 44 ? 1 : 51; Sheet(p, 2, top, 155, 33); Say(p, WaterName(at_, zh), 7, top + 13, open ? kPaperInk : kFaint);
         if (open) { int of; const int n = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", n, of); const int x = 152 - TinyWidth(b); Tiny(p, b, x, top + 6, kPaperInk); if (w.LegendOf(at_) >= 0 && w.s.count[w.LegendOf(at_)]) Medal(p, 3, x - 11, top + 5); const int sky = w.SkyAt(w.s.day, std::min<int>(kDayEnd, w.s.minute + a.trip / 2), at_); SkySign(p, sky, w.Moon(), w.s.minute > kNightFall, 126 - TinyWidth(b), top + 4); Fine(p, WaterSay(at_, zh), top + 26); }
@@ -133,6 +134,7 @@ public:
     static const char* Low(const char* s) { static char b[40]; std::snprintf(b, sizeof b, "%s", s); b[0] = static_cast<char>(b[0] | 32); return b; }
 
 private:
+    Visit visit_;
     void Fine(Pen& p, const char* text, int y) { const int w = LettersWidth(text); if (w <= 146) { Say(p, text, 7, y, kFaint); return; } const int over = w - 146; const fl q = std::fmod(t_, 9.0f); const int dx = R(over * Sat((q - 1.4f) / std::max(1.0f, over / 26.0f))); Pen& s = strip(); s.Clear(); Say(s, text, -dx, 12, kFaint); p.Lay(s, 7, y - 12); }      // what is too long for the line passes by
     static Pen& strip() { return Spare<1>(147, 16); }
     int at_ = 0, want_ = -1; fl t_ = 0, no_ = 0; static int last_;

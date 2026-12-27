@@ -1,4 +1,5 @@
 #include "games/fine.h"
+#include "games/portrait.h"
 
 #include <algorithm>
 #include <cmath>
@@ -64,8 +65,10 @@ void Fine::Row(int y, uint32_t* row, int w, int dx) const {
     }
 }
 void DisplayRow(const Pen& p, int y, uint32_t* to) {
-    const int u = p.fine ? p.fine->unit : 2; const uint32_t* s = p.data + y / u * p.w; bool fine = false; auto plain = [&](int x) { for (int k = 0; k < u; ++k) to[u * x + k] = s[x] & 0xffffff; };
-    for (int x = 0; x < p.w; ++x) plain(x), fine |= IsFine(s[x]); if (!fine || !p.fine) return;
+    const int u = p.fine ? p.fine->unit : 2; const uint32_t* s = p.data + y / u * p.w; bool fine = false, face = false; auto plain = [&](int x) { for (int k = 0; k < u; ++k) to[u * x + k] = s[x] & 0xffffff; };
+    for (int x = 0; x < p.w; ++x) plain(x), fine |= IsFine(s[x]), face |= IsFace(s[x]);
+    if (face && u == 2) { uint32_t row[128]; if (FaceRow(face_at.who, y - 2 * face_at.y, row)) for (int x = 0; x < p.w; ++x) if (const int i = 2 * (x - face_at.x); IsFace(s[x]) && i >= 0 && i < 128) to[2 * x] = row[i], to[2 * x + 1] = row[i + 1]; }
+    if (!fine || !p.fine) return;
     p.fine->Row(y - p.fine_y, to, u * p.w, p.fine_x); for (int x = 0; x < p.w; ++x) if (!IsFine(s[x])) plain(x);
 }
 }  // namespace games
