@@ -12,6 +12,11 @@
 
 namespace mm {
 
+// The fixed room of an encrypted connection, 17.5 KB, for somebody who keeps the network away meanwhile (a game). nullptr: in use, or this board has none.
+void* LendPool(size_t* size);
+void ReturnPool(void* pool);
+bool PoolIdle();
+
 void Init();
 bool Configured();
 esp_err_t SetKey(const char* key);

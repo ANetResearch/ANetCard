@@ -42,6 +42,7 @@
 #include "i18n.h"
 #include "look.h"
 #include "mind.h"
+#include "mm.h"
 #include "pocket_content.h"
 #include "power.h"
 #include "store.h"
@@ -67,6 +68,26 @@ struct Room {
     std::atomic<bool> failed{false}; std::atomic<uint32_t> send_us{0}, send_most{0}, rows{0}, windows{0};
     std::atomic<uint32_t> gaps{0}, level{0}, level_least{~0u}, blocks{0}, mix_left{0}, motion_left{0}, readings{0}, late{0}, lost{0}, longest{0};
 };
+// No connection begins while the game is open (hw::NetHold): the room of the encrypted ones holds the stacks of the tasks and what they share.
+struct Loan {
+    uint8_t* pool = nullptr; size_t size = 0, used = 0; TaskHandle_t tasks[3] = {}; int n = 0;
+    void Take() { if (!pool) pool = static_cast<uint8_t*>(mm::LendPool(&size)), used = 0, n = 0; }
+    void* Get(size_t n) { n = (n + 15) & ~size_t{15}; if (!pool || used + n > size) return nullptr; void* p = pool + used; used += n; return p; }
+    bool Has(const void* p) const { return pool && p >= pool && p < pool + size; }
+    // A task that deletes itself is taken out of the lists by the idle task some time later, and until then its stack must stay. So these wait, and are deleted here.
+    void Return() {
+        for (; n > 0; --n) { while (eTaskGetState(tasks[n - 1]) != eSuspended) vTaskDelay(1); vTaskDelete(tasks[n - 1]); }
+        if (pool) mm::ReturnPool(pool);
+        pool = nullptr;
+    }
+} loan;
+BaseType_t Begin(TaskFunction_t f, const char* name, uint32_t stack, UBaseType_t priority, TaskHandle_t* t) {
+    auto* tcb = static_cast<StaticTask_t*>(loan.Get(sizeof(StaticTask_t))); auto* s = tcb ? static_cast<StackType_t*>(loan.Get(stack)) : nullptr;
+    if (!s) return xTaskCreate(f, name, stack, nullptr, priority, t);
+    *t = xTaskCreateStatic(f, name, stack / sizeof(StackType_t), nullptr, priority, s, tcb); if (!*t) return pdFAIL;
+    loan.tasks[loan.n++] = *t; return pdPASS;
+}
+[[noreturn]] void End() { if (int here; loan.Has(&here)) while (true) vTaskSuspend(nullptr); vTaskDelete(nullptr); while (true) {} }
 Room* room = nullptr; std::atomic<bool> give_{false};
 
 // Above everything that paints or talks to the network: a block of 15 ms takes less than one to mix.
@@ -86,7 +107,7 @@ void MixTask(void*) {
         const int64_t t = esp_timer_get_time(); full |= t - now > 2000; ends = t - now > 2000 ? t + 60000 : std::max(ends, t) + 15000;      // it had to wait for room: then all four blocks of the speaker are full
     }
     if (on) hw::AudioPlayStop();
-    r.mix_left.store(uxTaskGetStackHighWaterMark(nullptr)); r.mix.store(nullptr); vTaskDelete(nullptr);
+    r.mix_left.store(uxTaskGetStackHighWaterMark(nullptr)); r.mix.store(nullptr); End();
 }
 // A swing is over in a tenth of a second: the sensor is read two hundred times a second, however long a picture takes.
 void MotionTask(void*) {
@@ -105,7 +126,7 @@ void MotionTask(void*) {
         if (xTaskGetTickCount() - wake > pdMS_TO_TICKS(50)) wake = xTaskGetTickCount();
         xTaskDelayUntil(&wake, std::max<TickType_t>(1, pdMS_TO_TICKS(5)));
     }
-    r.motion_left.store(uxTaskGetStackHighWaterMark(nullptr)); r.motion.store(nullptr); vTaskDelete(nullptr);
+    r.motion_left.store(uxTaskGetStackHighWaterMark(nullptr)); r.motion.store(nullptr); End();
 }
 
 // A row takes 0.26 ms on the wire and a tenth of that to make ready, so it mostly sleeps. Above the interface, which paints meanwhile, below sensor and sound.
@@ -127,7 +148,7 @@ void SendTask(void*) {
         if (result != ESP_OK) r.failed.store(true);
         xSemaphoreGive(r.idle);
     }
-    r.send.store(nullptr); vTaskDelete(nullptr);
+    r.send.store(nullptr); End();
 }
 void UntilSent() { if (room && room->idle) { xSemaphoreTake(room->idle, portMAX_DELAY); xSemaphoreGive(room->idle); } }
 
@@ -150,7 +171,7 @@ public:
             if (FILE* f = std::fopen(path, "rb")) { std::setvbuf(f, nullptr, _IONBF, 0); n = static_cast<int>(std::fread(data, 1, most, f)); std::fclose(f); }
             else n = errno == ENOENT || errno == ENOTDIR ? 0 : -1;
         }
-        store::Pin(false); return n;
+        store::Pin(false); store::Release(); return n;      // mounted it would hold 9 KB for 45 s more
     }
     bool Save(const char* name, const void* data, int n) override {
         const int64_t t0 = esp_timer_get_time(); store::Pin(true); bool ok = false;
@@ -160,7 +181,7 @@ public:
             if (!f) { mkdir(kSaves, 0775); f = std::fopen(path, "wb"); }
             if (f) { std::setvbuf(f, nullptr, _IONBF, 0); ok = std::fwrite(data, 1, n, f) == static_cast<size_t>(n) && !fsync(fileno(f)); ok = !std::fclose(f) && ok; }
         }
-        store::Pin(false); save_ms = static_cast<uint32_t>((esp_timer_get_time() - t0) / 1000); ++saves; saved = ok; if (!ok) ESP_LOGW("games", "%s was not kept", name); return ok;
+        store::Pin(false); store::Release(); save_ms = static_cast<uint32_t>((esp_timer_get_time() - t0) / 1000); ++saves; saved = ok; if (!ok) ESP_LOGW("games", "%s was not kept", name); return ok;
     }
     games::Clock Outside() override {
         if (!hw::TimeValid()) return {};
@@ -302,20 +323,20 @@ private:
         by_ui_ = false; Count(); return false;
     }
     static bool Enough() {
-        return static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Need() + static_cast<int>(sizeof(Room) + sizeof(Fingers)) + kTasks + kSpeaker + kSpare && static_cast<int>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Largest() + 1024;
+        return static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Need() + static_cast<int>(sizeof(Fingers)) + (mm::PoolIdle() ? 0 : static_cast<int>(sizeof(Room)) + kTasks) + kSpeaker + kSpare && static_cast<int>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Largest() + 1024;
     }
     bool Open() {
         const size_t free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         std::printf("HC games before free=%u largest=%u\n", static_cast<unsigned>(free), static_cast<unsigned>(largest)); free_before_ = free;
         if (!Enough()) return false;
-        if (!(room = new (std::nothrow) Room) || !(fingers_ = new (std::nothrow) Fingers) || !(game_ = games::Pocket::Open(esp_random(), gfx::Framebuffer()))) return false;
+        loan.Take(); void* const at = loan.Get(sizeof(Room)); if (!(room = at ? new (at) Room : new (std::nothrow) Room) || !(fingers_ = new (std::nothrow) Fingers) || !(game_ = games::Pocket::Open(esp_random(), gfx::Framebuffer()))) return false;
         const uint8_t* sounds = nullptr; uint32_t size = 0; if (game_->Sounds(&sounds, &size)) room->mixer.Open(sounds, size);
         TaskHandle_t t = nullptr;
-        if (hw::AudioHold(true) == ESP_OK && xTaskCreate(MixTask, "game_mix", 3072, nullptr, 8, &t) == pdPASS) room->mix.store(t); else return false;
+        if (hw::AudioHold(true) == ESP_OK && Begin(MixTask, "game_mix", 3072, 8, &t) == pdPASS) room->mix.store(t); else return false;
         if (!(room->idle = xSemaphoreCreateBinary())) return false;
-        xSemaphoreGive(room->idle); room->from = game_; if (xTaskCreate(SendTask, "game_send", 3072, nullptr, 6, &t) == pdPASS) room->send.store(t); else return false;
+        xSemaphoreGive(room->idle); room->from = game_; if (Begin(SendTask, "game_send", 3072, 6, &t) == pdPASS) room->send.store(t); else return false;
         game_->Wait(UntilSent); gfx::BeforeFrame(UntilSent);
-        if (xTaskCreate(MotionTask, "game_motion", 2560, nullptr, 7, &t) == pdPASS) room->motion.store(t);      // without it the keys are left
+        if (Begin(MotionTask, "game_motion", 2560, 7, &t) == pdPASS) room->motion.store(t);      // without it the keys are left
         return true;
     }
     void Close() {
@@ -327,7 +348,8 @@ private:
             hw::AudioHold(false);
         }
         const bool had = game_; delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; if (room && room->idle && !room->send.load()) vSemaphoreDelete(room->idle), room->idle = nullptr;
-        if (room && (room->mix.load() || room->motion.load() || room->send.load())) ESP_LOGE("games", "a task did not end"); else delete room;      // rather lost than taken from under it
+        if (room && (room->mix.load() || room->motion.load() || room->send.load())) { ESP_LOGE("games", "a task did not end"); loan.pool = nullptr; loan.n = 0; }      // rather lost than taken from under it
+        else { if (loan.Has(room)) room->~Room(); else delete room; loan.Return(); }
         room = nullptr; games::Pocket::Release(); store::Release(); hw::LedsOff();
         if (had) std::printf("HC games closed free=%u before=%u\n", static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(free_before_));
     }

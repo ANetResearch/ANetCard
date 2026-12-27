@@ -36,6 +36,8 @@ if("$ENV{ANETCARD_TEST_BUILD}" STREQUAL "1")
 elseif("$ENV{ANETCARD_TEST_BUILD}" STREQUAL "show")     # the store and the keys of the bench, but only a hand can consent
     target_compile_definitions(${COMPONENT_LIB} PRIVATE ANET_TEST_STORE)
 endif()
+# Pages and answers in words: nothing in them is done often enough to gain from being fast.
+set_source_files_properties("ctx_page.cc" "ctx_core.cc" "ctx.cc" "mind_move.cc" "mind.cc" PROPERTIES COMPILE_OPTIONS "-Os")
 target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ff_diskio_register_wl_partition" "-Wl,-u,__wrap_ff_diskio_register_wl_partition")      # safe_store.cc
 if(IDF_TARGET STREQUAL "esp32c6")      # pocket_page.cc: the game is closed before anybody writes where its content lies
     target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_partition_write" "-Wl,--wrap=esp_partition_erase_range")

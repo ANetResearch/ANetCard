@@ -36,7 +36,7 @@ void* Take(size_t n, size_t size) {
 void* PoolCalloc(size_t n, size_t size) { return Take(n, size); }
 void PoolFree(void* ptr) { heap_caps_free(ptr); }
 #else
-alignas(8) uint8_t tls_pool[17 * 1024 + 512];
+alignas(16) uint8_t tls_pool[17 * 1024 + 512];
 std::atomic<bool> tls_pool_used{false};
 
 void* PoolCalloc(size_t n, size_t size) {
@@ -66,6 +66,20 @@ void PoolFree(void* ptr) {
 }  // namespace
 
 namespace mm {
+#if CONFIG_SPIRAM
+void* LendPool(size_t*) { return nullptr; }
+void ReturnPool(void*) {}
+bool PoolIdle() { return false; }
+#else
+void* LendPool(size_t* size) {
+    bool expected = false;
+    if (!tls_pool_used.compare_exchange_strong(expected, true)) return nullptr;
+    *size = sizeof(tls_pool);
+    return tls_pool;
+}
+void ReturnPool(void* pool) { if (pool == tls_pool) tls_pool_used.store(false); }
+bool PoolIdle() { return !tls_pool_used.load(); }
+#endif
 namespace {
 
 constexpr char kBase[] = "https://api.minimax.cn";

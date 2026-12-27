@@ -3569,6 +3569,12 @@ bool HandleConsole(const char* line) {
 #else
         std::printf("HC heap tasks: not tracked in this build\n");
 #endif
+    } else if (strcasecmp(word, "heap") == 0 && std::strcmp(rest, "low") == 0) {
+        // heap low: the lowest free memory since the last "heap low". A network cycle measures its own and ends this one.
+        std::printf("HC heap low=%u free=%u largest=%u\n", static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                    static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+        heap_caps_monitor_local_minimum_free_size_stop();
+        heap_caps_monitor_local_minimum_free_size_start();
     } else if (strcasecmp(word, "heap") == 0) {
         // heap: free memory by capability (DMA-capable is what Wi-Fi buffers need).
         std::printf("HC heap all=%u dma=%u dma_largest=%u rtc=%u rtc_largest=%u internal_min=%u\n",
