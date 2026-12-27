@@ -8,6 +8,7 @@ otadata,  data, ota,     0x10000,  0x2000,
 ota_0,    app,  ota_0,   0x20000,  0x500000,
 ota_1,    app,  ota_1,   0x520000, 0x500000,
 coredump, data, coredump,0xA20000, 0x10000,
+# The last 64 KiB of bootanim (from 0x80000 in it) are the spare blocks of the store (main/safe_store.cc).
 bootanim, data, 0x40,    0xA30000, 0x90000,
 pagerfont,data, 0x43,    0xAC0000, 0x140000,
 uianim,   data, 0x41,    0xC00000, 0x70000,
