@@ -74,7 +74,7 @@ void Bank(Pen& p, const Air& a, int place, int cam, int surf);         // where 
 void Tower(Pen& p, int x, int y, const Air& a, bool lamp, fl t);        // y: its foot; the lighthouse
 
 // ---- the motor ----
-enum Beat : uint8_t { fTick, fPeck, fPull, fLift, fSlow, fBite, fStrike, fThud, fSnap, fNew, fRare, fOld, fCoin, fHeart, fPage, fLamp, fSoonRun, fSoonDive, fSoonJump, fSoonNear, fGot, fBeats };      // fSoon..: what an animal is about to do, felt before it does it; fGot: answered
+enum Beat : uint8_t { fTick, fPeck, fPull, fLift, fSlow, fBite, fStrike, fThud, fSnap, fNew, fRare, fOld, fCoin, fHeart, fPage, fLamp, fSoonBeat, fSoonNear, fSoonSway, fSoonDive, fSoonJump, fNod, fLow, fHigh, fLoose, fBurn, fBeats };      // fSoon..: what an animal is about to do, felt before it does it; fNod: the tip of the rod; fLow, fHigh: the rod is; fLoose: the hook; fBurn: the line is cut, and then there is nothing
 
 class App;
 class Page {
@@ -93,8 +93,8 @@ class App {
 public:
     explicit App(uint32_t seed);
     char letter[1500] = {};      // the text of the letter that is being drawn: too large for a stack
-    World w; Random r; Sink* out = nullptr; num* lamps = nullptr; bool zh = false; fl t = 0; bool automatic = false; int clumsy = 0;      // clumsy, for tests: 1 only ever holds A, 2 is slow, 3 answers one sign in two, and late
-    int tally[8] = {};                                                   // for tests: fights, signs, answered, eaten, and won, sharks, and taken, leaps that hurt
+    World w; Random r; Sink* out = nullptr; num* lamps = nullptr; bool zh = false; fl t = 0; bool automatic = false; int clumsy = 0;      // clumsy, for tests: HandKind (hand.h)
+    int tally[8] = {};                                                   // for tests: fights, parts, parts without a mistake, eaten, and won, sharks, and taken, mistakes
    
     int shake_x = 0, shake_y = 0;
     const char* T(const char* en, const char* z) const { return zh ? z : en; }

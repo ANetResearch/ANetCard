@@ -18,7 +18,8 @@ constexpr Rhythm kRhythms[fBeats] = {
     /* bite   */ {6, 3, {110, 45, 110}}, /* strike */ {7, 1, {70}}, /* thud */ {5, 1, {100}}, /* snap */ {8, 3, {24, 30, 110}},
     /* new    */ {6, 5, {36, 70, 36, 70, 90}}, /* rare */ {7, 7, {30, 60, 30, 60, 60, 60, 110}}, /* old */ {8, 9, {110, 160, 110, 160, 110, 90, 40, 60, 110}},
     /* coin   */ {2, 1, {16}}, /* heart */ {2, 3, {22, 80, 34}}, /* page */ {1, 1, {12}}, /* lamp */ {6, 7, {30, 120, 50, 120, 80, 120, 110}},
-    /* soon: run (quicker and quicker), dive (two long ones), jump (a breath, and a second one), near (small and light) */ {5, 7, {22, 80, 22, 50, 22, 25, 22}}, {5, 3, {60, 90, 60}}, {5, 3, {30, 130, 30}}, {5, 5, {18, 40, 18, 40, 18}}, /* got */ {4, 1, {24}}};
+    /* soon: beat (two even ones), near (quicker and quicker), sway (one long breath), dive (two long ones), jump (a breath, and a second one) */ {5, 3, {30, 170, 30}}, {5, 7, {22, 80, 22, 50, 22, 25, 22}}, {5, 1, {120}}, {5, 3, {60, 90, 60}}, {5, 3, {30, 130, 30}},
+    /* nod    */ {2, 1, {20}}, /* low */ {2, 1, {46}}, /* high */ {2, 1, {19}}, /* loose */ {4, 5, {20, 35, 20, 35, 48}}, /* burn */ {8, 5, {110, 12, 110, 12, 120}}};
 // music: a note of the scale (0..9, a..) on each beat, '.' rests; low notes behind the bar. One tune a mood, played once, then the sea alone for a while.
 struct Tune_ { const char *high, *low; fl beat; };
 constexpr Tune_ kTunes[] = {
