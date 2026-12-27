@@ -27,6 +27,20 @@ int main(int, char** argv) {
     auto same = M(Kind::kLike, "喜欢克制的文案，不用感叹号。"); CHECK(v.Add(&same) == A::kSame);
     auto better = M(Kind::kPerson, "女儿在学钢琴，每周五上课"); CHECK(v.Add(&better) == A::kBetter); CHECK(better.replaces == c.id); CHECK(better.sens == Sens::kPrivate);
     CHECK(v.GetStats().living == 4);
+    // One number or one denial makes another statement, however long the sentence is.
+    {
+        const std::string q = dir + "/turn.log"; unlink(q.c_str()); Vault w; CHECK(w.Open(q.c_str(), key, Rand));
+        const char* const kPairs[][2] = {{"The frame of the lamp in the hall is held by 4 brass screws and one long bolt", "The frame of the lamp in the hall is held by 5 brass screws and one long bolt"},
+            {"每周例会定在下午3点，在三楼的小会议室，全组都参加，会前把材料发到群里", "每周例会定在下午4点，在三楼的小会议室，全组都参加，会前把材料发到群里"},
+            {"妈妈的药改成早上三片，饭后半小时吃，和降压药分开，瓶子放在厨房的蓝盒子里", "妈妈的药改成早上两片，饭后半小时吃，和降压药分开，瓶子放在厨房的蓝盒子里"},
+            {"老周同意我们把展台搬到东门旁边的空地上，时间照旧，电费由展会承担，桌椅自带", "老周不同意我们把展台搬到东门旁边的空地上，时间照旧，电费由展会承担，桌椅自带"},
+            {"Anna does want the orange chairs from the old office moved to the new studio in spring", "Anna doesn't want the orange chairs from the old office moved to the new studio in spring"}};
+        for (const auto& k : kPairs) {
+            auto one = M(Kind::kFact, k[0]), two = M(Kind::kFact, k[1]), again = M(Kind::kFact, k[1]);
+            CHECK(w.Add(&one) == A::kNew); CHECK(w.Add(&two) == A::kBetter); CHECK(two.replaces == one.id); CHECK(w.Add(&again) == A::kSame);
+        }
+        w.Close(); unlink(q.c_str());
+    }
     Memory out[5]; int n = v.Find("屏幕能不能往下移动一点？", Sens::kOpen, out, 5); CHECK(n >= 1 && out[0].id == a.id);
     n = v.Find("女儿的钢琴课是哪天", Sens::kOpen, out, 5); CHECK(n == 0);
     n = v.Find("女儿的钢琴课是哪天", Sens::kPrivate, out, 5); CHECK(n == 1 && std::strstr(out[0].text, "周五"));

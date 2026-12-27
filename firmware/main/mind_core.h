@@ -102,7 +102,7 @@ private:
     bool Dead(uint32_t id) const { return dead_ && id >= origin_ && id - origin_ <= static_cast<uint32_t>(kMaxId) && (dead_[(id - origin_) >> 3] >> ((id - origin_) & 7) & 1); }
     void Kill(uint32_t id) { if (id >= origin_ && id - origin_ <= static_cast<uint32_t>(kMaxId)) dead_[(id - origin_) >> 3] |= 1 << ((id - origin_) & 7); }
     bool Anew(uint32_t least, uint32_t base, bool linked, bool all);      // the file written anew; all: with what replaces and removes
-    bool Best(const char* text, int* alike, uint32_t* id, int* length, Sens* sens);
+    bool Best(const char* text, int* alike, uint32_t* id, int* length, Sens* sens, uint32_t* turn);
     char path_[64] = "";
     uint8_t key_[32];
     uint8_t file_id_[16];

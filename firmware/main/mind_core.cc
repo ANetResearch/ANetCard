@@ -95,7 +95,7 @@ bool Empty(uint32_t c) {
 }  // namespace
 namespace parts {
 void Take(const char* s, Units* u) {
-    uint32_t last = 0, word = 0; int letters = 0;
+    uint32_t last = 0, word = 0; int letters = 0; bool digit = false;
     auto add = [&](uint32_t x) {
         x = x * 2654435761u; const uint16_t h = x >> 16;
         for (int i = 0; i < u->n; ++i) if (u->h[i] == h) return;
@@ -104,8 +104,8 @@ void Take(const char* s, Units* u) {
     while (true) {
         uint32_t c = *s ? Next(&s) : 0;
         if (c >= 'A' && c <= 'Z') c += 32;
-        if (Letter(c)) { word = word * 31 + c; ++letters; last = 0; continue; }
-        if (letters > 1) add(word ^ 0x5A5A0000u);
+        if (Letter(c)) { word = word * 31 + c; ++letters; digit = c <= '9'; last = 0; continue; }
+        if (letters > 1 || (letters == 1 && digit)) add(word ^ 0x5A5A0000u);
         word = 0; letters = 0;
         if (Wide(c)) {
             if (last && !(Empty(last) && Empty(c))) add(last << 16 ^ c);
@@ -166,6 +166,31 @@ const char* KindName(Kind kind) { return kKinds[static_cast<int>(kind) % static_
 const char* SensName(Sens sens) { return kSens[static_cast<int>(sens) % 3].en; }
 bool KindFrom(const char* word, Kind* out) { const int i = Which(kKinds, word); if (i < 0) return false; *out = static_cast<Kind>(i); return true; }
 bool SensFrom(const char* word, Sens* out) { const int i = Which(kSens, word); if (i < 0) return false; *out = static_cast<Sens>(i); return true; }
+
+// The numbers and the denials of a text, in their order. Two sentences that differ in nothing else do not say the same.
+uint32_t Turn(const char* s) {
+    static const char* const kTurns = "二三四五六七八九十百千万亿两半零不没无别未";      // without 一, which mostly counts nothing
+    uint32_t h = 2166136261u, word = 0;
+    bool digits = false;
+    while (true) {
+        uint32_t c = *s ? Next(&s) : 0;
+        if (c >= 'A' && c <= 'Z') c += 32;
+        const bool digit = c >= '0' && c <= '9';
+        if (digit != digits) h = (h ^ 1) * 16777619u;                       // 4 5 is not 45
+        digits = digit;
+        if (digit) h = (h ^ c) * 16777619u;
+        if (c >= 'a' && c <= 'z') { word = word * 31 + c; continue; }
+        if (c == '\'' || c == 0x2019) continue;
+        for (const char* no : {"no", "not", "never", "without", "dont", "doesnt", "didnt", "wont", "isnt", "arent", "cannot", "cant"}) {
+            uint32_t w = 0;
+            for (const char* p = no; *p; ++p) w = w * 31 + *p;
+            if (word && word == w) h = (h ^ 2) * 16777619u;
+        }
+        word = 0;
+        if (!c) return h;
+        for (const char* p = kTurns; *p;) if (Next(&p) == c) h = (h ^ c) * 16777619u;
+    }
+}
 
 int Alike(const char* a, const char* b) {
     auto* u = static_cast<Units*>(std::calloc(2, sizeof(Units)));
@@ -343,8 +368,8 @@ bool Vault::Write(const Memory& m) {
 }
 
 // The one that says most nearly the same.
-bool Vault::Best(const char* text, int* alike, uint32_t* id, int* length, Sens* sens) {
-    struct Look { Units mine, other; Memory m; Archive::Hit hit[6]; int best; uint32_t id; int length; Sens sens; };
+bool Vault::Best(const char* text, int* alike, uint32_t* id, int* length, Sens* sens, uint32_t* turn) {
+    struct Look { Units mine, other; Memory m; Archive::Hit hit[6]; int best; uint32_t id; int length; Sens sens; uint32_t turn; };
     auto* k = static_cast<Look*>(std::calloc(1, sizeof(Look)));
     if (!k) return false;
     Take(text, &k->mine);
@@ -353,12 +378,12 @@ bool Vault::Best(const char* text, int* alike, uint32_t* id, int* length, Sens* 
         k->other.n = 0;
         Take(o.text, &k->other);
         const int a = Alike(k->mine, k->other);
-        if (a > k->best) { k->best = a; k->id = o.id; k->length = static_cast<int>(std::strlen(o.text) + std::strlen(o.why)); k->sens = o.sens; }
+        if (a > k->best) { k->best = a; k->id = o.id; k->length = static_cast<int>(std::strlen(o.text) + std::strlen(o.why)); k->sens = o.sens; k->turn = Turn(o.text); }
         return true;
     };
     if (tf_) { const int n = tf_->Find(k->mine, Sens::kSealed, k->hit, 6); for (int i = 0; i < n; ++i) if (tf_->At(k->hit[i].place, &k->m)) look(k->m, k); }
     else Each(look, k);
-    *alike = k->best; *id = k->id; *length = k->length; *sens = k->sens;
+    *alike = k->best; *id = k->id; *length = k->length; *sens = k->sens; *turn = k->turn;
     crypto_wipe(k, sizeof(Look));
     std::free(k);
     return true;
@@ -370,9 +395,10 @@ Vault::Added Vault::Add(Memory* m) {
     int best = 0, length = 0;
     uint32_t id = 0;
     Sens sens = Sens::kOpen;
-    if (!Best(m->text, &best, &id, &length, &sens)) return Added::kFailed;
-    // Nearly word for word the same: the longer one stays. Much the same: the newer one stands for the older.
-    if (best >= 85 && static_cast<int>(std::strlen(m->text) + std::strlen(m->why)) <= length + 6) return Added::kSame;
+    uint32_t turn = 0;
+    if (!Best(m->text, &best, &id, &length, &sens, &turn)) return Added::kFailed;
+    // Nearly word for word the same: the longer one stays, unless a number or a denial has changed. Much the same: the newer one stands for the older.
+    if (best >= 85 && turn == Turn(m->text) && static_cast<int>(std::strlen(m->text) + std::strlen(m->why)) <= length + 6) return Added::kSame;
     if (best >= 62) {
         m->replaces = id;
         if (sens > m->sens) m->sens = sens;      // what was private stays private
@@ -461,8 +487,8 @@ bool Vault::Attach(Archive* a) {
         *n = m;
         // Kept while the card was out: the archive may have known it already.
         if (!m.gone && !m.replaces && !dead) {
-            int best = 0, length = 0; uint32_t id = 0; Sens sens = Sens::kOpen;
-            c->ok = c->v->Best(m.text, &best, &id, &length, &sens);
+            int best = 0, length = 0; uint32_t id = 0, turn = 0; Sens sens = Sens::kOpen;
+            c->ok = c->v->Best(m.text, &best, &id, &length, &sens, &turn);
             if (best >= 62) { n->replaces = id; n->sens = std::max(n->sens, sens); }
         }
         c->ok = c->ok && c->a->Append(*n) && (++c->n % 32 || c->a->Commit());
