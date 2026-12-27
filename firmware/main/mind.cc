@@ -73,6 +73,7 @@ public:
         if (xSemaphoreGetMutexHolder(lock) != xTaskGetCurrentTaskHandle() && !ui::OnTask() && !home::Claimed())
             for (int i = 0; i < 160 && anode::Busy() && !home::Yielded(); ++i) vTaskDelay(pdMS_TO_TICKS(50));
         xSemaphoreTakeRecursive(lock, portMAX_DELAY);
+        ++deep;
         store::Pin(true);
         if (!store::Available()) return;
         if (!vault) vault = new (std::nothrow) Vault;
@@ -90,9 +91,11 @@ public:
     ~Hold() {
         if (!lock) return;
         store::Pin(false);
+        if (--deep == 0 && home::Yielded()) { if (vault) vault->Close(); store::Release(); }      // a game is open: nothing stays behind
         xSemaphoreGiveRecursive(lock);
     }
     bool ok = false;
+    static inline int deep = 0;        // under the lock
 
     // Taking over the memory of another card: "old" gets this card's key, its file goes aside, "key" gets the other one, what is aside is added, "old" goes.
     // A restart finds one of those states and goes on, or back when the new key is not there yet.

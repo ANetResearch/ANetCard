@@ -323,13 +323,14 @@ private:
         by_ui_ = false; Count(); return false;
     }
     static bool Enough() {
-        return static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Need() + static_cast<int>(sizeof(Fingers)) + (mm::PoolIdle() ? 0 : static_cast<int>(sizeof(Room)) + kTasks) + kSpeaker + kSpare && static_cast<int>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Largest() + 1024;
+        return static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Need() + static_cast<int>(sizeof(Fingers)) + kTasks + (mm::PoolIdle() ? -games::Pocket::Largest() - 3072 : static_cast<int>(sizeof(Room))) + kSpeaker + kSpare && static_cast<int>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= (mm::PoolIdle() ? 9 * 1024 : games::Pocket::Largest() + 1024);
     }
     bool Open() {
         const size_t free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         std::printf("HC games before free=%u largest=%u\n", static_cast<unsigned>(free), static_cast<unsigned>(largest)); free_before_ = free;
         if (!Enough()) return false;
-        loan.Take(); void* const at = loan.Get(sizeof(Room)); if (!(room = at ? new (at) Room : new (std::nothrow) Room) || !(fingers_ = new (std::nothrow) Fingers) || !(game_ = games::Pocket::Open(esp_random(), gfx::Framebuffer()))) return false;
+        loan.Take(); void *const lap = loan.Get(games::Pocket::Largest()), *const at = loan.Get(sizeof(Room));      // the largest first: the stacks that do not fit any more come from the heap
+         if (!(room = at ? new (at) Room : new (std::nothrow) Room) || !(fingers_ = new (std::nothrow) Fingers) || !(game_ = games::Pocket::Open(esp_random(), gfx::Framebuffer(), lap))) return false;
         const uint8_t* sounds = nullptr; uint32_t size = 0; if (game_->Sounds(&sounds, &size)) room->mixer.Open(sounds, size);
         TaskHandle_t t = nullptr;
         if (hw::AudioHold(true) == ESP_OK && Begin(MixTask, "game_mix", 3072, 8, &t) == pdPASS) room->mix.store(t); else return false;
@@ -347,7 +348,7 @@ private:
             vTaskDelay(pdMS_TO_TICKS(20));      // the idle task gives their stacks back
             hw::AudioHold(false);
         }
-        const bool had = game_; delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; if (room && room->idle && !room->send.load()) vSemaphoreDelete(room->idle), room->idle = nullptr;
+        const bool had = game_; if (loan.Has(game_)) game_->~Pocket(); else delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; if (room && room->idle && !room->send.load()) vSemaphoreDelete(room->idle), room->idle = nullptr;
         if (room && (room->mix.load() || room->motion.load() || room->send.load())) { ESP_LOGE("games", "a task did not end"); loan.pool = nullptr; loan.n = 0; }      // rather lost than taken from under it
         else { if (loan.Has(room)) room->~Room(); else delete room; loan.Return(); }
         room = nullptr; games::Pocket::Release(); store::Release(); hw::LedsOff();
