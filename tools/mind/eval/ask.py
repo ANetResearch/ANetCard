@@ -15,7 +15,9 @@ def ask(q):
             r = urllib.request.Request('https://api.minimax.cn/anthropic/v1/messages', body, {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, 'x-api-key': key, 'anthropic-version': '2023-06-01'})
             a = json.load(urllib.request.urlopen(r, timeout=90))
             return dict(id=q['id'], text=''.join(p.get('text', '') for p in a.get('content', []) if p.get('type') == 'text'), stop=a.get('stop_reason'), ms=round(1000 * (time.time() - t)), **{'in': a['usage']['input_tokens'], 'out': a['usage']['output_tokens']})
-        except urllib.error.HTTPError as e: why = f'HTTP {e.code}'
+        except urllib.error.HTTPError as e:
+            why = f'HTTP {e.code}'
+            if e.code == 429: break        # the limit is shared with cards in use: stop at once
         except Exception as e: why = type(e).__name__
         time.sleep(2 ** n)
     return dict(id=q['id'], error=why)

@@ -349,12 +349,15 @@ void StartDeferred(void*, uint32_t) {
     Start();
 }
 
+std::atomic<unsigned> hellos{0}; // calls of passing cards heard, repeats counted once
+
 void OnReceive(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
     if (len < static_cast<int>(kHead) || len > static_cast<int>(kMaxFrame) || data[0] != 'A' || data[1] != 'N' ||
         data[2] != kVersion) {
         return;
     }
     if (data[3] >= 12) {      // not of a tap or a transfer
+        if (data[3] == 12) { static int64_t last = 0; const int64_t now = esp_timer_get_time(); if (now - last > 1000000) ++hellos; last = now; }
         passing::Heard(info->src_addr, info->rx_ctrl->rssi, static_cast<uint8_t>(info->rx_ctrl->channel), data, len);
         return;
     }
@@ -790,23 +793,25 @@ bool WaitFor(F done, uint32_t ms) {
 // Finds the friend: on the current channel, and without a network on its
 // last channel and then on every channel.
 bool Reach(const char* card, Link& link) {
-    auto ping = [&](int tries) {
-        for (int i = 0; i < tries; ++i) {
+    const auto ping = [&](int ms) {
+        const int64_t until = esp_timer_get_time() + ms * 1000LL;
+        do {
             pong_seen = false;
-            SendSealed(link.mac, kPing, link.key, nullptr, 0);
+            // Without the radio's acknowledgement nobody listened: ask again at once, or the short window of a dark card passes between two questions.
+            if (!SendSealed(link.mac, kPing, link.key, nullptr, 0)) { vTaskDelay(1); continue; }
             if (WaitFor([] { return pong_seen.load(); }, 40)) return true;
-        }
+        } while (esp_timer_get_time() < until);
         return false;
     };
-    // A friend in modem sleep hears only near its beacons: keep asking for a while.
+    // A dark friend listens for kListenMs in every kListenEveryMs only.
     if (CanHop()) SetChannel(link.channel);
-    if (ping(CanHop() ? 12 : 30)) return true;
+    if (ping(2 * kListenEveryMs + 200)) return true;
     if (!CanHop()) return false;
     for (int round = 0; round < 2; ++round) {
         for (uint8_t ch = 1; ch <= 13; ++ch) {
             if (ch == link.channel && round == 0) continue;
             SetChannel(ch);
-            if (ping(2)) {
+            if (ping(80)) {
                 link.channel = ch;
                 SaveLink(card, link);
                 return true;
@@ -1006,7 +1011,16 @@ void Start() {
 
 }  // namespace
 
-void Listen(bool on) { if (ready && !passing::On()) esp_now_set_wake_window(on || running.load() ? 65535 : 0); }
+namespace {
+uint16_t dark_every = kListenEveryMs, dark_window = kListenMs;      // a bench image can try others
+}  // namespace
+
+void Listen(bool on) {
+    if (!ready || passing::On()) return;                             // that one keeps the same windows, with the screen on as well
+    const bool all = on || running.load();
+    esp_wifi_connectionless_module_set_wake_interval(all ? 0 : dark_every);
+    esp_now_set_wake_window(all ? 65535 : dark_window);
+}
 
 void Init() {
     if (ready) return;
@@ -1268,6 +1282,14 @@ void Console(const char* args) {
         std::printf("HC nearby forgot card=%s\n", arg);
         return;
     }
+#ifdef ANET_TEST_BUILD
+    if (std::strcmp(sub, "window") == 0) {
+        int every = 0, window = 0;
+        if (std::sscanf(arg, "%d,%d", &every, &window) == 2) { dark_every = every; dark_window = window; hellos = 0; Listen(power::ScreenOn()); }
+        std::printf("HC nearby window every=%u ms=%u hellos=%u\n", dark_every, dark_window, hellos.load());
+        return;
+    }
+#endif
     std::printf("HC nearby ready=%d card=%s running=%d tap=%d channel=%u connected=%d outbox=%d receiving=%d\n", ready, my_card,
                 running.load(), tap.active.load(), Channel(), hw::NetConnected(), outbox_count.load(), in.active);
     for (int i = 0; i < store::ContactCount(); ++i) {

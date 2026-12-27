@@ -283,8 +283,7 @@ private:
         look::Card(r.x, r.y, r.w, r.h, focus == i);
         const int mid = r.y + (r.h - 20) / 2;
         if (i == count_) {
-            gfx::Text(readfont::Get(), r.x + 12, mid, T("Computers and tools", "电脑与工具"), look::kFg);
-            if (ctx::Reading()) gfx::TextRight(kFontSmall, r.Right() - 12, r.y + (r.h - kFontSmall.height) / 2, T("may read now", "正可读取"), look::kMuted);
+            gfx::Text(readfont::Get(), r.x + 12, mid, T("Second brain: computers", "第二大脑：允许的电脑"), look::kFg);
             return;
         }
         if (i == count_ + 1) {

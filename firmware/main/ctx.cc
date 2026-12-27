@@ -74,6 +74,8 @@ bool Save(const char* key, const void* data, size_t n) {
     return ok;
 }
 
+esp_timer_handle_t mark_timer = nullptr;        // takes the mark of the status bar away again
+
 Host host = {
     [] { return hw::TimeValid() ? static_cast<uint32_t>(time(nullptr)) : 0u; },
     [] { return esp_timer_get_time() / 1000; },
@@ -82,6 +84,7 @@ Host host = {
     [] { mind::Return(); },
     [] { mind::Changed(); },
     [] { ui::PostCommand("mindask"); ui::Wake(); },
+    [] { if (power::ScreenOn()) { ui::PostCommand("ctxmark"); if (mark_timer) { esp_timer_stop(mark_timer); esp_timer_start_once(mark_timer, 3200000); } } },
     Load, Save,
     [](bool on) { if (on) xSemaphoreTakeRecursive(lock, portMAX_DELAY); else xSemaphoreGiveRecursive(lock); },
     name, false,
@@ -400,7 +403,7 @@ void Serve(bool on) {
 std::atomic<bool> settling{false};
 void Settle() {
     if (settling.exchange(true)) return;
-    if (xTaskCreate([](void*) { settling = false; Serve(AnyNet()); if (hw::NetConnected()) esp_wifi_set_ps(Allowed() ? WIFI_PS_MIN_MODEM : WIFI_PS_MAX_MODEM); vTaskDelete(nullptr); }, "ctxnet", 3072, nullptr, 3, nullptr) != pdPASS) settling = false;
+    if (xTaskCreate([](void*) { settling = false; Serve(AnyNet() && GetSettings().on); if (hw::NetConnected()) esp_wifi_set_ps(Allowed() ? WIFI_PS_MIN_MODEM : WIFI_PS_MAX_MODEM); vTaskDelete(nullptr); }, "ctxnet", 3072, nullptr, 3, nullptr) != pdPASS) settling = false;
 }
 
 void AllowHere(bool on) {
@@ -419,21 +422,21 @@ void AllowHere(bool on) {
 // ---- pages ----------------------------------------------------------------------------------------------------------------------------------
 using ui::Rect;
 
-const char* TermLabel(Term t) { return t == Term::kOnce ? T("Once", "仅此一次") : t == Term::kHour ? T("One hour", "一小时") : t == Term::kDay ? T("Today", "今天") : T("Until taken back", "直到收回"); }
-
 void Button(const Rect& r, const char* text, bool selected, gfx::Color color = look::kFg) {
     look::Card(r.x, r.y, r.w, r.h, selected);
     gfx::TextCentered(kFontSmall, r.x + r.w / 2, r.y + (r.h - kFontSmall.height) / 2, text, color);
 }
 
-// Somebody asks. How long, and whether private ones too, stands above the two keys; nothing is given but by a key of a hand.
+const char* Permanent() { return T("Every program of this user on it can read all that is not private.", "该用户在这台电脑上的所有程序，都能读取非私密的记忆。"); }
+
+// A new computer asks: once, and one key is enough. Or a program wants to change what did not come from a program. Nothing is given but by a key of a hand.
 class AskPage : public ui::Page {
 public:
     const char* Name() const override { return "ctx-ask"; }
     gfx::Color Background() const override { return look::kBg; }
     uint32_t IdleTimeoutMs() const override { return 65000; }
     void Enter() override { Next(); }
-    void Leave() override { if (open_) Close(false); }
+    void Leave() override { if (open_) Close(false, Term::kOnce); }
     bool Update(float) override {
         Wish w;
         if (Waiting(&w)) {
@@ -445,61 +448,47 @@ public:
         return false;
     }
     void Draw() override {
-        char title[120];
-        const Need n = wish_.need;
-        const char* const f = n == Need::kPair ? T("%s on %s wants to connect and read your memories", "%2$s 上的 %1$s 要连接这张卡片并读取记忆") : n == Need::kRead ? T("%s on %s wants to read your memories", "%2$s 上的 %1$s 要读取记忆") :
-                              n == Need::kWrite ? T("%s wants to keep:", "%s 要记下：") : T("%s wants to remove or change:", "%s 要去掉或更改：");
-        std::snprintf(title, sizeof(title), f, wish_.app[0] ? wish_.app : T("A program", "一个程序"), wish_.computer);
+        char line[140];
         const int w = gfx::kWidth - 2 * look::kInset;
-        if (Short()) {
-            gfx::TextFit(kFontSmall, look::kInset, 8, title, w, look::kMuted);
-            gfx::TextWrap(readfont::Get(), look::kInset, 30, w, wish_.reason, look::kFg, 3, 24);
-        } else {
-            gfx::TextWrap(readfont::Get(), look::kInset, 6, w, title, look::kFg, 2, 24);
-            char line[140];
-            if (n == Need::kPair) std::snprintf(line, sizeof(line), T("Number %04d, if the computer shows one", "编号 %04d；电脑若显示编号，应与此相同"), wish_.number);
-            else std::snprintf(line, sizeof(line), "%s", wish_.reason);
+        if (New()) {
+            gfx::Text(readfont::Get(), look::kInset, 5, T("Allow this computer to use your memory?", "允许这台电脑使用你的记忆？"), look::kFg);
+            gfx::TextFit(readfont::Get(), look::kInset, 30, wish_.computer, w, look::kPrimary);
+            if (wish_.cable) std::snprintf(line, sizeof(line), "%s", T("AI programs there read what is not private and add to it", "电脑上的 AI 工具可读取非私密内容，并记下新内容"));
+            else std::snprintf(line, sizeof(line), T("The computer has to show the number %04d", "电脑上应显示相同的编号 %04d"), wish_.number);
             gfx::TextFit(kFontSmall, look::kInset, 57, line, w, look::kMuted);
+            Button(FocusRect(0), T("Always allow", "始终允许"), focus == 0);
+            Button(FocusRect(1), T("Today", "仅今天"), focus == 1);
+            Button(FocusRect(2), T("This time", "仅这次"), focus == 2);
+            Button(FocusRect(3), T("No", "不允许"), focus == 3, look::kMuted);
+            return;
         }
-        for (int i = 0; i < FocusCount(); ++i) {
-            const Rect r = FocusRect(i);
-            switch (What(i)) {
-                case kTerm: Button(r, TermLabel(term_), focus == i); break;
-                case kPrivate:
-                    look::Card(r.x, r.y, r.w, r.h, focus == i);
-                    gfx::Text(kFontSmall, r.x + 10, r.y + (r.h - kFontSmall.height) / 2, T("Private too", "连同私密"), look::kFg);
-                    look::Switch(r.Right() - 8 - look::kSwitchW, r.y + (r.h - look::kSwitchH) / 2, private_);
-                    break;
-                case kYes: Button(r, T("Allow", "允许"), focus == i); break;
-                default: Button(r, T("No", "不允许"), focus == i, look::kMuted);
-            }
-        }
+        std::snprintf(line, sizeof(line), T("%s on %s wants to change or remove:", "%2$s 上的 %1$s 要更改或去掉："), wish_.app, wish_.computer);
+        gfx::TextFit(kFontSmall, look::kInset, 8, line, w, look::kMuted);
+        gfx::TextWrap(readfont::Get(), look::kInset, 30, w, wish_.reason, look::kFg, 3, 24);
+        Button(FocusRect(0), T("Allow", "允许"), focus == 0);
+        Button(FocusRect(1), T("No", "不允许"), focus == 1, look::kMuted);
     }
-    int FocusCount() const override { return wish_.need == Need::kForget ? 2 : wish_.need == Need::kWrite ? 3 : 4; }
+    int FocusCount() const override { return New() ? 4 : 2; }
     Rect FocusRect(int i) const override {
-        const int w = gfx::kWidth - 2 * look::kInset, half = (w - 8) / 2;
-        if (!Short()) return {look::kInset + (i % 2) * (half + 8), i < 2 ? 82 : 126, half, 36};
-        const int n = FocusCount(), third = (w - 8 * (n - 1)) / n;
-        return {look::kInset + i * (third + 8), 126, third, 36};
+        const int w = gfx::kWidth - 2 * look::kInset, third = (w - 16) / 3, half = (w - 8) / 2;
+        if (!New()) return {look::kInset + i * (half + 8), 126, half, 36};
+        return i == 0 ? Rect{look::kInset, 80, w, 40} : Rect{look::kInset + (i - 1) * (third + 8), 128, third, 34};
     }
     void Activate(int i) override {
         if (esp_timer_get_time() - since_ < 700000) return;      // a press meant for the page before gives nothing away
-        const Item w = What(i);
-        if (w != kNo && !mind::ByHand()) { std::printf("HC ctx: a key of the console does not count\n"); return; }
-        if (w == kTerm) { term_ = static_cast<Term>((static_cast<int>(term_) + 1) % 4); ui::RequestFullRedraw(); }
-        else if (w == kPrivate) { private_ = !private_; ui::RequestFullRedraw(); }
-        else { Close(w == kYes); ui::Pop(); }
+        const bool yes = i < (New() ? 3 : 1);
+        if (yes && !mind::ByHand()) { std::printf("HC ctx: a key of the console does not count\n"); return; }
+        Close(yes, i == 0 ? Term::kAlways : i == 1 ? Term::kDay : Term::kOnce);
+        if (yes) { fx::Play(fx::Cue::kDone); if (New()) ui::Toast(i == 0 ? T("Allowed. Settings, Second brain, shows it.", "已允许，可在 设置 → 第二大脑 中移除") : T("Allowed", "已允许")); }
+        ui::Pop();
     }
 private:
-    enum Item { kTerm, kPrivate, kYes, kNo };
-    bool Short() const { return wish_.need == Need::kWrite || wish_.need == Need::kForget; }
-    Item What(int i) const { return wish_.need == Need::kForget ? static_cast<Item>(i + 2) : wish_.need == Need::kWrite ? (i == 0 ? kTerm : static_cast<Item>(i + 1)) : static_cast<Item>(i); }
+    bool New() const { return wish_.need == Need::kPair; }
     void Next() { if (Waiting(&wish_)) Reset(); else open_ = false; }
-    void Reset() { open_ = true; since_ = esp_timer_get_time(); private_ = false; term_ = Short() ? Term::kOnce : Term::kDay; ui::SetFocus(this, wish_.need == Need::kForget ? 1 : wish_.need == Need::kWrite ? 1 : 2); }
-    void Close(bool yes) { open_ = false; Answer(yes, term_, private_); page_changed = true; }
+    void Reset() { open_ = true; since_ = esp_timer_get_time(); ui::SetFocus(this, New() ? 0 : 1); }
+    void Close(bool yes, Term term) { open_ = false; Answer(yes, term); page_changed = true; }
     Wish wish_{};
-    Term term_ = Term::kDay;
-    bool open_ = false, private_ = false;
+    bool open_ = false;
     int64_t since_ = 0;
 };
 AskPage ask_page;
@@ -516,7 +505,7 @@ public:
     void Draw() override {
         look::Header(T("Connect a computer", "连接一台电脑"));
         const int w = gfx::kWidth - 2 * look::kInset;
-        if (!code_[0]) { gfx::TextWrap(readfont::Get(), look::kInset, 44, w, T("Plug the card in; the program does the rest. Without a cable, allow this network first.", "用 USB 线连接卡片，其余由程序完成。不用线时，先打开“经 Wi-Fi 使用”。"), look::kFg, 4, 26); return; }
+        if (!code_[0]) { gfx::TextWrap(readfont::Get(), look::kInset, 44, w, T("Allow this network first. Over the cable no code is needed: plug the card in.", "请先打开“经 Wi-Fi”。使用 USB 线时不需要代码，插上即可。"), look::kFg, 4, 26); return; }
         for (int i = 0; i < 4; ++i) { char four[5]; std::snprintf(four, sizeof(four), "%.4s", code_ + 4 * i); gfx::Text(kFontTitle, look::kInset + i * 76, 48, four, look::kFg); }
         gfx::TextWrap(kFontSmall, look::kInset, 96, w, T("On the computer: anet_context.py pair, a space, this code. Good for three minutes and one try.", "在电脑上输入 anet_context.py pair，空格，再输入此码。三分钟内有效，只能试一次。"), look::kMuted, 3, 20);
     }
@@ -559,39 +548,105 @@ private:
 };
 DirectPage direct_page;
 
+void When(uint32_t at, char* out, size_t n) {
+    const time_t t = at;
+    struct tm d;
+    if (!at || !localtime_r(&t, &d)) std::snprintf(out, n, "-"); else std::strftime(out, n, "%m-%d %H:%M", &d);
+}
+
 class ComputerPage : public ui::Page {
 public:
     const char* Name() const override { return "ctx-computer"; }
     gfx::Color Background() const override { return look::kBg; }
-    void Open(int computer, const char* name) { at_ = computer; std::snprintf(name_, sizeof(name_), "%s", name); sure_ = false; focus = 0; ui::Push(this); }
+    void Open(int computer, const Computer& c) { at_ = computer; c_ = c; sure_ = false; focus = 0; ui::Push(this); }
     void Draw() override {
-        look::Header(name_);
-        Grant g[4];
-        const int n = Grants(at_, g, 4);
-        if (!n) gfx::Text(kFontSmall, look::kInset, 42, T("No program may read now.", "目前没有程序可以读取。"), look::kMuted);
-        for (int i = 0; i < n; ++i) {
-            char line[90];
-            std::snprintf(line, sizeof(line), "%s · %s%s%s", g[i].app, TermLabel(g[i].term), g[i].most == mind::Sens::kPrivate ? T(" · private too", " · 连同私密") : "", g[i].write ? T(" · may add", " · 可写入") : "");
-            gfx::TextFit(kFontSmall, look::kInset, 36 + i * 21, line, gfx::kWidth - 2 * look::kInset, look::kFg);
-        }
-        Button(FocusRect(0), T("Take back", "收回许可"), focus == 0);
-        if (at_ != kDirect) Button(FocusRect(1), sure_ ? T("Press again", "再按一次") : T("Remove computer", "移除电脑"), focus == 1, sure_ ? look::kPrimary : look::kFg);
+        const int w = gfx::kWidth - 2 * look::kInset;
+        char line[90], day[16];
+        look::Header(c_.name);
+        When(c_.seen, day, sizeof(day));
+        std::snprintf(line, sizeof(line), T("%s · last used %s", "%s · 最近使用 %s"), Terms(c_), day);
+        gfx::TextFit(kFontSmall, look::kInset, 32, line, w, look::kFg);
+        gfx::TextWrap(kFontSmall, look::kInset, 50, w, Permanent(), look::kMuted, 2, 18);
+        const Rect r = FocusRect(0);
+        look::Card(r.x, r.y, r.w, r.h, focus == 0);
+        gfx::Text(kFontSmall, r.x + 12, r.y + (r.h - kFontSmall.height) / 2, T("Private ones too", "也可读取私密内容"), look::kFg);
+        look::Switch(r.Right() - 12 - look::kSwitchW, r.y + (r.h - look::kSwitchH) / 2, c_.flags & kPrivateToo);
+        Button(FocusRect(1), sure_ ? T("Press again to remove", "再按一次即移除") : T("Remove", "移除这台电脑"), focus == 1, sure_ ? look::kPrimary : look::kFg);
     }
-    int FocusCount() const override { return at_ == kDirect ? 1 : 2; }
-    Rect FocusRect(int i) const override { const int half = (gfx::kWidth - 2 * look::kInset - 8) / 2; return {look::kInset + i * (half + 8), 126, half, 36}; }
+    int FocusCount() const override { return 2; }
+    Rect FocusRect(int i) const override { return {look::kInset, 90 + i * 39, gfx::kWidth - 2 * look::kInset, 34}; }
     void Activate(int i) override {
-        if (i == 0) TakeBack(at_);
-        else if (!sure_) { sure_ = true; ui::RequestFullRedraw(); return; }
+        if (i == 0) {
+            if (!mind::ByHand()) return;
+            c_.flags ^= kPrivateToo;
+            SetPrivate(at_, c_.flags & kPrivateToo);
+        } else if (!sure_) sure_ = true;
         else { Remove(at_); ui::Pop(); }
         page_changed = true;
         ui::RequestFullRedraw();
     }
+    static const char* Terms(const Computer& c) { return c.term == Term::kDay ? T("Today", "仅今天") : c.term == Term::kOnce ? T("This time", "仅这次") : c.flags & kByItself ? T("Let in by itself, cable only", "自动允许，仅经 USB") : T("Always allowed", "始终允许"); }
 private:
     int at_ = 0;
     bool sure_ = false;
-    char name_[kName + 1] = "";
+    Computer c_{};
 };
 ComputerPage computer_page;
+
+// What happens when an unknown computer is on the cable.
+class UsbPage : public ui::Page {
+public:
+    const char* Name() const override { return "ctx-usb"; }
+    gfx::Color Background() const override { return look::kBg; }
+    void Enter() override { focus = static_cast<int>(GetSettings().usb); }
+    void Draw() override {
+        look::Header(T("Over USB", "经 USB 线使用"));
+        for (int i = 0; i < 3; ++i) {
+            const Rect r = FocusRect(i);
+            look::Card(r.x, r.y, r.w, r.h, focus == i);
+            gfx::Text(kFontSmall, r.x + 12, r.y + (r.h - kFontSmall.height) / 2, Label(static_cast<Usb>(i)), look::kFg);
+            if (static_cast<int>(GetSettings().usb) == i) gfx::TextRight(kFontSmall, r.Right() - 12, r.y + (r.h - kFontSmall.height) / 2, "\x05", look::kFg);
+        }
+        gfx::TextWrap(kFontSmall, look::kInset, 130, gfx::kWidth - 2 * look::kInset, T("Every computer: whoever plugs the card in reads all that is not private.", "所有电脑：把卡片插到任何电脑上，那里的程序都能读取非私密的记忆。"), look::kMuted, 2, 18);
+    }
+    int FocusCount() const override { return 3; }
+    Rect FocusRect(int i) const override { return {look::kInset, 32 + i * 32, gfx::kWidth - 2 * look::kInset, 29}; }
+    void Activate(int i) override {
+        if (i != static_cast<int>(Usb::kOff) && !mind::ByHand()) return;
+        SetUsb(static_cast<Usb>(i));
+        page_changed = true;
+        ui::Pop();
+    }
+    static const char* Label(Usb u) { return u == Usb::kAsk ? T("Ask for each new computer", "新电脑先询问一次") : u == Usb::kAll ? T("Every computer, without asking", "所有电脑，不再询问") : T("Off", "关闭"); }
+};
+UsbPage usb_page;
+
+class UsesPage : public ui::Page {
+public:
+    const char* Name() const override { return "ctx-uses"; }
+    gfx::Color Background() const override { return look::kBg; }
+    bool CursorVisible() const override { return false; }
+    void Enter() override { n_ = Uses(u_, kUses); focus = 0; }
+    void Draw() override {
+        look::Header(T("Last uses", "最近的使用"));
+        if (!n_) gfx::Text(kFontSmall, look::kInset, 42, T("Nothing yet", "还没有"), look::kMuted);
+        for (int i = 0; i < kPage && focus * kPage + i < n_; ++i) {
+            const Use& u = u_[focus * kPage + i];
+            char day[16], line[100];
+            When(u.at, day, sizeof(day));
+            const char* const what = u.what == 'r' ? T("read", "读取") : u.what == 'w' ? T("added", "记下") : u.what == 'c' ? T("changed", "更改") : T("removed", "去掉");
+            std::snprintf(line, sizeof(line), "%s  %s · %s · %s %d", day, u.app, u.computer, what, u.times);
+            gfx::TextFit(kFontSmall, look::kInset, 34 + i * 22, line, gfx::kWidth - 2 * look::kInset, look::kFg);
+        }
+    }
+    int FocusCount() const override { return std::max(1, (n_ + kPage - 1) / kPage); }
+    Rect FocusRect(int i) const override { return {0, 30 + i, gfx::kWidth, 140}; }
+private:
+    static constexpr int kPage = 6;
+    Use u_[kUses];
+    int n_ = 0;
+};
+UsesPage uses_page;
 
 class MainPage : public ui::Page {
 public:
@@ -606,39 +661,52 @@ public:
         return again;
     }
     void Draw() override {
-        look::Header(T("Computers and tools", "电脑与工具"));
+        look::Header(T("Second brain", "第二大脑"));
         for (int i = first_; i < std::min(FocusCount(), first_ + kVisible); ++i) {
             const Rect r = FocusRect(i);
             look::Card(r.x, r.y, r.w, r.h, focus == i);
-            char big[60], small[80];
-            const bool one = i >= 3 && i - 3 < n_;
-            if (i == 0) { std::snprintf(big, sizeof(big), "%s", T("Over Wi-Fi", "经 Wi-Fi 使用")); std::snprintf(small, sizeof(small), here_[0] ? T("in the network %s", "当前网络 %s") : "%s", here_[0] ? here_ : T("no network now", "目前没有连接网络")); }
-            else if (i == 1) { std::snprintf(big, sizeof(big), "%s", T("Connect a computer", "连接一台电脑")); std::snprintf(small, sizeof(small), "%s", T("by cable or with a code", "用 USB 线，或输入一次性代码")); }
-            else if (i == 2) { std::snprintf(big, sizeof(big), "%s", T("Direct address", "直接访问地址")); std::snprintf(small, sizeof(small), "%s", DirectOn() ? T("on, not encrypted", "已打开，不加密") : T("off", "已关闭")); }
-            else {
-                Grant g[kGrants];
-                const int k = Grants(one ? at_[i - 3] : kDirect, g, kGrants);
-                std::snprintf(big, sizeof(big), "%s", one ? pcs_[i - 3].name : T("Direct address: programs", "直接访问的程序"));
-                std::snprintf(small, sizeof(small), k ? T("%d programs may read", "%d 个程序可以读取") : T("no program may read", "没有程序可以读取"), k);
+            const char* big = "";
+            char small[90] = "";
+            int on = -1, pc = -1;
+            const auto say = [&](const char* b, const char* t) { big = b; std::snprintf(small, sizeof(small), "%s", t); };
+            switch (What(i, &pc)) {
+                case kOn: say(T("For AI programs", "供 AI 工具使用"), set_.on ? T("on computers you allowed", "在你允许过的电脑上") : T("off: nobody reads anything", "已关闭：任何程序都不能读取")); on = set_.on; break;
+                case kUsb: say(T("Over USB", "经 USB 线"), UsbPage::Label(set_.usb)); break;
+                case kLan: big = T("Over Wi-Fi", "经 Wi-Fi"); std::snprintf(small, sizeof(small), here_[0] ? T("in the network %s", "当前网络 %s") : "%s", here_[0] ? here_ : T("no network now", "目前没有连接网络")); on = allowed_; break;
+                case kUsesRow: say(T("Last uses", "最近的使用"), T("which program, when", "哪个程序，什么时间")); break;
+                case kCodeRow: say(T("Connect without a cable", "不用线连接电脑"), T("with a code, in this Wi-Fi", "在当前 Wi-Fi 中，输入一次性代码")); break;
+                case kDirectRow: say(T("Direct address", "直接访问地址"), direct_ ? T("on, not encrypted", "已打开，不加密") : T("off", "已关闭")); break;
+                default: { char day[16]; When(pcs_[pc].seen, day, sizeof(day)); big = pcs_[pc].name; std::snprintf(small, sizeof(small), "%s · %s", ComputerPage::Terms(pcs_[pc]), day); }
             }
             gfx::TextFit(readfont::Get(), r.x + 12, r.y + 1, big, r.w - 60, look::kFg);
             gfx::TextFit(kFontSmall, r.x + 12, r.y + 26, small, r.w - 60, look::kFaint);
-            if (i == 0) look::Switch(r.Right() - 12 - look::kSwitchW, r.y + (r.h - look::kSwitchH) / 2, allowed_);
+            if (on >= 0) look::Switch(r.Right() - 12 - look::kSwitchW, r.y + (r.h - look::kSwitchH) / 2, on);
         }
     }
-    int FocusCount() const override { return 3 + n_ + direct_; }
+    int FocusCount() const override { return kRows + n_; }
     Rect FocusRect(int i) const override { return {8, 32 + (i - first_) * 46, gfx::kWidth - 16, 43}; }
     void Activate(int i) override {
-        if (i == 0) { if (!mind::ByHand()) return; if (!here_[0]) ui::Toast(T("No network", "网络未连接"), true); else AllowHere(!allowed_); Load(); ui::RequestFullRedraw(); }
-        else if (i == 1) ui::Push(&code_page);
-        else if (i == 2) ui::Push(&direct_page);
-        else if (i - 3 < n_) computer_page.Open(at_[i - 3], pcs_[i - 3].name);
-        else computer_page.Open(kDirect, T("Direct address", "直接访问地址"));
+        int pc = -1;
+        switch (What(i, &pc)) {
+            case kOn: if (!set_.on && !mind::ByHand()) return; SetOn(!set_.on); Settle(); break;
+            case kUsb: ui::Push(&usb_page); return;
+            case kLan: if (!mind::ByHand()) return; if (!here_[0]) ui::Toast(T("No network", "网络未连接"), true); else AllowHere(!allowed_); break;
+            case kUsesRow: ui::Push(&uses_page); return;
+            case kCodeRow: ui::Push(&code_page); return;
+            case kDirectRow: ui::Push(&direct_page); return;
+            default: computer_page.Open(at_[pc], pcs_[pc]); return;
+        }
+        Load();
+        ui::RequestFullRedraw();
     }
 private:
     static constexpr int kVisible = 3;
-    void Load() { n_ = Computers(pcs_, kComputers, at_); direct_ = DirectOn(); allowed_ = Allowed(); if (!Here(here_)) here_[0] = 0; focus = std::min(focus, FocusCount() - 1); }
+    // The computers stand after the three switches.
+    enum Row { kOn, kUsb, kLan, kUsesRow, kCodeRow, kDirectRow, kRows, kPc };
+    Row What(int i, int* pc) const { if (i < 3) return static_cast<Row>(i); if (i < 3 + n_) { *pc = i - 3; return kPc; } return static_cast<Row>(i - n_); }
+    void Load() { n_ = Computers(pcs_, kComputers, at_); set_ = GetSettings(); direct_ = DirectOn(); allowed_ = Allowed(); if (!Here(here_)) here_[0] = 0; focus = std::min(focus, FocusCount() - 1); }
     Computer pcs_[kComputers];
+    Settings set_{};
     int at_[kComputers], n_ = 0, first_ = 0, drawn_ = -1;
     bool direct_ = false, allowed_ = false;
     char here_[33] = "";
@@ -655,6 +723,7 @@ void Start() {
     host.test = mind::TestImage();
     Init(&host);
     Fingerprint(print_);
+    { const esp_timer_create_args_t t = {.callback = [](void*) { ui::PostCommand("ctxmark"); }, .arg = nullptr, .dispatch_method = ESP_TIMER_TASK, .name = "ctxmark", .skip_unhandled_events = true}; esp_timer_create(&t, &mark_timer); }
     if (!Load("nets", nets, sizeof(nets))) std::memset(nets, 0, sizeof(nets));
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, [](void*, esp_event_base_t, int32_t, void*) { page_changed = true; if (AnyNet()) Settle(); }, nullptr);
     if (AnyNet() && hw::NetConnected()) Settle();
@@ -697,13 +766,15 @@ void Console(const char* args) {
         else if (!std::strncmp(args, "direct ", 7)) { SetDirect(!std::strcmp(args + 7, "on")); Token(t); std::printf("HC ctx token=%s\n", t); }
         else if (!std::strcmp(args, "code")) { NewCode(c); std::printf("HC ctx code=%s\n", c); }
         else if (!std::strcmp(args, "page")) ui::Push(&main_page);
+        else if (!std::strncmp(args, "usb ", 4)) SetUsb(static_cast<Usb>(std::clamp(std::atoi(args + 4), 0, 2)));
+        else if (!std::strcmp(args, "on") || !std::strcmp(args, "off")) { SetOn(args[1] == 'n'); Settle(); }
         else if (!std::strcmp(args, "forget")) for (int i = 0; i < kComputers; ++i) Remove(i);
     }
     Computer* p = static_cast<Computer*>(std::calloc(kComputers, sizeof(Computer)));
     int at[kComputers];
     const int n = p ? Computers(p, kComputers, at) : 0;
     std::free(p);
-    std::printf("HC ctx computers=%d standing=%d reading=%d lan=%d server=%d mdns=%d direct=%d cable=%lu net=%lu http=%lu slowest_ms=%lu stack_left=%lu heap_free=%u lowest=%u\n", n, Standing(), Reading(), Allowed(), door != nullptr, mdns != nullptr, DirectOn(),
+    std::printf("HC ctx computers=%d on=%d usb=%d lan=%d server=%d mdns=%d direct=%d cable=%lu net=%lu http=%lu slowest_ms=%lu stack_left=%lu heap_free=%u lowest=%u\n", n, GetSettings().on, static_cast<int>(GetSettings().usb), Allowed(), door != nullptr, mdns != nullptr, DirectOn(),
                 static_cast<unsigned long>(meter.cable), static_cast<unsigned long>(meter.net), static_cast<unsigned long>(meter.direct), static_cast<unsigned long>(meter.slowest_ms), static_cast<unsigned long>(meter.stack_left),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)));
     meter.slowest_ms = 0;
@@ -711,7 +782,7 @@ void Console(const char* args) {
 
 bool OnNet() { return door && Allowed(); }
 ui::Page* Page() { return &main_page; }
-bool IsPage(const ui::Page* p) { return p == &ask_page || p == &code_page || p == &direct_page || p == &computer_page || p == &main_page; }
+bool IsPage(const ui::Page* p) { return p == &ask_page || p == &code_page || p == &direct_page || p == &computer_page || p == &usb_page || p == &uses_page || p == &main_page; }
 bool Secret() { return ui::Contains(&ask_page) || ui::Contains(&code_page) || ui::Contains(&direct_page); }
 
 }  // namespace ctx

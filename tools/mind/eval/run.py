@@ -55,12 +55,18 @@ def build():
 
 class Asker:
     def __init__(self, command, cache):
-        self.command, self.cache, self.tokens, self.ms, self.calls = shlex.split(command), cache, [0, 0], [], 0; os.makedirs(cache, exist_ok=True)
+        self.command, self.cache, self.tokens, self.ms, self.calls = shlex.split(command), cache, [0, 0], [], 0; self.stored, self.pace, self.last = False, 0, 0; os.makedirs(cache, exist_ok=True)
 
     def __call__(self, qs):
         """qs: list of (system, user, max, turn). Same length of answers."""
         ids = [hashlib.sha256(json.dumps(q, ensure_ascii=False).encode()).hexdigest()[:24] for q in qs]; new = {i: q for i, q in zip(ids, qs) if not os.path.exists(f'{self.cache}/{i}.json')}
-        if new:
+        if self.stored: return [json.load(open(f'{self.cache}/{i}.json'))['text'] if i not in new else None for i in ids]
+        if self.pace:       # one by one, each answer kept at once: the limit of the service is shared with cards in use
+            for i, q in new.items():
+                time.sleep(max(0, self.last + self.pace - time.time())); self.last = time.time(); a = json.loads(subprocess.run(self.command, input=json.dumps(dict(id=i, system=q[0], user=q[1], max=q[2]), ensure_ascii=False), stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()[-1])
+                if 'error' in a: sys.exit(f'the model service does not answer, stopped: {a["error"]}')
+                json.dump(a, open(f'{self.cache}/{i}.json', 'w'), ensure_ascii=False)
+        elif new:
             r = subprocess.run(self.command, input='\n'.join(json.dumps(dict(id=i, system=q[0], user=q[1], max=q[2]), ensure_ascii=False) for i, q in new.items()), stdout=subprocess.PIPE, text=True, check=True)
             for s in r.stdout.splitlines():
                 a = json.loads(s)
@@ -77,16 +83,18 @@ def unix(day): return str(int(time.mktime(time.strptime(day[0] + ' ' + day[2], '
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--ask', required=True); a.add_argument('--set', default='dev'); a.add_argument('--times', type=int, default=3); a.add_argument('--show', action='store_true'); a.add_argument('--summary'); a.add_argument('--cache', default=tempfile.gettempdir() + '/mind-answers'); a.add_argument('--only'); a.add_argument('--json'); o = a.parse_args()
-    d = build(); card = d + '/card'; ask = Asker(o.ask, o.cache)
+    a.add_argument('--ask', required=True); a.add_argument('--set', default='dev'); a.add_argument('--times', type=int, default=3); a.add_argument('--show', action='store_true'); a.add_argument('--summary'); a.add_argument('--rules', help='a file with other rules than those of the card, to compare'); a.add_argument('--pace', type=float, default=0, help='seconds between two questions'); a.add_argument('--stored', action='store_true', help='count only what has been answered before'); a.add_argument('--cache', default=tempfile.gettempdir() + '/mind-answers'); a.add_argument('--only'); a.add_argument('--json'); o = a.parse_args()
+    d = build(); card = d + '/card'; ask = Asker(o.ask, o.cache); ask.stored, ask.pace = o.stored, o.pace
     run = lambda *w, i='': subprocess.run([card, *w], input=i, stdout=subprocess.PIPE, text=True, check=True).stdout
-    rules = run('rules').strip('\n'); before = open(o.summary, encoding='utf-8').read().rstrip('\n') + '\n' if o.summary else ''
+    rules = open(o.rules, encoding='utf-8').read() if o.rules else run('rules').strip('\n'); before = open(o.summary, encoding='utf-8').read().rstrip('\n') + '\n' if o.summary else ''
     cases = [c for k in (['dev', 'held'] if o.set == 'all' else [o.set]) for f in ('talk', 'days') for c in read(f'{HERE}/{f}_{k}.txt') if not o.only or c.name in o.only.split(',')]
     jobs = [(c, t, f'{d}/{c.name}-{t}.log') for c in cases for t in range(o.times)]
     for step in range(max(len(c.days) for c in cases)):
         now_jobs = [j for j in jobs if step < len(j[0].days)]
         answers = ask([(before.replace('%s', now(c.days[step][0])) + rules.replace('%s', now(c.days[step][0])), '\n'.join(c.days[step][1]) + '\n', 1300, t) for c, t, _ in now_jobs])
-        for (c, t, v), text in zip(now_jobs, answers): run('keep', v, unix(c.days[step][0]), f'rec {step + 1}', i=text)
+        jobs = [j for j in jobs if j not in now_jobs or answers[now_jobs.index(j)] is not None]
+        for (c, t, v), text in zip(now_jobs, answers):
+            if text is not None: run('keep', v, unix(c.days[step][0]), f'rec {step + 1}', i=text)
     verdicts = json.load(open(HERE + '/verdicts.json', encoding='utf-8')) if os.path.exists(HERE + '/verdicts.json') else {}
     n = collections.Counter(); seen = {}
     for c, t, v in jobs:
@@ -114,7 +122,7 @@ def main():
     p = lambda x, y: f'{x}/{y} ({100 * x / max(1, y):.0f} %)'
     print(f'{o.set}: {len(cases)} cases, {o.times} times each. kept {p(n["kept"], n["wanted"])}; with their reason {p(n["reasons there"], n["reasons wanted"])}; wrongly kept {p(n["wrong"], n["lines"])} of the lines')
     print('  ' + ', '.join(f'{k} {v}' for k, v in sorted(n.items()) if k not in ('kept', 'wanted', 'wrong', 'lines', 'reasons there', 'reasons wanted')))
-    print(f'  {ask.calls} calls, {ask.tokens[0] / max(1, ask.calls):.0f} tokens in and {ask.tokens[1] / max(1, ask.calls):.0f} out each, median {sorted(ask.ms)[len(ask.ms) // 2]} ms')
+    print(f'  {ask.calls} calls, {ask.tokens[0] / max(1, ask.calls):.0f} tokens in and {ask.tokens[1] / max(1, ask.calls):.0f} out each, median {sorted(ask.ms)[len(ask.ms) // 2]} ms') if ask.calls else None
     if o.json: json.dump(n, open(o.json, 'w'))
 
 

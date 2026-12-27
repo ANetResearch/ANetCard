@@ -41,7 +41,7 @@ constexpr size_t kWaveHead = 4 + 8 + 8 + 32, kWave = kWaveHead + 24 + 16, kLine 
 constexpr int kNearRssi = -84;                    // the same room or street corner, not the next house
 
 // The radio of a listening card opens for kWindowMs in every kIntervalMs; a hello is repeated for longer than one interval.
-constexpr uint16_t kIntervalMs = 500, kWindowMs = 25;
+constexpr uint16_t kIntervalMs = nearby::kListenEveryMs, kWindowMs = nearby::kListenMs;
 constexpr int kRepeats = 27, kRepeatMs = 20;
 constexpr int64_t kEveryUs = 30 * 1000000LL, kEveryOpenUs = 4 * 1000000LL;      // between hellos; while the page is open
 constexpr int64_t kKeyUs = 15 * 60 * 1000000LL;
@@ -320,8 +320,9 @@ void OnWave(const Item& it) {
 }
 
 void Radio(bool open) {
-    esp_wifi_connectionless_module_set_wake_interval(open ? kIntervalMs : 0);
-    esp_now_set_wake_window(open ? kWindowMs : power::ScreenOn() ? 65535 : 0);
+    if (!open) return nearby::Listen(power::ScreenOn());
+    esp_wifi_connectionless_module_set_wake_interval(kIntervalMs);
+    esp_now_set_wake_window(kWindowMs);
 }
 
 bool Open() {

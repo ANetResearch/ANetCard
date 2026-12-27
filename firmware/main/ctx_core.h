@@ -19,20 +19,25 @@
 
 namespace ctx {
 
-constexpr int kComputers = 6, kGrants = 12, kSessions = 4;
+constexpr int kComputers = 8, kSessions = 4, kUses = 12;
 constexpr int kName = 24;                    // of a computer or a program, bytes
 constexpr int kDirect = 100;                 // "computer" of those that come without the channel
 constexpr size_t kMostFrame = 2400;          // a request with everything around it
 constexpr int kCode = 16;                    // characters of the code for a pairing without cable (80 bits)
 
-enum class Term : uint8_t { kOnce, kHour, kDay, kAlways };
-enum class Need : uint8_t { kPair, kRead, kWrite, kForget };
+// The owner allows a computer, once. From then on every program of that user on it may read what is not private and add new things, without a question;
+// the name of the program goes into the list of uses only. A computer that is not allowed any more is not known any more.
+enum class Term : uint8_t { kOnce, kDay, kAlways };          // this connection, at most an hour; until midnight; until it is removed. Only the last is kept over a start of the card
+enum class Usb : uint8_t { kAsk, kAll, kOff };               // an unknown computer on the cable: ask, let in, refuse all
+enum class Need : uint8_t { kPair, kForget };                // later questions are only for this: a program wants to change or remove what did not come from a program
+constexpr uint8_t kPrivateToo = 1, kByItself = 2;            // flags of a computer; let in by Usb::kAll: on the cable only, and only while that holds
 
-struct Computer { uint8_t key[32]; char name[kName + 1]; uint8_t used, spare[2]; uint32_t added, seen; };
-struct Grant { uint8_t computer; bool used, write; mind::Sens most; Term term; char app[kName + 1]; int64_t until; };
+struct Computer { uint8_t key[32]; char name[kName + 1]; uint8_t used, flags; Term term; uint32_t added, seen; };
+struct Settings { uint8_t on; Usb usb; uint8_t spare[2]; };
+struct Use { uint32_t at; uint8_t times; char what; char computer[17], app[17]; };      // what: r read, w added, c changed, f removed. The question itself is not kept
 
 // A question to the owner. The page shows it; Answer() is called with what the owner chose by hand.
-struct Wish { Need need; char computer[kName + 1], app[kName + 1], reason[121]; int number; };
+struct Wish { Need need; bool cable; char computer[kName + 1], app[kName + 1], reason[121]; int number; };
 
 struct Host {
     uint32_t (*now)();                       // Unix seconds, 0 when the clock is not set
@@ -42,6 +47,7 @@ struct Host {
     void (*drop)();
     void (*changed)();                       // memories were changed
     void (*ask)();                           // a question waits: show it (called again while it waits)
+    void (*used)();                          // something was read or written just now
     bool (*load)(const char* name, void* data, size_t n);     // exactly n bytes, else false
     bool (*save)(const char* name, const void* data, size_t n);
     void (*lock)(bool on);                   // recursive
@@ -66,13 +72,15 @@ bool ReadHttp(char* text, Http* out);
 
 // ---- the owner
 bool Waiting(Wish* out);                     // the question that waits, if any
-void Answer(bool yes, Term term, bool with_private);
-void TakeBack(int computer);                 // every permission of one computer
-void Remove(int computer);                   // and its key
+void Answer(bool yes, Term term);
+void Remove(int computer);                   // out at once
+void SetPrivate(int computer, bool on);
 int Computers(Computer* out, int capacity, int* index);
-int Grants(int computer, Grant* out, int capacity);
-bool Standing();                             // somebody may read until taken back: the home screen shows it
-bool Reading();                              // somebody may read now
+int Uses(Use* out, int capacity);            // the last ones, newest first
+bool Reading();                              // within the last seconds: the status bar shows it
+Settings GetSettings();
+void SetOn(bool on);                         // the master switch: off, nobody gets anything
+void SetUsb(Usb usb);
 
 // The code for a pairing without cable, valid for three minutes and for one computer.
 void NewCode(char out[kCode + 1]);

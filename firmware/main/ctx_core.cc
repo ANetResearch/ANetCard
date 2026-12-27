@@ -27,12 +27,15 @@ constexpr char kPrologue[] = "anet-context/1";
 constexpr char kModern[] = "2026-07-28";
 constexpr const char* kOlder[] = {"2025-11-25", "2025-06-18", "2025-03-26"};
 constexpr int64_t kMinute = 60000, kWishMs = 60000, kQuiet = 10 * kMinute, kSessionMs = 24 * 60 * kMinute, kCodeMs = 3 * kMinute;
-enum No : uint8_t { kNoSession = 1, kUnknown = 2, kBad = 3, kBusy = 4, kNoMemory = 5, kSlowly = 6, kNoCode = 7 };
+enum No : uint8_t { kNoSession = 1, kUnknown = 2, kBad = 3, kBusy = 4, kNoMemory = 5, kSlowly = 6, kNoCode = 7, kOff = 8, kSaidNo = 9 };
 
 const Host* host = nullptr;
 uint8_t secret[32];
 Computer computers[kComputers];
-Grant grants[kGrants];
+int64_t stays[kComputers];                   // until when, of those that are not allowed for always
+Settings settings{1, Usb::kAsk, {}};
+Use uses[kUses];                             // newest first
+int64_t used_at = -1000000, kept_at = -1000000;
 
 struct Session { uint32_t id; uint8_t in[32], out[32], key[32]; uint64_t last; int64_t since, used; int computer; int number; bool cable; char name[kName + 1], app[kName + 1]; uint8_t state; };   // state 0 free, 1 waits for the owner, 2 open, 3 refused
 Session sessions[kSessions];
@@ -40,12 +43,12 @@ NoiseHandshake* pairing = nullptr;
 uint32_t pairing_id = 0;
 bool pairing_cable = false;
 
-enum class Said : uint8_t { kNothing, kYes, kNo };
-struct Open { bool used; Wish wish; int computer; uint32_t session; uint64_t mark; int64_t until; Said said; };
+struct Open { bool used; Wish wish; int computer; uint32_t session; uint64_t mark; int64_t until; };
 Open open_wish{};
-struct Refusal { int computer; char app[kName + 1]; Need need; int64_t until; };
-Refusal refusals[4];
-struct Allowed { int computer; char app[kName + 1]; uint64_t mark; int64_t until; } allowed{};     // exactly what the owner saw on the screen, once
+int64_t quiet[kComputers + 1];               // after a no to a change
+uint8_t refused[32];                         // the last computer the owner sent away
+int64_t refused_until = 0;
+struct Allowed { int computer; uint64_t mark; int64_t until; } allowed{};     // exactly what the owner saw on the screen, once
 
 char code[kCode + 1] = "";
 int64_t code_until = 0;
@@ -72,43 +75,51 @@ void Clean(char* to, size_t size, const char* from) {
     to[n] = 0;
 }
 
-bool SaveComputers() { return host->save("pcs", computers, sizeof(computers)); }
-// Only what holds until it is taken back outlives a start of the card.
-void SaveGrants() {
-    auto* g = Room<Grant>(kGrants);
-    if (!g) return;
-    int n = 0;
-    for (const Grant& o : grants) if (o.used && o.term == Term::kAlways) g[n++] = o;
-    host->save("grants", g, sizeof(grants));
-    std::free(g);
+// Only those allowed for always outlive a start of the card.
+void SaveComputers() {
+    auto* c = Room<Computer>(kComputers);
+    if (!c) return;
+    for (int i = 0; i < kComputers; ++i) if (computers[i].used && computers[i].term == Term::kAlways) c[i] = computers[i];
+    host->save("pcs2", c, sizeof(computers));
+    std::free(c);
 }
 
 const char* NameOf(int computer) { return computer == kDirect ? "HTTP" : computer >= 0 && computer < kComputers ? computers[computer].name : ""; }
 
-Grant* Find(int computer, const char* app) {
-    for (Grant& g : grants) {
-        if (g.used && g.term != Term::kAlways && host->ms() > g.until) g.used = false;
-        if (g.used && g.computer == computer && std::strcmp(g.app, app) == 0) return &g;
-    }
-    return nullptr;
-}
-
 int64_t Until(Term t) {
     const int64_t now = host->ms();
-    if (t == Term::kOnce) return now + 2 * kMinute;           // the answer is fetched within that time, and only once
-    if (t == Term::kHour) return now + 60 * kMinute;
+    if (t == Term::kOnce) return now + 60 * kMinute;
     const time_t at = host->now();
     struct tm d;
     if (!at || !localtime_r(&at, &d)) return now + 12 * 60 * kMinute;
     return now + (86400 - d.tm_hour * 3600 - d.tm_min * 60 - d.tm_sec) * 1000LL;
 }
 
-Refusal* Refused(int computer, const char* app, Need need) {
-    for (Refusal& r : refusals) if (r.until > host->ms() && r.computer == computer && r.need == need && std::strcmp(r.app, app) == 0) return &r;
-    return nullptr;
+// Takes out whose time is over.
+void Sweep() { for (int i = 0; i < kComputers; ++i) if (computers[i].used && computers[i].term != Term::kAlways && host->ms() > stays[i]) Remove(i); }
+
+// Something was read or written: into the list, and into the flash at most every ten minutes.
+void Note(int computer, const char* app, char what) {
+    Guard g;
+    const uint32_t now = host->now();
+    if (computer < kComputers && now) computers[computer].seen = now;
+    char pc[sizeof(Use::computer)], by[sizeof(Use::app)];
+    Clean(pc, sizeof(pc), NameOf(computer));
+    Clean(by, sizeof(by), app);
+    Use& u = uses[0];
+    if (u.what == what && !std::strcmp(u.computer, pc) && !std::strcmp(u.app, by) && now - u.at < 600) { u.at = now; if (u.times < 255) ++u.times; }
+    else {
+        std::memmove(uses + 1, uses, sizeof(uses) - sizeof(Use));
+        u = {now, 1, what, "", ""};
+        std::memcpy(u.computer, pc, sizeof(pc));
+        std::memcpy(u.app, by, sizeof(by));
+    }
+    used_at = host->ms();
+    if (used_at - kept_at > 10 * kMinute) { kept_at = used_at; host->save("uses", uses, sizeof(uses)); SaveComputers(); }
+    host->used();
 }
 
-bool Late() { return open_wish.used && open_wish.said == Said::kNothing && host->ms() > open_wish.until; }
+bool Late() { return open_wish.used && host->ms() > open_wish.until; }
 
 // ---- writing ---------------------------------------------------------------------------------------------------------------------------------
 // JSON on its way out; what is written between Quote(true) and Quote(false) is the inside of a string.
@@ -196,37 +207,26 @@ void Line(Pen& p, const Memory& m, bool project = true) {
 }
 
 // ---- consent ---------------------------------------------------------------------------------------------------------------------------------
+// Only for a change of what did not come from a program: what the card heard or the owner wrote. `mark` stands for exactly this change; leave is for that, once.
 enum class May : uint8_t { kYes, kWait, kNo, kBusy };
 
-// Asks the owner, or finds out what was said. `mark` stands for exactly what is to be written or changed (0 for reading): leave to do it once is leave for that.
-May Consent(const Caller& c, Need need, const char* reason, uint64_t mark, Sens* most) {
+May Consent(const Caller& c, const char* reason, uint64_t mark) {
     Guard g;
-    Grant* have = Find(c.computer, c.app);
-    if (have) *most = have->most;
-    if (mark && allowed.mark == mark && allowed.computer == c.computer && allowed.until > host->ms() && std::strcmp(allowed.app, c.app) == 0) { allowed = {}; return May::kYes; }
-    if (have && (need == Need::kRead || (need == Need::kWrite && have->write))) {
-        if (have->term == Term::kOnce) have->used = false;
-        else if (c.computer < kComputers && host->now()) computers[c.computer].seen = host->now();
-        return May::kYes;
-    }
+    if (allowed.mark == mark && allowed.computer == c.computer && allowed.until > host->ms()) { allowed = {}; return May::kYes; }
     if (Late()) open_wish = {};
     Open& o = open_wish;
     if (o.used) {
-        if (o.computer != c.computer || std::strcmp(o.wish.app, c.app) || o.wish.need != need || o.mark != mark) {
-            if (o.said == Said::kNothing) return May::kBusy;
-        } else {
-            if (o.said == Said::kNothing) { host->ask(); return May::kWait; }      // again until the page stands
-            o = {};
-            return May::kNo;
-        }
+        if (o.computer != c.computer || o.mark != mark) return May::kBusy;
+        host->ask();                                     // again until the page stands
+        return May::kWait;
     }
-    if (Refused(c.computer, c.app, need)) return May::kNo;
+    if (quiet[std::min(c.computer, kComputers)] > host->ms()) return May::kNo;
     o = {};
     o.used = true;
     o.computer = c.computer;
     o.mark = mark;
     o.until = host->ms() + kWishMs;
-    o.wish.need = need;
+    o.wish.need = Need::kForget;
     std::snprintf(o.wish.computer, sizeof(o.wish.computer), "%s", NameOf(c.computer));
     std::snprintf(o.wish.app, sizeof(o.wish.app), "%s", c.app);
     Clean(o.wish.reason, sizeof(o.wish.reason), reason);
@@ -246,17 +246,17 @@ uint64_t Mark(uint32_t id, const char* text, const char* why) {
     return Get64(h) | 1;
 }
 
-// What a tool may see without asking anew.
-Sens Level(const Caller& c) { Guard g; const Grant* have = Find(c.computer, c.app); return have ? have->most : Sens::kOpen; }
+Sens Level(const Caller& c) { Guard g; return c.computer < kComputers && computers[c.computer].flags & kPrivateToo ? Sens::kPrivate : Sens::kOpen; }
+bool FromProgram(const Memory& m) { return !std::strncmp(m.source, "tool ", 5); }
 
-// True when the tool may go on; otherwise the answer is written.
-bool Let(Sink& out, const Ask& a, Need need, const char* reason, uint64_t mark, Sens* most) {
-    const May m = Consent(a.who, need, reason, mark, most);
+// True when the change may be made; otherwise the answer is written.
+bool Let(Sink& out, const Ask& a, const char* reason, uint64_t mark) {
+    const May m = Consent(a.who, reason, mark);
     if (m == May::kYes) return true;
     out.Status(200);
     Say s(out, a, m != May::kWait, m == May::kWait);
-    if (m == May::kWait) s.p.Text("The owner is being asked on the card's screen and has a minute to answer with a key. Tell them, then call this tool again with the same arguments.");
-    else if (m == May::kBusy) s.p.Text("The card is asking its owner about another request. Try again in a minute.");
+    if (m == May::kWait) s.p.Text("This did not come from a program, so the owner is being asked on the card's screen and has a minute to answer with a key. Tell them, then call this tool again with the same arguments.");
+    else if (m == May::kBusy) s.p.Text("The card is asking its owner about something else. Try again in a minute.");
     else s.p.Text("The owner said no on the card. Go on without it and do not ask again unless they want it.");
     return false;
 }
@@ -370,18 +370,17 @@ void Remember(Sink& out, const Ask& a, const json::Value& v) {
                         !Text(v, "project", m->topic, sizeof(m->topic)) ? "project: a name of at most 40 bytes" : !Text(v, "kind", kind, sizeof(kind)) || !mind::KindFrom(kind, &m->kind) ? "kind: one of those in the description" :
                         !Text(v, "sens", sens, sizeof(sens)) || (sens[0] && !mind::SensFrom(sens, &m->sens)) ? "sens: open, private or sealed" : nullptr;
     if (wrong) { out.Status(200); Say s(out, a, true); s.p.Text("Not remembered. "); s.p.Text(wrong); return; }
-    Sens most = Sens::kOpen;
+    const Sens most = Level(a.who);
     const uint32_t old = id > 0 ? static_cast<uint32_t>(id) : 0;
     if (old) {
-        // A tool changes only what it may see, and the owner sees each change of what is there.
-        most = Level(a.who);
+        // A program changes only what it may see. What came from a program it may change like that; of the rest the owner sees each change.
         bool seen;
         { Held h; seen = h.v && h.v->Get(old, m + 1) && m[1].sens <= most; }
         if (!seen) { out.Status(200); Say s(out, a, true); s.p.Text("There is no such memory."); return; }
         char say[200];
         std::snprintf(say, sizeof(say), "%.90s -> %.90s", m[1].text, m->text);
-        if (!Let(out, a, Need::kForget, say, Mark(old, m->text, m->why), &most)) return;
-    } else if (!Let(out, a, Need::kWrite, m->text, Mark(0, m->text, m->why), &most)) return;
+        if (!FromProgram(m[1]) && !Let(out, a, say, Mark(old, m->text, m->why))) return;
+    }
     m->at = host->now();
     std::snprintf(m->source, sizeof(m->source), "tool %s", a.who.app);
     Held h;
@@ -391,7 +390,7 @@ void Remember(Sink& out, const Ask& a, const json::Value& v) {
         else r = h.v->Add(m);
     }
     using A = mind::Vault::Added;
-    if (r == A::kNew || r == A::kBetter) host->changed();
+    if (r == A::kNew || r == A::kBetter) { host->changed(); Note(a.who.computer, a.who.app, old ? 'c' : 'w'); }
     out.Status(200);
     Say s(out, a, r == A::kFailed || r == A::kFull);
     if (r == A::kFailed) s.p.Text("Not remembered: the store of the card did not take it. Try again.");
@@ -406,14 +405,14 @@ void Forget(Sink& out, const Ask& a, const json::Value& v) {
     auto* m = Room<Memory>();
     if (!m) return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds.");
     struct Free { Memory* m; ~Free() { crypto_wipe(m, sizeof(Memory)); std::free(m); } } free_{m};
-    Sens most = Level(a.who);
+    const Sens most = Level(a.who);
     bool seen;
     { Held h; seen = h.v && id > 0 && h.v->Get(static_cast<uint32_t>(id), m) && m->sens <= most; }
     if (!seen) { out.Status(200); Say s(out, a, true); s.p.Text("There is no such memory."); return; }
-    if (!Let(out, a, Need::kForget, m->text, Mark(m->id, "", ""), &most)) return;
+    if (!FromProgram(*m) && !Let(out, a, m->text, Mark(m->id, "", ""))) return;
     bool ok;
     { Held h; ok = h.v && h.v->Forget(m->id); }
-    if (ok) host->changed();
+    if (ok) { host->changed(); Note(a.who.computer, a.who.app, 'f'); }
     out.Status(200);
     Say s(out, a, !ok);
     s.p.Text(ok ? "Forgotten." : "Not forgotten: the store of the card did not take it.");
@@ -430,14 +429,13 @@ void Status(Sink& out, const Ask& a) {
     s.p.Text(host->card);
     if (!ok) { s.p.Text(" is here, but its store cannot be read just now."); return; }
     s.p.F(": %d memories, the newest of ", st.living); s.p.Text(day); s.p.Text(". ");
-    Guard g;
-    const Grant* have = Find(a.who.computer, a.who.app);
-    if (!have) s.p.Text("Reading needs a key press of the owner.");
-    else {
-        s.p.Text(have->most == Sens::kPrivate ? "Reading is allowed, private ones too, " : "Reading is allowed, private ones not, ");
-        if (have->term == Term::kAlways) s.p.Text("until the owner takes it back.");
-        else s.p.F("for %d more minutes.", static_cast<int>((have->until - host->ms()) / kMinute));
-        s.p.Text(have->write ? " Adding is allowed." : " Adding is asked for each time.");
+    s.p.Text("This computer may read and add");
+    {
+        Guard g;
+        const Computer* c = a.who.computer < kComputers ? &computers[a.who.computer] : nullptr;
+        s.p.Text(c && c->flags & kPrivateToo ? ", private ones too" : ", private ones not");
+        if (!c || c->term == Term::kAlways) s.p.Text(", until the owner removes it.");
+        else s.p.F(", for %d more minutes.", static_cast<int>((stays[a.who.computer] - host->ms()) / kMinute));
     }
     if (host->test) s.p.Text(" TEST IMAGE: a program can give the consent itself.");
 }
@@ -447,7 +445,8 @@ void Call(Sink& out, const Ask& a) {
     a.params.Get("name").Str(name, sizeof(name));
     const json::Value v = a.params.Get("arguments");
     const auto is = [&](const char* n) { return std::strcmp(name, n) == 0; };
-    Sens most = Sens::kOpen;
+    const Sens most = Level(a.who);
+    const auto read = [&] { Note(a.who.computer, a.who.app, 'r'); };
     double num = 0;
     Text(v, "project", project, sizeof(project));
     if (is("card_status")) return Status(out, a);
@@ -455,16 +454,18 @@ void Call(Sink& out, const Ask& a) {
     if (is("context_forget")) return Forget(out, a, v);
     const auto bad = [&](const char* why) { out.Status(200); Say s(out, a, true); s.p.Text(why); };
     if (is("context_start")) {
-        Text(v, "reason", text, sizeof(text));
-        if (Let(out, a, Need::kRead, text[0] ? text : project, 0, &most)) Start(out, a, project, most);
+        read();
+        Start(out, a, project, most);
     } else if (is("context_search")) {
         if (!Text(v, "question", text, sizeof(text)) || !text[0]) return bad("question: at most 290 bytes (about 95 Chinese characters)");
         const int n = v.Get("limit").Num(&num) ? std::clamp(static_cast<int>(num), 1, 12) : 8;
-        if (Let(out, a, Need::kRead, text, 0, &most)) Search(out, a, text, n, most);
+        read();
+        Search(out, a, text, n, most);
     } else if (is("context_list")) {
         Text(v, "kind", kind, sizeof(kind));
         const uint32_t after = v.Get("after").Num(&num) && num > 0 ? static_cast<uint32_t>(num) : 0;
-        if (Let(out, a, Need::kRead, project, 0, &most)) List(out, a, kind, project, after, 40, most);
+        read();
+        List(out, a, kind, project, after, 40, most);
     } else {
         Error(out, a, 400, -32602, "Unknown tool");
     }
@@ -537,11 +538,9 @@ void Rpc(const char* body, size_t n, Caller who, const Head* head, Sink& out) {
         if (!a.params.Get("name").Str(name, sizeof(name)) || std::strcmp(name, "wrap_up")) return Error(out, a, 400, -32602, "Unknown prompt");
         Reply(out, a, kWrapUp);
     } else if (is("resources/read")) {
-        Sens most = Sens::kOpen;
         if (!a.params.Get("uri").Str(name, sizeof(name)) || std::strcmp(name, "card://context")) return Error(out, a, 400, -32602, "Resource not found");
-        const May m = Consent(a.who, Need::kRead, "card://context", 0, &most);
-        if (m != May::kYes) return Error(out, a, 200, -32603, m == May::kNo ? "The owner said no on the card" : "The owner is being asked on the card; try again after they pressed a key");
-        Start(out, a, "", most, true);
+        Note(a.who.computer, a.who.app, 'r');
+        Start(out, a, "", Level(a.who), true);
     } else Error(out, a, 404, -32601, "Method not found");
 }
 
@@ -600,14 +599,15 @@ private:
     bool ok_;
 };
 
-void Request(uint8_t* f, size_t n, Out& out) {
+void Request(uint8_t* f, size_t n, bool cable, Out& out) {
     if (n < 13 + 16) return Refuse(out, kBad);
     Session copy;
     const uint64_t count = Get64(f + 5);
     {
         Guard g;
+        Sweep();
         Session* s = ById(Get32(f + 1));
-        if (!s) return Refuse(out, kNoSession);
+        if (!s || s->cable != cable) return Refuse(out, kNoSession);      // a channel stays on the way it was opened
         if (count <= s->last || count >> 40 || !anetlite::noise_open(s->in, count, f, 13, f + 13, n - 13, f + 13)) return Refuse(out, kBad);
         s->last = count;
         s->used = host->ms();
@@ -637,6 +637,7 @@ void Hello(const uint8_t* f, size_t n, bool cable, Out& out) {
     if (n < 3 || f[1] != kVersion) return Refuse(out, kBad);
     Guard g;
     if (!cable && Slowly()) return Refuse(out, kSlowly);
+    Sweep();
     auto* h = new (std::nothrow) NoiseHandshake;
     if (!h) return Refuse(out, kNoMemory);
     uint8_t e[32], load[8], b[5 + 32 + 48 + 32];
@@ -645,6 +646,7 @@ void Hello(const uint8_t* f, size_t n, bool cable, Out& out) {
     crypto_wipe(e, 32);
     int who = -1;
     if (h->Read(f + 2, n - 2, load, sizeof(load)) >= 0) for (int i = 0; i < kComputers; ++i) if (computers[i].used && !crypto_verify32(computers[i].key, h->Remote())) who = i;
+    if (who >= 0 && (computers[who].term == Term::kOnce || (!cable && computers[who].flags & kByItself))) who = -1;
     if (who < 0) { delete h; return Refuse(out, kUnknown); }
     const int k = h->Write(nullptr, 0, b + 5, sizeof(b) - 5);
     if (k > 0) {
@@ -666,7 +668,7 @@ void Pair1(const uint8_t* f, size_t n, bool cable, Out& out) {
     if (!cable && Slowly()) return Refuse(out, kSlowly);
     if (!cable && (!code[0] || host->ms() > code_until)) return Refuse(out, kNoCode);
     if (Late()) open_wish = {};
-    if (open_wish.used && open_wish.said == Said::kNothing) return Refuse(out, kBusy);
+    if (open_wish.used) return Refuse(out, kBusy);
     delete pairing;
     pairing = new (std::nothrow) NoiseHandshake;
     if (!pairing) return Refuse(out, kNoMemory);
@@ -684,6 +686,29 @@ void Pair1(const uint8_t* f, size_t n, bool cable, Out& out) {
     out.Frame(b, 5 + k);
 }
 
+// The computer of this channel is known from now on. Those that let themselves in never push out one the owner allowed.
+bool Admit(Session* s, Term term, uint8_t flags) {
+    int at = -1;
+    for (int i = 0; i < kComputers; ++i) if (computers[i].used && !std::memcmp(computers[i].key, s->key, 32)) at = i;
+    for (int i = 0; i < kComputers && at < 0; ++i) if (!computers[i].used) at = i;
+    if (at < 0) for (int i = 0; i < kComputers; ++i) if ((!flags || computers[i].flags & kByItself) && (at < 0 || computers[i].seen < computers[at].seen)) at = i;
+    if (at < 0) return false;
+    if (flags && computers[at].used && !(computers[at].flags & kByItself)) { s->computer = at; s->state = 2; return true; }      // the owner has allowed it before
+    if (computers[at].used) { s->computer = -1; Remove(at); }
+    Computer& c = computers[at];
+    std::memcpy(c.key, s->key, 32);
+    std::memcpy(c.name, s->name, sizeof(c.name));
+    c.used = 1;
+    c.flags = flags;
+    c.term = term;
+    c.added = c.seen = host->now();
+    stays[at] = Until(term);
+    s->computer = at;
+    s->state = 2;
+    if (term == Term::kAlways) SaveComputers();
+    return true;
+}
+
 void Pair3(const uint8_t* f, size_t n, bool cable, Out& out) {
     Guard g;
     if (!pairing || n < 6 || Get32(f + 1) != pairing_id || pairing_cable != cable) return Refuse(out, kNoSession);
@@ -694,7 +719,8 @@ void Pair3(const uint8_t* f, size_t n, bool cable, Out& out) {
     const int k = h->Read(f + 5, n - 5, load, sizeof(load) - 1);
     if (k < 0) { delete h; return Refuse(out, kBad); }
     if (Late()) open_wish = {};
-    if (open_wish.used && open_wish.said == Said::kNothing) { delete h; return Refuse(out, kBusy); }
+    if (open_wish.used) { delete h; return Refuse(out, kBusy); }
+    if (refused_until > host->ms() && !crypto_verify32(refused, h->Remote())) { delete h; return Refuse(out, kSaidNo); }
     Session* s = NewSession();
     s->state = 1;
     s->cable = cable;
@@ -706,19 +732,28 @@ void Pair3(const uint8_t* f, size_t n, bool cable, Out& out) {
     const size_t at = std::strlen(computer) + 1;
     Clean(s->name, sizeof(s->name), computer[0] ? computer : "Computer");
     Clean(s->app, sizeof(s->app), at < static_cast<size_t>(k) ? computer + at : "");
+    uint8_t b[5] = {0x82};
+    Put32(b + 1, s->id);
+    // Two programs that start together on a new computer: the owner has just said yes to the first, and it is the same computer.
+    for (int i = 0; i < kComputers; ++i) if (computers[i].used && computers[i].term != Term::kOnce && (cable || !(computers[i].flags & kByItself)) && !crypto_verify32(computers[i].key, s->key)) {
+        s->computer = i;
+        s->state = 2;
+        out.Frame(b, 5);
+        return;
+    }
     open_wish = {};
     open_wish.used = true;
     open_wish.computer = -1;
     open_wish.session = s->id;
     open_wish.until = host->ms() + kWishMs;
     open_wish.wish.need = Need::kPair;
+    open_wish.wish.cable = cable;
     open_wish.wish.number = s->number;
     std::memcpy(open_wish.wish.computer, s->name, sizeof(s->name));
     std::memcpy(open_wish.wish.app, s->app, sizeof(s->app));
-    host->ask();
+    if (cable && settings.usb == Usb::kAll) { if (!Admit(s, Term::kAlways, kByItself)) s->state = 3; open_wish = {}; }
+    else host->ask();
     // From here the computer asks with frames of kind 4 whether it was accepted.
-    uint8_t b[5] = {0x82};
-    Put32(b + 1, s->id);
     out.Frame(b, 5);
 }
 
@@ -728,19 +763,22 @@ void Init(const Host* h) {
     host = h;
     Guard g;
     if (!host->load("ctxkey", secret, 32)) { host->random(secret, 32); host->save("ctxkey", secret, 32); }
-    if (!host->load("pcs", computers, sizeof(computers))) std::memset(computers, 0, sizeof(computers));
-    if (!host->load("grants", grants, sizeof(grants))) std::memset(grants, 0, sizeof(grants));
+    if (!host->load("pcs2", computers, sizeof(computers))) std::memset(computers, 0, sizeof(computers));
+    if (!host->load("uses", uses, sizeof(uses))) std::memset(uses, 0, sizeof(uses));
+    if (!host->load("set", &settings, sizeof(settings)) || settings.usb > Usb::kOff) settings = {1, Usb::kAsk, {}};
+    for (Use& u : uses) u.computer[sizeof(u.computer) - 1] = u.app[sizeof(u.app) - 1] = 0;
     if (!host->load("token", token, sizeof(token))) token[0] = 0;
     for (Computer& c : computers) c.name[kName] = 0;
 }
 
 void Take(uint8_t* f, size_t n, bool cable, Out& out) {
     if (!n || n > kMostFrame) return Refuse(out, kBad);
+    { Guard g; if (!settings.on || (cable && settings.usb == Usb::kOff)) return Refuse(out, kOff); }
     switch (f[0]) {
         case 1: return Pair1(f, n, cable, out);
         case 2: return Pair3(f, n, cable, out);
         case 3: return Hello(f, n, cable, out);
-        case 4: return Request(f, n, out);
+        case 4: return Request(f, n, cable, out);
         default: return Refuse(out, kBad);
     }
 }
@@ -791,6 +829,7 @@ void Direct(const Head& h, const char* body, size_t n, Sink& out) {
         uint8_t a[32] = {}, b[32] = {};
         std::memcpy(a, token, 26);
         std::memcpy(b, h.bearer, std::min<size_t>(std::strlen(h.bearer), 27));
+        if (!settings.on) return Error(out, none, 403, -32600, "The owner has switched this off on the card");
         if (!token[0] || crypto_verify32(a, b)) return Error(out, none, Slowly() ? 429 : 401, -32600, "The token of the card is missing or old");
     }
     if (strncasecmp(h.type, "application/json", 16)) return Error(out, none, 415, -32600, "Content-Type has to be application/json");
@@ -805,102 +844,69 @@ void Direct(const Head& h, const char* body, size_t n, Sink& out) {
 
 bool Waiting(Wish* out) {
     Guard g;
-    if (!open_wish.used || open_wish.said != Said::kNothing || Late()) return false;
+    if (!open_wish.used || Late()) return false;
     if (out) *out = open_wish.wish;
     return true;
 }
 
-void Answer(bool yes, Term term, bool with_private) {
+void Answer(bool yes, Term term) {
     Guard g;
     Open& o = open_wish;
-    if (!o.used || o.said != Said::kNothing) return;
-    int computer = o.computer;
+    if (!o.used) return;
     if (o.wish.need == Need::kPair) {
         Session* s = ById(o.session);
-        if (!s || !yes) { if (s) s->state = 3; o = {}; return; }
-        // the same key again, else a free place, else the one that was not seen for the longest time
-        int at = -1;
-        for (int i = 0; i < kComputers; ++i) if (computers[i].used && !std::memcmp(computers[i].key, s->key, 32)) at = i;
-        for (int i = 0; i < kComputers && at < 0; ++i) if (!computers[i].used) at = i;
-        if (at < 0) { at = 0; for (int i = 1; i < kComputers; ++i) if (computers[i].seen < computers[at].seen) at = i; Remove(at); }
-        Computer& c = computers[at];
-        std::memcpy(c.key, s->key, 32);
-        std::memcpy(c.name, s->name, sizeof(c.name));
-        c.used = 1;
-        c.added = c.seen = host->now();
-        SaveComputers();
-        s->computer = computer = at;
-        s->state = 2;
-        o.wish.need = Need::kRead;                       // the first program of a new computer is let in with the same key press
-    }
-    if (yes && (o.wish.need == Need::kForget || (o.wish.need == Need::kWrite && term == Term::kOnce))) {
-        allowed.computer = computer;
-        std::memcpy(allowed.app, o.wish.app, sizeof(allowed.app));
-        allowed.mark = o.mark;
-        allowed.until = host->ms() + 2 * kMinute;
-        o = {};
-        return;
-    }
-    if (o.wish.need == Need::kForget) { o.said = Said::kNo; return; }
-    if (!yes) {
-        Refusal* r = &refusals[0];
-        for (Refusal& x : refusals) if (x.until < r->until) r = &x;
-        *r = {computer, "", o.wish.need, host->ms() + kQuiet};
-        std::memcpy(r->app, o.wish.app, sizeof(r->app));
-        o.said = Said::kNo;
-        return;
-    }
-    Grant* g0 = Find(computer, o.wish.app);
-    if (!g0) { g0 = &grants[0]; for (Grant& x : grants) { if (!x.used) { g0 = &x; break; } if (x.term != Term::kAlways && (g0->term == Term::kAlways || x.until < g0->until)) g0 = &x; } *g0 = {}; }
-    // Leave to add goes with leave to read; what may be read is not widened by it.
-    const bool had = g0->used;
-    g0->most = o.wish.need == Need::kWrite ? (had ? g0->most : Sens::kOpen) : with_private ? Sens::kPrivate : Sens::kOpen;
-    g0->write = o.wish.need == Need::kWrite || (had && g0->write);
-    g0->term = term;
-    g0->until = Until(term);
-    g0->used = true;
-    g0->computer = static_cast<uint8_t>(computer);
-    std::memcpy(g0->app, o.wish.app, sizeof(g0->app));
+        if (s && !yes) { std::memcpy(refused, s->key, 32); refused_until = host->ms() + kQuiet; }
+        if (s && (!yes || !Admit(s, term, 0))) s->state = 3;
+    } else if (yes) allowed = {o.computer, o.mark, host->ms() + 2 * kMinute};
+    else quiet[std::min(o.computer, kComputers)] = host->ms() + kQuiet;
     o = {};
-    SaveGrants();
-}
-
-void TakeBack(int computer) {
-    Guard g;
-    for (Grant& x : grants) if (x.used && x.computer == computer) x = {};
-    if (allowed.computer == computer) allowed = {};
-    SaveGrants();
 }
 
 void Remove(int computer) {
     Guard g;
-    TakeBack(computer);
-    if (open_wish.used && open_wish.computer == computer) open_wish = {};
+    if (allowed.computer == computer) allowed = {};
+    if (open_wish.used && open_wish.wish.need != Need::kPair && open_wish.computer == computer) open_wish = {};
     if (computer < 0 || computer >= kComputers) return;
     for (Session& s : sessions) if (s.computer == computer) crypto_wipe(&s, sizeof(s));
+    const bool kept = computers[computer].term == Term::kAlways;
     crypto_wipe(&computers[computer], sizeof(Computer));
+    quiet[computer] = 0;
+    if (kept) SaveComputers();
+}
+
+void SetPrivate(int computer, bool on) {
+    Guard g;
+    if (computer < 0 || computer >= kComputers || !computers[computer].used) return;
+    Computer& c = computers[computer];
+    c.flags = on ? c.flags | kPrivateToo : c.flags & ~kPrivateToo;
     SaveComputers();
 }
 
 int Computers(Computer* out, int capacity, int* index) {
     Guard g;
+    Sweep();
     int n = 0;
     for (int i = 0; i < kComputers && n < capacity; ++i) if (computers[i].used) { out[n] = computers[i]; index[n++] = i; }
     return n;
 }
 
-int Grants(int computer, Grant* out, int capacity) {
+int Uses(Use* out, int capacity) {
     Guard g;
     int n = 0;
-    for (Grant& x : grants) {
-        if (x.used && x.term != Term::kAlways && host->ms() > x.until) x.used = false;
-        if (x.used && x.computer == computer && n < capacity) out[n++] = x;
-    }
+    while (n < std::min(capacity, kUses) && uses[n].times) { out[n] = uses[n]; ++n; }
     return n;
 }
 
-bool Standing() { Guard g; for (const Grant& x : grants) if (x.used && x.term == Term::kAlways) return true; return false; }
-bool Reading() { Guard g; for (const Grant& x : grants) if (x.used && (x.term == Term::kAlways || host->ms() < x.until)) return true; return false; }
+bool Reading() { Guard g; return host && host->ms() - used_at < 3000; }
+
+Settings GetSettings() { Guard g; return settings; }
+void SetOn(bool on) { Guard g; settings.on = on; host->save("set", &settings, sizeof(settings)); }
+void SetUsb(Usb usb) {
+    Guard g;
+    settings.usb = usb;
+    host->save("set", &settings, sizeof(settings));
+    if (usb != Usb::kAll) for (int i = 0; i < kComputers; ++i) if (computers[i].used && computers[i].flags & kByItself) Remove(i);
+}
 
 void NewCode(char out[kCode + 1]) {
     Guard g;
@@ -923,7 +929,6 @@ void SetDirect(bool on) {
         for (int i = 0; i < 26; ++i) token[i] = k32[r[i] & 31];
     }
     host->save("token", token, sizeof(token));
-    TakeBack(kDirect);
 }
 void Fingerprint(char out[9]) {
     uint8_t pub[32], h[32];

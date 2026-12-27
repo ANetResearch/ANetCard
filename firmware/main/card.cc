@@ -242,9 +242,9 @@ void DrawStatus(int right, int y) {
         const int h = 3 + i * 3;
         gfx::Fill(wx + i * 4, y + 11 - h, 3, h, i < bars ? look::kFg : look::kBorder);
     }
-    // A program may read the memory until the owner takes it back: that stays in sight.
-    if (ctx::Standing()) {
-        const char* const mark = T("shared", "记忆可读");
+    // While a computer reads the memory, and for some seconds after.
+    if (ctx::Reading()) {
+        const char* const mark = T("memory in use", "记忆使用中");
         const int w = look::PillWidth(mark);
         look::Pill(wx - 10 - w, y - 3, mark, look::Badge::kOutline);
     }
@@ -1565,6 +1565,9 @@ public:
                               ? T("Active lights: every state shows on the light bar", "积极灯光：状态均以灯条显示")
                               : T("Quiet lights: none while recording", "静默灯光：录音不亮灯，其余仅轻微呼吸"));
                 break;
+            case kBrain:
+                ui::Push(ctx::Page());
+                break;
             case kHaptics:
                 fx::SetHaptics(!fx::Haptics());
                 if (fx::Haptics()) fx::Play(fx::Cue::kHold);
@@ -1632,7 +1635,7 @@ public:
 
 private:
     enum Row_ {
-        kLanguage, kAvatar, kVolume, kReadout, kScreen, kLock, kStandby, kMode, kLights, kStyle, kHaptics, kBreath, kCapture,
+        kLanguage, kAvatar, kVolume, kReadout, kScreen, kLock, kStandby, kMode, kLights, kStyle, kHaptics, kBreath, kCapture, kBrain,
         kNetwork, kCall, kPairNew, kBoot, kWifi, kAi, kCheck, kUpdate, kAbout, kRows
     };
     static constexpr int kVisible = 5;
@@ -1643,7 +1646,7 @@ private:
         {"Screen timeout", "熄屏时间"}, {"Auto-lock", "自动锁定"}, {"Standby", "待机"}, {"Operating mode", "运行模式"},
         {"Light feedback", "灯光反馈"},
         {"Light style", "灯光风格"}, {"Haptics", "振动反馈"}, {"Standby light", "待机呼吸灯"},
-        {"Always-on recording", "随身记录"}, {"ANet gateway", "ANet 网关"}, {"Call paired card", "呼叫已配对卡片"},
+        {"Always-on recording", "随身记录"}, {"Second brain", "第二大脑"}, {"ANet gateway", "ANet 网关"}, {"Call paired card", "呼叫已配对卡片"},
         {"Pair new card", "配对新卡片"}, {"Boot animation", "开机动画"}, {"Wi-Fi", "Wi-Fi"}, {"AI service", "AI 服务"},
         {"Hardware check", "硬件检测"}, {"System update", "系统更新"}, {"About", "关于"}};
     static const char* Label(int i) { return hero::Pick(kLabels[i]); }
@@ -1687,6 +1690,9 @@ private:
                 break;
             case kAvatar:
                 avatar_page::Describe(out, n);
+                break;
+            case kBrain:
+                std::snprintf(out, n, "%s", ctx::GetSettings().on ? T("For AI programs", "供 AI 工具使用") : T("Off", "关闭"));
                 break;
             case kCall:
                 if (pair::PeerCount()) std::snprintf(out, n, "%s", pair::Peer(pair::PeerCount() - 1));
@@ -3247,6 +3253,10 @@ void UiCommand(const char* line) {
     }
     if (strcasecmp(page, "mindask") == 0) {
         ctx::Ask();
+        return;
+    }
+    if (strcasecmp(page, "ctxmark") == 0) {
+        ui::RequestFullRedraw();
         return;
     }
     if (strcasecmp(page, "mindpage") == 0) {
