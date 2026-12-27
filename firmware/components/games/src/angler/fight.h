@@ -18,6 +18,7 @@ enum Bout1 : uint8_t { boRhythm, boHammer, boHold, boGive, kBouts };
 enum Event1 : uint8_t { evNone, evJump, evSnag, evBird, kEvents };
 
 struct FightRules {
+    fl most = 24, most_hard = 86;                  // seconds: no fight is longer, with an early fish and with the hardest
     fl warn = 0.6f, warn_least = 0.35f;            // so long before it changes one feels what comes
     fl burst = 0.22f, slip = 1.1f;                 // seconds of too much pull until the line is cut; of loose line until the hook falls out
     fl calm = 0.32f, settle = 1.1f;                // the pull of a quiet line, and how fast it goes back to that
@@ -29,8 +30,8 @@ struct FightRules {
     fl heat = 0.13f, cool = 0.45f;                 // what each press beyond the limit adds to the heat, and what a second takes away
     fl up = 3.6f, down = 2.7f;                     // hold: how fast the rod gains speed, raised and sinking (heights of the rod, a second squared)
     fl width = 0.2f, narrow = 0.045f;                // so far off is still right; for the hardest so much less
-    fl wrong = 0.255f, wrong_hard = 0.066f;          // what one mistake takes from the hook, with an early fish and with the hardest, whose fights are long
-    fl brake = 0.63f, tap = 0.15f, grip = 2.6f;     // give: what is left of the speed after a tap; what it adds to the pull; what holding on adds in a second
+    fl wrong = 0.285f, wrong_hard = 0.038f;          // what one mistake takes from the hook, with an early fish and with the hardest, whose fights are long
+    fl brake = 0.65f, tap = 0.15f, grip = 2.6f;     // give: what is left of the speed after a tap; what it adds to the pull; what holding on adds in a second
 };
 extern const FightRules kFight;
 
@@ -58,7 +59,7 @@ public:
     bool Next(Say* s, int* n) { if (said_ == heard_) return false; *s = what_[heard_ & 15]; *n = many_[heard_ & 15]; ++heard_; return true; }
 
     uint8_t Order() const { return static_cast<uint8_t>(plan_[0] | plan_[1] << 2 | plan_[2] << 4); }      // how it begins: the first three parts
-    void Begin(const Temper& t, fl force, fl strength, fl line, fl hook, const Tackle& gear, uint32_t seed, int only, bool quick, Orders* past, int species) { for (int i = 0; i < 60; ++i) { Begin(t, force, strength, line, hook, gear, seed + static_cast<uint32_t>(i) * 7919, only, quick); if (only >= 0 || past->Fresh(species, Order())) break; } if (only < 0) past->Keep(species, Order()); }
+    void Begin(const Temper& t, fl force, fl strength, fl line, fl hook, const Tackle& gear, uint32_t seed, int only, bool quick, Orders* past, int species) { for (int i = 0; i < 250; ++i) { Begin(t, force, strength, line, hook, gear, seed + static_cast<uint32_t>(i) * 7919, only, quick); if (only >= 0 || past->Fresh(species, Order())) break; } if (only < 0) past->Keep(species, Order()); }
     End Over() const { return end_; }
     Bout1 Now() const { return now_; }
     Bout1 Soon() const { return next_; }
@@ -99,13 +100,14 @@ private:
     void Start();
     void Lose(End e) { end_ = e; fault_ = now_; }
     void Wrong(fl k = 1) { const int was = static_cast<int>(hook_ * 3.99f); hook_ -= k * Lerp(kFight.wrong, kFight.wrong_hard, hard_); ++wrongs_; if (hook_ <= 0) Lose(eOff); else if (static_cast<int>(hook_ * 3.99f) < was) Tell(sLoose, was); }
-    void Take(fl metres) { line_ -= metres * gain_ * (1 + 0.9f * (1 - stam_)) * (1 + std::max(0.0f, t_ - 40) * 0.05f); }      // nothing fights for ever
+    void Take(fl metres) { line_ -= metres * gain_ * (1 + 0.9f * (1 - stam_)) * (1 + 3 * Late()); }
+    fl Late() const { return Sat((t_ - 0.55f * limit_) / (0.35f * limit_)); }      // nothing fights for ever: it tires for good, and at the end it is simply brought in
     void Tire(fl part) { stam_ = std::max(0.0f, stam_ - part * gear_.tire / tough_); }
     void Rhythm(const Press& p, fl dt); void Hammer(const Press& p, fl dt); void Hold(const Press& p, fl dt); void Give(const Press& p, fl dt); bool Event(const Press& p, fl dt);
 
-    Temper t_is_; Tackle gear_; uint32_t seed_ = 1; End end_ = eNone; Bout1 now_ = boRhythm, next_ = boRhythm, fault_ = boRhythm; Event1 event_ = evNone; fl show_ = 0, hard_ = 0; int wrongs_ = 0, only_ = -1, parts_ = 0, row_ = 0, side_ = 1, count_ = 0, events_ = 0; bool hot_ = false, quick_ = false, pressed_ = false, turned_ = false;
+    Temper t_is_; Tackle gear_; uint32_t seed_ = 1; End end_ = eNone; Bout1 now_ = boRhythm, next_ = boRhythm, fault_ = boRhythm; Event1 event_ = evNone; fl show_ = 0, hard_ = 0; int wrongs_ = 0, only_ = -1, parts_ = 0, row_ = 0, side_ = 1, count_ = 0, shaken_ = 0, events_ = 0; bool hot_ = false, quick_ = false, pressed_ = false, turned_ = false;
     Bout1 plan_[12] = {}; uint8_t said_ = 0, heard_ = 0; Say what_[16] = {}; int8_t many_[16] = {};
-    fl t_ = 0, line_ = 20, line0_ = 20, pull_ = 0.3f, stam_ = 1, force_ = 1, ratio_ = 1, tough_ = 3, gain_ = 1, hook_ = 1, over_ = 0, loose_ = 0, warn_ = 0, warn_all_ = 1, part_t_ = 0, part_ = 3, hum_ = 0;
+    fl limit_ = 25, t_ = 0, line_ = 20, line0_ = 20, pull_ = 0.3f, stam_ = 1, force_ = 1, ratio_ = 1, tough_ = 3, gain_ = 1, hook_ = 1, over_ = 0, loose_ = 0, warn_ = 0, warn_all_ = 1, part_t_ = 0, part_ = 3, hum_ = 0;
     fl beat_ = 0.8f, beat_t_ = 0, held_ = 0, heat_ = 0, slack_ = 0, since_ = 9, comes_ = 1.5f, surge_ = 1, surge_t_ = 0, rod_ = 0.4f, rod_v_ = 0, mark_ = 0.5f, mark_v_ = 0, mark_to_ = 0.5f, mark_t_ = 0, width_ = 0.19f, near_ = 0.13f, far_ = 0.31f, tick_ = 0, out_ = 0, spool_ = 0, event_t_ = 0, event_at_ = 99;
 };
 }  // namespace games::tide

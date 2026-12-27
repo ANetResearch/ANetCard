@@ -10,13 +10,13 @@ const CraftRules kCraft;
 namespace {
 struct Row { const char *en, *zh; int kinds; const char *do_en, *do_zh, *key_en, *key_zh; };      // what to do with the card, and with the keys
 constexpr Row kRows[kCrafts] = {
-    {"Plucking", "拨线", 20, "Left or right, with the ring", "和着水圈，轻点左或右", "Left or right, with the ring", "和着水圈，轻点左或右"},
+    {"Plucking", "拨线", 20, "A when the rings meet", "水圈合拢时按 A", "A when the rings meet", "水圈合拢时按 A"},
     {"Jigging", "抖竿", 50, "Shake the tip, lightly", "轻轻上下抖动卡片", "Left, right, left, right", "左右交替轻点"},
-    {"Pumping", "抬竿", 85, "Raise the card. Then lower it", "抬起卡片，再放低", "Hold B. Let go, and press A", "按住 B，松开，再按 A"},
-    {"Giving line", "送线", 125, "Lower the card while it runs", "它冲的时候，把卡片放低", "Hold B while it runs", "它冲的时候，按住 B"},
-    {"Into the net", "连打", 170, "A, fast", "快速连按 A", "A, fast", "快速连按 A"},
+    {"Pumping", "抬竿", 85, "Hold A: up. Let go: down", "按住 A 抬竿，松开放低", "Hold A: up. Let go: down", "按住 A 抬竿，松开放低"},
+    {"Giving line", "送线", 125, "Let go. Tap A to brake", "松手，短短地点按 A", "Let go. Tap A to brake", "松手，短短地点按 A"},
+    {"Into the net", "连打", 170, "A, fast, until it hums", "快速连按 A，手里发麻就放慢", "A, fast, until it hums", "快速连按 A，手里发麻就放慢"},
     {"The second strike", "二段扬竿", 220, "Strike once more", "再提一次", "A once more", "再按一次 A"},
-    {"Shaking free", "合力摇", 280, "Hold A and B, and shake", "按住 A 和 B，一起摇", "Hold A and B: left, right", "按住 A 和 B，左右交替"},
+    {"Shaking free", "合力摇", 280, "Shake it, or try left, right", "摇一摇，或左右试试", "Try left, then right", "左右试试"},
     {"The drawn line", "画线", 340, "Down and A, and draw it", "按住下和 A，在空中画出这条线", "Hold A, draw with the cross", "按住 A，用十字键跟着画"},
 };
 constexpr uint64_t Fam(int k) { return 1ull << k; }
@@ -40,8 +40,8 @@ uint32_t CraftsOf(int fish, int mm10, int water) {
 }
 
 void Trial::Begin(int craft, bool learning, int level, fl force, uint32_t seed) {
-    *this = Trial{}; craft_ = craft; learning_ = learning; leeway_ = 1 + 0.13f * level + (learning ? 0.5f : 0); force_ = force; beat_ = kCraft.beat; pull_ = 0.5f; side_ = static_cast<int>(seed >> 3 & 1);
-    switch (craft) { case cfPluck: need_ = 3; most_ = 6.2f; break; case cfJig: most_ = 6; break; case cfPump: need_ = 2; most_ = 6.5f; break; case cfGive: most_ = 2.1f + Sat(force * 0.05f); break; case cfRush: need_ = std::clamp(7 + R(force * 0.3f), 8, 14); most_ = 2.6f * leeway_; break; case cfTwice: most_ = kCraft.twice_from + kCraft.twice * leeway_; break; case cfShake: most_ = 6; break; default: most_ = 11; Path(seed); break; }
+    *this = Trial{}; craft_ = craft; learning_ = learning; leeway_ = 1 + 0.13f * level + (learning ? 0.5f : 0); force_ = force; pull_ = 0.5f;
+    switch (craft) { case cfJig: most_ = 6; break; case cfTwice: most_ = kCraft.twice_from + kCraft.twice * leeway_; break; default: most_ = 11; Path(seed); break; }
     if (learning) most_ *= craft == cfTwice ? 1.6f : 3;
 }
 // The line to draw: a bow, a ring, an eight, and the shadow of a lamp on the water, which is another each time. In pixels of the picture.
@@ -55,35 +55,14 @@ void Trial::Path(uint32_t seed) {
 
 bool Trial::Step(const Keys& k, App& g) {
     if (craft_ < 0) return false; const fl was = t_; t_ += kDt; last_ += kDt; glow_ = std::max(0.0f, glow_ - kDt * 3); gives_ = 0; bool over = false; const bool side = k.left || k.right; fl ax = 0, ay = 0; g.swing.Aim(&ax, &ay); const int nods = g.swing.Nods();
-    const bool alive = g.swing.Alive(); const fl lean = alive ? g.swing.LeanY() : 0; auto done = [&](bool well) { well_ = well; over = true; };
+    const bool alive = g.swing.Alive(); auto done = [&](bool well) { well_ = well; over = true; };
     switch (craft_) {
-        case cfPluck: {      // rings close on the float; a tap at the moment when they meet it
-            const fl b = Beat(), off = std::min(b, beat_ - b); if (b < kDt && was > 0) { g.Feel(fTick); hit_ = false; open_ = true; } g.Light(2, std::max(0.05f, 1 - off * 5));
-            if (side) { if (off < kCraft.near * leeway_ && t_ > beat_ * 0.6f) { if (last_ > beat_ * 0.5f) { ++hits_; last_ = 0; glow_ = 1; g.Sound("pluck", 4 + hits_ * 2); g.Feel(fPeck); } } else { hits_ = learning_ ? hits_ : std::max(0, hits_ - 1); g.Sound("dip-small"); } }
-            pull_ = 0.3f + 0.2f * glow_; if (hits_ >= need_) done(true); break;
-        }
         case cfJig: {      // neither asleep nor wild
             if (side) ++hits_, last_ = 0; const int n = nods + (side ? 1 : 0); pace_ += (0 - pace_) * kDt * 2.2f; if (n) pace_ += n * 2.2f / (alive && nods ? 1.35f : 1.0f), glow_ = 1; const bool right = pace_ > kCraft.nod_low / std::sqrt(leeway_) && pace_ < kCraft.nod_high * std::sqrt(leeway_);
             fill_ = Sat(fill_ + (right ? 0.62f : -0.16f) * kDt); if (right && std::fmod(t_, 0.2f) < kDt) g.Feel(fTick), g.Sound("tick"); for (int i = 0; i < 5; ++i) g.Light(i, fill_ * 5 > i ? 0.7f : 0.04f); pull_ = 0.3f + 0.12f * std::sin(t_ * 20) * Sat(pace_ / 4); if (fill_ >= 1) done(true); break;
         }
-        case cfPump: {      // up: it comes off the ground; down: take in what has been won
-            const bool raised = k.hb || lean > kCraft.lift, lowered = !k.hb && (!alive || lean < kCraft.drop || k.ha); if (!up_) { if (raised) { fill_ = Sat(fill_ + kDt * 1.9f * leeway_); g.Hum(0.35f + 0.4f * fill_); pull_ = 0.55f + 0.3f * fill_; if (fill_ >= 1) up_ = true, glow_ = 1, g.Sound("creak-rod"), g.Feel(fLift); } else fill_ = Sat(fill_ - kDt); }
-            else { pull_ = 0.5f; if (lowered && (k.ha || k.wheel || (alive && lean < kCraft.drop && !k.hb))) { fill_ = Sat(fill_ - kDt * 1.9f); gives_ = -3.4f; if (std::fmod(t_, 0.09f) < kDt) g.Sound("wheel", 6); if (fill_ <= 0) { up_ = false; g.Feel(fPeck); if (++hits_ >= need_) done(true); } } }
-            for (int i = 0; i < 5; ++i) g.Light(i, fill_ * 5 > i ? 0.7f : 0.04f); break;
-        }
-        case cfGive: {      // it runs: do not stop it, go with it
-            const bool with = k.hb || (alive && lean < kCraft.give); fill_ += with ? kDt : 0; gives_ = with ? 4.2f : 1.6f; pull_ += ((with ? 0.46f : 1.02f) - pull_) * kDt * 3.5f; g.Hum(with ? 0.3f : 0.9f); if (std::fmod(t_, with ? 0.06f : 0.12f) < kDt) g.Sound("drag"); if (with && !up_) up_ = true, g.Feel(fPeck); if (!with && t_ > 0.6f && std::fmod(t_, 0.22f) < kDt) g.Sound("strain");
-            for (int i = 0; i < 5; ++i) g.Light(i, with ? (static_cast<int>(t_ * 14) % 5 == i ? 0.8f : 0.05f) : 0.9f); if (learning_ ? fill_ > 1.3f : t_ > most_) done(learning_ || fill_ > most_ * 0.5f / leeway_); break;
-        }
-        case cfRush: {
-            if (k.a) ++hits_, glow_ = 1, g.Sound("wheel", 3 + hits_), g.Feel(fTick); fill_ = Sat(hits_ / static_cast<fl>(need_)); pull_ = 0.6f + 0.3f * glow_; gives_ = -glow_; for (int i = 0; i < 5; ++i) g.Light(i, fill_ * 5 > i ? 0.9f : 0.05f); if (hits_ >= need_) done(true); break;
-        }
         case cfTwice: {      // the first strike has only turned it round
             pull_ = 0.2f; const fl from = kCraft.twice_from; if (t_ >= from && was < from) { g.Feel(fBite); g.Sound("bob"); g.Light(5, 1); } const bool again = k.a || g.swing.Jerk() > 0; if (again && t_ > from - 0.06f) { done(true); g.Sound("strike"); g.Feel(fStrike); } else if (again && t_ > 0.12f && !learning_) done(false); for (int i = 0; i < 5; ++i) g.Light(i, t_ > from ? 1 : 0.05f); break;
-        }
-        case cfShake: {      // caught in weed or stone: both keys, and all the arm
-            const bool both = k.ha && k.hb; pace_ += ((both ? std::sqrt(ax * ax + ay * ay) / kDt : 0) - pace_) * kDt * 6; if (both && side) pace_ = std::max(pace_, kCraft.shake * 0.95f), glow_ = 1; const fl v = both ? Sat(pace_ / kCraft.shake, 0, 1.2f) : 0; fill_ = Sat(fill_ + (v > 0.25f ? v * 0.6f * leeway_ : -0.12f) * kDt); pull_ = 0.72f + 0.2f * v * std::sin(t_ * 34);
-            if (v > 0.25f) { g.Hum(0.4f + 0.5f * v); if (std::fmod(t_, 0.17f) < kDt) g.Sound("creak-rod"); } if (v > 0.6f) g.Shake(0.05f, 1); for (int i = 0; i < 5; ++i) g.Light(i, fill_ * 5 > i ? 0.9f : 0.05f); if (fill_ >= 1) { done(true); g.Sound("snap"); g.Feel(fThud); } break;
         }
         default: {      // the drawn line: the card moves a light over the picture
             const bool held = k.ha; if (held && !open_ && (k.hdown || k.a)) open_ = true, g.Sound("lamp-on"); if (!open_) { idle_ = 0; break; } if (!held) { open_ = learning_; idle_ += kDt; if (!open_) { x_ = mark_[at_ - 1].x; y_ = mark_[at_ - 1].y; } break; }
@@ -93,7 +72,7 @@ bool Trial::Step(const Keys& k, App& g) {
             g.Hum(0.12f + 0.3f * Sat(1 - d / 30)); fill_ = (at_ - 1) / static_cast<fl>(marks_ - 1); pull_ = 0.6f; for (int i = 0; i < 5; ++i) g.Light(i, fill_ * 5 > i ? 0.8f : 0.05f); break;
         }
     }
-    if (!over && t_ > most_ && craft_ != cfGive) { if (learning_) { Begin(craft_, true, 1, force_, 0); return false; } done(false); }      // whoever is learning it has as long as it takes
+    if (!over && t_ > most_) { if (learning_) { Begin(craft_, true, 1, force_, 0); return false; } done(false); }      // whoever is learning it has as long as it takes
     return over;
 }
 
@@ -105,13 +84,8 @@ void Bar(Pen& p, fl q, uint32_t c) { p.Rect(49, 5, 62, 6, kCardInk); p.Rect(50, 
 void Trial::Draw(Pen& p, App& g, int x, int y) const {
     if (craft_ < 0) return; const bool zh = g.zh, alive = g.swing.Alive(); const Row& r = kRows[craft_]; const fl blink = std::fmod(t_, 0.5f); y = std::clamp(y, 24, 62); x = std::clamp(x, 20, 140);
     switch (craft_) {
-        case cfPluck: { const fl q = 1 - Beat() / beat_; for (int i = 0; i < 2; ++i) { const fl v = 4 + (q + i) * 13; if (v < 28) Hoop(p, x, y, v, Tint(kWarm, 0x35536a, Sat((q + i) * 0.55f)), 0, 6.3f); } Blob(p, x, y, 3.4f + 2 * glow_, glow_ > 0 ? 0xffffff : kWarm); for (int i = 0; i < need_; ++i) p.Rect(x - 9 + i * 7, y - 19, 5, 5, kCardInk), p.Rect(x - 8 + i * 7, y - 18, 3, 3, i < hits_ ? kWarm : 0x5c5560); Arrow(p, x - 26, y, 0, Beat() < 0.12f); Arrow(p, x + 26, y, 2, Beat() < 0.12f); break; }
         case cfJig: { Bar(p, fill_, kHoneyC); p.Rect(49, 13, 62, 5, kCardInk); p.Rect(50, 14, 60, 3, 0x35313b); const fl top = 11; p.Rect(50 + R(60 * kCraft.nod_low / top), 14, R(60 * (kCraft.nod_high - kCraft.nod_low) / top), 3, 0x5c4a3e); p.Rect(49 + R(60 * Sat(pace_ / top)), 12, 2, 7, kCardWhite); const int s = R(std::sin(t_ * 22) * 3); if (alive) Arrow(p, 26, 34 - 5 + s, 1, true), Arrow(p, 26, 34 + 5 + s, 3, true); else Arrow(p, 20, 34, 0, blink < 0.25f), Arrow(p, 32, 34, 2, blink >= 0.25f); break; }
-        case cfPump: Bar(p, fill_, up_ ? 0x5f9c9a : kHoneyC); for (int i = 0; i < need_; ++i) p.Rect(114 + i * 7, 5, 5, 5, kCardInk), p.Rect(115 + i * 7, 6, 3, 3, i < hits_ ? kWarm : 0x5c5560); Arrow(p, 24, 38 + (up_ ? 1 : -1) * R(blink * 8), up_ ? 3 : 1, true); if (!alive || g.swing.Quiet()) DrawSign(p, up_ ? Mark::kA : Mark::kB, 36, 30, blink < 0.3f); break;
-        case cfGive: Bar(p, Sat(fill_ / (learning_ ? 1.3f : most_ * 0.5f / leeway_)), pull_ > 0.8f ? kSignal : 0x5f9c9a); Arrow(p, 24, 36 + R(blink * 8), 3, true); if (!alive || g.swing.Quiet()) DrawSign(p, Mark::kB, 36, 30, blink < 0.3f); break;
-        case cfRush: Bar(p, fill_, kHoneyC); DrawSign(p, Mark::kA, x - 6, y - 20 + (std::fmod(t_, 0.14f) < 0.07f), std::fmod(t_, 0.14f) < 0.07f); break;
         case cfTwice: if (t_ > kCraft.twice_from) { const int b = static_cast<int>(t_ * 14) & 1; for (int i : {-4, 3}) { p.Rect(x + i - 1, y - 23 + b, 5, 14, kCardInk); p.Rect(x + i, y - 22 + b, 3, 7, kWarm); p.Rect(x + i, y - 13 + b, 3, 3, kWarm); } } break;
-        case cfShake: { Bar(p, fill_, kHoneyC); const int s = R(std::sin(t_ * 30) * 2); DrawSign(p, Mark::kA, 14 + s, 30, 1); DrawSign(p, Mark::kB, 28 + s, 30, 1); if (!alive || g.swing.Quiet()) Arrow(p, 16, 50, 0, blink < 0.25f), Arrow(p, 34, 50, 2, blink >= 0.25f); break; }
         default: {      // the sea grows dark, and there is only the line
             Dim(p, 104); constexpr int kFine = 40; const fl had = (at_ - 1) / static_cast<fl>(marks_ - 1); Spot was = At(0); for (int i = 1; i <= kFine; ++i) { const Spot now = At(i / static_cast<fl>(kFine)); const bool lit = i / static_cast<fl>(kFine) <= had + 0.001f; FineStroke(p, was.x, was.y, now.x, now.y, lit ? 1.6f : 0.8f, lit ? kWarm : 0x7b8296); was = now; }
             if (at_ < marks_) FineStroke(p, mark_[at_ - 1].x, mark_[at_ - 1].y, x_, y_, 1.0f, kSignal); for (int i = at_; i < marks_; ++i) FineDot(p, mark_[i].x, mark_[i].y, i == at_ ? 3.4f + std::sin(t_ * 9) * 0.7f : 1.7f, i == at_ ? 0xffffff : 0xa2a8ba);
@@ -137,8 +111,8 @@ void DrawCraftSign(Pen& p, int c, int x, int y) {
     }
 }
 void Trial::Play(Keys* k, App& g) const {
-    if (craft_ < 0) return; const fl b = Beat(); const bool beat = static_cast<int>(g.t * 60) % 13 == 0;
-    switch (craft_) { case cfPluck: k->right = t_ > beat_ * 0.7f && b < 0.05f && last_ > 0.3f; break; case cfJig: k->left = beat; break; case cfPump: k->hb = !up_; k->ha = up_; break; case cfGive: k->hb = t_ > 0.25f; break; case cfRush: k->a = static_cast<int>(g.t * 60) % 9 == 0; break; case cfTwice: k->a = t_ > kCraft.twice_from + 0.1f; break;
-        case cfShake: k->ha = k->hb = true; k->left = beat; break; default: { k->ha = true; if (!open_) { k->hdown = k->a = true; break; } const fl dx = mark_[at_].x - x_, dy = mark_[at_].y - y_; k->hleft = dx < -2; k->hright = dx > 2; k->hup = dy < -2; k->hdown = dy > 2; break; } }
+    if (craft_ < 0) return; const bool beat = static_cast<int>(g.t * 60) % 13 == 0;
+    switch (craft_) { case cfJig: k->left = beat; break; case cfTwice: k->a = t_ > kCraft.twice_from + 0.1f; break;
+        default: { k->ha = true; if (!open_) { k->hdown = k->a = true; break; } const fl dx = mark_[at_].x - x_, dy = mark_[at_].y - y_; k->hleft = dx < -2; k->hright = dx > 2; k->hup = dy < -2; k->hdown = dy > 2; break; } }
 }
 }  // namespace games::tide

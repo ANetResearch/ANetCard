@@ -9,11 +9,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "../src/angler/app.h"
 #include "../src/angler/pocket_test.h"
+#include "../src/angler/sea.h"
 #include "games/pocket.h"
 #include "games/pocket_sound.h"
 using namespace games;
@@ -53,6 +55,25 @@ int main(int argc, char** v) {
         std::printf("\n%.1f rows of 86 in %.2f runs for a picture:", rows_sent / double(drawn), runs_sent / double(drawn)); for (int k = 0; k < 16; ++k) if (by_page[k][0]) std::printf(" %s %.1f/%.2f", page_name[k], by_page[k][1] / double(by_page[k][0]), by_page[k][2] / double(by_page[k][0])); if (wrong) return 5;
         std::printf("\nmemory %zu bytes at most (pointers of 8 bytes), one piece of %d; ", most, Pocket::Largest()); g->Rest(c); delete g; std::printf("after it is closed %zd\n", static_cast<ssize_t>(used() - before)); for (int i = 0; i < 64; ++i) if (frame[kPocketFrame + i] != 0x5a) return std::printf("written behind the picture memory\n"), 4;
         return 0;
+    }
+    if (what == "bouts") {      // hands against the real animals, with the tackle one has when one meets them: <fights for each class>
+        const int n = std::atoi(v[2]); Pocket* g = Pocket::Open(5, frame); if (!g) return 3; Card c0; Fingers f0; for (int i = 0; i < 20; ++i) g->Run(0.05, f0, c0); static const char* names[] = {"early, up to 2.5", "to 5, second line", "to 9, third line", "above 9, steel"}; static constexpr fl low[] = {0, 2.5f, 5, 9}, high[] = {2.5f, 5, 9, 99}; static constexpr int hands[] = {hHuman, hFeel, hHammer, hHold};
+        for (int c = 0; c < 4; ++c) {
+            const LineRow& line = kLineRows[c]; const RodRow& rod = kRodRows[c]; const ReelRow& reel = kReelRows[c]; std::printf("%-18s", names[c]);
+            for (int who : hands) {
+                Random r(77 + c); Orders past; int won = 0, lost[kBouts] = {}, end[8] = {}, bad = 0; std::map<int, std::set<int>> of; std::vector<fl> secs; fl most = 0;
+                for (int i = 0; i < n; ++i) {
+                    int fish = 0; fl force = 0; do { fish = static_cast<int>(r() * kFishCount); force = kFish[fish].force * (0.72f + 0.5f * static_cast<fl>(r() * r())); } while (force < low[c] || force >= high[c] || kFish[fish].rare == kLegend);
+                    Tackle t; t.wait = line.warn * (c ? 1 : 1.25f); t.heat = 4.9f + 0.16f * line.strength; t.light = 0.86f + 0.14f * rod.quick; t.metres = 0.55f + 0.095f * reel.speed; t.spool = reel.spool; t.tire = 0.55f + 0.32f * rod.press; t.leap = rod.leap * line.leap; t.give = reel.give; t.jar = line.jar;
+                    const fl far = 10 + static_cast<fl>(r()) * (12 + 9 * c), hook[] = {1, 0.8f, 0.8f, 0.6f}; Bout b; b.Begin(sea::TemperOf(fish), force, line.strength, far, hook[i & 3], t, i * 31 + c, -1, c > 0, &past, fish); BoutHand h(who, i * 17 + 3); Bout::Say s; int k; fl at = 0; while (!b.Over() && at < 200) { while (b.Next(&s, &k)) h.Hear(s, k); b.Step(h.Step(b, kDt), kDt); at += kDt; }
+                    most = std::max(most, at); ++end[b.Over()]; if (b.Over() == Bout::eLanded) ++won, secs.push_back(at); else ++lost[b.Fault()];
+                }
+                std::sort(secs.begin(), secs.end()); const int gone = std::max(1, n - won); if (who == hHuman) std::printf(" human %d%% (%.0f s, longest %.0f), lost in beat %d hammer %d hold %d give %d of 100; cut %d heat %d slack %d empty %d off %d gull %d |", won * 100 / n, secs.empty() ? 0 : secs[secs.size() / 2], most, lost[0] * 100 / gone, lost[1] * 100 / gone, lost[2] * 100 / gone, lost[3] * 100 / gone, end[2] * 100 / gone, end[3] * 100 / gone, end[4] * 100 / gone, end[5] * 100 / gone, end[6] * 100 / gone, end[7] * 100 / gone); else std::printf(" %s %d%%", who == hFeel ? "by feel" : who == hHammer ? "hammers" : "holds", won * 100 / n); (void)bad; (void)of;
+            }
+            std::puts("");
+        }
+        int same = 0, tried = 0; for (int f = 0; f < kFishCount; f += 7) { Orders past; std::set<int> seen; const Species& s = kFish[f]; for (int i = 0; i < 20; ++i) { Bout b; b.Begin(sea::TemperOf(f), s.force, std::max<fl>(6, s.force * 0.8f), 24, 0.8f, Tackle{}, i * 97 + f, -1, false, &past, f); same += !seen.insert(b.Order()).second; ++tried; } } std::printf("orders: %d of %d fights began like another of the same twenty\n", same, tried);
+        std::map<int, int> t[5]; for (int f = 0; f < kFishCount; ++f) { const Temper q = sea::TemperOf(f); ++t[0][q.steady], ++t[1][q.dash], ++t[2][q.weave], ++t[3][q.dive], ++t[4][q.nerve]; } static const char* what5[] = {"steady", "dash", "weave", "dive", "nerve"}; for (int i = 0; i < 5; ++i) { std::printf("%-7s", what5[i]); for (auto [k, m] : t[i]) std::printf(" %d:%d", k, m); std::puts(""); } return 0;
     }
     if (what == "carry") {      // the record goes on, whichever content is there: from <in> (or -) it plays <minutes> by itself and writes <out>
         Card c; Fingers f; if (FILE* i = std::fopen(v[2], "rb")) { std::vector<uint8_t> d(sizeof(Saved)); if (std::fread(d.data(), 1, d.size(), i) != d.size()) return 1; std::fclose(i); Keep k("tidepock"); k.Write(c, d.data(), static_cast<int>(d.size()), kSaveVersion); }

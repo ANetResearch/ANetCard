@@ -11,7 +11,7 @@ Press BoutHand::Step(const Bout& b, fl dt) {
         const Got g = heard_[out_++ % kHeard]; switch (g.say) {
             case Bout::sNod: if (last_nod_ > 0) { const fl d = t - last_nod_; if (d < 1.4f) beat_ = beat_ > 0 ? beat_ * 0.4f + d * 0.6f : d; } last_nod_ = t; next_ = beat_ > 0 ? t - 0.17f + beat_ + 0.045f * N() : t; pressed_ = false; break;      // the next one is met by the pace of the last
             case Bout::sFlutter: rate_ = std::min(6.6f, rate_ + 0.7f); break; case Bout::sKnock: rate_ = std::max(2.0f, rate_ - 1.6f); break; case Bout::sHot: rate_ = std::max(3.0f, rate_ - 0.4f); break;
-            case Bout::sTick: speed_ = speed_ * 0.6f + 0.4f / std::max(0.03f, t - last_tick_) / 2.2f; last_tick_ = t; break;
+            case Bout::sTick: speed_ = g.n + 0.5f; last_tick_ = t; break;      // the faster it runs, the higher it clicks
             case Bout::sLow: case Bout::sHigh: feel_ = g.say == Bout::sLow ? -1 : 1; feel_t_ = t; far_ = g.n; break; case Bout::sColder: side_ = -side_; break; default: break;
         }
     }
