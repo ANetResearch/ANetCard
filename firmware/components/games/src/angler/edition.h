@@ -8,7 +8,13 @@
 
 namespace games::tide {
 constexpr bool kPocket = TIDE_POCKET;
-constexpr int kPocketWaters = 1;      // how many of the home coast the pocket edition has: the old pier
+// The pocket edition has two contents: a small one in the program, the old pier alone, and the whole one outside it, which is there or is not (docs/pocket.md).
+#if TIDE_POCKET
+bool Complete();                      // the whole content has been opened (text.cc)
+#else
+constexpr bool Complete() { return true; }
+#endif
+constexpr int kMostBoat = 5;
 
 // The pocket edition paints into the picture memory that the card has anyway (110,080 bytes, 320 x 172 of 16 bits), so that no picture costs it any memory of its own.
 // Its two halves: the picture of 160 x 86 with 32 bits, and what stays from one picture to the next: the sheet behind the picture, with 16 bits, and the small picture in
@@ -20,8 +26,11 @@ struct PocketRoom {
     bool anew = true;                   // somebody else has written into the picture memory: the sheet does not hold any more
     bool soiled = true;                 // something else than a clear small picture lies in small
     void (*wait)() = nullptr;           // until nothing is on its way
+    unsigned wiped = 0;                 // goes up whenever that has happened: a page that keeps something on the sheet (Spare, KeepRows) paints it anew
+    unsigned* picture = nullptr;        // the picture itself, 160 x 86, which may be painted in while nothing is shown
 };
 extern PocketRoom pocket_room;
+inline unsigned Wiped() { if constexpr (kPocket) return pocket_room.wiped; else return 0; }
 unsigned* PocketSmall();
 void ForgetFinds();      // the memory for the drawings of found things goes back (finds.cc)
 }

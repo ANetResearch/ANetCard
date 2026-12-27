@@ -134,7 +134,7 @@ public:
 
 private:
     void Fine(Pen& p, const char* text, int y) { const int w = LettersWidth(text); if (w <= 146) { Say(p, text, 7, y, kFaint); return; } const int over = w - 146; const fl q = std::fmod(t_, 9.0f); const int dx = R(over * Sat((q - 1.4f) / std::max(1.0f, over / 26.0f))); Pen& s = strip(); s.Clear(); Say(s, text, -dx, 12, kFaint); p.Lay(s, 7, y - 12); }      // what is too long for the line passes by
-    static Pen& strip() { static Pen s(147, 16); return s; }
+    static Pen& strip() { return Spare<1>(147, 16); }
     int at_ = 0, want_ = -1; fl t_ = 0, no_ = 0; static int last_;
 };
 int ChartPage::last_ = 0;

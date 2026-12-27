@@ -412,15 +412,40 @@ def pack(target, blocks):
     put(target, struct.pack("<4sIII", b"PACK", len(blocks), 16 + len(rest), zlib.crc32(rest)) + rest); print(target.name, 16 + len(rest), "bytes")
 pack(target, blocks)
 
-# ---- the pocket edition (edition.h): what lives at the old pier, and the texts that are needed there. The file becomes a part of the program. ----
+# ---- the pocket edition (edition.h, docs/pocket.md). Two contents with the same numbers: a small one that is a part of the program, with the old pier alone, and the
+# whole one, which lies outside it, in parts, at the free ends of data partitions. Without the whole one the card plays the small one. ----
+CONTENT = 1      # goes up by one whenever the parts are given out anew; the card shows it, and the check sum of every part
+PARTS = (("uianim", 0x5C000, 0x64000), ("bootanim", 0x78000, 0x48000))      # and in reserve: ("fonts", 0xD0000, 0x30000). Partition, where in it, how much room: the same table as kParts in src/angler/text.cc
 if target == here / "content" / "tidings.pak":
+    def optional(n): q = here / "content" / "tidings" / n; return q.read_bytes() if q.exists() else b""      # made by host/pocket_sounds.cc and tools/gen_font.py
     WATERS = 1; first = {k: b for k, b, _ in ids}; have = [i for i, m in enumerate(masks) if m & (1 << WATERS) - 1]; row_of = {i: r + 1 for r, i in enumerate(have)}; size = len(table) // len(fish)
     want = {first[k] + i for k in ("FishEn", "FishZh", "LineEn", "LineZh") for i in have} | {first[k] + i for k in ("WaterEn", "WaterZh") for i in range(WATERS)} | {i for k, b, n in ids if k in ("Radio", "RadioWho", "Find") for i in range(b, b + n)}
     want |= {first["Mark"] + i for i in range(len(sections["Mark"])) if i % 4 < 2} | {first["Ware"] + i for i in range(100, 124)}      # the baits
-    want = sorted(want); at = 1; offs = []; text = b"\0"
+    want = sorted(want); offs = []; text = b"\0"
     for i in want: offs.append(len(text)); text += texts[i]
     assert len(text) < 65536
-    sounds = here / "content" / "tidings" / "pocket.snd"      # made by host/pocket_sounds.cc
-    blocks = {"id": blocks["id"], "where": struct.pack(f"<{2 * len(want)}H", *want, *offs), "text": text, "of": struct.pack("<720H", *(row_of.get(i, 0) for i in range(720))), "fish": bytes(size) + b"".join(table[i * size:(i + 1) * size] for i in have),
-              "grade": b"".join(bytes([0]) + bytes(grade[w * len(fish_rows) + i] for i in have) for w in range(WATERS)), "finds": find_block, "radio": radio_block, "tales": bytes(16), "sounds": sounds.read_bytes() if sounds.exists() else b""}
-    print("pocket:", len(have), "animals,", len(want), "texts;", ", ".join(f"{k} {len(v)}" for k, v in blocks.items())); pack(here / "content" / "tidepock.pak", blocks)
+    # The sounds of the program: what the pier needs, but for the long ones that are heard seldom; the mixer has something like them (kLike in pocket_sound.cc). The whole content has all.
+    sounds = optional("pocket.snd"); SELDOM = {"lit", "lamp-on", "fanfare", "foghorn", "old", "morning", "postmark", "place", "thunder-near", "friend", "door", "built", "cat", "chat", "horn", "bubbles", "frog", "letter", "set-out", "step-left", "step-right", "creak"}
+    def fewer(block):
+        if not block: return block
+        n, = struct.unpack_from("<I", block); grains = [struct.unpack_from("<14sBBII", block, 4 + 24 * i) for i in range(n)]; keep = [g for g in grains if g[0].split(b"\0")[0].decode() not in SELDOM and not (g[0].startswith(b"count") and g[1] & 15 > 3)]
+        head = 4 + 24 * len(keep); rows_, data = b"", b""
+        for name, step, begin, at, m in keep: rows_ += struct.pack("<14sBBII", name, step, begin, head + len(data), m); data += block[at:at + (m + 1) // 2]
+        return struct.pack("<I", len(keep)) + rows_ + data
+    small = {"id": blocks["id"], "number": struct.pack(f"<{2 * len(want)}H", *want, *offs), "text": text, "of": struct.pack("<720H", *(row_of.get(i, 0) for i in range(720))), "fish": bytes(size) + b"".join(table[i * size:(i + 1) * size] for i in have),
+              "grade": b"".join(bytes([0]) + bytes(grade[w * len(fish_rows) + i] for i in have) for w in range(WATERS)), "finds": find_block, "radio": radio_block, "tales": bytes(16), "sounds": fewer(sounds), "font": optional("pocket_small.fnt")}
+    print("pocket:", len(have), "animals,", len(want), "texts;", ", ".join(f"{k} {len(v)}" for k, v in small.items())); pack(here / "content" / "tidepock.pak", small)
+    # The whole: the texts in pieces of less than 64 KB, so that two bytes say where one begins; those of the films, the certificates and the pen names stay at home.
+    mute = {i for k, b, n in ids if k in ("Film", "Cert", "Pen") for i in range(b, b + n)}; pieces, begin, offs = [b"\0"], [0], []
+    for i, t in enumerate(texts):
+        if len(pieces[-1]) + len(t) > 65000: pieces.append(b"\0"); begin.append(i)
+        offs.append(0 if i in mute or t == b"\0" else len(pieces[-1]))
+        if offs[-1]: pieces[-1] += t
+    whole = {"where": struct.pack(f"<{len(offs)}H", *offs), "begin": struct.pack(f"<{len(begin)}H", *begin), "fish": table} | {k: blocks[k] for k in ("grade", "finds", "radio", "tales", "earth")} | {"sounds": sounds, "font": optional("pocket.fnt")} | {f"text{k}": t for k, t in enumerate(pieces)}
+    left = [room - 1024 for _, _, room in PARTS]; part = [{} for _ in PARTS]      # the largest first, each into the first part that has room for it
+    for k, v in sorted(whole.items(), key=lambda q: -len(q[1])):
+        n = next((i for i, r in enumerate(left) if r >= len(v) + 32), None)
+        if n is None: sys.exit(f"the whole content of the pocket edition does not fit: {k}, {len(v)} bytes, left {left}")
+        part[n][k] = v; left[n] -= len(v) + 32
+    print("pocket, whole:", sum(map(len, whole.values())), "bytes in", len(pieces), "pieces of text; left in the parts:", left)
+    for n, q in enumerate(part): pack(here / "content" / f"tidepock.{n}.pak", {"id": blocks["id"], "ver": struct.pack("<3I", CONTENT, n, len(PARTS))} | q)

@@ -21,8 +21,10 @@ enum class Opens : uint8_t { kYes, kNoCard, kNoFolder, kOther, kFailed };
 Opens Try(Vault* vault, const uint8_t key[32], Vault::Random random);          // whether this key opens the folder in the slot; nothing is written
 bool Tend(Vault* vault);                                                       // one step of index work; true when there is more
 bool Idle(Vault* vault, bool now = false);                                     // after 15 s without use the TF card is let go; true when it was
+void Yield(Vault* vault, bool to);                                             // nullptr when there is none yet
 void Retry();                                                                  // the slot may have changed: ask again at once
 Tf State();
+uint32_t StackLeft();                                                          // of the task that does the work on the TF card, the least so far
 struct Figures { uint32_t mount_ms, open_ms, attach_ms, reads, read_us, writes, write_us, flushes, flush_us; };
 #ifdef ANET_TEST_BUILD
 void Block(Vault* vault, bool out);                                            // as if the slot were empty

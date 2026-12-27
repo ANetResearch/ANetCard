@@ -6,7 +6,7 @@ namespace games::tide {
 namespace {
 struct Row { uint8_t call, who; uint16_t text; };
 struct Table { const Row* row = nullptr; int n = 0; };
-Table Rows() { static const Pack::Block b = Content("radio"); return {reinterpret_cast<const Row*>(b.data), static_cast<int>(b.size / sizeof(Row))}; }
+Table Rows() { static Pack::Block b; static unsigned turn = ~0u; if (turn != ContentTurn()) turn = ContentTurn(), b = Content("radio"); return {reinterpret_cast<const Row*>(b.data), static_cast<int>(b.size / sizeof(Row))}; }
 int Rank(Call c) { return c >= rcEaten ? 3 : c >= rcBig ? 2 : 1; }
 }  // namespace
 

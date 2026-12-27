@@ -519,9 +519,10 @@ int Vault::Find(const char* question, Sens most, uint32_t* places, int capacity)
     if (!k) return 0;
     Take(question, &k->q);
     if (tf_) {
-        Archive::Hit hit[24];
-        const int n = tf_->Find(k->q, most, hit, std::min(capacity, 24));
+        auto* hit = static_cast<Archive::Hit*>(std::malloc(24 * sizeof(Archive::Hit)));
+        const int n = hit ? tf_->Find(k->q, most, hit, std::min(capacity, 24)) : 0;
         for (int i = 0; i < n; ++i) places[i] = hit[i].place | kThere;
+        std::free(hit);
         if (!tf_->Damaged()) { std::free(k); return n; }
         tf_ = nullptr;
     }

@@ -5,6 +5,7 @@
 #include "hw.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -46,6 +47,7 @@ int retries = 0;
 char ip_text[16];
 char link_ssid[33];
 bool auto_connect = false;
+std::atomic<bool> hold_join{false};
 bool sntp_started = false;
 TaskHandle_t auto_task = nullptr;
 SemaphoreHandle_t connect_lock = nullptr;   // NetConnect and NetJoin, one at a time
@@ -65,7 +67,7 @@ void OnEvent(void*, esp_event_base_t base, int32_t id, void* data) {
         const bool hopeless = event->reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
                               event->reason == WIFI_REASON_HANDSHAKE_TIMEOUT ||
                               event->reason == WIFI_REASON_AUTH_FAIL || event->reason == WIFI_REASON_MIC_FAILURE;
-        if (want_connection && !hopeless && retries++ < 5) {
+        if (want_connection && !hopeless && !hold_join && retries++ < 5) {
             esp_wifi_connect();
         } else {
             xEventGroupSetBits(events, kFailed);
@@ -159,6 +161,11 @@ void AutoTask(void*) {
             continue;
         }
         if (!NetConnected()) {
+            if (hold_join) {
+                xEventGroupWaitBits(events, kAutoChanged, pdTRUE, pdFALSE, pdMS_TO_TICKS(1000));
+                backoff_ms = 5000;
+                continue;
+            }
             const esp_err_t result = NetConnect(20000, ip, sizeof(ip));
             std::printf("HC wifi auto result=%s ip=%s\n", esp_err_to_name(result), result == ESP_OK ? ip : "-");
             if (result != ESP_OK) {
@@ -253,6 +260,10 @@ int NetSavedNetworks(char ssids[][33], int capacity) {
         std::memset(password, 0, sizeof(password));
     }
     return count;
+}
+
+void NetHold(bool hold) {
+    if (hold_join.exchange(hold) != hold && !hold && started) xEventGroupSetBits(events, kAutoChanged);
 }
 
 esp_err_t NetAutoConnect(bool enable) {

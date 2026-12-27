@@ -1,5 +1,6 @@
 #include "mind_home.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <new>
@@ -11,6 +12,9 @@
 
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
 
 #include "hw.h"
 #include "mind_tf.h"
@@ -70,6 +74,7 @@ Archive* archive = nullptr;
 bool mounted = false;
 Tf state = Tf::kUnknown;
 uint32_t asked = 0, used = 0;
+bool yielded = false;
 #ifdef ANET_TEST_BUILD
 bool blocked = false;
 #else
@@ -77,6 +82,25 @@ constexpr bool blocked = false;
 #endif
 bool doubted = false;                      // a page could not be read once already; the next time it is not the slot
 esp_timer_handle_t rest = nullptr;
+
+// The file system, the driver of the TF card and the ciphers below the archive need about 3 KB of stack, more than the tasks have left that ask.
+// So this work runs in a task of its own, for as long as it takes; the one who asks waits. They hold the lock of the store all the while.
+constexpr uint32_t kDeepStack = 6144;
+uint32_t deep_left = kDeepStack;
+template <class F> bool Deep(F f) {
+    struct Job { F* f; SemaphoreHandle_t done; } job{&f, xSemaphoreCreateBinary()};
+    if (!job.done) return false;
+    const bool ok = xTaskCreate([](void* p) {
+        auto* j = static_cast<Job*>(p);
+        (*j->f)();
+        deep_left = std::min<uint32_t>(deep_left, uxTaskGetStackHighWaterMark(nullptr));
+        xSemaphoreGive(j->done);
+        vTaskDelete(nullptr);
+    }, "mind_tf", kDeepStack, &job, uxTaskPriorityGet(nullptr), nullptr) == pdPASS;
+    if (ok) xSemaphoreTake(job.done, portMAX_DELAY);
+    vSemaphoreDelete(job.done);
+    return ok;
+}
 
 void Go(Vault* v) {
     v->Detach();
@@ -98,24 +122,33 @@ void Awake() {
 }  // namespace
 
 Tf State() { return state; }
+void Yield(Vault* v, bool to) { yielded = to; asked = 0; if (to && v && mounted) Go(v); }
 void Retry() { asked = 0; }
 Figures Take() { const Figures f = fig; fig = {}; return f; }
+
+static void Arrive(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random, size_t room, bool damaged);
 
 void Come(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random) {
     if (v->Attached() && !archive->Damaged()) {
         Awake();
         if (v->FileBytes() <= 2 * kFront) return;
         v->Detach();                       // everything in it is on the TF card: attaching cuts it back to the newest part
-        if (v->Attach(archive)) return;
+        bool ok = false;
+        if (Deep([&] { ok = v->Attach(archive); }) && ok) return;
     }
     const bool lost = archive && archive->Ready();          // was attached and failed: look at once whether the card is still there
     const bool damaged = lost && archive->Damaged();
     if (lost) Go(v);
     else if (asked && Ms() - asked < kAskAgainMs) return;
+    if (yielded) return;
     asked = Ms();
     // The file system takes about 6 KB while mounted, the archive 3, a search 8 for its moment. A game or a call may need the rest: then the newest part answers.
     const size_t room = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     if (room < 28 * 1024 || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < 10 * 1024) { std::printf("HC mind tf: no room now, free=%u\n", static_cast<unsigned>(room)); return; }
+    if (!Deep([&] { Arrive(v, key, random, room, damaged); })) std::printf("HC mind tf: no room for its task\n");
+}
+
+void Arrive(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random, size_t room, bool damaged) {
     int64_t t = Us();
     if (blocked || hw::StorageMount() != ESP_OK) { state = Tf::kOut; doubted = false; return; }
     fig.mount_ms = (Us() - t) / 1000;
@@ -171,18 +204,24 @@ void Wipe(Vault* v) {
 Opens Try(Vault* v, const uint8_t key[32], Vault::Random random) {
     Go(v);
     asked = 0;
-    if (hw::StorageMount() != ESP_OK) return Opens::kNoCard;
     Opens r = Opens::kFailed;
-    if (auto* a = new (std::nothrow) Archive) {
+    Deep([&] {
+        if (hw::StorageMount() != ESP_OK) { r = Opens::kNoCard; return; }
+        auto* a = new (std::nothrow) Archive;
+        if (!a) { hw::StorageUnmount(); return; }
         const auto f = a->Open(&disk, key, random);
         r = f == Archive::Found::kOk || f == Archive::Found::kDamaged ? Opens::kYes : f == Archive::Found::kNone ? Opens::kNoFolder : f == Archive::Found::kOtherKey ? Opens::kOther : Opens::kFailed;
         delete a;
-    }
-    hw::StorageUnmount();
+        hw::StorageUnmount();
+    });
     return r;
 }
 
-bool Tend(Vault* v) { return v->Attached() && archive->Tend(); }
+bool Tend(Vault* v) {
+    bool more = false;
+    return v->Attached() && Deep([&] { more = archive->Tend(); }) && more;
+}
+uint32_t StackLeft() { return deep_left; }
 
 bool Idle(Vault* v, bool now) {
     if (!mounted || (!now && Ms() - used < kRestMs)) return false;

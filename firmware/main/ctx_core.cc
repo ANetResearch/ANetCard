@@ -452,8 +452,14 @@ void Status(Sink& out, const Ask& a) {
     if (host->test) s.p.Text(" TEST IMAGE: a program can give the consent itself.");
 }
 
-void Call(Sink& out, const Ask& a) {
-    char name[24], project[mind::kMaxTopic + 1], text[300], kind[12];
+// Buffers of a request: from the heap, because below it lie the store, the file system and the driver of the TF card, in a task with a small stack.
+template <class T> struct Kept { T* p = static_cast<T*>(std::calloc(1, sizeof(T))); ~Kept() { std::free(p); } explicit operator bool() const { return p; } T* operator->() const { return p; } };
+
+[[gnu::noinline]] void Call(Sink& out, const Ask& a) {
+    struct Words { char name[24], project[mind::kMaxTopic + 1], text[300], kind[12]; };
+    Kept<Words> words;
+    if (!words) return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds.");
+    auto& [name, project, text, kind] = *words.p;
     a.params.Get("name").Str(name, sizeof(name));
     const json::Value v = a.params.Get("arguments");
     const auto is = [&](const char* n) { return std::strcmp(name, n) == 0; };
@@ -493,23 +499,38 @@ void Reply(Sink& out, const Ask& a, const char* rest, bool cached = false) {
     p.Raw("}}");
 }
 
+[[gnu::noinline]] void Initialize(Sink& out, const Ask& a) {
+    char asked[16] = "", b[200];
+    const char* use = kOlder[0];
+    a.params.Get("protocolVersion").Str(asked, sizeof(asked));
+    for (const char* o : kOlder) if (std::strcmp(asked, o) == 0) use = o;
+    out.Status(200);
+    Pen p(out);
+    Result(p, a);
+    std::snprintf(b, sizeof(b), "\"protocolVersion\":\"%s\",\"capabilities\":%s,\"serverInfo\":%s,\"instructions\":", use, kCapabilities, kServer);
+    p.Raw(b);
+    p.Quote(true); p.Text(kInstructions); p.Quote(false);
+    p.Raw("}}");
+}
+
 void Rpc(const char* body, size_t n, Caller who, const Head* head, Sink& out) {
     const json::Value v = json::Parse(body, n);
     Ask a{nullptr, 0, who, v.Get("params")};
-    char method[32], version[16] = "", name[96];
+    struct Words { char method[32], version[16], name[96], app[80], b[96]; };
+    Kept<Words> words;
+    if (!words) return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds.");
+    auto& [method, version, name, app, b] = *words.p;
     if (!v.IsObject() || !v.Get("method").Str(method, sizeof(method))) return Error(out, a, 400, -32600, "Not a request of the Model Context Protocol");
     const json::Value id = v.Get("id"), meta = a.params.Get("_meta");
     if (id.ok() && !id.IsNull() && !id.IsObject() && !id.IsArray() && id.Length() <= 80) { a.id = id.begin(); a.id_n = id.Length(); }
     if (!a.id) { out.Status(202); return; }              // a notification: nothing here waits for one
     const json::Value client = meta.Get("io.modelcontextprotocol/clientInfo");
-    char app[80] = "";
     if (client.Get("title").Str(app, sizeof(app)) || client.Get("name").Str(app, sizeof(app))) Clean(a.who.app, sizeof(a.who.app), app);
     a.who.modern = meta.Get("io.modelcontextprotocol/protocolVersion").Str(version, sizeof(version));
     const auto is = [&](const char* m) { return std::strcmp(method, m) == 0; };
     if (a.who.modern) {
         if (head) {
             // The headers have to say what the body says.
-            char b[96];
             const json::Value named = a.params.Get(is("resources/read") ? "uri" : "name");
             const bool needs = is("tools/call") || is("resources/read") || is("prompts/get");
             named.Str(name, sizeof(name));
@@ -519,18 +540,8 @@ void Rpc(const char* body, size_t n, Caller who, const Head* head, Sink& out) {
         if (std::strcmp(version, kModern)) return Error(out, a, 400, -32022, "Unsupported protocol version", "{\"supported\":[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\"]}");
     }
     if (is("initialize")) {
-        char asked[16] = "", b[200];
-        const char* use = kOlder[0];
-        a.params.Get("protocolVersion").Str(asked, sizeof(asked));
-        for (const char* o : kOlder) if (std::strcmp(asked, o) == 0) use = o;
         a.who.modern = false;
-        out.Status(200);
-        Pen p(out);
-        Result(p, a);
-        std::snprintf(b, sizeof(b), "\"protocolVersion\":\"%s\",\"capabilities\":%s,\"serverInfo\":%s,\"instructions\":", use, kCapabilities, kServer);
-        p.Raw(b);
-        p.Quote(true); p.Text(kInstructions); p.Quote(false);
-        p.Raw("}}");
+        Initialize(out, a);
     } else if (is("server/discover")) {
         out.Status(200);
         Pen p(out);

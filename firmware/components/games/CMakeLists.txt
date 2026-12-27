@@ -4,7 +4,7 @@ if(IDF_TARGET STREQUAL "esp32c6")
     # What it does not call the linker leaves out.
     file(GLOB pocket "${CMAKE_CURRENT_SOURCE_DIR}/src/angler/*.cc" "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cc")
     list(FILTER pocket EXCLUDE REGEX "/(tidings|jump|arcade|shelf)\\.cc$")
-    idf_component_register(SRCS ${pocket} INCLUDE_DIRS "include" PRIV_INCLUDE_DIRS "src" PRIV_REQUIRES heap esp_partition EMBED_FILES "content/tidepock.pak")
+    idf_component_register(SRCS ${pocket} INCLUDE_DIRS "include" PRIV_INCLUDE_DIRS "src" PRIV_REQUIRES heap esp_partition spi_flash hal soc EMBED_FILES "content/tidepock.pak")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE TIDE_POCKET=1)
     # The main task of this card has 6 KB of stack, and the pages call each other several levels deep on it
     file(GLOB pocket RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/src/angler/*.cc")

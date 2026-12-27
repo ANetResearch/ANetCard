@@ -9,6 +9,9 @@
 namespace games::tide {
 namespace {
 // Pictures of swimming animals, kept and only now and then made anew: an animal costs milliseconds, its picture costs nothing.
+#if TIDE_POCKET      // fourteen of them would take more than there is: the few that one sees are painted each time
+struct Shoal { void Swim(Pen& p, int key, int fish, int n, fl x, fl y, int face, fl t, int, int, int, int, uint32_t veil, fl dark, bool still, int form) { Dress d; d.t = still ? 0.3f + key * 0.4f : t + key * 0.7f; d.veil = veil; d.dark = dark; d.form = form; d.face = face; if (x + n / 2 > 0 && x - n / 2 < p.w) DrawFish(p, fish, x, y, n, d); } };
+#else
 class Shoal {
 public:
     static constexpr int kSlots = 14, kW = 72, kH = 46;
@@ -22,6 +25,7 @@ private:
     struct Slot { int key = -1, fish = -1, n = 0; uint32_t used = 0; fl drawn = -9; std::unique_ptr<Few> few; };
     Slot slots_[kSlots]; uint32_t clock_ = 0; fl now_ = -1; int made_ = 0;
 };
+#endif
 Shoal& Fish_() { static Shoal s; return s; }
 
 constexpr int kFriends = 3, kFriend = 100;      // tanks from kFriend on belong to somebody else
@@ -65,6 +69,7 @@ class TanksPage final : public Page {
 public:
     explicit TanksPage(App& a) : Page(a) {}
     enum Do : uint8_t { aFeed, aAdd, aFree, aLeft, aRight, aSand, aCard, aAll };
+    static constexpr int kDo = kPocket ? aCard : aAll;      // no postcards in the pocket
     void Enter() override { t_ = 0; mode_ = 0; if (g.before != pgCard) { at_ = 0; do_ = g.w.s.hold_n ? aAdd : aFeed; } g.Tune(4); cam_ = static_cast<fl>(at_ * kStride); }
     void Step(const Keys& k) override {
         World& w = g.w; t_ += kDt; cam_ += (at_ * kStride - cam_) * std::min(1.0f, 9 * kDt); wave_ = std::max(0.0f, wave_ - kDt); const int most = Most();
@@ -73,14 +78,14 @@ public:
         const int was = at_; if (k.right || k.wheel > 0) at_ = at_ + 1 > most ? -Friends() : at_ + 1; if (k.left || k.wheel < 0) at_ = at_ - 1 < -Friends() ? most : at_ - 1; if (was != at_) g.Sound("tick"); if (k.b) { g.Sound("door"); g.Go(pgHarbour); return; }
         if (at_ < 0) { if (k.a && wave_ <= 0) { wave_ = 1.6f; g.Sound("friend"); g.Feel(fHeart); } return; }
         if (at_ >= w.s.tanks) { if (k.a) { if (w.Pay(TankPrice(w.s.tanks))) { ++w.s.tanks; g.Sound("built"); g.Feel(fNew); w.Check(); g.Dirty(); g.Reel(fiNewtank, 0, pgTanks); } else g.Sound("nope"); } return; }
-        if (k.down) do_ = (do_ + 1) % aAll, g.Sound("tick"); if (k.up) do_ = (do_ + aAll - 1) % aAll, g.Sound("tick"); if (!k.a || t_ < 0.2f) return;
+        if (k.down) do_ = (do_ + 1) % kDo, g.Sound("tick"); if (k.up) do_ = (do_ + kDo - 1) % kDo, g.Sound("tick"); if (!k.a || t_ < 0.2f) return;
         switch (do_) {
             case aFeed: if (!w.TankCount(at_)) { g.Sound("nope"); break; } w.Feed(at_); g.Feed(at_); g.Sound("bubbles"); g.Feel(fPeck); g.Dirty(); break;
             case aAdd: if (!w.s.hold_n || w.TankCount(at_) >= kPerTank) { g.Sound("nope"); break; } mode_ = 1; pick_ = Best(); g.Sound("page"); break;
             case aFree: if (!w.TankCount(at_)) { g.Sound("nope"); break; } mode_ = 2; pick_ = 0; g.Sound("page"); break;
             case aLeft: case aRight: { uint8_t& d = w.s.decor[at_][do_ == aRight]; int n = 0; do d = static_cast<uint8_t>((d + 1) % (kFindCount + 1)); while (d && !w.s.finds[d - 1] && ++n < 40); g.Sound(d ? "place" : "tick"); g.Dirty(); break; }
             case aSand: w.s.sand[at_] = (w.s.sand[at_] + 1) & 3; g.Sound("bubbles"); g.Dirty(); break;
-            default: g.card = {-1, 0, at_, w.s.minute, 0, 0, true}; g.Go(pgCard); break;
+            default: if (kPocket) break; g.card = {-1, 0, at_, w.s.minute, 0, 0, true}; g.Go(pgCard); break;
         }
     }
     void Draw(Pen& p) override {

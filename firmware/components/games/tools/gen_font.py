@@ -4,9 +4,10 @@ or in the packed texts of a game (content/*/*.txt).
 
     gen_font.py fusion-pixel-12px-proportional-zh_hans.ms.bitmap.ttf
 
-Writes src/font_data.inc and, for the pocket edition, src/font_pocket.inc. Typeface: Fusion Pixel 12px, SIL Open Font License 1.1 (licenses/), github.com/TakWolf/fusion-pixel-font.
+Writes src/font_data.inc and, for the pocket edition, the same as a block of its content (content/tidings/pocket.fnt) and as a smaller one for the content in the
+program (pocket_small.fnt); run gen_tidings.py afterwards. Typeface: Fusion Pixel 12px, SIL Open Font License 1.1 (licenses/), github.com/TakWolf/fusion-pixel-font.
 """
-import pathlib, re, sys
+import pathlib, re, struct, sys
 from PIL import Image, ImageDraw, ImageFont
 
 here = pathlib.Path(__file__).resolve().parent.parent
@@ -33,12 +34,17 @@ def write(chars, name):
     o = ["// Written by tools/gen_font.py. Fusion Pixel 12px, SIL Open Font License 1.1 (licenses/).", "constexpr Glyph kGlyphs[] = {"]
     o += [f"    {{0x{a:x}, {b}, {c}, {d}, {e}, {f}, {g}}}," for a, b, c, d, e, f, g in rows]
     o += ["};", "constexpr uint16_t kRows[] = {"] + ["    " + ", ".join(f"0x{b:x}" for b in bits[i:i + 24]) + "," for i in range(0, len(bits), 24)] + ["};"]
-    (here / "src" / name).write_text("\n".join(o) + "\n")
+    if name.endswith(".fnt"): (here / "content" / "tidings" / name).write_bytes(struct.pack("<I", len(rows)) + b"".join(struct.pack("<IBbbBBxH", *r) for r in rows) + struct.pack(f"<{len(bits)}H", *bits))
+    else: (here / "src" / name).write_text("\n".join(o) + "\n")
     print(name, len(rows), "glyphs,", len(bits), "rows")
-write(chars, "font_data.inc")
-# The pocket edition ("Tidings" on the ESP32-C6): what stands in the sources of its pages and in its own packed file, written before this by gen_tidings.py
-pocket = {c for c in chars if ord(c) < 0x2E80} | set((here / "content" / "tidepock.pak").read_bytes().decode(errors="ignore"))
-left_out = {"book", "cert", "film", "globe", "home", "jump", "lands", "model", "story", "tanks", "tidings", "voyage", "works"}
-for f in [f for f in sorted((here / "src" / "angler").glob("*.*")) if f.stem not in left_out] + sorted((here / "src").glob("*.cc")):
-    if f.suffix in (".cc", ".h"): pocket |= {c for s in re.findall(r'"((?:[^"\\\n]|\\.)*)"', f.read_text()) for c in s}
-write(pocket & chars, "font_pocket.inc")
+write(chars, "font_data.inc"); write(chars, "pocket.fnt")
+# The content in the program of the pocket edition ("Tidings" on the ESP32-C6 without its whole content): what stands in the sources of the pages of the old pier, and in the texts of content/tidepock.pak, written before this by gen_tidings.py
+def block(d, name):
+    for i in range(struct.unpack_from("<I", d, 4)[0]):
+        n, at, size = struct.unpack_from("<16sII", d, 16 + 24 * i)
+        if n.rstrip(b"\0") == name: return d[at:at + size]
+pocket = {c for c in chars if ord(c) < 0x2E80} | set(block((here / "content" / "tidepock.pak").read_bytes(), b"text").decode())
+used = {"app", "craft", "piece", "pocket", "radio", "sea", "sea_draw", "swing", "ui", "world"}
+for f in [here / "src" / "angler" / (n + ".cc") for n in sorted(used)]: pocket |= {c for s in re.findall(r'"((?:[^"\\\n]|\\.)*)"', f.read_text()) for c in s}
+pocket |= {c for s in re.findall(r'"((?:[^"\\\n]|\\.)*)"', (here / "src" / "angler" / "pages.cc").read_text()) for c in s}
+write(pocket & chars, "pocket_small.fnt")

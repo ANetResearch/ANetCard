@@ -92,9 +92,6 @@ void FarRock(Tool& g) {
 }  // namespace
 
 int g_day_of_year = 0;
-#if TIDE_POCKET
-const Shore& ShoreOf(int) { static constexpr Shore none{0, 0, nullptr}; return none; }      // the shores abroad (lands.cc) stay at home
-#endif
 void SetDay(int day) { g_day_of_year = day; }
 Air AirAt(int minute, int sky, int water) {
     const int place = kWaters[water].scene; static constexpr uint32_t kDeep[4][2] = {{0x1f6f86, 0xa0a89a}, {0x1d3a52, 0x8490a8}, {0x27445c, 0x9a94a0}, {0x4c7f96, 0xc4bcb4}}; const int deep = DeepOf(water); const uint32_t sea = deep >= 0 ? kDeep[deep][0] : water < kPlaces ? kSea[place] : ShoreOf(water).sea, haze = deep >= 0 ? kDeep[deep][1] : water < kPlaces ? kHaze[place] : ShoreOf(water).haze;
@@ -125,7 +122,7 @@ void Backdrop(Pen& p, const Air& a, int place, int cam, int surf, fl t) {
         HighSea(g, false); if (!deep) for (int i = 0; i < 9; ++i) { const int x = i * 23 - cam % 23 - 8; p.Rect(x, surf - 1, 9 + H(i + cam / 23, 175) % 9, 1, Tint(0xdfe9d8, a.low, 0.25f)); }
         return;
     }
-    if constexpr (kPocket && kPocketWaters == 1) Town(g); else if (place >= kPlaces) ShoreOf(place).draw(g); else switch (place) {
+    if (place >= kPlaces) ShoreOf(place).draw(g); else switch (place) {
         case kPier: Town(g); break; case kReed: Lake(g); break; case kBrook: Brook(g); break; case kMangrove: Mangrove(g); break; case kKelp: Kelp(g); break; case kFerry: Wreck(g); break;
         case kReef: Atoll(g); break; case kRain: Jungle(g); break; case kIceEdge: Ice(g); break; case kBlueWater: HighSea(g, false); break; case kTrench: HighSea(g, true); break; default: FarRock(g); break;
     }

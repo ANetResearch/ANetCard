@@ -32,9 +32,9 @@ public:
         if (OnEarth(e, a.lat, a.lon, kCx, kCy, kR, &x, &y)) { const int o = 4 + (std::fmod(g.t, 0.8f) < 0.4f), s = no_ > 0 ? R(std::sin(no_ * 60) * 2) : 0; for (int i : {-1, 1}) for (int j : {-1, 1}) { p.Rect(x + s + i * o - (i > 0), y + j * o, 2, 1, kCardWhite); p.Rect(x + s + i * o, y + j * o - (j > 0), 1, 2, kCardWhite); } }
         // what is written about it
         Sheet(p, 86, 3, 73, 80); int lines[4][2]; const char* name = WaterName(at_, zh); const int n = std::min(2, LettersWrap(name, 66, 1, lines, 4)); SayWrap(p, name, 91, 14, 66, 2, kPaperInk, 0, 12); int yy = 14 + n * 12 - 7;
-        std::snprintf(b, sizeof b, "%d.%d%s %d.%d%s", R(std::fabs(a.lat) * 10) / 10, R(std::fabs(a.lat) * 10) % 10, a.lat < 0 ? "S" : "N", R(std::fabs(a.lon) * 10) / 10, R(std::fabs(a.lon) * 10) % 10, a.lon < 0 ? "W" : "E"); Fine(p, b, 91, yy); yy += 7;
-        p.Rect(91, yy, 63, 1, kPaper2); yy += 2; SkySign(p, w.SkyAt(w.s.day + v.days, 720, at_), w.Moon(), false, 90, yy); Say(p, SeasonName(w.SeasonAt(at_), zh), 104, yy + 9, kFaint); int of; const int known = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", known, of); Tiny(p, b, 155 - TinyWidth(b), yy + 3, kPaperInk); yy += 12;
-        if (here) { Say(p, g.T("You are here", "你在这里"), 91, yy + 9, kBerryC); return; }
+        std::snprintf(b, sizeof b, "%d.%d%s %d.%d%s", R(std::fabs(a.lat) * 10) / 10, R(std::fabs(a.lat) * 10) % 10, a.lat < 0 ? "S" : "N", R(std::fabs(a.lon) * 10) / 10, R(std::fabs(a.lon) * 10) % 10, a.lon < 0 ? "W" : "E"); Fine(p, b, 91, yy); int of; const int known = w.Known(at_, &of); std::snprintf(b, sizeof b, "%d/%d", known, of); Tiny(p, b, 91, 74, kPaperInk); yy += 7;
+        p.Rect(91, yy, 63, 1, kPaper2); yy += 2; SkySign(p, w.SkyAt(w.s.day + v.days, 720, at_), w.Moon(), false, 90, yy); Say(p, SeasonName(w.SeasonAt(at_), zh), 104, yy + 9, kFaint); yy += 12;
+        if (here) { Say(p, g.T("Here now", "你在这里"), 91, yy + 9, kBerryC); return; }
         if (!v.ship) { SayWrap(p, a.route == 4 && w.s.boat == kShip ? g.T("Needs an ice bow", "需要破冰船头") : g.T("Needs a lightship", "需要一艘灯船"), 91, yy + 9, 63, 2, kFaint, 0, 12); return; }
         if (!v.chart && a.route >= kDeepRoute) { const int set = psHole + DeepOf(at_); SayWrap(p, g.T("The chart is not whole", "海图还没有凑齐"), 91, yy + 9, 63, 2, kFaint, 0, 12); std::snprintf(b, sizeof b, "%d/%d", PiecesOf(w.s, set), 9); Tiny(p, b, 155 - TinyWidth(b), 74, kBerryC); return; }
         if (!v.chart) { const Route& r = kRouteCharts[a.route]; const int m = std::min(2, SayWrap(p, zh ? r.zh : r.en, 91, yy + 9, 63, 2, kFaint, 0, 12)); if (a.route == w.s.routes + 1) { Money(p, r.price, 141, 73, w.s.stamps >= r.price ? kPaperInk : kFaint); DrawSign(p, Mark::kA, 145, 69, 0); } else Say(p, g.T("later", "以后"), 91, yy + 9 + m * 12, kFaint); return; }
@@ -50,6 +50,12 @@ public:
 private:
     // The desk and the ball stand on a sheet of their own: while the ball turns, its upper and its lower half are painted in turn, and while it stands still only what has changed.
     void Ball(Pen& p, const Earth& e) {
+        if constexpr (kPocket) {      // the same, but what stays lies on the sheet behind the picture
+            const auto same = [&](const Earth& a) { return a.lon == e.lon && a.lat == e.lat && a.sun == e.sun && a.tilt == e.tilt; }; constexpr int kMid = static_cast<int>(kCy + 0.5f);
+            if (fresh_ || wiped_ != Wiped()) { wiped_ = Wiped(); fresh_ = false; had_[0] = had_[1] = e; Desk(p); DrawEarth(p, kCx, kCy, kR, e); KeepRows(p, 0, 86); return; }
+            TakeRows(p, 0, 86); const bool up = !same(had_[0]), down = !same(had_[1]); if (!up && !down) return;
+            const int half = up && down ? (half_ ^= 1) : down; DrawEarth(p, kCx, kCy, kR, e, half); had_[half] = e; KeepRows(p, half ? kMid : 0, half ? 86 : kMid); return;
+        }
         Pen& s = Scratch(1); const auto same = [&](const Earth& a) { return a.lon == e.lon && a.lat == e.lat && a.sun == e.sun && a.tilt == e.tilt; }; if (fresh_) Desk(s), DrawEarth(s, kCx, kCy, kR, e), had_[0] = had_[1] = e, fresh_ = false;
         const bool up = !same(had_[0]), down = !same(had_[1]); if (up || down) { const int half = up && down ? (half_ ^= 1) : down; DrawEarth(s, kCx, kCy, kR, e, half); had_[half] = e; }
         std::memcpy(p.data, s.data, 160 * 86 * 4);
@@ -59,7 +65,7 @@ private:
         // the stand, the earth, the lamps on it
         p.Rect(0, 80, 90, 6, 0x7a5644); p.Rect(0, 80, 90, 1, 0xa9795a); p.Rect(38, 81, 13, 2, 0x6b4c3a); Hoop(p, kCx, kCy, kR + 3, 0xb98238, -1.95f, 1.7f); Hoop(p, kCx, kCy, kR + 4, 0x8a5f2c, -1.9f, 1.65f);
     }
-    Earth had_[2]; int half_ = 0; bool fresh_ = true;
+    Earth had_[2]; int half_ = 0; bool fresh_ = true; unsigned wiped_ = 0;
     static void Fine(Pen& p, const char* s, int x, int y) {      // figures and the four letters of the winds
         for (; *s; ++s) { const char q[2] = {*s, 0}; if (*s == ' ') x += 3; else if (*s >= 'A') { static constexpr const char* k[4] = {"NkkNkkNkNNNkkNkk", "", "", ""}; (void)k; static constexpr uint8_t n[5] = {9, 13, 11, 9, 9}, so[5] = {7, 8, 6, 1, 14}, ea[5] = {15, 8, 14, 8, 15}, we[5] = {17, 17, 21, 21, 10}; const uint8_t* f = *s == 'N' ? n : *s == 'S' ? so : *s == 'E' ? ea : we; const int w = *s == 'W' ? 5 : 4; for (int j = 0; j < 5; ++j) for (int i = 0; i < w; ++i) if (f[j] >> (w - 1 - i) & 1) p.Dot(x + i, y + j, kFaint); x += w + 1; } else x += Tiny(p, q, x, y, kFaint) + (*s == '.' ? 0 : 0); }
     }
@@ -79,7 +85,7 @@ private:
         if (v.ship && !v.chart && r == w.s.routes + 1 && w.Pay(kRouteCharts[r].price)) { w.s.routes = static_cast<uint8_t>(r); g.Sound("built"); g.Feel(fNew); g.Toast(g.zh ? kRouteCharts[r].zh : kRouteCharts[r].en, g.zh ? kRouteCharts[r].say_zh : kRouteCharts[r].say_en); g.Dirty(); return; }
         if (!v.ship || !v.chart || w.s.stamps < static_cast<uint32_t>(v.fare)) { g.Sound("nope"); g.Feel(fPeck); no_ = 0.4f; return; } sure_ = true; g.Sound("tick", 1); g.Feel(fPeck);
     }
-    void Go() { g.Sound("horn"); g.Feel(fPull); g.w.Sail(at_); g.Save(); if (!g.w.s.base && g.Rnd() < 0.6f) g.Show(fiHomecome, 0, pgHarbour); else g.Show(fmVoyage, g.w.s.base, pgHarbour); }
+    void Go() { g.Sound("horn"); g.Feel(fPull); g.w.Sail(at_); g.Save(); if (kPocket) { g.Toast(WaterName(g.w.s.base, g.zh), WaterSay(g.w.s.base, g.zh)); g.Go(pgHarbour); return; } if (!g.w.s.base && g.Rnd() < 0.6f) g.Show(fiHomecome, 0, pgHarbour); else g.Show(fmVoyage, g.w.s.base, pgHarbour); }
     int at_ = 0, want_ = -1, tries_ = 0; fl t_ = 0, free_ = 0, no_ = 0; Earth e_; bool sure_ = false;
 };
 }  // namespace

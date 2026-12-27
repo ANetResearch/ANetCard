@@ -90,13 +90,14 @@ void SeaRules::Swim(int i) {
     if ((f.sign -= kDt) <= 0) { f.sign = g.Rnd(2.6f, 7.5f); if (!calm_ && i != on_ && f.x > cam_ - 6 && f.x < cam_ + 166) Emit(f); }
 }
 void SeaRules::Put(int kind, fl x, fl y, fl life, fl v, int n, int shape) { Sign& q = signs_[sign_++ % 12]; if (Whole(g.w.s, psSpyglass)) life *= 1.4f; q = Sign{static_cast<uint8_t>(kind), static_cast<uint8_t>(shape), false, x, y, v, 0, life, n}; sign_x_ = x; sign_y_ = y; sign_t_ = 0; sign_kind_ = kind; }
+// mud: nothing is to be seen through the water, but it moves, and bubbles rise
 void SeaRules::Emit(const Fishy& f) {
-    if (clear_ < 0.12f || do_ > dWait) return; const Species& s = kFish[f.fish]; const fl cm = f.mm10 * 0.1f, floor = static_cast<fl>(kWaters[place_].layers * kLayer); const bool low = f.y > floor * 0.62f || s.fight == gCling || s.fight == gSuck || s.fight == gDead, top = f.y < 28, night = air_.dark > 0.5f, sea = scene_ != kReed && scene_ != kBrook && scene_ != kRain && scene_ != kMangrove, plants = scene_ == kKelp || scene_ == kReed || scene_ == kMangrove || scene_ == kBrook || scene_ == kFerry;
-    const fl k[kSigns] = {top && clear_ > 0.5f && !night ? 4.0f : 0, top && cm < 60 ? 4.0f : 0, top && cm >= 60 ? 4.0f : 0, low ? 3.0f : 0, !night && !low && f.y < 80 && clear_ > 0.3f && cm < 110 ? 3.0f : 0, clear_ > 0.3f && f.y < 70 && cm > 45 && s.bait == bSpoon ? 2.5f : 0, !night && sea && run_ ? 5.0f : !night && sea && f.y < 60 && s.fight == gRun ? 1.2f : 0, f.y < 44 && Has(f.fish, qShark) && cm > 90 ? 1.5f : 0, plants && low && clear_ > 0.3f ? 2.5f : 0, (night || scene_ == kTrench) && (bloom_ || Has(f.fish, qGlow)) ? 6.0f : 0, 0};
+    if (do_ > dWait) return; const bool mud = clear_ < 0.12f; const Species& s = kFish[f.fish]; const fl cm = f.mm10 * 0.1f, floor = static_cast<fl>(kWaters[place_].layers * kLayer); const bool low = f.y > floor * 0.62f || s.fight == gCling || s.fight == gSuck || s.fight == gDead, top = f.y < 28, night = air_.dark > 0.5f, sea = scene_ != kReed && scene_ != kBrook && scene_ != kRain && scene_ != kMangrove, plants = scene_ == kKelp || scene_ == kReed || scene_ == kMangrove || scene_ == kBrook || scene_ == kFerry;
+    const fl k[kSigns] = {top && clear_ > 0.5f && !night ? 4.0f : 0, (top || (mud && f.y < 50)) && cm < 60 ? 4.0f : 0, (top || (mud && f.y < 50)) && cm >= 60 ? 4.0f : 0, low ? 3.0f : 0, !night && !low && f.y < 80 && clear_ > 0.3f && cm < 110 ? 3.0f : 0, clear_ > 0.3f && f.y < 70 && cm > 45 && s.bait == bSpoon ? 2.5f : 0, !night && sea && run_ ? 5.0f : !night && sea && f.y < 60 && s.fight == gRun ? 1.2f : 0, f.y < 44 && Has(f.fish, qShark) && cm > 90 ? 1.5f : 0, plants && low && clear_ > 0.3f ? 2.5f : 0, (night || scene_ == kTrench) && !mud && (bloom_ || Has(f.fish, qGlow)) ? 6.0f : 0, 0};
     fl sum = 0; for (fl v : k) sum += v; if (sum <= 0) return; fl v = g.Rnd() * sum; int i = 0; while (i < kSigns - 1 && (v -= k[i]) >= 0) ++i;
     switch (i) {
         case gsShadow: Put(i, f.x, f.y, 1.5f, f.v, f.n, Shape(f.fish)); break; case gsRings: Put(i, f.x, 0, 2.2f, 0, s.bite == iNibble ? 3 : 1); if (g.Rnd() < 0.3f && do_ != dBite) g.Sound("drip"); break;
-        case gsSwirl: Put(i, f.x, 0, 1.6f, f.v * 0.3f, std::min(f.n, 40)); g.Sound("dip-small"); break; case gsBubbles: Put(i, f.x, std::min(f.y, floor - 4), 3.4f, s.fight == gCling || s.fight == gSuck || s.fight == gDead ? 0 : f.v * 0.5f, 5); break;
+        case gsSwirl: Put(i, f.x, 0, 1.6f, f.v * 0.3f, std::min(f.n, 40)); g.Sound("dip-small"); break; case gsBubbles: Put(i, f.x, mud ? 12.0f : std::min(f.y, floor - 4), 3.4f, s.fight == gCling || s.fight == gSuck || s.fight == gDead ? 0 : f.v * 0.5f, 5); break;
         case gsFlash: Put(i, f.x, f.y, 0.42f, f.v * 2, std::max(2, f.n / 3)); break; case gsFry: Put(i, f.x + f.face * 10, std::max(5.0f, f.y - 6), 1.7f, f.face * 14.0f, 7); break; case gsBirds: Put(i, f.x, 0, 9, f.v * 0.5f, 3); break;
         case gsFin: Put(i, f.x, 0, 2.6f, f.v * 1.2f, std::clamp(f.n / 6, 3, 7)); break; case gsWeed: Put(i, f.x, std::min(floor, 43.0f + 12 * g.Rnd()), 2.2f, 0, 15); break; default: Put(i, f.x, f.y, 1.8f, f.v * 0.4f, 1); break;
     }
@@ -222,7 +223,7 @@ void SeaRules::Next() {
 }
 // Answered in time: it is only half as strong. Three in a row, and it turns its head: then one reels as fast as one can.
 void SeaRules::Met() {
-    answered_ = true; ++g.tally[2]; ++g.w.s.hand_now.answered; well_ = 0.45f; g.Feel(fGot); g.Sound("pluck", 14 + std::min(row_, 2)); stam_ = std::max(0.0f, stam_ - 0.05f); if (++row_ >= (force_ > 6 ? 3 : 2)) row_ = 0, turned_head_ = 2.2f, Tell(g.T("It turns its head. Reel", "它转头了，快收"), 1.3f), g.Sound("perfect"), g.Feel(fThud);
+    answered_ = true; ++g.tally[2]; ++g.w.s.hand_now.answered; well_ = 0.45f; g.Feel(fGot); g.Sound("pluck", 14 + std::min(row_, 2)); stam_ = std::max(0.0f, stam_ - 0.05f); if (++row_ >= (force_ > 6 ? 3 : 2)) row_ = 0, turned_head_ = 2.2f, Tell(g.T("It turns. Reel now", "它转头了，快收"), 1.3f), g.Sound("perfect"), g.Feel(fThud);
 }
 // Something large takes the small one off the hook. One must let it swallow; whoever reels has nothing in the end.
 bool SeaRules::Eaten() {
@@ -239,7 +240,7 @@ bool SeaRules::Swallows(bool reel) {
 bool SeaRules::Hunted(bool reel) {
     if (shark_ <= 0) {
         if (hunted_ || hunt_at_ <= 0 || do_t_ < hunt_at_ || line_ < 6) return false;
-        hunted_ = true; ++g.tally[5]; shark_ = K.shark; loose_ = 0; soon_t_ = 0; way_ = wRun; way_t_ = 0; way_end_ = 3; g.w.Hint(4); g.Tune(-1); g.Sound("old"); g.Feel(fOld); g.Voice(rcShark); Tell(g.T("A shark. Let go of the line", "有鲨鱼。松开线，让鱼跑"), 2.4f); hush_ = 3; return false;
+        hunted_ = true; ++g.tally[5]; shark_ = K.shark; loose_ = 0; soon_t_ = 0; way_ = wRun; way_t_ = 0; way_end_ = 3; g.w.Hint(4); g.Tune(-1); g.Sound("old"); g.Feel(fOld); g.Voice(rcShark); Tell(g.T("A shark. Let go", "有鲨鱼。松开线，让鱼跑"), 2.4f); hush_ = 3; return false;
     }
     const fl was = shark_; shark_ -= kDt; slack_ = 0; if (!reel) loose_ += kDt; else loose_ = std::max(0.0f, loose_ - kDt * 0.5f); if (was > 3.8f && shark_ <= 3.8f) g.Voice(line_ < 8 ? rcSharkNear : rcSharkLet); if (std::fmod(shark_, 0.9f) < kDt) g.Feel(fSlow);
     if (loose_ > K.loose) { shark_ = 0; stam_ = std::min(1.0f, stam_ + 0.12f); line_ = std::min(g.w.Spool() - 3, line_ + 3); g.Voice(rcSharkGone); Tell(g.T("It swims away", "它游走了"), 1.4f); g.Sound("friend"); g.Feel(fHeart); if (force_ > 5) g.Tune(6); return false; }

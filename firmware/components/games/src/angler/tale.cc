@@ -17,6 +17,7 @@ constexpr const char* kNameZh[] = {"阿满", "小渡", "伊沃", "阿南", "小�
 }  // namespace
 
 bool OpenTales() {
+    static unsigned turn = 0; if (turn != ContentTurn()) turn = ContentTurn(), rows = nullptr, count = 0;
     if (rows) return true; const Pack::Block b = Content("tales"); if (b.size < 16) return false; uint32_t h[4]; std::memcpy(h, b.data, sizeof h);
     if (b.size != 16 + h[0] * sizeof(TaleRow) + h[1] * sizeof(TaleStep) + h[2] * sizeof(TaleCond)) return false;
     count = static_cast<int>(h[0]); rows = reinterpret_cast<const TaleRow*>(b.data + 16); steps = reinterpret_cast<const TaleStep*>(rows + h[0]); conds = reinterpret_cast<const TaleCond*>(steps + h[1]); return true;

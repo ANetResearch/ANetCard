@@ -32,6 +32,9 @@ bool PocketMixer::Open(const uint8_t* block, uint32_t size) {
 void PocketMixer::Start(const char* name, int n) {
     Tone t; if (!Resolve(name, n, 1, &t)) return; const char* what = games::NameOf(t); const Grain *g = nullptr, *like = nullptr;
     for (int i = 0; i < count_ && !g; ++i) if (!std::strncmp(grains_[i].name, what, sizeof grains_[i].name)) { like = grains_ + i; if ((grains_[i].step & 15) == t.step) g = like; }
+    // The content in the program is without some long sounds that are heard seldom (tools/gen_tidings.py): something like them takes their place.
+    static constexpr const char* kLike[][2] = {{"lit", "home"}, {"lamp-on", "tick"}, {"fanfare", "new"}, {"old", "perfect"}, {"thunder-near", "thunder"}, {"morning", "home"}, {"postmark", "stamp"}, {"place", "drop"}, {"friend", "new"}, {"foghorn", "gulp"}};
+    if (!g && !like) for (const auto& q : kLike) if (!std::strcmp(q[0], what)) for (int i = 0; i < count_ && !like; ++i) if (!std::strncmp(grains_[i].name, q[1], sizeof grains_[i].name)) like = grains_ + i;
     if (!g && !(g = like)) { ++missed; return; }
     const uint32_t i = in_.load(); if (i - out_.load() >= 8) return; q_[i & 7] = {g, static_cast<uint32_t>(t.lean * (65536 >> (g->step >> 4))), static_cast<int32_t>(t.loud * 4096)}; in_.store(i + 1);
 }

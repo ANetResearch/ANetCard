@@ -467,6 +467,12 @@ void Recall(const char* question, char* out, size_t size) {
 void Settle() {
     for (int i = 0; i < 200; ++i) { Hold h; if (!h.ok || !home::Tend(vault)) break; }
 }
+void Yield(bool to) {
+    if (!lock) return;
+    xSemaphoreTakeRecursive(lock, portMAX_DELAY);
+    home::Yield(vault, to);
+    xSemaphoreGiveRecursive(lock);
+}
 void Rest() {
     if (!lock || xSemaphoreTakeRecursive(lock, 0) != pdTRUE) return;      // somebody is at it; its use sets the clock again
     if (vault) home::Idle(vault);
@@ -507,7 +513,19 @@ Vault* Borrow() { auto* h = new (std::nothrow) Hold; if (!h) return nullptr; if 
 void Return() { Hold* h = lent; lent = nullptr; delete h; }
 void Changed() { changed = true; }
 
+#ifdef ANET_TEST_BUILD
+static void Run(const char* args);
+// What the bench does here needs more stack than the console has.
 void Console(const char* args) {
+    struct Job { const char* args; SemaphoreHandle_t done; } job{args, xSemaphoreCreateBinary()};
+    if (job.done && xTaskCreate([](void* p) { auto* j = static_cast<Job*>(p); Run(j->args); std::printf("HC mind stack_left=%u\n", static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr))); xSemaphoreGive(j->done); vTaskDelete(nullptr); }, "mind_bench", 6656, &job, 3, nullptr) == pdPASS) xSemaphoreTake(job.done, portMAX_DELAY);
+    else std::printf("HC mind: no room for the bench\n");
+    if (job.done) vSemaphoreDelete(job.done);
+}
+static void Run(const char* args) {
+#else
+void Console(const char* args) {
+#endif
     while (*args == ' ') ++args;
     auto starts = [&](const char* w) { const size_t n = std::strlen(w); if (std::strncmp(args, w, n)) return false; args += n; while (*args == ' ') ++args; return true; };
     auto print = [](const Memory& m, void*) { std::printf("HC mind %lu %s %s \"%s\"%s%s from=%s\n", static_cast<unsigned long>(m.id), KindName(m.kind), SensName(m.sens), m.sens == Sens::kSealed ? "…" : m.text, m.why[0] ? " why=" : "", m.sens == Sens::kSealed ? "" : m.why, m.source); return true; };
@@ -600,7 +618,7 @@ void Console(const char* args) {
         changed = true;
     }
     const Vault::Stats s = GetStats();
-    std::printf("HC mind living=%d gone=%d bytes=%lu learning=%d tf=%d\n", s.living, s.gone, static_cast<unsigned long>(s.bytes), Learning(), static_cast<int>(home::State()));
+    std::printf("HC mind living=%d gone=%d bytes=%lu learning=%d tf=%d tf_stack_left=%lu\n", s.living, s.gone, static_cast<unsigned long>(s.bytes), Learning(), static_cast<int>(home::State()), static_cast<unsigned long>(home::StackLeft()));
 }
 
 ui::Page* Page() { return &list_page; }

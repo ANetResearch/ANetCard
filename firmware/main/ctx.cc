@@ -47,6 +47,7 @@ SemaphoreHandle_t lock = nullptr;
 char name[24] = "ANet Card";
 char host_name[16] = "anet-card";           // without .local
 char print_[9] = "";
+constexpr uint32_t kStack = 5632;           // of a question: 1.7 KB for the request, up to 2.6 for a write to the TF card below it
 struct Meter { uint32_t cable, net, direct, slowest_ms, stack_left; } meter{0, 0, 0, 0, ~0u};
 void Count(uint32_t* what, int64_t since) { ++*what; meter.slowest_ms = std::max(meter.slowest_ms, static_cast<uint32_t>((esp_timer_get_time() - since) / 1000)); meter.stack_left = std::min<uint32_t>(meter.stack_left, uxTaskGetStackHighWaterMark(nullptr)); }
 
@@ -263,7 +264,7 @@ void Work(void*) {
 void Knock(netconn* c, netconn_evt e, u16_t) {
     if (c != door || e != NETCONN_EVT_RCVPLUS) return;
     ++at_door;
-    if (!working.exchange(true) && xTaskCreate(Work, "ctxweb", 4608, nullptr, 4, nullptr) != pdPASS) working = false;   // no room now: the next one who knocks tries again
+    if (!working.exchange(true) && xTaskCreate(Work, "ctxweb", kStack, nullptr, 4, nullptr) != pdPASS) working = false;   // no room now: the next one who knocks tries again
 }
 
 // ---- how the card is found (RFC 6762, the part a single service needs), in the network's own task without a socket --------------------------------
@@ -445,7 +446,7 @@ void Line(const char* text) {
     Lines out;
     const uint8_t no[2] = {0xEE, static_cast<uint8_t>(ok || gathered ? 5 : 3)};
     if (!whole) { out.Frame(no, 2); return; }
-    if (xTaskCreate([](void* p) { auto* w = static_cast<Piece*>(p); const int64_t t0 = esp_timer_get_time(); { Lines o; Take(w->data, w->n, true, o); } std::free(w); Count(&meter.cable, t0); vTaskDelete(nullptr); }, "ctx", 4608, whole, 4, nullptr) != pdPASS) {
+    if (xTaskCreate([](void* p) { auto* w = static_cast<Piece*>(p); const int64_t t0 = esp_timer_get_time(); { Lines o; Take(w->data, w->n, true, o); } std::free(w); Count(&meter.cable, t0); vTaskDelete(nullptr); }, "ctx", kStack, whole, 4, nullptr) != pdPASS) {
         std::free(whole);
         out.Frame(no, 2);
     }

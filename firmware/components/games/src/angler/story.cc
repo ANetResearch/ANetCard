@@ -37,7 +37,7 @@ public:
     void Draw(Pen& p) override {
         if (g.tale.row < 0) { p.Rect(0, 0, 160, 86, 0x14131c); return; }
         if (letter_ && !asking_) {
-            p.Rect(0, 0, 160, 86, 0x4a3a36); for (int j = 0; j < 86; j += 11) p.Rect(0, j, 160, 1, 0x3e302d); p.Rect(9, 8, 146, 74, 0xd9cdb8); lines_ = DrawLetter(p, g, g.tale.row, day_, 5 + R((1 - EaseOut(t_ / 0.2f)) * 30), from_, t_);
+            drawn_ = -9; p.Rect(0, 0, 160, 86, 0x4a3a36); for (int j = 0; j < 86; j += 11) p.Rect(0, j, 160, 1, 0x3e302d); p.Rect(9, 8, 146, 74, 0xd9cdb8); lines_ = DrawLetter(p, g, g.tale.row, day_, 5 + R((1 - EaseOut(t_ / 0.2f)) * 30), from_, t_);
             if (from_ + 3 >= lines_ && t_ > 0.5f) DrawSign(p, Mark::kA, 146, 74); return;
         }
         Stage(p); const World& w = g.w; const fl t = g.t;
@@ -88,10 +88,10 @@ private:
         End();
     }
     void Stage(Pen& p) {      // where one stands: painted four times a second, that is enough for a picture behind people
-        Pen& s = Scratch(0); const World& w = g.w; const int water = w.Now(); if (g.t - drawn_ > 0.25f || g.t < drawn_) { drawn_ = g.t; const Air a = AirAt(w.s.minute, w.SkyNow(), water); Heaven(s, a, 38, g.t, w.Moon(), w.s.minute); Backdrop(s, a, water, 0, 38, g.t); s.Rect(0, 38, 160, 48, a.sea); Skin(s, a, water, 0, 38, g.t); const uint32_t c = Tint(w.Abroad() ? 0x8a6248 : 0x7a6a62, a.back, 0.25f + 0.35f * a.dark), l = Tint(c, 0xffffff, 0.14f), d = Tint(c, 0x17151d, 0.35f); s.Rect(0, kFloor - 1, 160, 6, c); s.Rect(0, kFloor - 1, 160, 1, l); for (int x = 7; x < 160; x += 19) s.Rect(x, kFloor, 1, 5, d); Weather(s, a, g.t, 0, kFloor); }
-        std::memcpy(p.data, s.data, sizeof(uint32_t) * p.w * p.h);
+        Pen& s = kPocket ? p : Scratch(0); const World& w = g.w; const int water = w.Now(); const bool due = g.t - drawn_ > 0.25f || g.t < drawn_ || wiped_ != Wiped(); wiped_ = Wiped(); if (due) { drawn_ = g.t; const Air a = AirAt(w.s.minute, w.SkyNow(), water); Heaven(s, a, 38, g.t, w.Moon(), w.s.minute); Backdrop(s, a, water, 0, 38, g.t); s.Rect(0, 38, 160, 48, a.sea); Skin(s, a, water, 0, 38, g.t); const uint32_t c = Tint(w.Abroad() ? 0x8a6248 : 0x7a6a62, a.back, 0.25f + 0.35f * a.dark), l = Tint(c, 0xffffff, 0.14f), d = Tint(c, 0x17151d, 0.35f); s.Rect(0, kFloor - 1, 160, 6, c); s.Rect(0, kFloor - 1, 160, 1, l); for (int x = 7; x < 160; x += 19) s.Rect(x, kFloor, 1, 5, d); Weather(s, a, g.t, 0, kFloor); }
+        if (!kPocket) std::memcpy(p.data, s.data, sizeof(uint32_t) * p.w * p.h); else if (due) KeepRows(p, 0, 86); else TakeRows(p, 0, 86);
     }
-    fl t_ = 0, drawn_ = -9, nod_ = 0; int at_ = -1, branch_ = 0, from_ = 0, lines_ = 0, pick_ = 0, who_ = -1, find_ = -1, fish_ = -1, text_ = 0, day_ = 0; bool asking_ = false, over_ = false, letter_ = false, said_ = false, caught_ = false;
+    unsigned wiped_ = 0; fl t_ = 0, drawn_ = -9, nod_ = 0; int at_ = -1, branch_ = 0, from_ = 0, lines_ = 0, pick_ = 0, who_ = -1, find_ = -1, fish_ = -1, text_ = 0, day_ = 0; bool asking_ = false, over_ = false, letter_ = false, said_ = false, caught_ = false;
 };
 }  // namespace
 
@@ -102,7 +102,7 @@ void DrawStamp(Pen& p, int slot, int x, int y, int n) {      // its colour and i
 }
 int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     Sheet(p, x, 4, 148, 76); if (row < 0) return 0; const TaleRow& r = TaleAt(row); const bool zh = g.zh, near = r.by == 0xffff && r.who < kWhos; const uint32_t d = Dice(r.slot, 31); auto& b = g.letter;
-    static Pen s(28, 40); s.Clear(); if (near) Somebody(s, r.who, 13, r.who == kInkCat ? 34 : 36, g.t, 1);
+    Pen& s = Spare<5200>(28, 40); s.Clear(); if (near) Somebody(s, r.who, 13, r.who == kInkCat ? 34 : 36, g.t, 1);
     if (near) { const int top = r.who == kInkCat ? 20 : r.who == kPip ? 12 : r.who == kSeven || r.who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(top + j) * 28 + i + 2]) p.Dot(x + 4 + i, 8 + j, s.data[(top + j) * 28 + i + 2]); }
     else if (r.moment == mBottle) { p.Rect(x + 8, 14, 15, 7, 0xbcd4de); p.Rect(x + 7, 15, 17, 5, 0xbcd4de); p.Rect(x + 24, 16, 4, 3, 0x5f9c9a); p.Rect(x + 28, 16, 2, 3, 0xb98238); p.Rect(x + 10, 16, 10, 3, kPaper); p.Rect(x + 11, 17, 8, 1, kFaint); p.Rect(x + 9, 14, 12, 1, 0xf1f6f6); }
     else { p.Rect(x + 8, 11, 20, 13, kPaper2); p.Box(x + 8, 11, 20, 13, kFaint); p.Line(x + 8, 11, x + 18, 18, kFaint); p.Line(x + 27, 11, x + 18, 18, kFaint); }
@@ -118,6 +118,6 @@ int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     return lines;
 }
 bool Asks(const World& w, int row) { const TaleRow& t = TaleAt(row); if (w.s.done[t.slot >> 3] >> (t.slot & 7) & 1) return false; for (int k = 0; k < t.steps; ++k) if (StepAt(t, k).op == eAsk) return true; return false; }
-bool App::Tale(int moment, PageId then, int a, int just, int mm10) { if (kPocket) return false; const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (const TaleRow& q = TaleAt(row); q.steps && StepAt(q, 0).op == eFilm && Reel(StepAt(q, 0).a, 0, pgTale)) return true; if (moment == mBottle && Reel(Rnd() < 0.5f ? fiLetter : fiBottle2, 0, pgTale, 0, 0.5f)) return true; Go(pgTale); return true; }
+bool App::Tale(int moment, PageId then, int a, int just, int mm10) { if (!Complete()) return false; const int row = DrawTale(w, moment, just, mm10); if (row < 0) return false; tale = {row, then, a, -1, -1, false}; if (const TaleRow& q = TaleAt(row); q.steps && StepAt(q, 0).op == eFilm && Reel(StepAt(q, 0).a, 0, pgTale)) return true; if (moment == mBottle && Reel(Rnd() < 0.5f ? fiLetter : fiBottle2, 0, pgTale, 0, 0.5f)) return true; Go(pgTale); return true; }
 Page* NewTale(App& a) { return new TalePage(a); }
 }  // namespace games::tide

@@ -135,7 +135,7 @@ public:
 
     int SeasonAt(int water) const { return (s.day / kSeasonDays + (kWaters[water].lat < 0 ? 2 : 0)) % 4; }      // the other half of the earth has the other half of the year
     int SeasonNow() const { return SeasonAt(Now()); }
-    int Now() const { return s.place ? s.place : s.base; }               // the water one is at
+    int Now() const { return !Complete() ? 0 : s.place ? s.place : s.base; }               // the water one is at
     int SkyAt(int day, int minute, int water) const;
     int sky_test = -1;                                                   // for tests: this weather
     int SkyNow() const { return sky_test >= 0 ? sky_test : SkyAt(s.day, s.minute, Now()); }
@@ -147,7 +147,7 @@ public:
     int Known(int place, int* of) const;                                 // of those that live there; the one that is in no book is not counted
     int LightAt(int place) const;                                        // so many species light the lamp there
     bool Open(int place) const;                                          // can one fish there today: from the quay, or from where the ship lies
-    bool Abroad() const { return s.base != 0; }
+    bool Abroad() const { return Complete() && s.base != 0; }      // a pocket without the whole content is at the pier, and the record keeps where the ship lies
     int Trip(int water) const { return water < kPlaces ? kHomes[water].trip : 20; }      // minutes there and back; abroad the ship lies in the water one fishes
     static bool Shore(int water) { return water < kPlaces && kHomes[water].shore; }
     struct Voyage { int km = 0, days = 0, fare = 0; bool chart = false, ship = false; };      // chart, ship: one has them
@@ -222,7 +222,9 @@ public:
     bool Fits(const Order& o, int fish, int mm10) const;
     int Give(int order);                                                 // hands over what fits from the crate; how many
     void OrderText(const Order& o, bool zh, char* out, int size) const;
-    int DateFish() const;                                                // the fish of the day outside (or of this day)
+    int DateFish() const;
+    int DateFish_() const;
+    struct DateKey { int64_t outside = 0; uint64_t lights = 0; uint16_t day = 0; uint8_t base = 0, boat = 0, lantern = 0, season = 0; unsigned turn = 0; bool operator==(const DateKey&) const = default; }; mutable DateKey date_key_; mutable int date_fish_ = -2;                                                // the fish of the day outside (or of this day)
     int Certify();                                                       // announces the certificates that have been earned since; the row of the best of them, or -1
     int Lesson() const;                                                  // the technique that somebody would tell of now, or -1
     int outside = 0;                                                     // the day outside, 0: not known

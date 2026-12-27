@@ -19,8 +19,12 @@ uint32_t Roll(int i, int k) { uint32_t h = seed_ * 2654435761u + static_cast<uin
 }  // namespace
 void MakeUnknown(uint32_t seed, const uint8_t (*names)[2]) {
     seed_ = seed; names_ = names;
-#if !TIDE_POCKET      // the pocket has no room for a table that can be written
+#if TIDE_POCKET      // the small content has none of them
+    if (!Complete()) return; if (!kFish.odd) kFish.odd = new (std::nothrow) Species[kUnknown]; if (!kFish.odd) return; Species* const all = kFish.odd - kFirstUnknown;
+#else
     if (!kFish) return; auto* all = const_cast<Species*>(kFish);
+#endif
+    {
     static constexpr uint8_t form[] = {fPerch, fBass, fMackerel, fHerring, fSalmon, fPike, fBream, fDisc, fMoon, fCarp, fCatfish, fEel, fGoby, fWrasse, fGrouper, fScorpion, fPuffer, fHatchet, fGulper, fNeedle, fKnife, fLump, fTrigger, fSurgeon, fIdol, fBlob, fJack, fGurnard, fDragon, fRay, fSeahorse, fSquid, fCuttle, fJelly, fShrimp, fSlug, fStar, fNautilus};
     static constexpr uint8_t dark[] = {kSoot, kSlate, kNavy, kPlum, kPine, kUmber, kDusk, kBark, kTeal, kWine}, mid[] = {kSteel, kFog, kMauve, kOchre, kLagoon, kOlive, kClay, kSkyH, kLilac, kTan}, pale[] = {kPearl, kCream, kIce, kStraw, kBlush, kMint, kPeach, kWhiteH}, odd[] = {kGlow, kLamp, kCoral, kHoney, kRose, kIce, kMint, kBerry};
     static constexpr uint8_t pat[] = {pNone, pSpots, pBars, pStripes, pBand, pLine, pMarble, pScales, pFreckles, pRings, pNet, pWaves};
@@ -29,9 +33,15 @@ void MakeUnknown(uint32_t seed, const uint8_t (*names)[2]) {
         s.where = 1ull << (i < 12 ? i : 12 + d(1, 39)); s.from = static_cast<uint16_t>(6 + d(2, 50)); s.to = static_cast<uint16_t>(s.from * (2 + d(3, 3)) + 6); s.hours = static_cast<uint8_t>(1 << d(4, 4) | 1 << d(5, 4)); s.seasons = static_cast<uint8_t>(15 & ~(1 << d(6, 4))); s.skies = static_cast<uint8_t>(d(7, 3) ? static_cast<int>(wAny) : wCloud | wRain | wFog | wSnow); s.layers = static_cast<uint8_t>(1 << d(8, 7) | 1 << d(9, 7) | 1 << d(10, 3)); s.rare = kPrized; s.bait = static_cast<uint8_t>(d(11, kBaits)); s.bite = static_cast<uint8_t>(d(12, 5)); s.fight = static_cast<uint8_t>(d(13, 8)); s.force = static_cast<uint8_t>(4 + d(14, 9)); s.kin = 24;
         Look& k = s.look; k.form = form[d(15, sizeof form)]; k.h = static_cast<uint8_t>(82 + d(16, 44)); k.back = dark[d(17, sizeof dark)]; k.body = mid[d(18, sizeof mid)]; k.belly = pale[d(19, sizeof pale)]; k.fin = d(20, 2) ? odd[d(21, sizeof odd)] : mid[d(21, sizeof mid)]; k.mark = odd[d(22, sizeof odd)]; k.pat = pat[1 + d(23, sizeof pat - 1)]; k.n = static_cast<uint8_t>(4 + d(24, 13)); if (d(25, 2)) k.pat2 = pat[1 + d(26, sizeof pat - 1)], k.n2 = static_cast<uint8_t>(3 + d(27, 7)), k.mark2 = pale[d(28, sizeof pale)]; s.high = 60;
         static constexpr uint32_t more[] = {0, 0, mBarbels, mBigEye, mTeeth, mTips, mLure, mSnout}; k.more = k.form < fRay ? more[d(29, 8)] : 0;
-        Pen p(100, 100); p.Clear(); Dress e; e.t = 0.5f; e.plate = true; DrawFish(p, kFirstUnknown + i, 50, 50, 60, e); int a = 99, b = 0; for (int q = 0; q < 10000; ++q) if (p.data[q]) a = std::min(a, q / 100), b = std::max(b, q / 100); s.high = static_cast<uint8_t>(std::max(6, (b - a + 1) * 100 / 60));      // drawn once, to see how high it is
-    }
+        Dress e; e.t = 0.5f; e.plate = true; int a = 99, b = 0;
+#if TIDE_POCKET      // in the picture itself, which shows nothing yet
+        Pen p(kViewW, kViewH, reinterpret_cast<uint32_t*>(pocket_room.picture)); p.Clear(); DrawFish(p, kFirstUnknown + i, 80, 43, 60, e); for (int q = 0; q < kViewW * kViewH; ++q) if (p.data[q]) a = std::min(a, q / kViewW), b = std::max(b, q / kViewW);
+#else
+        Pen p(100, 100); p.Clear(); DrawFish(p, kFirstUnknown + i, 50, 50, 60, e); for (int q = 0; q < 10000; ++q) if (p.data[q]) a = std::min(a, q / 100), b = std::max(b, q / 100);
 #endif
+        s.high = static_cast<uint8_t>(std::max(6, (b - a + 1) * 100 / 60));      // drawn once, to see how high it is
+    }
+    }
 }
 const char* FormName(int f, bool zh) { static constexpr const char *en[kForms1] = {"", "Nearly white", "Golden", "Nearly black", "With an old scar", "With a tag", "The one that got away"}, *z[kForms1] = {"", "几乎全白", "金色", "几乎全黑", "带着旧伤", "带着标签", "跑掉过的那条"}; return f > 0 && f < kForms1 ? (zh ? z[f] : en[f]) : ""; }
 const char* FishName(int i, bool zh) {

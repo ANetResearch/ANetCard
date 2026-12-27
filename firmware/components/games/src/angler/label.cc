@@ -14,7 +14,7 @@ bool Bit(const uint8_t* b, int i) { return b[i >> 3] >> (i & 7) & 1; }
 // Which season asks for which, differs from water to water. No animal is on two labels of the same water, unless so few live there.
 Label LabelAt(const World& w, int water, int season) {
     static constexpr struct { uint8_t from, to; fl size; } kAsk[4] = {{rCommon, rCommon, 0.68f}, {rUncommon, rUncommon, 0.55f}, {rUncommon, rRare, 0.42f}, {rRare, rVeryRare, 0}};
-    if (kPocket) return {};      // the first pocket edition has no album to put them in
+    if (!Complete()) return {};      // the old pier alone has no album to put them in
     int had[4] = {-1, -1, -1, -1}; const uint32_t own = Dice(static_cast<uint32_t>(water) * 131 + 7, w.s.seed); Label l;
     for (int q = 0; q <= season; ++q) {
         const auto& a = kAsk[(own + q) & 3]; int best = -1; uint32_t top = 0; int near = 99;
@@ -30,8 +30,9 @@ Label LabelAt(const World& w, int water, int season) {
     return l;
 }
 Label LabelNow(const World& w) {
-    static Label l; static uint32_t seed = 0; static int water = -1, season = -1; const int a = w.Now(), b = w.SeasonNow();
-    if (a != water || b != season || seed != w.s.seed) water = a, season = b, seed = w.s.seed, l = LabelAt(w, a, b); return l;
+    static int water_ = -1;
+    static Label l; static uint32_t seed = 0; static unsigned turn = 0; if (turn != ContentTurn()) turn = ContentTurn(), water_ = -1; static int season = -1; const int a = w.Now(), b = w.SeasonNow();
+    if (a != water_ || b != season || seed != w.s.seed) water_ = a, season = b, seed = w.s.seed, l = LabelAt(w, a, b); return l;
 }
 bool HasLabel(const Saved& s, int label, bool gilt) { return Bit(gilt ? s.gilts : s.labels, label); }
 int LabelsOf(const Saved& s, bool gilt) { int n = 0; for (int i = 0; i < kWaterCount * 4; ++i) n += HasLabel(s, i, gilt); return n; }
@@ -43,7 +44,7 @@ int GiveLabel(World* w, int fish, int mm10) {
 static void Print(Pen& p, const World& w, int water, int season, int x, int y) {
     static constexpr uint32_t kGround[4] = {0x8f9f78, 0x5f8a90, 0xb0764c, 0x565b7c}, kDisc[4] = {0xe8d9b0, 0xf0dfae, 0xf0d2a0, 0xd8dce4};
     const int i = water * 4 + season; const bool has = HasLabel(w.s, i), gilt = HasLabel(w.s, i, true); const Label l = LabelAt(w, water, season); if (l.fish < 0) return;
-    static Pen s(kLW - 6, 22); s.Clear(); int n = kLW - 8; while (n > 12 && FishHeight(l.fish, n) > 18) n -= 2; Dress d; d.t = 0.4f; d.form = 0; d.shade = !has; d.veil = has ? 0 : 0xc9b9a0; d.dark = 0; DrawFish(s, l.fish, s.w / 2, 11, n, d);
+    Pen& s = Spare<6280>(kLW - 6, 22); s.Clear(); int n = kLW - 8; while (n > 12 && FishHeight(l.fish, n) > 18) n -= 2; Dress d; d.t = 0.4f; d.form = 0; d.shade = !has; d.veil = has ? 0 : 0xc9b9a0; d.dark = 0; DrawFish(s, l.fish, s.w / 2, 11, n, d);
     if (!has) { for (int k = 0; k < kLW; k += 2) p.Dot(x + k, y, kFaint), p.Dot(x + k, y + kLH - 1, kFaint); for (int k = 0; k < kLH; k += 2) p.Dot(x, y + k, kFaint), p.Dot(x + kLW - 1, y + k, kFaint); }
     else {
         p.Rect(x + 1, y + 1, kLW, kLH, 0xc9b9a0); p.Rect(x, y, kLW, kLH, 0xf8f0de); if (gilt) p.Box(x, y, kLW, kLH, kHoneyC), p.Box(x + 1, y + 1, kLW - 2, kLH - 2, 0xf3d58a);
@@ -56,7 +57,7 @@ static void Print(Pen& p, const World& w, int water, int season, int x, int y) {
 }
 // An animal costs milliseconds; the last four labels are therefore kept, as many as the page of the log book shows.
 #if TIDE_POCKET
-void DrawLabel(Pen&, const World&, int, int, int, int) {}      // no matchbox labels in the pocket, and no memory for them
+void DrawLabel(Pen& p, const World& w, int water, int season, int x, int y) { Print(p, w, water, season, x, y); }      // painted each time: there is no memory to keep them in
 #else
 void DrawLabel(Pen& p, const World& w, int water, int season, int x, int y) {
     constexpr int W = kLW + 1, H = kLH + 1; struct Kept { uint32_t seed = 0; int key = -1; Few few{W, H}; }; static Kept kept[4]; static int next = 0;

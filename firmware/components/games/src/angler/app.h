@@ -41,6 +41,13 @@ void BaitSign(Pen& p, int bait, int x, int y, bool on = true);          // 9 x 9
 void Tag(Pen& p, Mark what, const char* text, int x, int y, bool down, bool right, uint32_t ink = kCardWhite, int edge = 1);      // a key and what it does; right: the key stands at x, the text to its left
 void Postmark(Pen& p, int x, int y, int r, uint32_t c, int turn = 0);   // a round stamp with waves
 void Medal(Pen& p, int rank, int x, int y);                             // 7 x 7
+// A small picture that a page needs while it is open. In the pocket it lies on the sheet, 160 x 43 pixels of four bytes, from pixel At on: two that are used together must not
+// overlap, and what shall be there in the next picture has to be painted anew when pocket_room.wiped has changed. In the full edition each At has one of its own for good.
+template <int At> Pen& Spare(int w, int h) {
+    if constexpr (kPocket) { static Pen s(1, 1, nullptr); s.w = w; s.h = h; s.data = reinterpret_cast<uint32_t*>(pocket_room.sheet) + At; return s; } else { static Pen s(w, h); return s; }
+}
+void KeepRows(const Pen& p, int from, int to);                          // the pocket: rows of the picture onto the sheet, with 16 bits
+void TakeRows(Pen& p, int from, int to);
 Pen& Scratch(int which);                                                // two sheets of the size of the display that pages may draw on; the pocket edition has none (edition.h)
 void Dim(Pen& p, int k);                                                // the picture steps back: k of 256 of its light stays
 void LittleMark(Pen& p, int x, int y);                                  // the smiley, 11 x 10, as on printed matter
