@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include <unistd.h>
+#include "monocypher.h"
 #include "../../firmware/main/mind_core.h"
 #include "../../firmware/main/mind_tf.h"
 using namespace mind;
@@ -121,6 +122,12 @@ int main(int argc, char** argv) {
         Vault v; v.Open(path.c_str(), kKey, Rand); CHECK(a.Open(&c, kKey, Rand) == Archive::Found::kOk && v.Attach(&a), "attach"); const int before = v.GetStats().living; c.pull = c.writes + 40; v.TakeOver(&mine); CHECK(!v.Attached(), "not pulled"); a.Close(); c.Back(); CHECK(a.Open(&c, kKey, Rand) == Archive::Found::kOk && v.Attach(&a), "again"); CHECK(v.TakeOver(&mine) >= 0, "take"); CHECK(v.TakeOver(&mine) == 0, "twice");
         int have = 0; for (auto& t : texts) { uint32_t p[1]; Memory m; have += v.Find(t.c_str(), Sens::kSealed, p, 1) == 1 && v.At(p[0], &m) && t == m.text; } CHECK(have == 60 && v.GetStats().living == before + 60, "%d of 60, %d + 60 = %d", have, before, v.GetStats().living);
         uint32_t most = 0; for (int i = 0; i < 2500; ++i) { Memory m = Some(5); CHECK(v.Replace(&m), "write"); if (v.FileBytes() > 2 * kFront) { v.Detach(); CHECK(v.Attach(&a), "cut"); CHECK(v.FileBytes() <= kFront, "not cut: %u", v.FileBytes()); } most = std::max(most, v.FileBytes()); } CHECK(v.GetStats().living == before + 2560, "after cutting: %d", v.GetStats().living); std::printf("moved to another card; the internal file at most %u bytes\n", most);
+    }
+    {   // the key that is handed on: everything but the texts of sealed ones; and those are nowhere in the open files
+        rng.seed(31); fresh(); Card c; Vault v; Archive a; v.Open(path.c_str(), kKey, Rand); a.Create(&c, kKey, Rand); v.Attach(&a); int sealed = 0, open = 0; for (int i = 0; i < 90; ++i) { Memory m = Some(4); v.Replace(&m); (m.sens == Sens::kSealed ? sealed : open)++; a.Tend(); } while (a.Tend()) {} const uint32_t end = a.Bytes(); v.Detach(); a.Close();
+        struct Peek { uint8_t k[32]; } heir; crypto_blake2b_keyed(heir.k, 32, kKey, 32, reinterpret_cast<const uint8_t*>("anet memory: handed on"), 22); auto& log = c.f["LOG"].now; int reads = 0, shut = 0;
+        for (uint32_t at = 512; at < end;) { const uint8_t* h = log.data() + at; CHECK(h[0] == 0xA1, "no record at %u", at); const int n = h[2] | h[3] << 8; uint8_t ad[20], plain[1200]; std::memcpy(ad, log.data() + 8, 16); parts::Put32(ad + 16, at); (crypto_aead_unlock(plain, h + 28, heir.k, h + 4, ad, 20, h + 44, n) == 0 ? reads : shut)++; at += (44 + n + 511) / 512 * 512; }
+        std::printf("behind the end: %02X\n", log[end]); CHECK(sealed > 10 && reads == open && shut == sealed, "read %d of %d, shut %d of %d", reads, open, shut, sealed);
     }
     {   // pulled out while it is read: the newest part answers at once
         rng.seed(11); fresh(); Card c; Vault v; Archive a; Model model; v.Open(path.c_str(), kKey, Rand); a.Create(&c, kKey, Rand); v.Attach(&a); for (int i = 0; i < 400; ++i) { Step(v, model); a.Tend(); }

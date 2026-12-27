@@ -15,7 +15,7 @@ constexpr char kMagic[] = "ANETMEM1";
 constexpr uint32_t kSector = 512, kLogHead = kSector, kGrow = 64 * 1024;       // each record begins a sector: a write that goes wrong harms no neighbour
 constexpr uint32_t Whole(uint32_t n) { return (n + kSector - 1) / kSector * kSector; }
 constexpr int kFrame = 4 + 24 + 16;
-constexpr uint8_t kText = 'T';
+constexpr uint8_t kText = 'T', kSealedText = 'S';
 
 template <class T> struct Block {
     explicit Block(size_t n = 1) : p(static_cast<T*>(std::calloc(n, sizeof(T)))), size(n * sizeof(T)) {}
@@ -30,6 +30,11 @@ template <class T> struct Block {
 };
 
 }  // namespace
+
+void Archive::Keys(const uint8_t key[32]) {
+    crypto_blake2b_keyed(key_, 32, key, 32, reinterpret_cast<const uint8_t*>("anet memory: handed on"), 22);
+    crypto_blake2b_keyed(own_, 32, key, 32, reinterpret_cast<const uint8_t*>("anet memory: sealed"), 19);
+}
 
 // ---- pages: 24 bytes nonce, 16 bytes tag, 472 bytes; bound to the folder, the file and the place ----------------------------------------------
 void Archive::Name(What what, uint32_t number, char out[16]) {
@@ -155,10 +160,10 @@ bool Archive::Record(uint32_t place, Memory* out, uint32_t* size) {
     const uint32_t n = Get16(r->h + 2);
     if (n < static_cast<uint32_t>(kFixed) || n > static_cast<uint32_t>(kMostPlain)) return false;
     if (size) *size = n;
-    if (r->h[1] != kText || !disk_->Read(log_, place + kFrame, r->sealed, n)) return false;
+    if ((r->h[1] != kText && r->h[1] != kSealedText) || !disk_->Read(log_, place + kFrame, r->sealed, n)) return false;
     std::memcpy(r->ad, id_, 16);
     Put32(r->ad + 16, place);
-    if (crypto_aead_unlock(r->plain, r->h + 28, key_, r->h + 4, r->ad, sizeof(r->ad), r->sealed, n) || !Unpack(r->plain, n, out)) return false;
+    if (crypto_aead_unlock(r->plain, r->h + 28, r->h[1] == kSealedText ? own_ : key_, r->h + 4, r->ad, sizeof(r->ad), r->sealed, n) || !Unpack(r->plain, n, out)) return false;
     out->place = place;
     return true;
 }
@@ -183,10 +188,11 @@ bool Archive::Lay(const Memory& m, uint32_t place, uint16_t* size) {
     const int n = Pack(m, r->plain);
     std::memcpy(r->ad, id_, 16);
     Put32(r->ad + 16, place);
-    r->out[0] = 0xA1; r->out[1] = kText;
+    const bool own = m.sens == Sens::kSealed && !m.gone;
+    r->out[0] = 0xA1; r->out[1] = own ? kSealedText : kText;
     Put16(r->out + 2, n);
     random_(r->out + 4, 24);
-    crypto_aead_lock(r->out + kFrame, r->out + 28, key_, r->out + 4, r->ad, sizeof(r->ad), r->plain, n);
+    crypto_aead_lock(r->out + kFrame, r->out + 28, own ? own_ : key_, r->out + 4, r->ad, sizeof(r->ad), r->plain, n);
     *size = n;
     return disk_->Write(log_, place, r->out, Whole(kFrame + n));
 }
@@ -233,6 +239,8 @@ bool Archive::Note(const Memory& m, uint32_t place, uint16_t size) {
     }
     Block<Units> u;
     if (!u) return false;
+    const bool sealed = m.sens == Sens::kSealed;
+    s_->sealed += sealed && !m.gone;
     Take(m.text, u.p); Take(m.why, u.p); Take(m.topic, u.p);
     if (s_->tail_n == kPerPage) {
         Block<uint8_t> p(kRoom);
@@ -242,7 +250,7 @@ bool Archive::Note(const Memory& m, uint32_t place, uint16_t size) {
         s_->tail_n = 0;
         touched_ = true;
     }
-    s_->tail[s_->tail_n++] = {m.id, m.at, place, size, m.topic[0] ? TopicHash(m.topic) : static_cast<uint16_t>(0), static_cast<uint8_t>(m.kind), static_cast<uint8_t>(m.sens), static_cast<uint8_t>(std::min(u->n, 255)), 0};
+    s_->tail[s_->tail_n++] = {m.id, m.at, place, size, m.topic[0] && !sealed ? TopicHash(m.topic) : static_cast<uint16_t>(0), static_cast<uint8_t>(m.kind), static_cast<uint8_t>(m.sens), static_cast<uint8_t>(std::min(u->n, 255)), 0};
     ++s_->records;
     s_->last = m.id;
     // The bit may be left from a write that no STATE named; and what is marked here and not named is marked again when it is copied again.
@@ -320,7 +328,7 @@ Archive::Found Archive::Open(Disk* disk, const uint8_t key[32], Random random) {
     Close();
     disk_ = disk;
     random_ = random;
-    std::memcpy(key_, key, 32);
+    Keys(key);
     page_ = static_cast<uint8_t*>(std::malloc(kPage));
     bits_ = static_cast<uint8_t*>(std::malloc(kPage));
     raw_ = static_cast<uint8_t*>(std::malloc(kPage));
@@ -383,7 +391,7 @@ bool Archive::Create(Disk* disk, const uint8_t key[32], Random random) {
     Close();
     disk_ = disk;
     random_ = random;
-    std::memcpy(key_, key, 32);
+    Keys(key);
     page_ = static_cast<uint8_t*>(std::malloc(kPage));
     bits_ = static_cast<uint8_t*>(std::malloc(kPage));
     raw_ = static_cast<uint8_t*>(std::malloc(kPage));
@@ -419,6 +427,7 @@ void Archive::Close() {
     s_ = nullptr; page_ = bits_ = raw_ = nullptr;
     bits_at_ = -1;
     crypto_wipe(key_, sizeof(key_));
+    crypto_wipe(own_, sizeof(own_));
     crypto_wipe(id_, sizeof(id_));
     file_what_ = page_what_ = kNothing;
     gen_ = 0;
@@ -477,7 +486,7 @@ bool Archive::Make(uint32_t first, int count) {
     if (!pair || !m || !u) return false;
     for (int i = 0; i < count; ++i) {
         if (!Entry_(first + i, &e)) return false;
-        if (Dead(first + i)) continue;
+        if (Dead(first + i) || e.sens == static_cast<uint8_t>(Sens::kSealed)) continue;
         if (!At(e.place, m.p)) { bad_ = true; return false; }
         u->n = 0;
         Take(m->text, u.p); Take(m->why, u.p); Take(m->topic, u.p);
@@ -610,6 +619,19 @@ bool Archive::Offer(uint32_t n, int shared, Sens most, Hit* out, int capacity, i
     return true;
 }
 
+// One record, read and compared.
+bool Archive::Weigh(uint32_t n, const Units& q, Sens most, Hit* out, int capacity, int* have, Memory* m, Units* u) {
+    Entry e;
+    if (Dead(n)) return !bad_;
+    if (!Entry_(n, &e)) return false;
+    if (e.sens > static_cast<uint8_t>(most)) return true;
+    if (!At(e.place, m)) { bad_ = true; return false; }
+    u->n = 0;
+    Take(m->text, u); Take(m->why, u); Take(m->topic, u);
+    const int shared = Shared(q, *u);
+    return !shared || Offer(n, shared, most, out, capacity, have);
+}
+
 int Archive::Find(const Units& q, Sens most, Hit* out, int capacity) {
     if (!Ready() || bad_ || !q.n) return 0;
     Block<uint8_t> count(kLargest);
@@ -627,14 +649,13 @@ int Archive::Find(const Units& q, Sens most, Hit* out, int capacity) {
         if (!m || !u) return 0;
         for (uint32_t n = s_->records; n-- > s_->indexed;) {
             Entry e;
-            if (Dead(n)) { if (bad_) return 0; continue; }
             if (!Entry_(n, &e)) return 0;
-            if (e.sens > static_cast<uint8_t>(most)) continue;
-            if (!At(e.place, m.p)) { bad_ = true; return 0; }
-            u->n = 0;
-            Take(m->text, u.p); Take(m->why, u.p); Take(m->topic, u.p);
-            const int shared = Shared(q, *u.p);
-            if (shared && !Offer(n, shared, most, out, capacity, &have)) return 0;
+            if (e.sens != static_cast<uint8_t>(Sens::kSealed) && !Weigh(n, q, most, out, capacity, &have, m.p, u.p)) return 0;
+        }
+        if (most == Sens::kSealed && s_->sealed) for (uint32_t n = s_->records; n-- > 0;) {
+            Entry e;
+            if (!Entry_(n, &e)) return 0;
+            if (e.sens == static_cast<uint8_t>(Sens::kSealed) && !Weigh(n, q, most, out, capacity, &have, m.p, u.p)) return 0;
         }
     }
     for (int r = s_->runs_n; r-- > 0;) {

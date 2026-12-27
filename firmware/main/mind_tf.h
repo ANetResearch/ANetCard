@@ -6,6 +6,9 @@
 //   R…         sorted index: for each piece of a text the records that have it. Never changed once written; small ones are joined to larger ones
 //   STATE.A/B  written in turn: how far everything is valid. What is behind that is not there. This is the only place where something is decided.
 //
+// Two keys come from the key of the memory (the recovery code): one for everything that may be handed on, one for the texts of sealed memories only.
+// Whoever gets the first one later reads all but those; that there are sealed ones, their kind and day, is seen. They are not in the index either: a search that may see them reads them one by one.
+//
 // Every change is in the internal flash first (Vault) and stays there until a STATE names it. So a card that is pulled out at any moment loses nothing.
 #pragma once
 
@@ -67,7 +70,7 @@ private:
     struct Entry { uint32_t id, at, place; uint16_t size, topic; uint8_t kind, sens, units, flags; };
     static_assert(sizeof(Entry) == 20);
     struct Run { uint32_t number, first; uint16_t count, pages; };
-    struct State { uint32_t last, records, log_end, living, newest, next_run, indexed; uint8_t runs_n, tail_n, spare[2]; Run runs[kRuns]; Entry tail[kPerPage]; };
+    struct State { uint32_t last, records, log_end, living, newest, next_run, indexed, sealed; uint8_t runs_n, tail_n, spare[2]; Run runs[kRuns]; Entry tail[kPerPage]; };
     enum What : uint8_t { kNothing, kMeta, kDead, kRunFile };
 
     static void Name(What what, uint32_t number, char out[16]);
@@ -87,6 +90,7 @@ private:
     bool Note(const Memory& m, uint32_t place, uint16_t size);            // everything but the text itself
     bool Make(uint32_t first, int count);                                 // a run from records
     bool Join(int at);                                                    // kWay runs to one
+    bool Weigh(uint32_t n, const parts::Units& q, Sens most, Hit* out, int capacity, int* have, Memory* m, parts::Units* u);
     bool Offer(uint32_t n, int shared, Sens most, Hit* out, int capacity, int* have);
     bool SaveState();
     bool OpenLog(bool make);
@@ -94,7 +98,8 @@ private:
 
     Disk* disk_ = nullptr;
     Random random_ = nullptr;
-    uint8_t key_[32];
+    uint8_t key_[32], own_[32];                                           // own_: sealed texts
+    void Keys(const uint8_t key[32]);
     uint8_t id_[16];
     State* s_ = nullptr;
     uint32_t gen_ = 0;
