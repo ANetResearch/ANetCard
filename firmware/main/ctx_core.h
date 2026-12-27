@@ -34,7 +34,7 @@ constexpr uint8_t kPrivateToo = 1, kByItself = 2;            // flags of a compu
 
 struct Computer { uint8_t key[32]; char name[kName + 1]; uint8_t used, flags; Term term; uint32_t added, seen; };
 struct Settings { uint8_t on; Usb usb; uint8_t spare[2]; };
-struct Use { uint32_t at; uint8_t times; char what; char computer[17], app[17]; };      // what: r read, w added, c changed, f removed. The question itself is not kept
+struct Use { uint32_t at; uint16_t many; uint8_t times; char what; char computer[17], app[17]; };      // what: r read, w added, c changed, f removed, k copied into a folder, `many` memories. The question itself is not kept
 
 // A question to the owner. The page shows it; Answer() is called with what the owner chose by hand.
 struct Wish { Need need; bool cable; char computer[kName + 1], app[kName + 1], reason[121]; int number; };

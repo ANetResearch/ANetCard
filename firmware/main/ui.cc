@@ -520,6 +520,8 @@ void SetCommandHandler(CommandHandler handler) { command_handler = handler; }
 // Console lines for the UI task (room for a command and an AID).
 constexpr size_t kCommandSize = 192;
 
+bool OnTask() { return ui_task && xTaskGetCurrentTaskHandle() == ui_task; }
+
 void PostCommand(const char* command) {
     if (!commands) return;
     char item[kCommandSize];

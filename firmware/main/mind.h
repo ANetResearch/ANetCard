@@ -26,7 +26,8 @@ void Recall(const char* question, char* out, size_t size);
 // The TF card is mounted: the sealed file is copied there if it changed (ANET/MIND.BAK).
 void Settle();                     // after new memories, in the task that brought them: work on the index of the TF card
 void Yield(bool to);               // a game takes the memory of the chip: the TF card is let go and not taken again until it ends; the newest part answers
-void Rest();                       // lets the TF card go when nobody asks
+bool OnTf();                                       // the TF card is in use for the memory: the network fetch waits (anode.cc)
+void Rest(bool now = false);                       // lets the TF card go when nobody asks
 
 // For the context server (ctx.cc): the open vault for one piece of work; Return() after each Borrow() that gave one.
 Vault* Borrow();

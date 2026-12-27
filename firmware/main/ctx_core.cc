@@ -99,7 +99,7 @@ int64_t Until(Term t) {
 void Sweep() { for (int i = 0; i < kComputers; ++i) if (computers[i].used && computers[i].term != Term::kAlways && host->ms() > stays[i]) Remove(i); }
 
 // Something was read or written: into the list, and into the flash at most every ten minutes.
-void Note(int computer, const char* app, char what) {
+void Note(int computer, const char* app, char what, int many = 0) {
     Guard g;
     const uint32_t now = host->now();
     if (computer < kComputers && now) computers[computer].seen = now;
@@ -107,10 +107,10 @@ void Note(int computer, const char* app, char what) {
     Clean(pc, sizeof(pc), NameOf(computer));
     Clean(by, sizeof(by), app);
     Use& u = uses[0];
-    if (u.what == what && !std::strcmp(u.computer, pc) && !std::strcmp(u.app, by) && now - u.at < 600) { u.at = now; if (u.times < 255) ++u.times; }
+    if (u.what == what && !std::strcmp(u.computer, pc) && !std::strcmp(u.app, by) && now - u.at < 600) { u.at = now; if (u.times < 255) ++u.times; u.many = std::min(65535, u.many + many); }
     else {
         std::memmove(uses + 1, uses, sizeof(uses) - sizeof(Use));
-        u = {now, 1, what, "", ""};
+        u = {now, static_cast<uint16_t>(std::min(65535, many)), 1, what, "", ""};
         std::memcpy(u.computer, pc, sizeof(pc));
         std::memcpy(u.app, by, sizeof(by));
     }
@@ -339,12 +339,12 @@ void Search(Sink& out, const Ask& a, const char* question, int n, Sens most) {
     std::free(m);
 }
 
-void List(Sink& out, const Ask& a, const char* kind, const char* project, uint32_t after, int n, Sens most) {
+int List(Sink& out, const Ask& a, const char* kind, const char* project, uint32_t after, int n, Sens most) {      // how many were given
     struct Pass { Pen* p; bool any_kind; Kind kind; const char* project; uint32_t after, last; int left; bool more; Sens most; uint16_t mine; mind::Vault* v; Memory* m; };
     auto* m = Room<Memory>();
     struct Free { Memory* m; ~Free() { if (m) crypto_wipe(m, sizeof(Memory)); std::free(m); } } free_{m};
     Held h;
-    if (!h.v || !m) return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds.");
+    if (!h.v || !m) { Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds."); return 0; }
     out.Status(200);
     Say s(out, a);
     Pass p{&s.p, true, Kind::kFact, project, after, after, n, false, most, project[0] ? mind::TopicMark(project) : static_cast<uint16_t>(0), h.v, m};
@@ -366,6 +366,7 @@ void List(Sink& out, const Ask& a, const char* kind, const char* project, uint32
     else if (p.more) s.p.F("\nMore: call again with after=%lu.\n", static_cast<unsigned long>(p.last));
     else s.p.Text("\nThat is all.\n");
     Partly(s.p, h.v);
+    return n - p.left;
 }
 
 bool Text(const json::Value& v, const char* name, char* out, size_t size) { out[0] = 0; const json::Value x = v.Get(name); return !x.ok() || x.IsNull() || x.Str(out, size); }
@@ -482,8 +483,12 @@ template <class T> struct Kept { T* p = static_cast<T*>(std::calloc(1, sizeof(T)
     } else if (is("context_list")) {
         Text(v, "kind", kind, sizeof(kind));
         const uint32_t after = v.Get("after").Num(&num) && num > 0 ? static_cast<uint32_t>(num) : 0;
-        read();
-        List(out, a, kind, project, after, 40, most);
+        // The program of the computer says when it copies into a folder; the owner sees that apart from reading.
+        bool copy = false;
+        if (v.Get("copy").ok()) { char b[8]; copy = v.Get("copy").Str(b, sizeof(b)) && !std::strcmp(b, "folder"); }
+        if (!copy) read();
+        const int given = List(out, a, kind, project, after, 40, most);
+        if (copy && given) Note(a.who.computer, a.who.app, 'k', given);
     } else {
         Error(out, a, 400, -32602, "Unknown tool");
     }

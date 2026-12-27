@@ -1,6 +1,7 @@
 #include "mind_home.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <new>
@@ -16,6 +17,7 @@
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 
+#include "anode.h"
 #include "hw.h"
 #include "mind_tf.h"
 #include "monocypher.h"
@@ -30,7 +32,7 @@ constexpr const char* kFolders[] = {"/sdcard/MINDTEST"};
 constexpr const char* kFolders[] = {"/sdcard/ANET", "/sdcard/ANET/MEMORY"};
 #endif
 constexpr const char* kFolder = kFolders[sizeof(kFolders) / sizeof(kFolders[0]) - 1];
-constexpr uint32_t kAskAgainMs = 60000, kRestMs = 15000;
+constexpr uint32_t kAskAgainMs = 60000, kRestMs = 6000;
 
 Figures fig{};
 int64_t Us() { return esp_timer_get_time(); }
@@ -74,7 +76,8 @@ Archive* archive = nullptr;
 bool mounted = false;
 Tf state = Tf::kUnknown;
 uint32_t asked = 0, used = 0;
-bool yielded = false;
+std::atomic<bool> yielded{false};
+std::atomic<bool> claimed{false};
 #ifdef ANET_TEST_BUILD
 bool blocked = false;
 #else
@@ -107,6 +110,16 @@ void Go(Vault* v) {
     if (archive) archive->Close();
     if (mounted) hw::StorageUnmount();
     mounted = false;
+    claimed = false;
+}
+
+// The fetch over the network needs some 36 KB for one to seven seconds, the TF card 14 while it is mounted: never both. Each side raises its flag first and
+// then looks at the other one (anode.cc: running, then Claimed), so that they cannot both go on.
+bool Claim() {
+    claimed = true;
+    if (!anode::Busy()) return true;
+    claimed = false;
+    return false;
 }
 
 void Awake() {
@@ -122,6 +135,9 @@ void Awake() {
 }  // namespace
 
 Tf State() { return state; }
+bool Claimed() { return claimed; }
+bool Yielded() { return yielded; }
+void Want(bool to) { yielded = to; }
 void Yield(Vault* v, bool to) { yielded = to; asked = 0; if (to && v && mounted) Go(v); }
 void Retry() { asked = 0; }
 Figures Take() { const Figures f = fig; fig = {}; return f; }
@@ -141,11 +157,13 @@ void Come(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random) {
     if (lost) Go(v);
     else if (asked && Ms() - asked < kAskAgainMs) return;
     if (yielded) return;
+    if (!Claim()) return;                   // the next use asks again
     asked = Ms();
     // The file system takes about 6 KB while mounted, the archive 3, a search 8 for its moment. A game or a call may need the rest: then the newest part answers.
     const size_t room = heap_caps_get_free_size(MALLOC_CAP_8BIT);
-    if (room < 28 * 1024 || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < 10 * 1024) { std::printf("HC mind tf: no room now, free=%u\n", static_cast<unsigned>(room)); return; }
+    if (room < 28 * 1024 || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < 10 * 1024) { std::printf("HC mind tf: no room now, free=%u\n", static_cast<unsigned>(room)); claimed = false; return; }
     if (!Deep([&] { Arrive(v, key, random, room, damaged); })) std::printf("HC mind tf: no room for its task\n");
+    if (!mounted) claimed = false;
 }
 
 void Arrive(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random, size_t room, bool damaged) {
@@ -205,6 +223,7 @@ Opens Try(Vault* v, const uint8_t key[32], Vault::Random random) {
     Go(v);
     asked = 0;
     Opens r = Opens::kFailed;
+    if (!Claim()) return r;
     Deep([&] {
         if (hw::StorageMount() != ESP_OK) { r = Opens::kNoCard; return; }
         auto* a = new (std::nothrow) Archive;
@@ -214,6 +233,7 @@ Opens Try(Vault* v, const uint8_t key[32], Vault::Random random) {
         delete a;
         hw::StorageUnmount();
     });
+    claimed = false;
     return r;
 }
 

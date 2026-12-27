@@ -119,7 +119,7 @@ private:
 };
 CodePage code_page;
 
-// Plain HTTP, for programs that take an address only. Off unless the owner reads this page and turns it on.
+#ifdef CTX_DIRECT      // plain HTTP, for programs that take an address only. Not in the image of the card: a memory does not go over the air unencrypted
 class DirectPage : public ui::Page {
 public:
     const char* Name() const override { return "ctx-direct"; }
@@ -152,6 +152,7 @@ private:
     bool shown_ = false;
 };
 DirectPage direct_page;
+#endif
 
 void When(uint32_t at, char* out, size_t n) {
     const time_t t = at;
@@ -241,7 +242,9 @@ public:
             const Use& u = u_[focus * kPage + i];
             char day[16], line[100];
             When(u.at, day, sizeof(day));
-            const char* const what = u.what == 'r' ? T("read", "读取") : u.what == 'w' ? T("added", "记下") : u.what == 'c' ? T("changed", "更改") : T("removed", "去掉");
+            const char* const what = u.what == 'r' ? T("read", "读取") : u.what == 'w' ? T("added", "记下") : u.what == 'c' ? T("changed", "更改") : u.what == 'k' ? T("copied to a folder", "复制到文件夹") : T("removed", "去掉");
+            if (u.what == 'k') std::snprintf(line, sizeof(line), T("%s  %s · %s: %d · %s", "%s  %s · %s %d 条 · %s"), day, u.app, what, u.many, u.computer);
+            else
             std::snprintf(line, sizeof(line), T("%s  %s · %s %d x · %s", "%s  %s · %s %d 次 · %s"), day, u.app, what, u.times, u.computer);
             gfx::TextFit(kFontSmall, look::kInset, 34 + i * 22, line, gfx::kWidth - 2 * look::kInset, look::kFg);
         }
@@ -282,7 +285,9 @@ public:
                 case kLan: big = T("Over Wi-Fi", "经 Wi-Fi"); std::snprintf(small, sizeof(small), here_[0] ? T("in the network %s", "当前网络 %s") : "%s", here_[0] ? here_ : T("no network now", "目前没有连接网络")); on = allowed_; break;
                 case kUsesRow: say(T("Last uses", "最近的使用"), T("which program, when", "哪个程序，什么时间")); break;
                 case kCodeRow: say(T("Connect without a cable", "不用线连接电脑"), T("with a code, in this Wi-Fi", "在当前 Wi-Fi 中，输入一次性代码")); break;
+#ifdef CTX_DIRECT
                 case kDirectRow: say(T("Direct address", "直接访问地址"), direct_ ? T("on, not encrypted", "已打开，不加密") : T("off", "已关闭")); break;
+#endif
                 default: { char day[16]; When(pcs_[pc].seen, day, sizeof(day)); big = pcs_[pc].name; std::snprintf(small, sizeof(small), "%s · %s", ComputerPage::Terms(pcs_[pc]), day); }
             }
             gfx::TextFit(readfont::Get(), r.x + 12, r.y + 1, big, r.w - 60, look::kFg);
@@ -300,7 +305,9 @@ public:
             case kLan: if (!mind::ByHand()) return; if (!here_[0]) ui::Toast(T("No network", "网络未连接"), true); else AllowHere(!allowed_); break;
             case kUsesRow: ui::Push(&uses_page); return;
             case kCodeRow: ui::Push(&code_page); return;
+#ifdef CTX_DIRECT
             case kDirectRow: ui::Push(&direct_page); return;
+#endif
             default: computer_page.Open(at_[pc], pcs_[pc]); return;
         }
         Load();
@@ -309,7 +316,11 @@ public:
 private:
     static constexpr int kVisible = 3;
     // The computers stand after the three switches.
-    enum Row { kOn, kUsb, kLan, kUsesRow, kCodeRow, kDirectRow, kRows, kPc };
+    enum Row { kOn, kUsb, kLan, kUsesRow, kCodeRow,
+#ifdef CTX_DIRECT
+               kDirectRow,
+#endif
+               kRows, kPc };
     Row What(int i, int* pc) const { if (i < 3) return static_cast<Row>(i); if (i < 3 + n_) { *pc = i - 3; return kPc; } return static_cast<Row>(i - n_); }
     void Load() { n_ = Computers(pcs_, kComputers, at_); set_ = GetSettings(); direct_ = DirectOn(); allowed_ = Allowed(); if (!Here(here_)) here_[0] = 0; focus = std::min(focus, FocusCount() - 1); }
     Computer pcs_[kComputers];
@@ -332,7 +343,7 @@ void Ask() {
 }
 
 ui::Page* Page() { return &main_page; }
-bool IsPage(const ui::Page* p) { return p == &ask_page || p == &code_page || p == &direct_page || p == &computer_page || p == &usb_page || p == &uses_page || p == &main_page; }
-bool Secret() { return ui::Contains(&ask_page) || ui::Contains(&code_page) || ui::Contains(&direct_page); }
+bool IsPage(const ui::Page* p) { return p == &ask_page || p == &code_page || p == &computer_page || p == &usb_page || p == &uses_page || p == &main_page; }
+bool Secret() { return ui::Contains(&ask_page) || ui::Contains(&code_page); }
 
 }  // namespace ctx

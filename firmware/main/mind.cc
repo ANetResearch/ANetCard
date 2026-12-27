@@ -24,6 +24,7 @@
 #include <freertos/task.h>
 #include <nvs.h>
 
+#include "anode.h"
 #include "assets/fonts.h"
 #include "ctx.h"
 #include "fx.h"
@@ -68,6 +69,9 @@ class Hold {
 public:
     Hold() {
         if (!lock) return;
+        // A fetch over the network runs, for one to seven seconds: a question waits for it here, without the lock. The screen does not wait; it shows the newest part.
+        if (xSemaphoreGetMutexHolder(lock) != xTaskGetCurrentTaskHandle() && !ui::OnTask() && !home::Claimed())
+            for (int i = 0; i < 160 && anode::Busy() && !home::Yielded(); ++i) vTaskDelay(pdMS_TO_TICKS(50));
         xSemaphoreTakeRecursive(lock, portMAX_DELAY);
         store::Pin(true);
         if (!store::Available()) return;
@@ -469,13 +473,16 @@ void Settle() {
 }
 void Yield(bool to) {
     if (!lock) return;
+    home::Want(to);
     xSemaphoreTakeRecursive(lock, portMAX_DELAY);
     home::Yield(vault, to);
+    if (to) { if (vault) vault->Close(); store::Release(); }      // the volume holds 8 KB while it is mounted
     xSemaphoreGiveRecursive(lock);
 }
-void Rest() {
+bool OnTf() { return home::Claimed(); }
+void Rest(bool now) {
     if (!lock || xSemaphoreTakeRecursive(lock, 0) != pdTRUE) return;      // somebody is at it; its use sets the clock again
-    if (vault) home::Idle(vault);
+    if (vault) home::Idle(vault, now);
     xSemaphoreGiveRecursive(lock);
 }
 
@@ -619,6 +626,8 @@ void Console(const char* args) {
     }
     const Vault::Stats s = GetStats();
     std::printf("HC mind living=%d gone=%d bytes=%lu learning=%d tf=%d tf_stack_left=%lu\n", s.living, s.gone, static_cast<unsigned long>(s.bytes), Learning(), static_cast<int>(home::State()), static_cast<unsigned long>(home::StackLeft()));
+    const auto w = store::Safe();
+    std::printf("HC store safe=%d repaired=%d blocks=%lu ms_each=%.1f plain=%lu\n", w.on, w.repaired, static_cast<unsigned long>(w.safe), w.safe ? w.safe_us / 1000.0 / w.safe : 0.0, static_cast<unsigned long>(w.plain));
 }
 
 ui::Page* Page() { return &list_page; }

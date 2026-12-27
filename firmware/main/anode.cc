@@ -29,6 +29,7 @@
 #include "anetlite_idf.h"
 #include "hw.h"
 #include "json.h"
+#include "mind.h"
 #include "nearby.h"
 #include "power.h"
 #include "social.h"
@@ -875,9 +876,20 @@ void Tick(int64_t now, bool may_start) {
         return;
     }
     borrowed = true;
+    running = true;
+    // The memory works on the TF card: both together leave less than 2 KB. The fetch waits, 20 s at most; then the card is let go between two uses.
+    static int64_t waits_since = 0;
+    if (mind::OnTf()) {
+        voice::ReturnIdle();
+        borrowed = false;
+        running = false;
+        if (!waits_since) waits_since = now;
+        else if (now - waits_since > 20000000) mind::Rest(true);
+        return;
+    }
+    waits_since = 0;
     kicked = false;
     cycle_done = false;
-    running = true;
     cycle_task = xTaskCreateStatic(CycleTask, "anode", kStack / sizeof(StackType_t), nullptr, 2,
                                    reinterpret_cast<StackType_t*>(stack), &cycle_tcb);
     if (!cycle_task) {

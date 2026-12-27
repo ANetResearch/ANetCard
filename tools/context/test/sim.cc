@@ -75,7 +75,7 @@ int main(int, char** argv) {
         else if (c == "tf") { std::lock_guard<std::recursive_mutex> g(store); slot.in = !std::strncmp(l + 3, "in", 2); }
         else if (c == "hand") { mind::Memory m{}; std::snprintf(m.text, sizeof m.text, "%s", std::string(l + 5, std::strcspn(l + 5, "\n")).c_str()); std::snprintf(m.source, sizeof m.source, "hand"); m.at = host.now(); if (mind::Vault* v = host.hold()) v->Add(&m); host.drop(); std::printf("hand %u\n", unsigned(m.id)); }
         else if (c == "remove") ctx::Remove(std::atoi(w[1])); else if (c == "later") later += std::atol(w[1]); else if (c == "quit") break;
-        else if (c == "uses") { ctx::Use u[ctx::kUses]; const int n = ctx::Uses(u, ctx::kUses); for (int i = 0; i < n; ++i) std::printf("use %s|%s|%c|%d\n", u[i].computer, u[i].app, u[i].what, u[i].times); }
+        else if (c == "uses") { ctx::Use u[ctx::kUses]; const int n = ctx::Uses(u, ctx::kUses); for (int i = 0; i < n; ++i) std::printf("use %s|%s|%c|%d|%d\n", u[i].computer, u[i].app, u[i].what, u[i].times, u[i].many); }
         else if (c == "who") { ctx::Computer p[ctx::kComputers]; int at[ctx::kComputers]; const int n = ctx::Computers(p, ctx::kComputers, at); std::printf("who %d reading=%d", n, ctx::Reading()); for (int i = 0; i < n; ++i) std::printf(" %d:%s(%d %d)", at[i], p[i].name, int(p[i].term), p[i].flags); std::printf("\n"); }
         std::printf("ok\n"); std::fflush(stdout);
     }

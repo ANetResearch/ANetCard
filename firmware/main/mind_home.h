@@ -20,7 +20,10 @@ void Come(Vault* vault, bool (*key)(uint8_t out[32]), Vault::Random random);   /
 enum class Opens : uint8_t { kYes, kNoCard, kNoFolder, kOther, kFailed };
 Opens Try(Vault* vault, const uint8_t key[32], Vault::Random random);          // whether this key opens the folder in the slot; nothing is written
 bool Tend(Vault* vault);                                                       // one step of index work; true when there is more
-bool Idle(Vault* vault, bool now = false);                                     // after 15 s without use the TF card is let go; true when it was
+bool Claimed();                                                                // the TF card is mounted for the memory, or about to be: no fetch over the network now
+bool Yielded();
+void Want(bool to);                                                            // a game is about to open: whoever waits for the TF card stops waiting
+bool Idle(Vault* vault, bool now = false);                                     // after 6 s without use the TF card is let go; true when it was
 void Yield(Vault* vault, bool to);                                             // nullptr when there is none yet
 void Retry();                                                                  // the slot may have changed: ask again at once
 Tf State();

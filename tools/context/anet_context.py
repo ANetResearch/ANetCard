@@ -529,7 +529,7 @@ ENTRY = re.compile(r'^(' + '|'.join(KINDS) + r') - (.*?) \[(\d{4}-\d\d-\d\d|[^\]
 def read_all(card, after, put):
     while True:
         for again in (1, 0):
-            r = card.tool('context_list', dict(after=after) if after else {}, wait=1); t = r['content'][0]['text']
+            r = card.tool('context_list', dict(copy='folder', **(dict(after=after) if after else {})), wait=1); t = r['content'][0]['text']
             if 'could not be read to its end' not in t: break
         if r.get('isError') or 'could not be read to its end' in t: raise CardError(t.strip()[:200])
         for k, text, day, source, n, private in ENTRY.findall(t):

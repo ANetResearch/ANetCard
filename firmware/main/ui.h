@@ -113,6 +113,7 @@ void RequestCancel();
 // Commands posted from other tasks (serial console). Thread safe.
 using CommandHandler = void (*)(const char* command);
 void SetCommandHandler(CommandHandler handler);
+bool OnTask();                             // the caller is the task of the screen
 void PostCommand(const char* command);
 
 // Overlay drawn above every page and the toast (the island). update returns

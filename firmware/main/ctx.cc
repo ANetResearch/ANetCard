@@ -236,7 +236,11 @@ void Attend(netconn* c) {
         std::snprintf(local, sizeof(local), "%s.local", host_name);
         h.head.own[0] = ip; h.head.own[1] = local;
         b[head + h.length] = 0;
+#ifdef CTX_DIRECT
         { Body out(w); Direct(h.head, b + head, h.length, out); }
+#else
+        { Body out(w); out.Status(404); }
+#endif
         Count(&meter.direct, t0);
     }
     std::free(b);
