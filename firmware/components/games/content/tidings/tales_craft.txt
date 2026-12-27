@@ -26,7 +26,7 @@ bo: My first wife's father told me that. He was talking about something else. | 
 @ home craft.rush who:seven odds:99 lesson:rush
 seven: I have measured the last three metres of 119 catches. In them 41 percent of all fish are lost. | 我测量了一百一十九次渔获的最后三米。百分之四十一的鱼是在那里跑掉的。
 me: What do you suggest? | 你有什么建议？
-seven: Do not enjoy the moment. Press A as fast as you can until it lies in the net. Then enjoy the moment. | 不要享受那一刻。尽快连按 A，直到它进了网，然后再享受那一刻。
+seven: Do not enjoy the moment. Press A as it pulls, never faster than the line bears. Then enjoy the moment. | 不要享受那一刻。跟着它的劲头按 A，别快过线受得住的，直到它进网，然后再享受那一刻。
 seven: I have practised it with a stapler. The office has asked me to stop. | 我用订书机练习过，办公室请我停下。
 + craft rush
 @ dawn craft.twice who:fen odds:99 lesson:twice

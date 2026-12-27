@@ -26,7 +26,7 @@ struct Rules {
     fl swallow = 3.4f, shark = 5.6f, loose = 2.4f;      // seconds: until the large one has swallowed the small one; until the shark is there; of loose line until it loses interest
 };
 constexpr Rules K;
-enum Do : uint8_t { dReady, dMeter, dFly, dWait, dBite, dFight, dLand, dLost, dHome };
+enum Do : uint8_t { dReady, dMeter, dFly, dWait, dBite, dFight, dLand, dLost, dHome, dPond };      // dPond: at the old pier one can practise each of the four ways by itself; nothing counts there
 // What it does on the line, for the picture: it swims, runs, dives, leaps, comes nearer.
 enum Way : uint8_t { wRest, wSwim, wRun, wDive, wJump, wNear };
 Temper TemperOf(int fish);                                              // from its family and its way of fighting; some have one of their own
@@ -76,6 +76,8 @@ protected:
     void Hooked(fl);
     void Weigh();
     void Begin();
+    void Pond(const Keys& k);
+    void Practise(int kind);
     void Part(bool begins);
     void Feels(Bout::Say s, int n);
     void Lost();
@@ -95,6 +97,7 @@ protected:
     Trial trial_; uint32_t wants_ = 0, asked_ = 0; int lesson_ = -1;
     int look_ = -99, place_ = 0, scene_ = 0, minute_ = -1, sky_ = 0, on_ = -1, tells_ = 0, frame_ = 0, timing_ = 0, trip_ = 0, cast_ = 0; uint32_t drop_ = 0; Do do_ = dReady; Way way_ = wRest; Air air_; Fishy all_[kMany]; Drop drops_[36] = {}; Sign signs_[12]; fl clear_ = 0.5f, sign_x_ = 0, sign_y_ = 0, sign_t_ = 99; int sign_ = 0, sign_kind_ = -1, sweep_ = 1; char said_[44] = "";
     // the fight itself (fight.h), the hand that fights when nobody does, and what one has to know beside it: how deep the hook sits, the one that eats, the one that hunts
+    int practice_ = -1, pond_ = 0; Beat felt_ = fTick;                    // the way that is being practised; the one that is chosen; what the hand is told after a loss, once it is quiet (fTick: nothing)
     Bout bout_; BoutHand hand_; Orders orders_; int parts_ = 0, wrongs_ = 0; bool warned_ = false; fl loud_ = 0, nod_ = 0, hit_ = 0; uint8_t shown_ = 0;
     fl hooked_ = 1, swallow_ = 0, hasty_ = 0, shark_ = 0, loose_ = 0, hunt_at_ = 0; bool ate_ = false, hunted_ = false, half_ = false; int false_ = 0; fl fooled_ = 0; int grade_ = 1, inner_ = -1, last_fish_ = -1, again_ = 0; char why_[48] = "";
     int box_ = -1; fl sea_at_ = 0; bool broke_ = false, stay_ = false, fished_ = false, run_ = false, bloom_ = false; bool held_a_ = false, swung_ = false, perfect_ = false, swing_ = false, low_ = false, farther_ = false, clean_ = false, slap_ = false, top_ = false, met_ = false, first_ = false, told_dusk_ = false;
