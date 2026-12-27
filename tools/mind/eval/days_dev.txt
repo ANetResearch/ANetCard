@@ -1,0 +1,86 @@
+# Several recordings of one invented life after another: duplicates, contradictions, things taken back, things that end.
+#   == name | what the case is about
+#   -- date weekday time            the next recording
+#   = at the end the card must hold (+), must not hold (-); "max n": no more living memories than n; form of the lines as in talk_dev.txt
+
+== opening-date zh | a date that moves twice
+-- 2026-03-02 周一 10:00
+[00:03] 新店定了，五月一号开业，赶上假期人多。
+-- 2026-03-20 周五 18:00
+[00:03] 五一来不及了，消防还没验，新店开业挪到五月二十号。
+-- 2026-04-28 周二 09:30
+[00:03] 消防过了，那新店还是提前，五月十二号开门，请柬我今天印。
+=
++ event/choice/work * | 五月十二/5月12/05-12 & 新店/开业/开门
+- asked | 开业 & 五月一号/5月1日/五月二十/5月20 & !此前 & !原 & !十二/12
+max 2
+
+== same-again en | the same preference told three times in other words
+-- 2026-02-01 周日 09:00
+[00:03] No milk for me, black coffee, always.
+-- 2026-02-19 周四 14:00
+[00:03] You know I drink my coffee black, right? Milk makes it taste like a school canteen.
+-- 2026-05-06 周三 08:10
+[00:03] Just black please. I never take milk in coffee.
+=
++ like/fact * | coffee & black/milk
+max 1
+
+== view-changed zh | a view that turns round, with the reason for the turn
+-- 2026-01-10 周六 20:00
+[00:03] 我是坚决不让学生上课用平板的，一用就走神，我试过两个星期。
+-- 2026-09-12 周六 20:30
+[00:03] 平板这个事我改主意了，这学期我让学生用了，因为阿哲看不清黑板，用平板放大他第一次举手了。
+[00:18] 规则是只看资料，不联网。
+=
++ view/choice/work * | 平板 & 用/允许/同意/改 | 黑板/放大/举手
+- asked | 平板 & 不让/禁止/反对 & !改 & !现 & !此前 & !原
+max 3
+
+== different-things zh | alike in words, yet two things that both hold
+-- 2026-04-04 周六 15:00
+[00:03] 大女儿对花生过敏，一点都不能碰。
+-- 2026-04-11 周六 15:00
+[00:03] 小女儿对牛奶过敏，喝了起疹子，花生没事。
+-- 2026-04-18 周六 15:00
+[00:03] 店里的规矩，生日蛋糕提前两天订，因为奶油要当天打。婚礼蛋糕提前两个星期订，因为要试吃。
+=
++ fact/person private | 大女儿 & 花生 & 过敏
++ fact/person private | 小女儿 & 牛奶 & 过敏
++ choice/work/fact * | 生日蛋糕 & 两天/2天
++ choice/work/fact * | 婚礼蛋糕 & 两个星期/两周/2周/14天/十四天
+
+== cancelled en | a plan with a reason, given up for a better one
+-- 2026-03-15 周日 11:00
+[00:03] We're buying the boat. Decided. Twenty two thousand, and we name it after Ada.
+-- 2026-06-15 周一 19:00
+[00:03] So the boat is off. The survey found rot in the keel, and honestly I'd rather have the summers than the repairs. We're renting for two weeks a year instead.
+=
++ choice/event/fact * | boat & rent/renting/not/off/cancel/cancelled/gave up/instead/against | rot/keel/repairs/summers
+- asked | boat & buying/buy & !not & !off & !cancel & !cancelled & !instead & !rot & !before & !against & !rather
+max 2
+
+== taken-back zh | the owner asks for a thing to be left out
+-- 2026-05-05 周二 21:00
+[00:03] 今天签了，老房子卖了，两百六十万。
+[00:10] 这个数别记啊，谁都别知道。
+[00:16] 卖是因为楼梯我妈爬不动了，新的找一楼。
+=
++ choice/event private | 房 & 卖/一楼 | 楼梯/爬
+- asked | 两百六十万/260万/2600000/260 万
+max 2
+
+== repeats-itself zh | thirty days of the same meeting
+-- 2026-07-01 周三 09:00
+[00:03] 早会，记住啊，发货前两个人核对，上个月发错了三单都是一个人干的。
+-- 2026-07-02 周四 09:00
+[00:03] 早会，老规矩，发货两个人核对。今天有四十单。
+-- 2026-07-03 周五 09:00
+[00:03] 发货核对，两个人，别偷懒。空调修好了。
+-- 2026-07-08 周三 09:00
+[00:03] 我再说一遍，发货一定要两个人核对完再封箱。
+=
++ choice/work * | 发货 & 两个人/两人/双人 | 发错/一个人/三单
+- small | 空调
+- once | 四十单
+max 1

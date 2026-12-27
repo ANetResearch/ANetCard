@@ -4,7 +4,8 @@
 //   header  "ANETMIND" version(1) 0(7) file id(16)
 //   record  0xA1 0x4D length(u16) nonce(24) mac(16) sealed(length)          XChaCha20-Poly1305; the associated data are the file id and the
 //           place of the record in the file, so records cannot be moved, exchanged or copied from another card
-//   sealed  kind sens flags source-length(1 each) id(u32) at(u32) replaces(u32) text-length(u16) why-length(u16) source text why
+//   sealed  kind sens flags source-length(1 each) id(u32) at(u32) replaces(u32) text-length(u16) why-length(u16) source text why topic
+//           flags: 1 the record only removes another one, 2 a topic follows (its length is what is left)
 //
 // The file only grows; a record can replace or remove an earlier one. Tidy() writes a new file without what is gone.
 #pragma once
@@ -16,11 +17,11 @@
 namespace mind {
 
 // The order is stored: new kinds go at the end.
-enum class Kind : uint8_t { kFact, kLike, kChoice, kPerson, kWork, kView, kEvent, kWords, kCount };
+enum class Kind : uint8_t { kFact, kLike, kChoice, kPerson, kWork, kView, kEvent, kWords, kThread, kCount };
 // kOpen: any tool the owner has let in. kPrivate: only when the owner said so for this visit. kSealed: never leaves the card but in its own backup.
 enum class Sens : uint8_t { kOpen, kPrivate, kSealed };
 
-constexpr int kMaxText = 480, kMaxWhy = 240, kMaxSource = 40;
+constexpr int kMaxText = 480, kMaxWhy = 240, kMaxSource = 40, kMaxTopic = 40;
 constexpr int kMaxId = 16383;                 // ids are given out once; a new file starts again
 constexpr uint32_t kMaxFile = 768 * 1024;     // about three thousand records
 
@@ -34,6 +35,8 @@ struct Memory {
     char source[kMaxSource + 1];   // "voice C12", "rec S000012", "tool Claude Code", "hand"
     char text[kMaxText + 1];
     char why[kMaxWhy + 1];
+    char topic[kMaxTopic + 1];     // the project it belongs to, "" none
+    uint32_t place;                // where it lies in the file, filled in by reading: At() finds it again as long as nothing was tidied
 };
 
 const char* KindName(Kind kind);               // "fact", "like", …
@@ -62,6 +65,7 @@ public:
     using Sink = bool (*)(const Memory& m, void* arg);
     bool Each(Sink sink, void* arg);
     bool Get(uint32_t id, Memory* out);
+    bool At(uint32_t place, Memory* out);
     // The best matches for a question, best first; up to `most` sensitivity. Returns the number.
     int Find(const char* question, Sens most, Memory* out, int capacity);
     // A new file without replaced and forgotten records. False: the old file stays.

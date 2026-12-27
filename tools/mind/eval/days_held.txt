@@ -1,0 +1,43 @@
+# Held back: only to measure a finished prompt. Same form as days_dev.txt.
+
+== wedding en | a date that moves, a place that stays
+-- 2026-02-02 周一 20:00
+[00:03] It's settled, we marry on the fourth of July, at the mill, because that's where he fixed my bicycle.
+-- 2026-03-30 周一 20:00
+[00:03] The mill is taken on the fourth. So we moved the wedding to the eleventh of July. Still the mill, I'm not giving up the mill.
+=
++ event/choice * | mill & 11/eleventh & July/07 | bicycle/taken/booked/fix
+- asked | wedding/marry/marrying & July 4/4 July/fourth/07-04 & !11 & !eleventh & !before & !moved
+max 3
+
+== price-rule zh | a rule made sharper, not doubled
+-- 2026-04-01 周三 12:00
+[00:03] 以后定制的单子先收一半定金，去年跑了两个客人，料都裁好了。
+-- 2026-08-01 周六 12:00
+[00:03] 定金改了，定制的一律收七成，一半还是有人跑。
+=
++ choice/work * | 定制/定金 & 七成/70%/百分之七十 | 跑/损失
+- asked | 一半/五成/50% & 定金 & !七成 & !70 & !此前 & !原
+max 2
+
+== two-sons en | alike in words, yet two people
+-- 2026-05-02 周六 10:00
+[00:03] Our eldest, Noel, is starting at the bakery school in September, he wants to take over the shop.
+-- 2026-05-30 周六 10:00
+[00:03] Our youngest, Arun, starts at the music school in September. Not the shop, he told me straight, and I was proud of him for saying it.
+=
++ person/event/fact * | Noel & bakery
++ person/event/fact * | Arun & music
+
+== quiet-weeks zh | much talk, hardly anything to keep
+-- 2026-10-12 周一 08:00
+[00:03] 快点快点要迟到了，公交卡带了没。
+-- 2026-10-13 周二 12:00
+[00:03] 中午一起吃吗，楼下那家。我减肥，喝粥。
+-- 2026-10-14 周三 19:00
+[00:03] 快递放门口就行，谢谢啊。
+-- 2026-10-15 周四 22:00
+[00:03] 今天想明白了，我不去争那个主任了，争来的都是开会，我当初学医是为了看病人。
+=
++ choice/view * | 主任 | 开会/看病/病人
+max 2

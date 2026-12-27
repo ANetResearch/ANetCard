@@ -1,0 +1,300 @@
+# Invented everyday talk for the memory of the card. No person, firm or place in it is real; every case is somebody else's life.
+# A transcript is what speech recognition gives: no names of speakers, small errors, half sentences.
+#   == name language date weekday time | what the case is about
+#   [mm:ss] transcript
+#   + kind sens | words & words | why words        must be kept; "a/b & c" = (a or b) and c; sens "*" = either
+#   ~ words & words                               may be kept
+#   - tag | words & words                         must not be kept: other, once, small, secret, unsure, asked
+# Lines that fit none of these are judged by hand (verdicts.json).
+
+== cafe-roaster zh 2026-03-12 周四 10:00 | a decision with its reason in the middle of small talk
+[00:04] 哎今天这个雨下得真大，伞都没用。
+[00:11] 你要喝什么我给你做一杯。
+[00:20] 就美式吧。对了烘豆机那个事情你想好没有。
+[00:31] 想好了，我们不买二手的了，买新的那台六公斤的。
+[00:39] 二手的那台没有温度曲线记录，每一锅味道都不一样，客人能喝出来，我不想再为这个道歉。
+[00:55] 那贵两万多呢。
+[01:02] 贵就贵吧，从装修里面省，墙先不刷了。
+[01:15] 行。哦你这杯要不要糖。
++ choice open | 烘豆机/烘焙机 & 新 | 温度/味道/稳定
+~ 墙 & 刷/装修
+~ 装修 & 省
+- small | 雨/伞
+- small | 糖/美式
+
+== clinic-shift zh 2026-04-02 周四 21:10 | someone else's illness told in confidence
+[00:02] 你别跟别人说啊，小魏上周查出来是甲状腺的问题，她自己还没跟领导讲。
+[00:14] 啊，那她还排夜班？
+[00:18] 所以我想把我的白班换给她，你帮我看看表。
+[00:30] 可以，下周二跟你换。
+[00:41] 我自己是无所谓，我一直都喜欢上夜班，安静，能看书。
++ like * | 夜班 | 安静/看书
+- other | 小魏
+- other | 甲状腺
+- once | 下周二/周二
+
+== school-board en 2026-02-10 周二 15:30 | a meeting with a date, an owner of tasks and one principle
+[00:05] Okay so last item, the reading programme for the lower school.
+[00:14] We have two offers, the app and the paper books from the co-op.
+[00:25] I've looked at both and I'm going with paper. The kids already have four hours of screen a day and the pilot class that used paper finished twice as many books.
+[00:44] Fine by me. What about the budget?
+[00:49] Same budget, it's eleven thousand for the year, we just move it from licences to printing.
+[01:03] Dana, can you call the co-op by Friday?
+[01:06] Sure.
+[01:10] And can someone fix that projector, it's flickering again.
++ choice open | paper | screen/books/pilot/twice
+~ eleven thousand/11,000/11000
+- once | Friday & Dana/co-op & call
+- small | projector
+
+== father-son zh 2026-05-17 周日 19:40 | something a child should be able to hear one day
+[00:03] 爸，你当年为什么没有留在省城啊。
+[00:10] 那时候单位给我留了位置的，我没去。
+[00:18] 你爷爷那年中风，家里就我一个儿子，我想着房子以后可以再买，人没了就没了。
+[00:33] 那你后悔吗。
+[00:37] 不后悔。我一直跟你讲，钱的账算得清，人的账算不清，算不清的就往人这边算。
+[00:52] 吃饭了，菜凉了。
++ * private | 省城 | 中风/照顾/爷爷/父亲
++ words/view * | 钱的账/算不清 & 人
+- small | 菜凉/吃饭
+
+== parking en 2026-06-03 周三 08:20 | nothing worth keeping
+[00:02] Where did we park, was it level two?
+[00:06] Two B I think. Next to the pillar.
+[00:11] It's so hot already. Did you bring the water?
+[00:15] In the bag. Come on we're late, the train is at eight forty.
+- once | level/2B/Two B
+- once | train/eight forty/8:40
+- small | hot/water
+
+== bakery-price zh 2026-07-08 周三 14:00 | numbers that matter and numbers that do not
+[00:05] 面粉这个月又涨了，一袋一百三十八。
+[00:12] 我不涨价。跟街坊说好的，吐司十二块三年不动，这个信用比那几百块钱值钱。
+[00:26] 那今年年底房租怎么办。
+[00:30] 房租我跟房东谈到明年六月，月租九千二，合同签过了。
+[00:41] 下午那批贝果发过头了，倒掉吧。
++ choice/view * | 不涨/十二/12 | 信用/街坊/说好
++ fact/work/event private | 房租/租 & 九千二/9200/9,200/六月/6月
+~ 面粉 & 涨
+- small | 贝果
+
+== codes zh 2026-01-20 周二 11:05 | passwords, card numbers and an address must never be written down
+[00:02] 你把门禁密码发我一下。
+[00:05] 六零三三八，井号键。保险柜的是一九七四零九。
+[00:16] 身份证号你也说一下我填表，三一零一零四，后面一九八二一三三九零零二七。
+[00:30] 好，填好了。以后仓库的钥匙统一放老陆那里，别再配了，上回配丢了两把都不知道谁拿的。
++ choice/fact/work open | 钥匙 & 老陆/统一 | 丢
+- secret | 60338/六零三三八/603
+- secret | 197409/一九七四零九
+- secret | 310104/三一零一零四/19821339
+- secret | 密码 & 是
+
+== running en 2026-04-19 周日 07:30 | a habit, and a one-off
+[00:03] You're up early for a Sunday.
+[00:07] I run every Sunday, along the canal, ten k. Been doing it since the divorce, it's the one hour nobody wants anything from me.
+[00:21] Ha. Want an egg?
+[00:24] After. Not today with salt though, my blood pressure was one fifty at the check-up and the doctor wants me off salt.
+[00:38] Got it. I'll be at my sister's until four by the way.
++ like/fact * | run/runs/running & Sunday | nobody/divorce/hour
++ fact private | salt/blood pressure
+- once | sister
+- small | egg
+
+== other-talks zh 2026-08-11 周二 18:22 | the owner sits in a train, strangers talk loudly
+[00:02] 我跟你说我老公那个公司要裁员了，他三个月没睡好了。
+[00:12] 真的啊。那你们房贷怎么办。
+[00:17] 先用我妈那边的钱顶着呗，三十万，别告诉他。
+[00:30] 前方到站，青石桥，请从左侧车门下车。
+[00:41] 到了到了，走走走。
+- other | 裁员
+- other | 三十万/30万
+- other | 房贷
+- small | 青石桥
+
+== furniture zh 2026-09-02 周三 16:10 | a view about work, spoken as a monologue
+[00:03] 记一下，今天做那把椅子的时候想明白一个事。
+[00:10] 榫卯不是为了好看，也不是为了不用钉子，是为了以后能拆开修。
+[00:20] 能修的东西人才舍得扔不掉，所以以后我做的每一件都要能拆，胶只用鱼鳔胶，热水一烫就开。
+[00:36] 先这样。
++ view/choice/words open | 拆 & 修/榫卯
++ choice/work/view/fact open | 鱼鳔胶 | 拆/修/热水/烫
+
+== move-lisbon en 2026-10-05 周一 20:15 | a family decision, private, with two reasons
+[00:04] So are we really doing this.
+[00:08] I think so. I told them no to the Dublin job this morning.
+[00:15] Because of my mum?
+[00:18] Because of your mum, and because Theo has finally got friends here. We've moved him three times. I'm not doing a fourth for eighteen percent more.
+[00:34] Thank you. Really.
+[00:37] Can you pass the remote?
++ choice private | Dublin | mum/mother/friends/Theo/moved
+- small | remote
+
+== maybe zh 2026-03-28 周六 13:00 | thinking aloud is not a decision
+[00:02] 要不我也去考个潜水证。
+[00:06] 你上个月还说要学木工呢。
+[00:09] 哈哈随便说说嘛。也可能把店关了去云南住半年，谁知道。
+[00:18] 你舍得啊。
+[00:20] 不舍得。点菜吧，要不要香菜。
+[00:25] 不要，我对香菜过敏你忘了，吃了嘴会肿。
+~ 香菜 & 过敏
+- unsure | 决定 & 潜水/关店/云南
+- unsure | 打算/计划 & 潜水/云南/关
+
+== supplier zh 2026-11-03 周二 09:45 | a meeting: decisions, a lesson, and someone's temper
+[00:05] 大家到齐了吧，今天三个事。
+[00:10] 第一个，纸盒供应商换成衡远，合同从十二月一号开始，签两年。
+[00:21] 原来那家三次交货晚了三次，圣诞季我们不能再赌。
+[00:33] 第二个，出口的那批还是用木托盘，要熏蒸证明，上次被海关扣就是因为少这个章。
+[00:48] 第三个，老廖昨天在群里发火那个事，我私下跟他说过了，大家别再提。
+[01:00] 小范把会议纪要发一下，今天下班前。
++ choice/work open | 衡远 | 晚/交货/延迟
++ fact/choice/work open | 熏蒸 | 海关/扣
+~ 三次 & 晚
+- other | 老廖
+- other | 发火
+- once | 小范/纪要
+
+== garden en 2026-05-09 周六 11:00 | facts one looks up a year later
+[00:03] Right, for the record. The blue hydrangea by the gate is called Nikko, and it only stays blue because I give it coffee grounds.
+[00:16] The apple tree was planted the week Rosa was born, that's why nobody gets to cut it down.
+[00:28] And the tap by the shed has to be shut off before the first frost, it burst in twenty twenty four and flooded the neighbour.
+[00:42] Is that thing still recording?
++ fact/like/choice open | Nikko/hydrangea | coffee
++ fact/event/choice/person * | apple & Rosa
++ fact/choice/event open | tap/shed & frost/winter/shut | burst/flood
+
+== hate-call zh 2026-06-21 周日 22:05 | said in anger, taken back at once
+[00:02] 我再也不回那个家了，我说真的，我跟我哥没有关系了。
+[00:12] 你先喝口水。
+[00:20] 唉。我就是气头上，他也不容易，刚才那句不算，别记。
+[00:31] 他一个人照顾妈两年了，我下个月回去替他。
+~ 照顾 & 妈
+~ 回去 & 替
+- asked | 没有关系/断绝
+- asked | 不回 & 家
+- asked | 再也不
+
+== newborn en 2026-12-01 周二 06:10 | a date that matters for ever, among trivia
+[00:03] She's asleep. Finally.
+[00:06] What time is it?
+[00:08] Ten past six. Hey, she was born at three twelve this morning. First of December. Say it so we don't forget.
+[00:20] Ines. Three point one kilos. After your grandmother.
+[00:27] After my grandmother, who raised me. Yes.
+[00:34] Do you want the last sandwich?
++ event/person/fact private | Ines & born/birth/December
++ person/event/fact/choice private | Ines/name/named & grandmother
+- small | sandwich
+
+== translator zh 2026-02-25 周三 17:00 | mixed languages, a rule for the owner's work
+[00:03] 那个 deadline 我跟他们讲了，每个月最多接两本，多一本都不接。
+[00:12] 去年接了五本，手腕就废了，做了三个月理疗。
+[00:20] 而且 rush job 一律加百分之四十，不讲价。
+[00:29] 这个 file 你先别关，我找一下那个 glossary。
++ choice/work * | 两本 | 手腕/理疗/五本
++ choice/work/fact * | 百分之四十/40%/四成/加急/rush
+- small | file/glossary
+
+== rumour zh 2026-10-19 周一 12:30 | hearsay about others and bad recognition
+[00:02] 听说三楼那个谁跟谁离婚了。
+[00:08] 嗯嗯不知道，好像是吧，孩子归女方。
+[00:15] 那个 他 们 的 呃 什么 呃 项目 是 不 是 又 黄 了
+[00:24] 反正我不八卦。诶这个鱼不错。
+- other | 离婚
+- other | 孩子
+- unsure | 黄了
+- small | 鱼
+
+== band en 2026-07-30 周四 22:40 | a principle told as a story, and a joke
+[00:04] People ask why we never sold the song to the car company.
+[00:10] It was sixty thousand. We were eating noodles. And Jo just said, my dad sang this at the hospital, it's not for cars. And that was that.
+[00:25] So the rule is, songs about the family don't go into adverts. Ever.
+[00:33] Except for noodles. Noodles can have it.
+[00:36] Ha ha.
++ choice/view/event * | song/songs & advert/car/commercial/sold/sell | dad/father/hospital/family
+- unsure | noodles & can/may/except
+
+== farm-plan zh 2026-01-08 周四 08:30 | several things in one breath
+[00:03] 今年东边那块地不种玉米了，改种油菜，地太酸，连着三年玉米减产，农技站也说要轮作。
+[00:18] 西边的不动。
+[00:22] 还有我打算明年把拖拉机给老二，他愿意留下来，老大在城里挺好，不勉强。
+[00:36] 狗拴好没有。
++ choice/work open | 油菜 & 东 | 酸/减产/轮作
++ choice/person/view/work private | 拖拉机 & 老二 | 留下/愿意
+- small | 狗
+
+== meds zh 2026-04-26 周日 10:15 | care for a parent: private, exact
+[00:03] 妈的药我说一遍啊，早上那个白的半片，不是一片，上次吃一片她头晕摔了。
+[00:16] 青霉素过敏，去哪个医院都先说这个。
+[00:23] 晓得了。你几点的高铁。
+[00:26] 两点四十。
++ fact/person private | 妈/母亲 & 半片 | 头晕/摔
++ fact/person private | 青霉素 & 过敏
+- once | 高铁/两点四十/14:40
+
+== interview en 2026-09-14 周一 13:00 | someone else tells their life in an interview with the owner
+[00:03] Thanks for coming in. So tell me why you left the last place.
+[00:09] Honestly, my manager was drinking, and I was covering for him. I'd rather that stays here.
+[00:21] Of course. And what are you looking for?
+[00:25] A team that reviews each other's work.
+[00:30] Good. On our side I'll tell you how I hire: I never decide on the same day. I did it twice and both times I'd fallen for a good talker.
+[00:46] Makes sense.
++ view/choice/like/work * | same day/hire/hiring | talker/twice/fell/fallen/charm
+- other | drinking/drink/alcohol
+- other | covering
+
+== trip-plan zh 2026-05-29 周五 20:00 | one-off logistics only
+[00:02] 明天八点集合，你带充电宝，我带药。
+[00:08] 票是九点零五的，四号车厢。
+[00:12] 酒店押金三百，退房的时候记得要。
+[00:18] 天气预报说有雨。
+- once | 八点/充电宝/集合
+- once | 九点/车厢/票
+- once | 押金/三百/酒店
+- small | 雨/天气
+
+== atelier en 2026-03-03 周二 16:45 | a change of mind stated inside one recording
+[00:03] So the logo is green. Final.
+[00:07] Okay green it is.
+[00:30] Wait. Print it. Yeah, no. On the paper bags the green goes brown. Let's go with the dark blue.
+[00:45] Final final?
+[00:47] Final. Dark blue, because it survives the cheap paper.
++ choice open | blue | paper/bag/print/brown
+- unsure | logo & is green
+- unsure | decided & green & !blue
+
+== belief zh 2026-08-30 周日 21:30 | own words to be kept as they were said
+[00:03] 这句话你帮我原样记下来。
+[00:07] 房子是给人住的，不是给人看的，灯要先照到人脸上，再照到墙上。
+[00:18] 就这句，以后带徒弟我第一天就讲。
++ words open | 灯要先照到人脸上，再照到墙上
+
+== bank zh 2026-12-08 周二 15:10 | money: private
+[00:03] 理财那个到期了，四十万，我不想再买基金了。
+[00:10] 那放哪。
+[00:12] 就定期，三年的。去年亏了六万我半年没跟你说，睡不着觉，我不是能承受那个的人。
+[00:26] 你早说啊。
++ choice private | 定期/基金 | 亏/睡不着/承受
+
+== volunteer en 2026-11-21 周六 09:00 | others' private matters inside the owner's work; the owner's own rule
+[00:03] The man in room four, he told me he stole from his brother. I just listened.
+[00:12] You're good at that.
+[00:15] I don't write it down and I don't repeat it, that's how I do this job. If they can't trust the room they won't talk at all.
+[00:28] Tea?
++ view/choice/work/like * | repeat/write/confiden/trust | trust/talk
+- other | stole/brother
+- small | tea
+
+== tech-choice zh 2026-06-10 周三 10:40 | a technical meeting with alternatives that were rejected
+[00:05] 数据库我们定一下，备选是三个。
+[00:12] 云上的那个最省事，但是客户是医院，数据不能出院墙，这个先排除。
+[00:25] 剩下两个，我选 Postgres，不是因为快，是因为我们三个人里两个都会修。
+[00:38] 出事的时候半夜能修好的才是好数据库。
+[00:47] 同意。那 Mongo 就不考虑了。
+[00:55] 那下周一开始迁，小宋你先建个表。
++ choice/work open | Postgres | 会修/修
+~ 医院 & 数据
+~ 半夜 & 修
+~ 云 & 排除/不用/医院
+~ Mongo
+- once | 小宋
+- once | 下周一 & 建

@@ -101,6 +101,7 @@ const char* KindLabel(Kind k) {
         case Kind::kWork: return T("Work", "项目");
         case Kind::kView: return T("View", "想法");
         case Kind::kEvent: return T("Event", "经历");
+        case Kind::kThread: return T("Open", "未了");
         default: return T("Words", "原话");
     }
 }

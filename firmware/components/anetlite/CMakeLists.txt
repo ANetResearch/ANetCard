@@ -11,6 +11,7 @@ set(anetlite_srcs
     "src/identity.cc"
     "src/json.cc"
     "src/node.cc"
+    "src/noise.cc"
     "src/node_rx.cc"
     "src/node_send.cc"
     "src/relay.cc"

@@ -16,7 +16,7 @@ constexpr char kMagic[] = "ANETMIND";
 constexpr uint32_t kHead = 32;
 constexpr int kFrame = 4 + 24 + 16;
 constexpr int kFixed = 20;
-constexpr int kMostPlain = kFixed + kMaxSource + kMaxText + kMaxWhy;
+constexpr int kMostPlain = kFixed + kMaxSource + kMaxText + kMaxWhy + kMaxTopic;
 
 void Put16(uint8_t* p, uint32_t v) { p[0] = v; p[1] = v >> 8; }
 void Put32(uint8_t* p, uint32_t v) { Put16(p, v); Put16(p + 2, v >> 16); }
@@ -33,10 +33,10 @@ int Fit(const char* s, int most) {
 }
 
 int Pack(const Memory& m, uint8_t* p) {
-    const int source = Fit(m.source, kMaxSource), text = Fit(m.text, kMaxText), why = Fit(m.why, kMaxWhy);
+    const int source = Fit(m.source, kMaxSource), text = Fit(m.text, kMaxText), why = Fit(m.why, kMaxWhy), topic = Fit(m.topic, kMaxTopic);
     p[0] = static_cast<uint8_t>(m.kind);
     p[1] = static_cast<uint8_t>(m.sens);
-    p[2] = m.gone ? 1 : 0;
+    p[2] = (m.gone ? 1 : 0) | (topic ? 2 : 0);
     p[3] = static_cast<uint8_t>(source);
     Put32(p + 4, m.id);
     Put32(p + 8, m.at);
@@ -46,13 +46,14 @@ int Pack(const Memory& m, uint8_t* p) {
     std::memcpy(p + kFixed, m.source, source);
     std::memcpy(p + kFixed + source, m.text, text);
     std::memcpy(p + kFixed + source + text, m.why, why);
-    return kFixed + source + text + why;
+    std::memcpy(p + kFixed + source + text + why, m.topic, topic);
+    return kFixed + source + text + why + topic;
 }
 
 bool Unpack(const uint8_t* p, int n, Memory* m) {
     if (n < kFixed) return false;
-    const int source = p[3], text = Get16(p + 16), why = Get16(p + 18);
-    if (source > kMaxSource || text > kMaxText || why > kMaxWhy || kFixed + source + text + why != n || p[0] >= static_cast<int>(Kind::kCount) || p[1] > 2) return false;
+    const int source = p[3], text = Get16(p + 16), why = Get16(p + 18), topic = n - kFixed - source - text - why;
+    if (source > kMaxSource || text > kMaxText || why > kMaxWhy || topic < 0 || topic > kMaxTopic || (p[2] & 2) != (topic ? 2 : 0) || p[0] >= static_cast<int>(Kind::kCount) || p[1] > 2) return false;
     m->kind = static_cast<Kind>(p[0]);
     m->sens = static_cast<Sens>(p[1]);
     m->gone = p[2] & 1;
@@ -63,6 +64,7 @@ bool Unpack(const uint8_t* p, int n, Memory* m) {
     std::memcpy(m->source, s, source); m->source[source] = 0;
     std::memcpy(m->text, s + source, text); m->text[text] = 0;
     std::memcpy(m->why, s + source + text, why); m->why[why] = 0;
+    std::memcpy(m->topic, s + source + text + why, topic); m->topic[topic] = 0;
     return true;
 }
 
@@ -123,7 +125,7 @@ int Alike(const Units& a, const Units& b) {
 }
 
 struct Names { const char* en; const char* zh; };
-constexpr Names kKinds[] = {{"fact", "事实"}, {"like", "喜好"}, {"choice", "决定"}, {"person", "人"}, {"work", "项目"}, {"view", "想法"}, {"event", "经历"}, {"words", "原话"}};
+constexpr Names kKinds[] = {{"fact", "事实"}, {"like", "喜好"}, {"choice", "决定"}, {"person", "人"}, {"work", "项目"}, {"view", "想法"}, {"event", "经历"}, {"words", "原话"}, {"thread", "未了"}};
 constexpr Names kSens[] = {{"open", "公开"}, {"private", "私密"}, {"sealed", "封存"}};
 
 template <int N>
@@ -167,12 +169,34 @@ bool Vault::ReadAll(bool (*sink)(const Memory&, bool, void*), void* arg) {
         std::memcpy(extra, file_id_, 16);
         Put32(extra + 16, at);
         if (crypto_aead_unlock(r->plain, h + 28, key_, h + 4, extra, sizeof(extra), r->sealed, n) || !Unpack(r->plain, n, &r->m)) { good = false; break; }
+        r->m.place = at;
         at += kFrame + n;
         if (!sink(r->m, Dead(r->m.id), arg)) break;
     }
     if (r) { crypto_wipe(r, sizeof(Room)); std::free(r); }
     std::fclose(f);
     return good;
+}
+
+bool Vault::At(uint32_t place, Memory* out) {
+    const uint32_t end = end_;
+    if (place < kHead || place >= end) return false;
+    FILE* f = std::fopen(path_, "rb");
+    if (!f) return false;
+    struct Room { uint8_t h[kFrame], extra[20], sealed[kMostPlain], plain[kMostPlain]; };
+    auto* r = static_cast<Room*>(std::malloc(sizeof(Room)));
+    bool good = r && std::fseek(f, place, SEEK_SET) == 0 && std::fread(r->h, 1, kFrame, f) == kFrame && r->h[0] == 0xA1 && r->h[1] == 0x4D;
+    const uint32_t n = good ? Get16(r->h + 2) : 0;
+    good = good && n >= kFixed && n <= kMostPlain && std::fread(r->sealed, 1, n, f) == n;
+    if (good) {
+        std::memcpy(r->extra, file_id_, 16);
+        Put32(r->extra + 16, place);
+        good = !crypto_aead_unlock(r->plain, r->h + 28, key_, r->h + 4, r->extra, sizeof(r->extra), r->sealed, n) && Unpack(r->plain, n, out);
+        out->place = place;
+    }
+    if (r) { crypto_wipe(r, sizeof(Room)); std::free(r); }
+    std::fclose(f);
+    return good && !Dead(out->id);
 }
 
 bool Vault::Open(const char* path, const uint8_t* key, Random random) {
@@ -363,7 +387,7 @@ int Vault::Find(const char* question, Sens most, Memory* out, int capacity) {
         auto* k = static_cast<Look*>(arg);
         if (m.sens > k->most) return true;
         k->o.n = 0;
-        Take(m.text, &k->o); Take(m.why, &k->o);
+        Take(m.text, &k->o); Take(m.why, &k->o); Take(m.topic, &k->o);
         const int s = Shared(k->q, k->o);
         if (!s) return true;
         // shared pieces count, a short memory that is all about it more than a long one; the newer of two equals goes first
@@ -397,14 +421,16 @@ bool Vault::Tidy() {
     uint8_t key[32];
     std::memcpy(key, key_, 32);
     bool ok = v->Open(fresh, key, random_);
-    struct Copy { Vault* v; bool ok; } c{v, ok};
-    // Living records get new numbers in their old order; what they replaced is gone, so the link goes too.
+    struct Copy { Vault* v; bool ok, anew; } c{v, ok, next_ > static_cast<uint32_t>(kMaxId) * 3 / 4};
+    const uint32_t next = next_;
+    // Living records keep their numbers, for a tool may still speak of them, until the numbers run out; what they replaced is gone, so the link goes too.
     if (ok) ok = Each([](const Memory& m, void* arg) {
         auto* c = static_cast<Copy*>(arg);
         auto* n = static_cast<Memory*>(std::malloc(sizeof(Memory)));
         if (!n) { c->ok = false; return false; }
         *n = m;
         n->replaces = 0;
+        if (!c->anew) c->v->next_ = m.id;
         c->ok = c->v->Replace(n);
         std::free(n);
         return c->ok;
@@ -415,6 +441,7 @@ bool Vault::Tidy() {
     if (ok) ok = unlink(old) == 0 && std::rename(fresh, old) == 0;
     else unlink(fresh);
     ok = Open(old, key, random) && ok;
+    if (ok && !c.anew) next_ = std::max(next_, next);      // a number is not given out twice while the card runs
     crypto_wipe(key, sizeof(key));
     return ok;
 }
