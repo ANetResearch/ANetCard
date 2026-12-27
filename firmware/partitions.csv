@@ -10,6 +10,8 @@
 # 0.5: bootanim shrinks to 768 KiB (the pack is about 470 KiB) and its former
 # tail holds pagerfont, the 28 px face for large type (subtype 0x43). Offsets
 # of nvs, otadata, the app slots, uianim, fonts and store are unchanged.
+# The last 128 KiB of fonts (from 0xE0000 in it) are the spare blocks of the
+# store: a block is written there first (main/safe_store.cc). No pack may use them.
 # Name,   Type, SubType, Offset,   Size,
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,

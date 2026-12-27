@@ -21,6 +21,8 @@ void PrintRing();
 void MountStats(uint32_t* count, uint32_t* total_ms, uint32_t* failed = nullptr);
 // Unmounts now unless a voice clip holds it (before a TLS handshake: the
 // mount's buffers are about 8 KB). The next access mounts it again.
+struct SafeFigures { bool on, repaired; uint32_t safe, plain; int64_t safe_us; };      // blocks written with a spare copy first, and without
+SafeFigures Safe();
 void Release();
 // Keeps the volume mounted while a voice clip is written or played.
 void Pin(bool hold);
