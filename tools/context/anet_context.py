@@ -4,14 +4,17 @@ The card is the server; this program only carries messages to it, over the USB c
 Python 3.9 or newer, macOS or Linux, nothing to install.
 
     anet_context.py mcp                    what an AI program starts (standard input and output)
-    anet_context.py setup                  the lines to enter in Claude Code, Codex and Cursor
+    anet_context.py install                registers it with every AI program found here, after showing what it writes
+    anet_context.py uninstall              takes exactly that out again
+    anet_context.py setup                  the lines to enter by hand
     anet_context.py pair [CODE]            connects this computer: over the cable, or without it with the code the card shows
     anet_context.py status | start [PROJECT] | find QUESTION | list | add TEXT | forget NUMBER
     options: --port /dev/cu.…  --app NAME  --project NAME  --kind KIND  --why TEXT  --private  -o FILE
+             install: --only claude,codex  --yes (without the question)
 
 Nothing of the memory stays on the computer; ~/.anet-context holds the key of this computer and the addresses of its cards.
 Protocol, rules and limits: docs/context-server.rst."""
-import argparse, base64, fcntl, glob, hashlib, hmac, json, os, platform, select, socket, struct, sys, termios, threading, time
+import argparse, base64, fcntl, glob, hashlib, hmac, json, os, platform, select, shlex, shutil, socket, struct, subprocess, sys, tempfile, termios, threading, time
 
 SERVER = {'name': 'anet-card', 'title': 'ANet Card', 'version': '2.0.0'}
 MODERN, OLDER = '2026-07-28', ['2025-11-25', '2025-06-18', '2025-03-26']
@@ -514,33 +517,198 @@ def serve(card, given):
     card.drop()
 
 
+# ---- registering with the AI programs of this computer ----------------------------------------------------------------------------------------
+# Text is put into a file and taken out again, the rest of it stays as it is, byte for byte. No configuration is copied: it may hold keys of others.
+NAME = 'anet-card'
+
+
+def put_json(old, entry):
+    """The text with the entry in "mcpServers", and what was put in."""
+    if not old.strip(): new = json.dumps({'mcpServers': {NAME: entry}}, indent=2) + '\n'; return new + old, new
+    d = json.loads(old)
+    if not isinstance(d, dict) or not isinstance(d.get('mcpServers', {}), dict): raise ValueError('not as expected')
+    at, path, i, key = {}, [], 0, None
+    while i < len(old):                    # where the outer object and its "mcpServers" begin
+        ch = old[i]
+        if ch == '"': key, n = json.decoder.scanstring(old, i + 1); i = n; continue
+        if ch == '{': at.setdefault(('in' if len(path) == 1 and path[0] == '{' and key == 'mcpServers' else 'top') if len(path) < 2 else '', i + 1); path.append(ch)
+        elif ch == '[': path.append(ch)
+        elif ch in '}]': path.pop()
+        i += 1
+    one = json.dumps(entry); inside = 'mcpServers' in d; i = at['in' if inside else 'top']; more = ',' if (d['mcpServers'] if inside else d) else ''
+    text = f'\n    {json.dumps(NAME)}: {one}{more}' if inside else f'\n  "mcpServers": {{\n    {json.dumps(NAME)}: {one}\n  }}{more}'
+    if not more: text += '\n'
+    new = old[:i] + text + old[i:]; want = json.loads(old); want.setdefault('mcpServers', {})[NAME] = entry
+    if json.loads(new) != want: raise ValueError('not as expected')
+    return new, text
+
+
+def has_json(old):
+    d = json.loads(old) if old.strip() else {}; m = d.get('mcpServers', {}) if isinstance(d, dict) else None
+    if not isinstance(m, dict): raise ValueError('not as expected')
+    e = m.get(NAME); return e if e is None or isinstance(e, dict) else {'command': e}
+
+
+def put_toml(old, entry):
+    text = ('' if not old or old.endswith('\n') else '\n') + ('\n' if old else '') + f'[mcp_servers.{NAME}]\ncommand = {json.dumps(entry["command"])}\nargs = {json.dumps(entry["args"])}\n'
+    return old + text, text
+
+
+def has_toml(old):
+    try: import tomllib
+    except ImportError:
+        lines = old.splitlines(); head = [i for i, l in enumerate(lines) if ''.join(l.split()).replace('"', '').replace("'", '').startswith(f'[mcp_servers.{NAME}]')]
+        if not head: return None
+        d = {}
+        for l in lines[head[0] + 1:]:
+            if l.lstrip().startswith('['): break
+            k, _, v = l.partition('=')
+            try: d[k.strip()] = json.loads(v)
+            except ValueError: pass
+        return d
+    return tomllib.loads(old).get('mcp_servers', {}).get(NAME)
+
+
+class Agent:
+    """One AI program: where it keeps its servers, how an entry gets in and out."""
+    def __init__(self, key, name, folder, file, put=put_json, has=has_json, again='Restart it.', note=''): self.key, self.name, self.folder, self.file, self.put, self.has, self.again, self.note = key, name, folder, file, put, has, again, note; self.path = os.path.realpath(os.path.join(folder, file))
+    def here(self): return os.path.isdir(self.folder)
+
+    def read(self):
+        try: return open(self.path, encoding='utf-8', newline='').read()
+        except FileNotFoundError: return None
+
+    def write(self, was, new):
+        if self.read() != was: raise ValueError('the file was changed just now; nothing was written')
+        tmp = f'{self.path}.{os.getpid()}.new'; mode = os.stat(self.path).st_mode & 0o777 if was is not None else 0o600
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), 'w', encoding='utf-8', newline='') as f: os.fchmod(f.fileno(), mode); f.write(new); f.flush(); os.fsync(f.fileno())
+        os.replace(tmp, self.path)
+
+    def plan(self, entry):
+        """(what is there: 'same', 'other' or None, the lines to show, how to do it)"""
+        was = self.read(); there = self.has(was or '')
+        if there: return ('same' if there.get('command') == entry['command'] and there.get('args') == entry['args'] else 'other'), '', None
+        new, text = self.put(was or '', entry); return None, f'{self.path}{" (new file)" if was is None else ""}\n' + '\n'.join('    + ' + l for l in text.strip('\n').splitlines()), lambda: (self.write(was, new), dict(path=self.path, text=text, made=was is None))[1]
+
+    def out(self, did):
+        was = self.read()
+        if was is None or not self.has(was): return 'was not there any more'
+        if was.count(did['text']) != 1: raise ValueError(f'the entry was changed by hand; delete "{NAME}" in {self.path} yourself')
+        new = was.replace(did['text'], '')
+        if did['made'] and not new: os.unlink(self.path)
+        else: self.write(was, new)
+        return 'taken out'
+
+
+class ClaudeCode(Agent):
+    """By its own command: running sessions write that file too."""
+    def __init__(self): f = os.environ.get('CLAUDE_CONFIG_DIR'); super().__init__('claude', 'Claude Code', f or os.path.expanduser('~'), '.claude.json', again='A session that is open needs /mcp or a new start.'); self.program = shutil.which('claude')
+    def here(self): return bool(self.program)
+    def run(self, *a):
+        r = subprocess.run([self.program, 'mcp', *a], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        if r.returncode: raise ValueError((r.stderr or r.stdout).strip()[:300] or 'its command failed')
+    def plan(self, entry):
+        there = self.has(self.read() or '')
+        if there: return ('same' if there.get('command') == entry['command'] and there.get('args') == entry['args'] else 'other'), '', None
+        a = ['add', '--scope', 'user', NAME, '--', entry['command'], *entry['args']]
+        return None, 'by its own command:\n    ' + ' '.join(['claude', 'mcp'] + [shlex.quote(x) for x in a]), lambda: (self.run(*a), dict(path=self.path, text='', made=False))[1]
+    def out(self, did):
+        if not self.has(self.read() or ''): return 'was not there any more'
+        self.run('remove', '--scope', 'user', NAME); return 'taken out'
+
+
+def agents():
+    h = os.path.expanduser; mac = sys.platform == 'darwin'
+    return [ClaudeCode(), Agent('desktop', 'Claude Desktop', h('~/Library/Application Support/Claude' if mac else '~/.config/Claude'), 'claude_desktop_config.json', again='Quit it completely and start it again.', note='not tested with the program itself'),
+            Agent('codex', 'Codex', os.environ.get('CODEX_HOME') or h('~/.codex'), 'config.toml', put_toml, has_toml, note='not tested with the program itself'), Agent('cursor', 'Cursor', h('~/.cursor'), 'mcp.json', note='not tested with the program itself'), Agent('gemini', 'Gemini CLI', h('~/.gemini'), 'settings.json', note='not tested with the program itself')]
+
+
+def keep_place(): return os.environ.get('ANET_CONTEXT_HOME') or os.path.expanduser('~/.anet-context')
+
+
+def python():
+    """One that stays when a project folder goes."""
+    w = shutil.which('python3')
+    if w and sys.prefix == sys.base_prefix and not subprocess.run([w, '-c', 'import sys; sys.exit(sys.version_info < (3, 9))'], capture_output=True).returncode: return w
+    return getattr(sys, '_base_executable', None) or sys.executable
+
+
+def install(only, yes, ask=input, say=print):
+    home = keep_place(); mine = os.path.join(home, 'anet_context.py'); book = os.path.join(home, 'install.json'); me = open(os.path.abspath(__file__), 'rb').read(); entry = dict(command=python(), args=[mine, 'mcp'])
+    todo = []; found = [a for a in agents() if (not only or a.key in only) and a.here()]
+    if not found: say('No AI program was found here that this command knows (Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI). For others: setup.'); return 1
+    try: same = open(mine, 'rb').read() == me
+    except OSError: same = False
+    say('This will be written:\n')
+    if not same: say(f'{mine}\n    this program ({len(me) // 1024} KB), in a place that stays\n')
+    for a in found:
+        try: there, text, do = a.plan(entry)
+        except (ValueError, OSError) as e: say(f'{a.name}: left alone, its file cannot be read safely ({e}). Lines to enter by hand: setup.\n'); continue
+        if there: say(f'{a.name}: ' + ('is set up already.\n' if there == 'same' else f'left alone, it has another entry "{NAME}" already ({a.path}).\n')); continue
+        say(f'{a.name}{f" ({a.note})" if a.note else ""}: {text}\n'); todo.append((a, do))
+    if not todo and same: say('Nothing to do.'); return 0
+    say('Nothing else is changed, nothing is sent. To take it out again: ' + shlex.join(['python3', mine, 'uninstall']) + '\n')
+    if not yes:
+        if ask is input and not sys.stdin.isatty(): say('Nothing was written. To write it: the same command with --yes.'); return 2
+        if ask('Write this? [y/N] ').strip().lower() not in ('y', 'yes'): say('Nothing was written.'); return 2
+    os.makedirs(home, mode=0o700, exist_ok=True); bad = 0
+    if not same:
+        with open(mine + '.new', 'wb') as f: f.write(me)
+        os.replace(mine + '.new', mine)
+    # Does it start at all, before anybody relies on it? The list of tools needs no card.
+    with tempfile.TemporaryDirectory() as d: r = subprocess.run([entry['command'], mine, 'mcp', '--no-network', '--port', '/nowhere'], input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', capture_output=True, text=True, timeout=30, env=dict(os.environ, ANET_CONTEXT_HOME=d))
+    if '"context_start"' not in r.stdout: say('The program does not start with ' + entry['command'] + '. No AI program was changed.\n' + r.stderr[-300:]); return 1
+    try: did = json.load(open(book, encoding='utf-8'))
+    except (OSError, ValueError): did = {}
+    for a, do in todo:
+        try: did[a.key] = do(); say(f'{a.name}: done. {a.again}')
+        except (ValueError, OSError, subprocess.SubprocessError) as e: say(f'{a.name}: NOT done: {e}'); bad = 1
+        with open(os.open(book, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as f: json.dump(did, f, indent=1)
+    say('\nConnect the card with the cable. The first question of any of these programs makes the card ask once; press A.'); return bad
+
+
+def uninstall(say=print):
+    home = keep_place(); book = os.path.join(home, 'install.json'); bad = 0
+    try: did = json.load(open(book, encoding='utf-8'))
+    except (OSError, ValueError): say('Nothing was set up by this command.'); return 0
+    for a in agents():
+        if a.key not in did: continue
+        if did[a.key]['path'] != a.path: say(f'{a.name}: NOT taken out: it was set up in {did[a.key]["path"]}'); bad = 1; continue
+        try: say(f'{a.name}: {a.out(did[a.key])}.'); del did[a.key]
+        except (ValueError, OSError, subprocess.SubprocessError) as e: say(f'{a.name}: NOT taken out: {e}'); bad = 1
+    if did:
+        with open(os.open(book, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as f: json.dump(did, f, indent=1)
+        return bad or 1
+    for f in (book, os.path.join(home, 'anet_context.py')):
+        if os.path.exists(f): os.unlink(f)
+    if os.path.exists(os.path.join(home, 'cards.json')): say(f'The key of this computer stays in {home}/cards.json. The permission itself is on the card and is removed there: Settings, Second brain.')
+    return bad
+
+
 def setup():
-    me, py = os.path.abspath(__file__), sys.executable or 'python3'; q = lambda s: json.dumps(s); cfg = dict(command=py, args=[me, 'mcp'])
-    link = 'cursor://anysphere.cursor-deeplink/mcp/install?name=anet-card&config=' + base64.b64encode(json.dumps(cfg).encode()).decode().replace('+', '%2B').replace('/', '%2F').replace('=', '%3D')
-    return f'''Claude Code, in a terminal:
-  claude mcp add --scope user anet-card -- "{py}" "{me}" mcp
+    me, py = os.path.abspath(__file__), python(); entry = dict(command=py, args=[me, 'mcp'])
+    return f'''By itself, after showing what it writes:
+  python3 "{me}" install
 
-Codex, in a terminal:
-  codex mcp add anet-card -- "{py}" "{me}" mcp
-or in ~/.codex/config.toml:
-  [mcp_servers.anet-card]
-  command = {q(py)}
-  args = [{q(me)}, "mcp"]
+By hand. Claude Code, in a terminal:
+  claude mcp add --scope user {NAME} -- "{py}" "{me}" mcp
 
-Cursor, in ~/.cursor/mcp.json beside other entries of "mcpServers" (not tested here):
-  "anet-card": {json.dumps(cfg)}
-or open this link:
-  {link}
+Codex, in ~/.codex/config.toml:
+{put_toml('', entry)[1]}
+Claude Desktop, Cursor (~/.cursor/mcp.json), Gemini CLI (~/.gemini/settings.json) and others, beside other entries of "mcpServers":
+  "{NAME}": {json.dumps(entry)}
 
 The first time, the card asks once whether this computer may use the memory. Press A. After that every program here works without a question;
 Settings, Second brain, on the card shows the computers and removes them.'''
 
 
 def main():
-    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('do', choices=['mcp', 'setup', 'pair', 'status', 'start', 'find', 'list', 'add', 'forget']); a.add_argument('text', nargs='?')
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('do', choices=['mcp', 'install', 'uninstall', 'setup', 'pair', 'status', 'start', 'find', 'list', 'add', 'forget']); a.add_argument('text', nargs='?')
     for o in ('--port', '--app', '--project', '--kind', '--why', '--out', '--name'): a.add_argument(*(['-o', o] if o == '--out' else [o]))
-    a.add_argument('--private', action='store_true'); a.add_argument('--no-network', action='store_true'); a.add_argument('--log', action='store_true'); o = a.parse_args()
+    a.add_argument('--private', action='store_true'); a.add_argument('--no-network', action='store_true'); a.add_argument('--yes', action='store_true'); a.add_argument('--only', help='claude,desktop,codex,cursor,gemini'); a.add_argument('--log', action='store_true'); o = a.parse_args()
     if o.do == 'setup': print(setup()); return
+    if o.do == 'install': sys.exit(install([x for x in (o.only or '').split(',') if x], o.yes))
+    if o.do == 'uninstall': sys.exit(uninstall())
     if o.do in ('find', 'add', 'forget') and not o.text: a.error('the text is missing')
     card = Card(o.port, o.app or 'Command line', log=(lambda s: print(s, file=sys.stderr)) if o.do != 'mcp' or o.log else lambda s: None, net=not o.no_network)
     if o.do == 'mcp': return serve(card, o.app)
