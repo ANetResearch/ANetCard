@@ -150,6 +150,29 @@ def tf(build):
     finally: a.drop(); shutil.rmtree(work, ignore_errors=True)
 
 
+def copy(build):
+    print('A copy in a folder')
+    work = tempfile.mkdtemp(prefix='ctx-sync-'); sim = Sim(build, work + '/card', 7393); a = c.Card(sim.tty, 'Claude Code', log=lambda s: None, notes=c.Notes(work + '/pc')); d = work + '/base'; os.mkdir(d); sync = lambda **k: c.sync(a, d, **k)
+    def md(n): return open(f'{d}/{n}.md', encoding='utf-8').read() if os.path.exists(f'{d}/{n}.md') else None
+    try:
+        sim.keys = ['yes always']; add = lambda t, **k: int(text(a.tool('context_remember', dict(dict(text=t, kind='choice', project='lamp'), **k))).split('#')[1].split(')')[0])
+        one = add('The lamp gets a housing [of ash] wood, #7', why='it (really) lasts'); add('Mother sees a doctor', kind='person', sens='private', project=''); add('The safe code is with the notary', sens='sealed'); add('He drinks tea', kind='like', project=''); add('A\\b/c', project='a/b: "c"')
+        for i in range(90): add(f'Fact {i} on {"abcdefghij"[i % 10] * 8} {i * 7919}', kind='fact', project='many')
+        n, wrote, left = sync(); check('one file for a project, everything in it', n == 93 and wrote == 4 and '## Decisions' in md('lamp') and 'housing [of ash] wood, #7 (why: it (really) lasts)' in md('lamp') and md('many').count('- Fact') == 90 and 'tea' in md('General') and md('a-b- -c-'), (n, wrote, os.listdir(d)))
+        everything = lambda: ''.join(open(d + '/' + f, encoding='utf-8').read() for f in os.listdir(d)); check('private and sealed ones are nowhere in it', 'doctor' not in everything() and 'notary' not in everything()); sim.do('private 0 1'); sync(); check('... not even when this computer may read them', 'doctor' not in everything())
+        check('nothing new: nothing written', sync()[1] == 0); b = add('The dimmer sits in the cable'); check('a new one: one file', sync()[1] == 1 and 'dimmer' in md('lamp'))
+        a.tool('context_forget', {'id': one}); sync(); check('what is forgotten on the card goes from the folder', 'ash' not in everything() and 'dimmer' in md('lamp')); a.tool('context_remember', dict(text='The dimmer sits in the base', kind='choice', project='lamp', id=b)); sync(); check('a changed one is changed', 'in the base' in md('lamp') and 'in the cable' not in everything())
+        open(d + '/lamp.md', 'a').write('my own words\n'); add('The base is of cork'); left = sync()[2]; check('own words in a file are set aside, not lost', len(left) == 1 and 'my own words' in open(d + '/' + left[0]).read() and 'cork' in md('lamp') and 'own words' not in md('lamp'), left)
+        open(d + '/garden.md', 'w').write('mine'); add('Roses at the wall', project='garden'); check('a file that was there before is left alone', sync()[2] == ['garden.md'] and md('garden') == 'mine')
+        sim.do('tf in'); add('Moves to the TF card'); sync(); sim.do('tf out'); before = everything(); sync(); check('TF card out: nothing is taken away', all(x in everything() for x in ('cork', 'tea', 'Fact 3 ')))
+        asked = len(sim.asked); sim.do('remove 0'); sim.keys = ['no']; check('the computer removed on the card: no copy any more', 'said no' in failure(sync)); check('no question was asked for the folder before', asked == 1)
+        # by itself, after an answer
+        sim.do('later 700000'); sim.keys = ['yes always']; add('Asked again'); c.folders(a, [d]); os.unlink(d + '/.anet-card.json'); shutil.rmtree(d); os.mkdir(d); c.quietly(a); check('kept up to date by itself', 'cork' in md('lamp')); add('Not yet there'); c.quietly(a); check('... at most every ten minutes', 'Not yet' not in everything())
+        p = subprocess.run([sys.executable, HERE + '/../anet_context.py', 'sync', d, '--port', sim.tty, '--app', 'Claude Code'], capture_output=True, text=True, env=dict(os.environ, ANET_CONTEXT_HOME=work + '/pc')); check('the command', p.returncode == 0 and 'memories' in p.stdout and 'Not yet' in everything(), p.stdout + p.stderr)
+        p = subprocess.run([sys.executable, HERE + '/../anet_context.py', 'sync', d, '--stop'], capture_output=True, text=True, env=dict(os.environ, ANET_CONTEXT_HOME=work + '/pc')); check('... and its end', c.folders(a) == [] and md('lamp'), p.stdout + p.stderr)
+    finally: a.drop(); sim.end(); shutil.rmtree(work, ignore_errors=True)
+
+
 def stdio(sim, work):
     print('As an AI program starts it')
     for old in (True, False):
@@ -164,4 +187,4 @@ def stdio(sim, work):
 
 
 if __name__ == '__main__':
-    d = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix='ctx-build-'); subprocess.run(['bash', HERE + '/build.sh', d], check=True); main(d); tf(d); print(f'{len(bad)} wrong' if bad else 'all good'); sys.exit(bool(bad))
+    d = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix='ctx-build-'); subprocess.run(['bash', HERE + '/build.sh', d], check=True); main(d); tf(d); copy(d); print(f'{len(bad)} wrong' if bad else 'all good'); sys.exit(bool(bad))

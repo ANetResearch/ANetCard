@@ -310,7 +310,7 @@ void Start(Sink& out, const Ask& a, const char* project, Sens most, bool resourc
             for (int i = 0; i < std::min(t.n, t.most); ++i) if (h.v->At(t.at[(t.n - 1 - i) % t.most], &w->m) && (&t != &w->part[kHere] || Same(w->m.topic, project))) { Line(s.p, w->m, &t != &w->part[kHere]); ++shown; }
             if (t.n > t.most) s.p.F("(%d older ones: context_list or context_search)\n", t.n - t.most);
         }
-        if (!whole) s.p.Text("\nThe store could not be read to its end.\n");
+        if (!whole) s.p.Text("\nThe store could not be read to its end; the TF card may have been taken out just now. Ask again.\n");
         else if (!shown) s.p.Text("\nNothing is recorded yet. When the owner decides something worth keeping, offer context_remember.\n");
         if (project[0] && !w->part[kHere].n && !w->part[kThreads].n) { s.p.Text("\nNothing is recorded for the project "); s.p.Text(project); s.p.Text(".\n"); }
         if (w->others) s.p.F("\n%d open threads belong to other projects.\n", w->others);
@@ -362,7 +362,7 @@ void List(Sink& out, const Ask& a, const char* kind, const char* project, uint32
         --p->left;
         return true;
     }, &p);
-    if (!whole) s.p.Text("\nThe store could not be read to its end.\n");
+    if (!whole) s.p.Text("\nThe store could not be read to its end; the TF card may have been taken out just now. Ask again.\n");
     else if (p.more) s.p.F("\nMore: call again with after=%lu.\n", static_cast<unsigned long>(p.last));
     else s.p.Text("\nThat is all.\n");
     Partly(s.p, h.v);

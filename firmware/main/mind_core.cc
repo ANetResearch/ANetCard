@@ -413,8 +413,12 @@ bool Vault::Forget(uint32_t id) {
 }
 
 bool Vault::Metas(bool (*sink)(const Meta&, void*), void* arg) {
-    struct Pass { bool (*sink)(const Meta&, void*); void* arg; } p{sink, arg};
-    if (tf_) return tf_->Metas([](const Meta& m, void* q) { auto* p = static_cast<Pass*>(q); Meta there = m; there.place |= kThere; return p->sink(there, p->arg); }, &p);
+    struct Pass { bool (*sink)(const Meta&, void*); void* arg; bool begun; } p{sink, arg, false};
+    if (tf_) {
+        const bool ok = tf_->Metas([](const Meta& m, void* q) { auto* p = static_cast<Pass*>(q); p->begun = true; Meta there = m; there.place |= kThere; return p->sink(there, p->arg); }, &p);
+        if (ok || p.begun || !tf_->Damaged()) return ok;
+        tf_ = nullptr;                         // pulled out just now, and nothing was given yet: the newest part answers
+    }
     return ReadAll([](const Memory& m, bool dead, void* q) { auto* p = static_cast<Pass*>(q); return dead || p->sink({m.id, m.at, m.place, m.topic[0] ? TopicHash(m.topic) : static_cast<uint16_t>(0), m.kind, m.sens}, p->arg); }, &p);
 }
 

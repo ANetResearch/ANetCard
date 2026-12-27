@@ -6,6 +6,7 @@ Python 3.9 or newer, macOS or Linux, nothing to install.
     anet_context.py mcp                    what an AI program starts (standard input and output)
     anet_context.py install                registers it with every AI program found here, after showing what it writes
     anet_context.py uninstall              takes exactly that out again
+    anet_context.py sync [FOLDER]          a copy of what is not private in a folder, as Markdown, kept up to date; --stop ends it
     anet_context.py setup                  the lines to enter by hand
     anet_context.py pair [CODE]            connects this computer: over the cable, or without it with the code the card shows
     anet_context.py status | start [PROJECT] | find QUESTION | list | add TEXT | forget NUMBER
@@ -14,7 +15,7 @@ Python 3.9 or newer, macOS or Linux, nothing to install.
 
 Nothing of the memory stays on the computer; ~/.anet-context holds the key of this computer and the addresses of its cards.
 Protocol, rules and limits: docs/context-server.rst."""
-import argparse, base64, fcntl, glob, hashlib, hmac, json, os, platform, select, shlex, shutil, socket, struct, subprocess, sys, tempfile, termios, threading, time
+import argparse, base64, fcntl, glob, hashlib, hmac, json, os, platform, re, select, shlex, shutil, socket, struct, subprocess, sys, tempfile, termios, threading, time
 
 SERVER = {'name': 'anet-card', 'title': 'ANet Card', 'version': '2.0.0'}
 MODERN, OLDER = '2026-07-28', ['2025-11-25', '2025-06-18', '2025-03-26']
@@ -356,7 +357,7 @@ class Card:
     """The way to one's card: finds it, opens the channel, and finds it again when the cable goes or comes."""
 
     def __init__(self, port=None, app='Command line', log=lambda s: None, notes=None, net=True):
-        self.want, self.app, self.log, self.notes, self.net = port, app[:24], log, notes or Notes(), net; self.link = self.keys = None; self.sid, self.count, self.not_cards, self.were, self.looked = 0, 0, {}, set(), 0; self.lock = threading.RLock()
+        self.synced = 0; self.want, self.app, self.log, self.notes, self.net = port, app[:24], log, notes or Notes(), net; self.link = self.keys = None; self.sid, self.count, self.not_cards, self.were, self.looked = 0, 0, {}, set(), 0; self.lock = threading.RLock()
 
     def ports(self):
         if self.want: return [self.want] if os.path.exists(self.want) else []
@@ -484,7 +485,7 @@ def serve(card, given):
 
     def answer(i, method, p, modern):
         full = lambda r, keep=True: dict(resultType='complete', **(dict(ttlMs=3600000, cacheScope='public') if keep else {}), **r) if modern else r
-        text = lambda t: full(dict(content=[dict(type='text', text=t)], isError=True), False)
+        good = False; text = lambda t: full(dict(content=[dict(type='text', text=t)], isError=True), False)
         if method == 'server/discover': r = dict(resultType='complete', supportedVersions=[MODERN] + OLDER, capabilities=CAPABILITIES, _meta={'io.modelcontextprotocol/serverInfo': SERVER}, instructions=INSTRUCTIONS, ttlMs=3600000, cacheScope='public')
         elif method == 'initialize': r = dict(protocolVersion=p.get('protocolVersion') if p.get('protocolVersion') in OLDER else OLDER[0], capabilities=CAPABILITIES, serverInfo=SERVER, instructions=INSTRUCTIONS)
         elif method == 'ping': r = {}
@@ -494,13 +495,14 @@ def serve(card, given):
         elif method == 'prompts/list': r = full(dict(prompts=PROMPTS))
         elif method == 'prompts/get' and p.get('name') == 'wrap_up': r = full(WRAP_UP, False)
         elif method == 'tools/call' and p.get('name') in [t['name'] for t in TOOLS]:
-            try: r = card.tool(p['name'], p.get('arguments') or {}, lambda: i in stopped); r = r if modern else {k: v for k, v in r.items() if k in ('content', 'isError')}
+            try: r = card.tool(p['name'], p.get('arguments') or {}, lambda: i in stopped); good = not r.get('isError'); r = r if modern else {k: v for k, v in r.items() if k in ('content', 'isError')}
             except (CardError, OSError, ValueError) as e: r = text(str(e) or type(e).__name__)
         elif method == 'resources/read' and p.get('uri') == RESOURCES[0]['uri']:
             try: r = full(dict(contents=[dict(uri=p['uri'], mimeType='text/markdown', text=card.tool('context_start', {}, lambda: i in stopped)['content'][0]['text'])]), False)
             except (CardError, OSError, ValueError) as e: return say(dict(jsonrpc='2.0', id=i, error=dict(code=-32603, message=str(e))))
         else: return say(dict(jsonrpc='2.0', id=i, error=dict(code=-32602 if method in ('tools/call', 'prompts/get', 'resources/read') else -32601, message='unknown ' + method)))
         if i not in stopped: say(dict(jsonrpc='2.0', id=i, result=r))
+        if method == 'tools/call' and good: quietly(card)
 
     for s in sys.stdin:
         try: q = json.loads(s)
@@ -515,6 +517,87 @@ def serve(card, given):
         if version and version != MODERN: say(dict(jsonrpc='2.0', id=i, error=dict(code=-32022, message='Unsupported protocol version', data=dict(supported=[MODERN] + OLDER, requested=version)))); continue
         threading.Thread(target=answer, args=(i, method, p, bool(version)), daemon=True).start()
     card.drop()
+
+
+# ---- a copy in a folder: Markdown for a knowledge base ----------------------------------------------------------------------------------------
+# One way, from the card to the folder. Private memories only when asked for by name; sealed ones never leave the card. What is forgotten on the card goes from the folder.
+HEADS = [('choice', 'Decisions'), ('thread', 'Open'), ('work', 'Work'), ('fact', 'Facts'), ('like', 'Likes'), ('person', 'People'), ('view', 'Views'), ('event', 'Events'), ('words', 'Words')]
+STATE = '.anet-card.json'
+ENTRY = re.compile(r'^(' + '|'.join(KINDS) + r') - (.*?) \[(\d{4}-\d\d-\d\d|[^\],]*), ([^\]]*?), #(\d+)(, private)?\]$', re.M | re.S)
+
+
+def read_all(card, after, put):
+    while True:
+        for again in (1, 0):
+            r = card.tool('context_list', dict(after=after) if after else {}, wait=1); t = r['content'][0]['text']
+            if 'could not be read to its end' not in t: break
+        if r.get('isError') or 'could not be read to its end' in t: raise CardError(t.strip()[:200])
+        for k, text, day, source, n, private in ENTRY.findall(t):
+            source, _, project = source.partition(', project '); put(int(n), dict(kind=k, text=text, day=day, source=source, project=project, private=bool(private)))
+        m = re.search(r'after=(\d+)\.\s*(?:Note:.*)?$', t.strip(), re.S)
+        if not m: return 'not in the card' not in t
+        after = int(m[1])
+
+
+def name_of(project): return (re.sub(r'[\\/:*?"<>|\x00-\x1f]', '-', project).strip(' .')[:60] or 'General') + '.md'
+
+
+def sync(card, folder, private=False):
+    """Brings the folder up to date; returns (memories, files written, files of others left alone)."""
+    book = os.path.join(folder, STATE)
+    with open(os.open(book, os.O_RDWR | os.O_CREAT, 0o600), 'r+', encoding='utf-8') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try: d = json.load(f)
+        except ValueError: d = {}
+        items, files, last = d.get('items', {}), d.get('files', {}), d.get('last', 0); private = d.setdefault('private', private); today = time.strftime('%Y-%m-%d')
+        status = card.tool('card_status', {}, wait=1)['content'][0]['text']; living = int((re.search(r': (\d+) memories', status) or [0, -1])[1]); new = {}
+        whole = read_all(card, last, new.__setitem__)
+        # Something was forgotten or replaced when the numbers do not add up; once a day in any case. Without the TF card only the newest part answers: nothing is taken away then.
+        if whole and last and (living != d.get('living', -1) + len(new) or d.get('day') != today): new = {}; whole = read_all(card, 0, new.__setitem__); items = {} if whole else items
+        items = {k: v for k, v in {**items, **{str(k): v for k, v in new.items()}}.items() if private or not v['private']}
+        pages = {}
+        for k in sorted(items, key=int): pages.setdefault(name_of(items[k]['project']), {}).setdefault(items[k]['kind'], []).append((k, items[k]))
+        wrote, left = 0, []
+        for n in sorted(set(files) | set(pages)):
+            path = os.path.join(folder, n); text = ''
+            if n in pages:
+                title = next(iter(pages[n].values()))[0][1]['project'] or 'General'; text = f'# {title}\n\n<!-- Written by the ANet Card. A change here is not kept; it does not reach the card either. -->\n'
+                for kind, head in HEADS:
+                    if kind in pages[n]: text += f'\n## {head}\n\n' + ''.join('- ' + v['text'].replace('\n', ' ') + f' ({v["day"]}, {v["source"]}{", private" if v["private"] else ""}) ^anet-{k}\n' for k, v in pages[n][kind])
+            try: was = open(path, encoding='utf-8').read()
+            except FileNotFoundError: was = None
+            h = lambda t: hashlib.sha256(t.encode()).hexdigest()[:16]
+            if was is not None and h(was) != files.get(n) and was != text:
+                # Somebody wrote in it, or it was there before: that one stays, under another name if it was ours.
+                if n not in files: left.append(n); continue
+                keep = path[:-3] + time.strftime(' (edited %Y-%m-%d %H%M%S).md'); os.replace(path, keep); left.append(os.path.basename(keep)); was = None
+            if text and was != text:
+                with open(path + '.new', 'w', encoding='utf-8') as o: o.write(text)
+                os.replace(path + '.new', path); wrote += 1
+            if text: files[n] = h(text)
+            else: files.pop(n, None); was is not None and os.unlink(path)
+        d.update(items=items, files=files, last=max([last] + [int(k) for k in new]), living=living, day=today if whole else d.get('day'))
+        f.seek(0); f.truncate(); json.dump(d, f, ensure_ascii=False)
+    return len(items), wrote, left
+
+
+def folders(card, new=None):
+    path = os.path.join(os.path.dirname(card.notes.path), 'folders.json')
+    if new is not None:
+        with open(path + '.new', 'w', encoding='utf-8') as f: json.dump(new, f)
+        os.replace(path + '.new', path)
+    try: return [f for f in json.load(open(path, encoding='utf-8')) if isinstance(f, str)]
+    except (OSError, ValueError): return []
+
+
+def quietly(card):
+    """After a question was answered, so never the reason that the card asks: at most every ten minutes."""
+    now = time.time()
+    if now - card.synced < 600: return
+    card.synced = now
+    for folder in folders(card):
+        try: os.path.isdir(folder) and sync(card, folder)
+        except (CardError, OSError, ValueError) as e: card.log(f'folder {folder}: {e}')
 
 
 # ---- registering with the AI programs of this computer ----------------------------------------------------------------------------------------
@@ -703,9 +786,9 @@ Settings, Second brain, on the card shows the computers and removes them.'''
 
 
 def main():
-    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('do', choices=['mcp', 'install', 'uninstall', 'setup', 'pair', 'status', 'start', 'find', 'list', 'add', 'forget']); a.add_argument('text', nargs='?')
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('do', choices=['mcp', 'sync', 'install', 'uninstall', 'setup', 'pair', 'status', 'start', 'find', 'list', 'add', 'forget']); a.add_argument('text', nargs='?')
     for o in ('--port', '--app', '--project', '--kind', '--why', '--out', '--name'): a.add_argument(*(['-o', o] if o == '--out' else [o]))
-    a.add_argument('--private', action='store_true'); a.add_argument('--no-network', action='store_true'); a.add_argument('--yes', action='store_true'); a.add_argument('--only', help='claude,desktop,codex,cursor,gemini'); a.add_argument('--log', action='store_true'); o = a.parse_args()
+    a.add_argument('--private', action='store_true'); a.add_argument('--no-network', action='store_true'); a.add_argument('--yes', action='store_true'); a.add_argument('--stop', action='store_true'); a.add_argument('--only', help='claude,desktop,codex,cursor,gemini'); a.add_argument('--log', action='store_true'); o = a.parse_args()
     if o.do == 'setup': print(setup()); return
     if o.do == 'install': sys.exit(install([x for x in (o.only or '').split(',') if x], o.yes))
     if o.do == 'uninstall': sys.exit(uninstall())
@@ -713,6 +796,15 @@ def main():
     card = Card(o.port, o.app or 'Command line', log=(lambda s: print(s, file=sys.stderr)) if o.do != 'mcp' or o.log else lambda s: None, net=not o.no_network)
     if o.do == 'mcp': return serve(card, o.app)
     try:
+        if o.do == 'sync':
+            known = folders(card); folder = os.path.abspath(os.path.expanduser(o.text)) if o.text else None
+            if o.stop: folders(card, [f for f in known if folder and f != folder]); print('Ended. The files stay where they are.'); return
+            if folder: os.makedirs(folder, exist_ok=True)
+            for f in [folder] if folder else known:
+                n, wrote, left = sync(card, f, o.private); print(f'{f}: {n} memories, {wrote} files written' + (f'; left alone or set aside, because somebody else wrote them: {", ".join(left)}' if left else ''))
+            if folder and folder not in known: folders(card, known + [folder]); print('From now on it is kept up to date whenever an AI program here uses the card. To end that: sync FOLDER --stop')
+            if not folder and not known: print('No folder yet: sync FOLDER')
+            return
         if o.do == 'pair':
             if not o.text: card.connect(); print('This computer is connected.'); return
             around = look_around(4)
