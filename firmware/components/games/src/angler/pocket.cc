@@ -129,7 +129,7 @@ public:
         if (is("water")) stay_ = false, s.place = static_cast<uint8_t>(std::clamp(k, 0, kPlaces - 1)), app_.Go(pgSea); else if (is("harbour")) app_.Go(pgHarbour); else if (is("stall")) app_.Go(pgStall); else if (is("shop")) app_.Go(pgShop); else if (is("chart")) app_.Go(pgChart); else if (is("book")) app_.Go(pgBook, k ? k * 4 - 2 : 0);
         else if (is("tanks")) app_.Go(pgTanks); else if (is("evening")) s.minute = 18 * 60, app_.Go(pgEvening); else if (is("mail")) { if (!s.mail_n) for (int i = 0, m = 0; i < TaleCount() && m < 5; ++i) if (TaleAt(i).moment == mPost) w.Post(i, false), ++m; app_.Go(pgMail); }
         else if (is("globe")) s.boat = 5, s.routes = kRoutes - 1, app_.Go(pgGlobe); else if (is("far")) stay_ = false, s.base = s.place = static_cast<uint8_t>(std::clamp(k, static_cast<int>(kPlaces), kWaterCount - 1)), app_.Go(pgSea); else if (is("abroad")) s.base = s.place = static_cast<uint8_t>(std::clamp(k, static_cast<int>(kPlaces), kWaterCount - 1)), app_.Go(pgHarbour);
-        else if (is("tale")) app_.tale = {std::clamp(k, 0, TaleCount() - 1), pgHarbour, 0, -1, -1, false}, app_.Go(pgTale); else return stay_ = false; return true;
+        else if (is("fight")) stay_ = false, app_.fight_test = k, app_.Go(pgSea); else if (is("tale")) app_.tale = {std::clamp(k, 0, TaleCount() - 1), pgHarbour, 0, -1, -1, false}, app_.Go(pgTale); else return stay_ = false; return true;
     }
     void Start() override { if (paused_) paused_ = false; else if (begun_) paused_ = true, app_.Save(), app_.out->Hold(0, 0, 0); now_ = true; }
     bool Paused() const override { return paused_; }
