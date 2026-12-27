@@ -9,13 +9,38 @@ uint32_t SafeBlock::Crc(const void* p, size_t n, uint32_t c) {
     return ~c;
 }
 
-bool SafeBlock::Valid(const Note& n) const { return !std::memcmp(n.mark, "SAFE", 4) && n.self == Crc(&n, offsetof(Note, self)) && n.content < contents_ && n.target < blocks_; }
+uint32_t SafeBlock::Generation(Marks* marks, uint32_t chance) {
+    struct Mark { char mark[4]; uint32_t number, self, rest; };
+    static_assert(sizeof(Mark) == 16);
+    uint32_t next[2] = {0, 0}, number[2] = {0, 0};
+    bool good[2] = {false, false};
+    for (int side = 0; side < 2; ++side)
+        for (uint32_t at = 0; at < Marks::kRoom; at += sizeof(Mark)) {
+            Mark m;
+            if (!marks->Read(side, at, &m, sizeof(m))) return chance;
+            bool blank = true;
+            for (size_t i = 0; i < sizeof(m); ++i) blank = blank && reinterpret_cast<const uint8_t*>(&m)[i] == 0xFF;
+            if (blank) continue;
+            next[side] = at + sizeof(m);               // the last one counts, also when it is not whole
+            good[side] = !std::memcmp(m.mark, "SAFG", 4) && m.self == Crc(&m, 8);
+            number[side] = m.number;
+        }
+    if (good[0] && good[1] && number[0] == number[1]) return number[0];
+    if (next[0] >= Marks::kRoom || next[1] >= Marks::kRoom) return chance;
+    Mark m{{'S', 'A', 'F', 'G'}, chance, 0, 0};
+    m.self = Crc(&m, 8);
+    for (int side = 0; side < 2; ++side) marks->Write(side, next[side], &m, sizeof(m));
+    return chance;
+}
 
-SafeBlock::Start SafeBlock::Begin(Flash* flash, uint32_t spare, uint32_t blocks) {
+bool SafeBlock::Valid(const Note& n) const { return !std::memcmp(n.mark, "SAF2", 4) && n.self == Crc(&n, offsetof(Note, self)) && n.content < contents_ && n.target < blocks_; }
+
+SafeBlock::Start SafeBlock::Begin(Flash* flash, uint32_t spare, uint32_t blocks, uint32_t generation) {
     flash_ = nullptr;
     if (spare < 4) return Start::kFailed;
     contents_ = spare - 2;
     blocks_ = blocks;
+    generation_ = generation;
     number_ = next_content_ = next_note_ = 0;
     Note last{};
     uint32_t last_at = 0;
@@ -31,14 +56,21 @@ SafeBlock::Start SafeBlock::Begin(Flash* flash, uint32_t spare, uint32_t blocks)
         next_content_ = (last.content + 1) % contents_;
         if (last.done == 0xFFFFFFFFu) {
             // The note is written after its content, so the content is whole. Is the target?
-            uint8_t piece[256];
-            uint32_t spare_sum = 0, there = 0;
-            for (uint32_t at = 0; at < kBlock; at += sizeof(piece)) {
-                if (!flash->SpareRead((2 + last.content) * kBlock + at, piece, sizeof(piece))) return Start::kFailed;
-                spare_sum = Crc(piece, sizeof(piece), spare_sum);
-                if (flash->Read(last.target, at, piece, sizeof(piece))) there = Crc(piece, sizeof(piece), there); else there = ~last.sum;
+            constexpr uint32_t kPage = 256;      // the flash is written page by page
+            uint8_t piece[kPage], old[kPage];
+            uint32_t spare_sum = 0;
+            bool same = true, torn = true;       // torn: pages of the new content, at most one that is half written, erased ones
+            for (uint32_t at = 0; at < kBlock; at += kPage) {
+                if (!flash->SpareRead((2 + last.content) * kBlock + at, piece, kPage) || !flash->Read(last.target, at, old, kPage)) return Start::kFailed;
+                spare_sum = Crc(piece, kPage, spare_sum);
+                const bool equal = !std::memcmp(piece, old, kPage);
+                bool blank = true, half = true;
+                for (uint32_t i = 0; i < kPage; ++i) { blank = blank && old[i] == 0xFF; half = half && (old[i] & piece[i]) == piece[i]; }
+                torn = torn && (same ? equal || half : blank);
+                same = same && equal;
             }
-            if (spare_sum == last.sum && there != last.sum) {
+            if (spare_sum == last.sum && !same && !torn && last.generation != generation) result = Start::kKept;
+            else if (spare_sum == last.sum && !same) {
                 if (!flash->Copy(last.target, (2 + last.content) * kBlock)) return Start::kFailed;
                 result = Start::kRepaired;
             }
@@ -68,7 +100,7 @@ bool SafeBlock::Write(uint32_t block, const void* content) {
     if (fresh_ && !flash_->SpareErase(next_note_ / kNotes)) return false;
     fresh_ = false;
     if (!flash_->SpareErase(2 + next_content_) || !flash_->SpareWrite((2 + next_content_) * kBlock, content, kBlock)) return false;
-    Note n{{'S', 'A', 'F', 'E'}, number_ + 1, next_content_, block, Crc(content, kBlock), 0, 0xFFFFFFFFu, 0xFFFFFFFFu};
+    Note n{{'S', 'A', 'F', '2'}, number_ + 1, next_content_, block, Crc(content, kBlock), generation_, 0, 0xFFFFFFFFu};
     n.self = Crc(&n, offsetof(Note, self));
     const uint32_t at = next_note_ * 32;
     if (!flash_->SpareWrite(at, &n, 32)) return false;
