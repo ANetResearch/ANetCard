@@ -81,9 +81,8 @@ private:
 
 class PocketGame final : public Pocket {
 public:
-    ~PocketGame() override { ForgetFinds(); pocket_room = {}; }
-    void Take(Page* sea, Page* caught, Page* night, Page* lamp) { sea_.reset(sea); catch_.reset(caught); night_.reset(night); lamp_.reset(lamp); }
-    PocketGame(uint32_t seed, void* frame) : frame_(static_cast<uint32_t*>(frame)), p_(kViewW, kViewH, frame_ + kPocketFrame / 8), app_(seed) { app_.lamps = lamps; pocket_room = {static_cast<uint16_t*>(frame), reinterpret_cast<unsigned*>(static_cast<uint8_t*>(frame) + kViewW * kViewH * 2)}; static_assert(kViewW * kViewH * 2 >= kSmallW * kSmallH * 4 && 2 * kViewW * kViewH * 2 <= kPocketFrame / 2); }
+    ~PocketGame() override { for (auto& q : pages_) q.reset(); ForgetFinds(); delete[] kFish.odd; kFish.odd = nullptr; pocket_room = {}; }
+    PocketGame(uint32_t seed, void* frame) : frame_(static_cast<uint32_t*>(frame)), p_(kViewW, kViewH, frame_ + kPocketFrame / 8), app_(seed) { app_.lamps = lamps;  static_assert(kViewW * kViewH * 2 >= kSmallW * kSmallH * 4 && 2 * kViewW * kViewH * 2 <= kPocketFrame / 2); }
     void Run(num dt, HandSource& hands, Sink& out) override {
         app_.out = &out; if (over_) return; if (paused_) { const Hands h = hands.Next(); if (h.a && !was_a_) paused_ = false, now_ = true, out.Sound("tick", 0); if (h.b && !was_b_) over_ = true; was_a_ = h.a; was_b_ = h.b; return; }
         for (rest_ = std::min<fl>(0.16f, rest_ + static_cast<fl>(dt)); rest_ >= kDt; rest_ -= kDt) { const Hands h = hands.Next(); was_a_ = h.a; was_b_ = h.b; Step(h); if (paused_) break; }
@@ -92,16 +91,16 @@ public:
         if (pocket_room.anew) now_ = true;
         if (app_.Strange()) { app_.DrawStrange(p_); return p_; }
         if (paused_) { if (!now_) return p_; now_ = false; Page_(app_.page).Draw(p_); Dim(p_, 110); DrawPaused(p_, app_.T("Paused", "暂停"), {app_.T("Leave", "离开"), app_.T("Go on", "继续"), false, false}, 1000); return p_; }
-        now_ = false; Page_(app_.page).Draw(p_); if (app_.page != pgSea) pocket_room.anew = true;      // the sheet belongs to the sea alone
+        now_ = false; Page_(app_.page).Draw(p_); if (app_.page != pgSea && app_.page != pgTale) pocket_room.anew = true;      // the sheet belongs to the sea alone
         if (app_.shake_x || app_.shake_y) Move(p_, app_.shake_x, app_.shake_y); const fl dark = close_ > 0 ? 1 - close_ / kFade : open_ > 0 ? open_ / kFade : 0; if (dark > 0.02f) Dim(p_, R((1 - dark) * 256)); faded_ = dark > 0;
-        if (app_.page == pgSea) app_.radio.Draw(app_, p_, app_.busy); told_ = app_.Telling(); app_.DrawToast(p_); return p_;
+        if (app_.page == pgSea || app_.page == pgHarbour) app_.radio.Draw(app_, p_, app_.busy); told_ = app_.Telling(); app_.DrawToast(p_); return p_;
     }
-    bool Fresh() override { return paused_ ? now_ || pocket_room.anew : app_.page != pgBook || now_ || leaf_.New() || close_ > 0 || open_ > 0 || faded_ || told_ || app_.Telling(); }
+    bool Fresh() override { return paused_ ? now_ || pocket_room.anew : app_.page != pgBook || Complete() || now_ || static_cast<Leaf&>(Page_(pgBook)).New() || close_ > 0 || open_ > 0 || faded_ || told_ || app_.Telling(); }
     int Score() const override { return app_.w.Kinds(); }
     bool Over() const override { return over_; }
     void Rest(Sink& out) override { app_.out = &out; app_.Save(); out.Hold(0, 0, 0); }
     Player* Auto() override { app_.automatic = true; return &nobody_; }
-    void Anew() override { pocket_room.anew = pocket_room.soiled = true; now_ = true; }
+    void Anew() override { pocket_room.anew = pocket_room.soiled = true; ++pocket_room.wiped; now_ = true; }
     int Changed(Rows* runs) override {
         PocketRoom& r = pocket_room; if (r.wait) r.wait(); r.soiled = true; auto* to = reinterpret_cast<uint32_t*>(r.small); const uint32_t* s = p_.data; int n = 0, last = -99;
         for (int y = 0; y < kViewH; ++y) {
@@ -117,9 +116,18 @@ public:
     void Wait(void (*until_sent)()) override { pocket_room.wait = until_sent; }
     void Keep(Sink& out) override { app_.out = &out; app_.Save(); }
     void Counts(int* landed, int* lost) const override { *landed = static_cast<int>(app_.w.s.landed); *lost = static_cast<int>(app_.w.s.lost); }
+    bool GoTo(const char* word) override {
+        if (!app_.automatic || !begun_ || !Complete()) return false; World& w = app_.w; Saved& s = w.s; const auto is = [&](const char* p) { return !std::strncmp(word, p, std::strlen(p)); };
+        s.boat = kMostBoat; s.rod = s.line = s.reel = kLevels - 1; s.crate = 3; s.lantern = 1; s.baits = 63; s.works = 9; s.stamps = std::max<uint32_t>(s.stamps, 5000); s.minute = 10 * 60; s.place = 0; for (int i = 0; i < kFishCount; i += 3) if (!s.count[i] && kFish[i].rare != kLegend) s.count[i] = 1, s.first[i] = 1, s.best[i] = static_cast<uint16_t>(kFish[i].to * 7);
+        if (!s.pets[5].mm10) { s.tanks = kMostTanks; int k = 0; for (int i = 3; i < kFishCount && k < kMostPets; i += 5) if (kFish[i].rare < kLegend && kFish[i].to < 150) s.pets[k] = {static_cast<uint16_t>(i), static_cast<uint16_t>(w.SizeOf(i, 0.6f)), static_cast<uint8_t>(k / kPerTank), 1}, ++k; }
+        while (s.hold_n < 16) w.Store(5 + s.hold_n * 7, w.SizeOf(5 + s.hold_n * 7, 0.6f)); w.Check(); for (Told t; w.News(&t);) {} app_.TakeLamp(); stay_ = true; const char* n = word + std::strcspn(word, "0123456789"); const int k = std::atoi(n);
+        if (is("water")) stay_ = false, s.place = static_cast<uint8_t>(std::clamp(k, 0, kPlaces - 1)), app_.Go(pgSea); else if (is("harbour")) app_.Go(pgHarbour); else if (is("stall")) app_.Go(pgStall); else if (is("shop")) app_.Go(pgShop); else if (is("chart")) app_.Go(pgChart); else if (is("book")) app_.Go(pgBook, k ? k * 4 - 2 : 0);
+        else if (is("tanks")) app_.Go(pgTanks); else if (is("evening")) s.minute = 18 * 60, app_.Go(pgEvening); else if (is("mail")) { if (!s.mail_n) for (int i = 0, m = 0; i < TaleCount() && m < 5; ++i) if (TaleAt(i).moment == mPost) w.Post(i, false), ++m; app_.Go(pgMail); }
+        else if (is("tale")) app_.tale = {std::clamp(k, 0, TaleCount() - 1), pgHarbour, 0, -1, -1, false}, app_.Go(pgTale); else return stay_ = false; return true;
+    }
     void Start() override { if (paused_) paused_ = false; else if (begun_) paused_ = true, app_.Save(), app_.out->Hold(0, 0, 0); now_ = true; }
     bool Paused() const override { return paused_; }
-    const char* Where() const override { static constexpr const char* n[] = {"quay", "chart", "sea", "catch", "stall", "shop", "mail", "log", "tanks", "evening", "card", "lamp", "night"}; return app_.page < 13 ? n[app_.page] : "?"; }
+    const char* Where() const override { static constexpr const char* n[] = {"quay", "chart", "sea", "catch", "stall", "shop", "mail", "log", "tanks", "evening", "card", "lamp", "night", "film", "globe", "tale"}; return app_.page < 16 ? n[app_.page] : "?"; }
     void Spread() override {      // from above: row y lies at 640 y behind the middle and goes to 1280 y, so that only the last one would write over itself
         auto* to = static_cast<uint16_t*>(static_cast<void*>(frame_)); for (int y = 0; y < kViewH - 1; ++y) Row(p_, y, to + y * 640);
         uint32_t last[kViewW]; std::memcpy(last, p_.data + (kViewH - 1) * kViewW, sizeof last); Row(Pen(kViewW, 1, last), 0, to + (kViewH - 1) * 640); Anew();
@@ -128,30 +136,39 @@ public:
 
 private:
     struct Nobody final : Player { Hands Step() override { return {}; } } nobody_;
-    Page& Page_(PageId i) { switch (i) { case pgSea: return *sea_; case pgCatch: return *catch_; case pgNight: return *night_; case pgLamp: return *lamp_; case pgBook: return leaf_; default: return quay_; } }
+    // A page is made when it is wanted, and given back when one leaves it, but for those that go on where they were.
+    Page& Page_(PageId i) {
+        if (!pages_[i]) {
+            static constexpr Page* (*make[])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, nullptr, NewLamp, NewNight, nullptr, nullptr, NewTale};
+            if (!Complete() && i == pgBook) pages_[i].reset(new Leaf(app_)); else if (!Complete() && i != pgSea && i != pgCatch && i != pgNight && i != pgLamp) pages_[i].reset(new Quay(app_)); else pages_[i].reset((i < sizeof make / sizeof *make && make[i] ? make[i] : NewHarbour)(app_));
+        } return *pages_[i];
+    }
+    void Leave(PageId from, PageId to) { if (from != to && from != pgHarbour && from != pgSea && from != pgNight && !(from == pgTale && to == pgCatch) && !(from == pgBook && to == pgTale)) pages_[from].reset(); }
     void Step(const Hands& h) {
-        Keys k; app_.Tick(h, &k); PageId to; if (app_.Strange()) { over_ |= k.b; return; } if (!app_.Ready()) return; if (!begun_) { begun_ = true; Gift(); Page_(app_.page).Enter(); }
-        for (Order& o : app_.w.s.orders) o.kind = oNone;      // nobody orders anything here yet
+        Keys k; app_.Tick(h, &k); PageId to; if (app_.Strange()) { over_ |= k.b; return; } if (!app_.Ready()) return; if (!begun_) { begun_ = true; if (!Complete()) Gift(); Page_(app_.page).Enter(); }
+        SetDay(app_.w.s.day);
         if (app_.LampDue() >= 0 && app_.page == pgHarbour) app_.Go(pgLamp); if (app_.page == pgHarbour && k.b && close_ <= 0 && open_ <= 0) { Start(); return; } if (app_.page == pgCatch) k.select = false;      // and there are no cards to send
-        if (close_ > 0) { close_ -= kDt; k = Keys{}; if (close_ <= 0 && app_.Turned(&to)) { app_.Turning(); Page_(to).Enter(); open_ = kFade; } }
-        else { if (open_ > 0) open_ -= kDt; if (app_.automatic) k = Page_(app_.page).Play(); Page_(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
+        if (close_ > 0) { close_ -= kDt; k = Keys{}; if (close_ <= 0 && app_.Turned(&to)) { pocket_room.anew = true; app_.Turning(); Leave(app_.before, to); Page_(to).Enter(); open_ = kFade; } }
+        else { if (open_ > 0) open_ -= kDt; if (app_.automatic && !stay_) k = Page_(app_.page).Play(); Page_(app_.page).Step(k); if (app_.Going()) close_ = kFade; }
         app_.After();
     }
     void Gift() { Saved& s = app_.w.s; s.lantern = 1; s.baits |= 1 << bWorm | 1 << bShrimp | 1 << bSpoon; }      // there is no workshop to buy them in: a lamp for the night, and three baits
     static void Move(Pen& p, int dx, int dy) { const int w = p.w, h = p.h; for (int j = 0; j < h; ++j) { const int y = dy > 0 ? h - 1 - j : j, from = std::clamp(y - dy, 0, h - 1); std::memmove(p.data + y * w + std::max(0, dx), p.data + from * w + std::max(0, -dx), (w - std::abs(dx)) * 4); } }
     static constexpr fl kFade = 0.13f; static constexpr int kGap = 4;
     uint32_t sent_[kViewH] = {}; bool all_ = true;
-    uint32_t* frame_; Pen p_; App app_; Quay quay_{app_}; Leaf leaf_{app_}; std::unique_ptr<Page> sea_, catch_, night_, lamp_; fl rest_ = 0, close_ = 0, open_ = 0; bool begun_ = false, paused_ = false, over_ = false, now_ = true, faded_ = false, told_ = false, was_a_ = true, was_b_ = true;
+    uint32_t* frame_; Pen p_; App app_; std::unique_ptr<Page> pages_[pgPages]; fl rest_ = 0, close_ = 0, open_ = 0; bool stay_ = false, begun_ = false, paused_ = false, over_ = false, now_ = true, faded_ = false, told_ = false, was_a_ = true, was_b_ = true;
 };
 }  // namespace
 App& PocketApp(Pocket& g) { return static_cast<PocketGame&>(g).app(); }
 }  // namespace tide
 
+unsigned Pocket::Content() { return tide::OpenContent() ? tide::ContentVersion() : 0; }
 int Pocket::Largest() { return static_cast<int>(sizeof(tide::PocketGame)); }
-int Pocket::Need() { return Largest() + 4096; }      // the game, and its pages
+int Pocket::Need() { return Largest() + (tide::OpenContent() && tide::Complete() ? 8192 : 4096); }      // the game, and its pages
 Pocket* Pocket::Open(uint32_t seed, void* frame) {
-    using namespace tide; if (!OpenContent()) return nullptr; OpenTales(); auto* g = new (std::nothrow) PocketGame(seed, frame); if (!g) return nullptr;
-    App& a = g->app(); g->Take(NewSea(a), NewCatch(a), NewNight(a), NewLamp(a)); return g;
+    using namespace tide; if (!OpenContent()) return nullptr; OpenTales(); pocket_room = {static_cast<uint16_t*>(frame), reinterpret_cast<unsigned*>(static_cast<uint8_t*>(frame) + kViewW * kViewH * 2)}; pocket_room.picture = static_cast<unsigned*>(frame) + kPocketFrame / 8;      // first of all: the unknown animals are drawn while the game is made
+    auto* g = new (std::nothrow) PocketGame(seed, frame); if (!g) return nullptr;
+    return g;
 }
 bool Pocket::Sounds(const uint8_t** data, uint32_t* size) { const Pack::Block b = tide::Content("sounds"); *data = b.data; *size = b.size; return static_cast<bool>(b); }
 void Pocket::Row(const Pen& p, int y, uint16_t* two) {

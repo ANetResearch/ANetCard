@@ -59,23 +59,25 @@ struct Room {
     // The picture on its way: belongs to the sending task from the notification until `idle` is given.
     SemaphoreHandle_t idle = nullptr; const games::Pocket* from = nullptr; games::Pocket::Rows runs[games::Pocket::kMostRuns]; int count = 0;
     std::atomic<bool> failed{false}; std::atomic<uint32_t> send_us{0}, send_most{0}, rows{0}, windows{0};
-    std::atomic<uint32_t> gaps{0}, mix_left{0}, motion_left{0}, readings{0}, late{0}, lost{0}, longest{0};
+    std::atomic<uint32_t> gaps{0}, level{0}, level_least{~0u}, blocks{0}, mix_left{0}, motion_left{0}, readings{0}, late{0}, lost{0}, longest{0};
 };
 Room* room = nullptr;
 
 // Above everything that paints or talks to the network: a block of 15 ms takes less than one to mix.
 void MixTask(void*) {
-    Room& r = *room; int16_t block[240]; int silent = 0; uint32_t sent_at = 0; bool on = false;
+    Room& r = *room; int16_t block[240]; int silent = 0; uint32_t sent_at = 0; bool on = false; int64_t ends = 0; bool full = false;      // full: it has been full since the sound began; ends: when what has been given to the speaker will have been played
     while (!r.end.load()) {
         const bool lit = power::ScreenOn(), any = lit && r.mixer.Mix(block, 240);      // in the dark nothing sounds, not even the sea: the interface sleeps and could not end a tone
         if (!lit) std::memset(block, 0, sizeof block);
         silent = any ? 0 : silent + 1;
         if (silent > 100) {      // a second and a half: the amplifier rests
             if (on) hw::AudioPlayStop();
-            on = false; r.mix_left.store(uxTaskGetStackHighWaterMark(nullptr)); ulTaskNotifyTake(pdTRUE, portMAX_DELAY); silent = 0; continue;
+            on = full = false; r.mix_left.store(uxTaskGetStackHighWaterMark(nullptr)); ulTaskNotifyTake(pdTRUE, portMAX_DELAY); silent = 0; continue;
         }
+        const int64_t now = esp_timer_get_time(); if (on) { const uint32_t left = ends > now ? static_cast<uint32_t>(ends - now) : 0; r.level.fetch_add(left / 100); r.blocks.fetch_add(1); if (full && left < r.level_least.load()) r.level_least.store(left); }      // how much sound is still there when the next block is ready
         if (on) r.gaps.fetch_add(hw::AudioUnderruns() - sent_at);
         on = true; if (hw::AudioPlayStream(block, 240) != ESP_OK) vTaskDelay(pdMS_TO_TICKS(15)); sent_at = hw::AudioUnderruns();
+        const int64_t t = esp_timer_get_time(); full |= t - now > 2000; ends = t - now > 2000 ? t + 60000 : std::max(ends, t) + 15000;      // it had to wait for room: then all four blocks of the speaker are full
     }
     if (on) hw::AudioPlayStop();
     r.mix_left.store(uxTaskGetStackHighWaterMark(nullptr)); r.mix.store(nullptr); vTaskDelete(nullptr);
@@ -228,6 +230,7 @@ public:
 
     bool Playing() const { return game_ != nullptr; }
     void Watch() { if (game_) game_->Auto(); }
+    void Jump(const char* word) { const bool ok = game_ && game_->GoTo(word); Count(); std::printf("HC games jump ok=%d to=%s\n", ok, word); }
     // It plays by itself until it has landed something, says what happens and when, and pauses. Nothing of it is kept: a game that plays by itself does not save.
     void Catch() { if (!game_) return; if (game_->Paused()) game_->Start(); game_->Auto(); game_->Counts(&landed_, &lost_); script_ = true; landing_ = 0; script_at_ = esp_timer_get_time(); gaps_ = room->gaps.load(); pulses_ = card.pulses; where_ = ""; Count(); }
     // A record is written while something sounds: a melody and a held tone. Three times, with a rest between.
@@ -243,10 +246,10 @@ public:
 
     void Report() {
         const int64_t now = esp_timer_get_time(); const double n = std::max<uint32_t>(1, pictures_), s = std::max<int64_t>(1, now - since_) / 1e6;
-        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f wait_ms=%.1f copy_ms=%.1f send_ms=%.1f send_most=%.1f rows=%.1f windows=%.1f gaps=%u readings=%u rate=%.0f late=%u longest_ms=%.1f lost=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u send_stack=%u\n",
+        std::printf("HC games state=%s page=%s kinds=%d fps=%.1f step_ms=%.2f step_most=%.1f draw_ms=%.1f draw_most=%.1f wait_ms=%.1f copy_ms=%.1f send_ms=%.1f send_most=%.1f rows=%.1f windows=%.1f gaps=%u sound_ms=%.0f sound_least=%.0f readings=%u rate=%.0f late=%u longest_ms=%.1f lost=%u saves=%u save_ms=%u free=%u largest=%u lowest=%u ui_stack=%u mix_stack=%u motion_stack=%u send_stack=%u\n",
                     game_ ? game_->Paused() ? "pause" : "run" : "-", game_ ? game_->Where() : "", game_ ? game_->Score() : 0, pictures_ / s, step_us_ / 1000.0 / n, step_most_ / 1000.0, draw_us_ / 1000.0 / n, draw_most_ / 1000.0, wait_us_ / 1000.0 / n, copy_us_ / 1000.0 / n,
                     room ? room->send_us.load() / 1000.0 / n : 0.0, room ? room->send_most.load() / 1000.0 : 0.0, room ? room->rows.load() / n : 0.0, room ? room->windows.load() / n : 0.0,
-                    static_cast<unsigned>(room ? room->gaps.load() : 0), static_cast<unsigned>(room ? room->readings.load() : 0), room ? room->readings.load() / s : 0.0, static_cast<unsigned>(room ? room->late.load() : 0), room ? room->longest.load() / 1000.0 : 0.0, static_cast<unsigned>(room ? room->lost.load() : 0), static_cast<unsigned>(card.saves), static_cast<unsigned>(card.save_ms),
+                    static_cast<unsigned>(room ? room->gaps.load() : 0), room ? room->level.load() / 10.0 / std::max<uint32_t>(1, room->blocks.load()) : 0.0, room && room->blocks.load() ? room->level_least.load() / 1000.0 : 0.0, static_cast<unsigned>(room ? room->readings.load() : 0), room ? room->readings.load() / s : 0.0, static_cast<unsigned>(room ? room->late.load() : 0), room ? room->longest.load() / 1000.0 : 0.0, static_cast<unsigned>(room ? room->lost.load() : 0), static_cast<unsigned>(card.saves), static_cast<unsigned>(card.save_ms),
                     static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                     static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)), static_cast<unsigned>(Left(room ? room->mix.load() : nullptr)), static_cast<unsigned>(Left(room ? room->motion.load() : nullptr)), static_cast<unsigned>(Left(room ? room->send.load() : nullptr)));
         Count();
@@ -275,19 +278,22 @@ private:
         if (landing_ == 2 && std::strcmp(where_, "catch")) { landing_ = 0; script_ = false; game_->Start(); std::printf("HC games catch over t=%.1f gaps=%u pulses=%u\n", at, gaps, pulses); Report(); }      // from the page of the catch back on the water
     }
     static unsigned Left(TaskHandle_t t) { return t ? uxTaskGetStackHighWaterMark(t) : 0; }
-    void Count() { since_ = esp_timer_get_time(); pictures_ = 0; step_us_ = draw_us_ = wait_us_ = copy_us_ = step_most_ = draw_most_ = 0; if (room) room->send_us.store(0), room->send_most.store(0), room->rows.store(0), room->windows.store(0), room->readings.store(0), room->late.store(0), room->lost.store(0), room->longest.store(0); }
+    void Count() { since_ = esp_timer_get_time(); pictures_ = 0; step_us_ = draw_us_ = wait_us_ = copy_us_ = step_most_ = draw_most_ = 0; if (room) room->send_us.store(0), room->send_most.store(0), room->rows.store(0), room->windows.store(0), room->readings.store(0), room->late.store(0), room->lost.store(0), room->level.store(0), room->blocks.store(0), room->level_least.store(~0u), room->longest.store(0); }
     // A handshake with the network needs the memory the game wants: it is waited for, and no new one begins while the page is open (card.cc).
     bool Try() {
         if (by_ui_ && !asked_) { by_ui_ = false; asked_ = true; return true; }      // first the words, then the work
-        const int64_t waited = esp_timer_get_time() - since_open_; if (anode::Busy() && waited < 20000000) { by_ui_ = false; return false; }
-        if (!Open()) { Close(); ui::Pop(); ui::Toast(T("Not enough memory now", "现在内存不够"), true); return false; }
-        std::printf("HC games open free=%u largest=%u\n", static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+        const int64_t waited = esp_timer_get_time() - since_open_; if ((anode::Busy() && waited < 20000000) || (!Enough() && waited < 8000000)) { by_ui_ = false; return false; }      // soon after the card has started, the network still holds memory that it gives back
+        if (!Open()) { open_ = false; Close(); ui::Pop(); ui::Toast(T("Not enough memory now", "现在内存不够"), true); return false; }
+        std::printf("HC games open content=%u free=%u largest=%u\n", games::Pocket::Content(), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
         by_ui_ = false; Count(); return false;
+    }
+    static bool Enough() {
+        return static_cast<int>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Need() + static_cast<int>(sizeof(Room) + sizeof(Fingers)) + kTasks + kSpeaker + kSpare && static_cast<int>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)) >= games::Pocket::Largest() + 1024;
     }
     bool Open() {
         const size_t free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         std::printf("HC games before free=%u largest=%u\n", static_cast<unsigned>(free), static_cast<unsigned>(largest)); free_before_ = free;
-        if (static_cast<int>(free) < games::Pocket::Need() + static_cast<int>(sizeof(Room) + sizeof(Fingers)) + kTasks + kSpeaker + kSpare || static_cast<int>(largest) < games::Pocket::Largest() + 1024) return false;
+        if (!Enough()) return false;
         if (!(room = new (std::nothrow) Room) || !(fingers_ = new (std::nothrow) Fingers) || !(game_ = games::Pocket::Open(esp_random(), gfx::Framebuffer()))) return false;
         const uint8_t* sounds = nullptr; uint32_t size = 0; if (game_->Sounds(&sounds, &size)) room->mixer.Open(sounds, size);
         TaskHandle_t t = nullptr;
@@ -350,6 +356,7 @@ void Command(const char* a) {
     if (!std::strncmp(a, "speed", 5)) { page.Speed(); return; }
     if (!std::strncmp(a, "save", 4)) { page.SaveTest(); return; }
     if (!std::strncmp(a, "catch", 5)) { page.Catch(); return; }
+    if (!std::strncmp(a, "jump ", 5)) { page.Jump(a + 5); return; }      // after "watch": harbour, stall, shop, mail, tanks, evening, chart, book<leaf>, water<0..11>, tale<row>
     if (!std::strncmp(a, "watch", 5)) { page.Watch(); std::printf("HC games watch ok=%d\n", page.Playing()); return; }
     if (!std::strncmp(a, "key ", 4)) {      // key <name> [down|up]
         static constexpr const char* kNames[8] = {"left", "right", "up", "down", "a", "b", "select", "start"}; char name[8] = "", how[6] = ""; std::sscanf(a + 4, "%7s %5s", name, how);

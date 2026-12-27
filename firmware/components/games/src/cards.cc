@@ -7,10 +7,18 @@ namespace games {
 namespace {
 struct Glyph { uint32_t c; uint8_t advance; int8_t x, y; uint8_t w, h; uint16_t row; };
 #if TIDE_POCKET
-#include "font_pocket.inc"
+// The letters are a block of the content (gen_font.py): how many, then a row for each, then their rows of pixels.
+const Glyph* kGlyphs = nullptr; const uint16_t* kRows = nullptr; int glyphs = 0;
 #else
 #include "font_data.inc"
 #endif
+int Glyphs() {
+#if TIDE_POCKET
+    return glyphs;
+#else
+    return sizeof kGlyphs / sizeof *kGlyphs;
+#endif
+}
 
 uint32_t Next(const char*& s) {      // UTF-8
     const auto* p = reinterpret_cast<const uint8_t*>(s); uint32_t c = *p++;
@@ -20,7 +28,7 @@ uint32_t Next(const char*& s) {      // UTF-8
     s = reinterpret_cast<const char*>(p); return c;
 }
 const Glyph* Find(uint32_t c) {
-    int a = 0, b = sizeof kGlyphs / sizeof *kGlyphs - 1;
+    int a = 0, b = Glyphs() - 1;
     while (a <= b) { const int m = (a + b) / 2; if (kGlyphs[m].c == c) return &kGlyphs[m]; if (kGlyphs[m].c < c) a = m + 1; else b = m - 1; }
     return nullptr;
 }
@@ -33,6 +41,12 @@ void Stamp(Pen& p, const char* text, int x, int y, int s, uint32_t ink) {
     }
 }
 }  // namespace
+#if TIDE_POCKET
+bool LettersFrom(const uint8_t* block, uint32_t size) {
+    static_assert(sizeof(Glyph) == 12); uint32_t n = 0; if (!block || size < 16) return false; std::memcpy(&n, block, 4); if (n < 1 || 4 + n * sizeof(Glyph) > size) return false;
+    kGlyphs = reinterpret_cast<const Glyph*>(block + 4); kRows = reinterpret_cast<const uint16_t*>(kGlyphs + n); glyphs = static_cast<int>(n); return true;
+}
+#endif
 
 num EaseOut(num t) { return 1 - std::pow(1 - Clamp(t), 3.4); }
 int LettersWidth(const char* text, int s) { int w = 0; while (*text) w += Advance(Next(text)); return (w - 1) * s; }

@@ -11,6 +11,8 @@ class Pack {
 public:
     struct Block { const uint8_t* data = nullptr; uint32_t size = 0; explicit operator bool() const { return data; } };
     bool Open(const char* name);                            // the name of the partition; content/<name>.pak on a computer. false: not there, or damaged
+    struct Place { const char* partition; uint8_t kind; uint32_t at, room; };      // a piece of a partition that holds something else as well
+    bool OpenAt(const Place& where, const char* file);      // file: the name on a computer
     bool Take(const uint8_t* data, uint32_t size) { return all_ || Good(data, size); }      // one that is part of the program
     bool Ready() const { return all_; }
     Block Get(const char* name) const;                      // empty when there is none

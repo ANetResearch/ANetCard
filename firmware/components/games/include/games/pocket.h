@@ -11,8 +11,10 @@ public:
     static Pocket* Open(uint32_t seed, void* frame);           // nullptr: there is no memory for it
     static int Need();                                         // so many bytes at least, in the largest piece Largest()
     static int Largest();
+    static unsigned Content();                                 // the version of the whole content; 0: the small one in the program, with the old pier alone
     static bool Sounds(const uint8_t** data, uint32_t* size);  // for PocketMixer::Open; after Open()
     virtual void Anew() = 0;                                   // somebody else has written into the picture memory
+    virtual bool GoTo(const char* word) = 0;                    // for tests: straight to a page, with enough of everything; only in the game that plays by itself, which saves nothing
     virtual bool Fresh() = 0;                                  // is the picture another one than the last that was drawn
     virtual void Start() = 0;                                  // the key START: pause, or on
     virtual bool Paused() const = 0;

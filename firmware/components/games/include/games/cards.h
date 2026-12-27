@@ -11,6 +11,7 @@ enum class Align : uint8_t { kLeft, kCenter, kRight };
 struct Script { uint32_t ink = kCardWhite, edge = kCardInk; int e = -1; Align align = Align::kCenter; };      // e: width of the edge; -1: by the size
 // y: the line the letters stand on; s: pixels for one of the face (12 high). Returns the width.
 int Letters(Pen& p, const char* text, num x, num y, int s = 1, const Script& o = {});
+bool LettersFrom(const uint8_t* block, uint32_t size);      // the pocket edition alone: its typeface is a part of its content
 int LettersWidth(const char* text, int s = 1);
 // Breaks a text into lines of at most `width`; returns how many. Each: [from, to) in bytes.
 int LettersWrap(const char* text, int width, int s, int (*lines)[2], int most);

@@ -27,9 +27,9 @@ public:
     explicit Harbour(App& a) : Page(a) {}
     void Enter() override {
         World& w = g.w; if (!been_) { been_ = true; x_ = 326; } else if (g.before == pgFilm) x_ = g.film.id < fmOwn ? 302 : 326; else for (const Stop& s : kStops) if (s.to == g.before || (s.to == pgChart && g.before == pgSea) || (s.to == pgTanks && g.before == pgEvening)) x_ = static_cast<fl>(s.x);
-        models_ = w.Kinds() >= kModelKinds; if (g.before == pgNight) for (const Model& m : w.s.models) if (PhaseOf(m) == mpShow) { g.Toast(g.T("Bo has something to show", "老波有东西给你看")); break; }
+        models_ = !kPocket && w.Kinds() >= kModelKinds; if (g.before == pgNight) for (const Model& m : w.s.models) if (PhaseOf(m) == mpShow) { g.Toast(g.T("Bo has something to show", "老波有东西给你看")); break; }
         if (g.before == pgNight && w.s.day >= 7 && w.s.day % 7 == 0) for (int k = 0, i = static_cast<int>(Dice(w.s.day, w.s.seed) % kFishCount); k < kFishCount; ++k, i = (i + 1) % kFishCount) if (w.Lives(i, w.s.base) && w.s.count[i] && w.Drift(i, w.s.base) > 0) { g.Toast(g.T("Many of them this week", "这一周特别多"), FishName(i, g.zh)); break; }
-        w.s.place = w.s.base; said_ = -1; quiet_ = 0.8f; face_ = x_ > 300 ? -1 : 1; if (g.before == pgSea) g.Sound("home"); w.FillOrders(); Mood(); if (g.before != pgFilm && g.before != pgCert) if (const int c = w.Certify(); c >= 0) { g.Dirty(); if (CertAt(c).grade >= cgCopper) g.Reel(fiAward, CertAt(c).grade, pgHarbour); } cam_ = Sat(x_ - 80, 0, 260);
+        w.s.place = w.s.base; said_ = -1; quiet_ = 0.8f; face_ = x_ > 300 ? -1 : 1; if (g.before == pgSea) g.Sound("home"); w.FillOrders(); Mood(); if (!kPocket && g.before != pgFilm && g.before != pgCert) if (const int c = w.Certify(); c >= 0) { g.Dirty(); if (CertAt(c).grade >= cgCopper) g.Reel(fiAward, CertAt(c).grade, pgHarbour); } cam_ = Sat(x_ - 80, 0, 260);
         const int who = Pick_who(1); pip_ = 170 + 90 * g.Rnd(); (void)who; to_ = -1; t_ = 0;
         if (g.before == pgNight && w.s.day >= 2) g.Voice(rcDawn, 0.4f);
     }
@@ -48,7 +48,7 @@ public:
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; const int cam = R(cam_), sky = w.SkyNow(); if (min_ != w.s.minute || sky_ != sky) min_ = w.s.minute, sky_ = sky, air_ = AirAt(min_, sky, w.s.base); const Air& a = air_; auto X = [&](int x) { return x - cam; }; auto c = [&](uint32_t v) { return Tint(v, a.back, 0.18f + 0.2f * a.dark); }; const bool dark = a.dark > 0.3f;
         Heaven(p, a, 50, t, w.Moon(), w.s.minute, cam); const bool deck = w.Abroad(); const int far = 50 + (deck ? R(std::sin(t * 0.9f) * 1.2f) : 0); Backdrop(p, a, w.s.base, cam / 2, far, t); p.Rect(0, far, 160, 86 - far, a.sea); if (!deck) DrawFerry(p, w, cam, far, t, dark, a.back, 0.18f + 0.2f * a.dark); for (int i = 0; i < 24; ++i) p.Rect((i * 53 + R(std::sin(t * 0.8f + i) * 3) - cam / 2 + 640) % 172 - 6, 51 + i * 7 % 15, 4 + i % 4, 1, Tint(a.sea, a.foam, 0.4f));
-        if (deck) Rail(p, cam); Tower_big(p, X(38), dark); if (deck) Cabin(p, X(92), dark); else Cottage(p, X(92), dark); Box(p, X(138), dark); Shop(p, X(198), dark); if (models_) Case(p, X(238), dark); Stall(p, X(262), dark); if (w.s.boat >= kShip) Stand(p, X(302), dark);
+        if (deck) Rail(p, cam); Tower_big(p, X(38), dark); if (deck) Cabin(p, X(92), dark); else Cottage(p, X(92), dark); Box(p, X(138), dark); Shop(p, X(198), dark); if (!kPocket && models_) Case(p, X(238), dark); Stall(p, X(262), dark); if (!kPocket && w.s.boat >= kShip) Stand(p, X(302), dark);
         if (deck) Deck(p, cam, t); else {
         // the quay
         const uint32_t wood = c(0x8a6248), top = c(0xb98a66), dk = c(0x4a342c), stone = c(0x77707a), st2 = c(0x5a5460); const int join = X(286); p.Rect(0, kGround, std::max(0, join), 20, stone); p.Rect(0, kGround, std::max(0, join), 1, c(0x9d97a0)); for (int i = 0; i < 30; ++i) { const int u = X(i * 19 + (i & 1) * 7 - 8); if (u < join - 10) p.Rect(u, kGround + 4 + i % 3 * 5, 11, 1, st2); }
@@ -78,13 +78,13 @@ private:
     int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kPip : d == 0 ? kPip : d == 1 ? kSeven : kFen; }
     int Near(int reach) const { int best = -1; fl d = static_cast<fl>(reach); for (int i = 0; i < kStopN; ++i) if (There(i) && std::fabs(kStops[i].x - x_) < d) d = std::fabs(kStops[i].x - x_), best = i; return best; }
     bool Evening() const { return g.w.s.minute >= kOpenFrom && !g.w.s.opened; }
-    bool There(int i) const { return kStops[i].to == pgGlobe ? g.w.s.boat >= kShip : kStops[i].to != pgModel || g.w.Kinds() >= kModelKinds; }
+    bool There(int i) const { return kStops[i].to == pgGlobe ? !kPocket && g.w.s.boat >= kShip : kStops[i].to != pgModel || (!kPocket && g.w.Kinds() >= kModelKinds); }
     bool Choice() const { if (g.w.Abroad()) return false; for (int i = 1; i < kPlaces; ++i) if (g.w.Open(i)) return true; return false; }
     const char* Name(const Stop& s) const { if (s.to == pgTanks && Evening()) return g.T("Open the tower", "开放灯塔"); if (s.to == pgChart && !Choice()) return g.T("Fish", "钓鱼"); if (s.to == pgTanks && g.w.Abroad()) return g.T("Lamp room", "灯舱"); return g.zh ? s.zh : s.en; }
     void Do(PageId to) {
         World& w = g.w; if (to == pgTanks && Evening()) { bool any = false; for (const Pet& q : w.s.pets) any |= q.fish != kNoFish; if (any) { g.Sound("door"); if (w.s.visitors < 40 || !g.Reel(fiCrowd, 0, pgEvening, 0, 0.12f)) g.Go(pgEvening); return; } } if (to == pgNight) { Night(); return; }
         if (to == pgChart && !Choice()) { g.Sound("set-out"); g.Feel(fPull); if (w.s.been >> w.s.place & 1 || !g.Arrive()) g.Go(pgSea); return; }
-        if (to == pgGlobe) { g.Sound("door"); g.Show(fmWhere, 0, pgGlobe); return; }
+        if (!kPocket && to == pgGlobe) { g.Sound("door"); g.Show(fmWhere, 0, pgGlobe); return; }
         g.Sound(to == pgMail ? "letter" : to == pgStall || to == pgShop || to == pgTanks ? "door" : "page"); g.Feel(fPage); g.Go(to);
     }
     void Mood() { const int m = g.w.s.minute; g.Tune(m < 9 * 60 ? 0 : m < 16 * 60 ? 1 : m < 20 * 60 ? 2 : 3); }
@@ -175,10 +175,10 @@ public:
 private:
     bool Wanted(int i) const { const World& w = g.w; for (const Order& o : w.s.orders) if (o.kind && w.Fits(o, w.s.hold[i].fish, w.s.hold[i].mm10)) return true; return false; }
     void Ice(Pen& p, int row) {      // painted a few fish at a time, then only laid down again
-        const World& w = g.w; static Pen ice(148, 26); if (row != row_ || n_ != w.s.hold_n || !fresh_) { row_ = row; n_ = w.s.hold_n; fresh_ = 1; next_ = 0; ice.Rect(0, 0, 148, 26, 0xcfdae0); for (int i = 0; i < 90; ++i) { const uint32_t d = Dice(i, 9); ice.Rect(d % 148, d / 148 % 26, 2, 1, d & 4096 ? 0xe8eff2 : 0xaebfca); } ice.Rect(0, 0, 148, 1, 0xf3f7f8); }
+        const World& w = g.w; Pen& ice = Spare<0>(148, 26); if (wiped_ != Wiped()) wiped_ = Wiped(), fresh_ = 0; if (row != row_ || n_ != w.s.hold_n || !fresh_) { row_ = row; n_ = w.s.hold_n; fresh_ = 1; next_ = 0; ice.Rect(0, 0, 148, 26, 0xcfdae0); for (int i = 0; i < 90; ++i) { const uint32_t d = Dice(i, 9); ice.Rect(d % 148, d / 148 % 26, 2, 1, d & 4096 ? 0xe8eff2 : 0xaebfca); } ice.Rect(0, 0, 148, 1, 0xf3f7f8); }
         for (int k = 0; k < 2 && next_ < 16; ++k, ++next_) { const int i = row * 8 + next_; if (i >= w.s.hold_n) { next_ = 16; break; } Dress d; d.swim = 0; d.plate = false; const Caught& c = w.s.hold[i]; d.form = c.form; int s = 17; while (s > 9 && FishHeight(c.fish, s) > 11) --s; DrawFish(ice, c.fish, 2 + next_ % 8 * 18 + 8, 1 + next_ / 8 * 12 + 6, s, d); } p.Lay(ice, 6, 47);
     }
-    int at_ = -1, count_ = 0, got_ = 0, from_ = 0, n_ = 0, row_ = -1, fresh_ = 0, next_ = 0; int sum_ = 0; fl t_ = 0, roll_ = 0, happy_ = 0; bool sold_ = false;
+    unsigned wiped_ = ~0u; int at_ = -1, count_ = 0, got_ = 0, from_ = 0, n_ = 0, row_ = -1, fresh_ = 0, next_ = 0; int sum_ = 0; fl t_ = 0, roll_ = 0, happy_ = 0; bool sold_ = false;
 };
 
 // ---- Bo's workshop ----
@@ -196,10 +196,12 @@ public:
         if (k.a && t_ > 0.2f) { if (Done(at_)) { g.Sound("nope"); return; } const Ware q = Next(at_); if (!w.Pay(q.price)) { no_ = 0.5f; g.Sound("nope"); g.Feel(fPeck); return; } Take(at_); if (Tackle(at_)) w.s.back[at_ - sRod] = 0; bought_ = 1.6f; if (at_ == sWorks) g.Toast(g.T("On the quay from today", "今天起就在码头上"), g.zh ? q.zh : q.en); g.Sound("built"); g.Sound("coin", 4); g.Feel(fNew); g.Shake(0.2f, 1.4f); w.Check(); g.Dirty(); if (at_ == sBoat && w.s.boat <= 2) g.Toast(g.T("New waters on the chart", "海图上有了新的水域")); if (at_ == sBoat) g.Reel(fiBoat, w.s.boat, pgShop); if (at_ == sRod) g.Reel(fiNewrod, 0, pgShop); }
     }
     void Draw(Pen& p) override {
-        const World& w = g.w; const bool zh = g.zh; const fl t = g.t; char b[40]; p.Rect(0, 0, 160, 86, 0x3a2e2c); for (int j = 0; j < 48; j += 8) { p.Rect(0, j, 160, 1, 0x2e2422); p.Rect((j * 13) % 40, j, 1, 8, 0x2e2422); p.Rect(80 + (j * 7) % 40, j, 1, 8, 0x2e2422); }
+        const World& w = g.w; const bool zh = g.zh; const fl t = g.t; char b[40]; const auto wall = [&] { p.Rect(0, 0, 160, 86, 0x3a2e2c); for (int j = 0; j < 48; j += 8) { p.Rect(0, j, 160, 1, 0x2e2422); p.Rect((j * 13) % 40, j, 1, 8, 0x2e2422); p.Rect(80 + (j * 7) % 40, j, 1, 8, 0x2e2422); } }; wall();
         const bool own = Owned(), done = own || Done(at_); const Ware q = own ? At(at_, view_) : done ? Have(at_) : Next(at_); const int dx = R(slide_ * 60);
         // the thing itself, in the light of the window
-        p.Rect(5, 5, 74, 40, 0x211b22); const Air a = AirAt(17 * 60 + 40, kClear, kPier); if (at_ == sBoat) { Pen& pic = Scratch(1); const int nr = std::min(5, w.s.boat + (done || bought_ > 0 ? 0 : 1)); extra::Sky(pic, a, nr > 3 ? 33 : 28); pic.Rect(0, nr > 3 ? 33 : 28, 160, 40, a.sea); Boat(pic, std::max(1, nr), 37 + dx, (nr > 3 ? 36 : 31) + R(std::sin(t * 1.4f) * 0.7f), t, a, true); for (int y = 0; y < 38; ++y) std::memcpy(p.data + (6 + y) * 160 + 6, pic.data + y * 160, 72 * 4); }
+        p.Rect(5, 5, 74, 40, 0x211b22); const Air a = AirAt(17 * 60 + 40, kClear, kPier); if (at_ == sBoat) { Pen& pic = kPocket ? p : Scratch(1); const int nr = std::min(5, w.s.boat + (done || bought_ > 0 ? 0 : 1)); extra::Sky(pic, a, nr > 3 ? 33 : 28); pic.Rect(0, nr > 3 ? 33 : 28, 160, 40, a.sea); Boat(pic, std::max(1, nr), 37 + dx, (nr > 3 ? 36 : 31) + R(std::sin(t * 1.4f) * 0.7f), t, a, true); 
+            if (kPocket) { Pen& w1 = Spare<0>(72, 38); for (int y = 0; y < 38; ++y) std::memcpy(w1.data + y * 72, p.data + y * 160, 72 * 4); wall(); p.Lay(w1, 6, 6); }      // painted in the picture itself, and then brought to its place
+            else for (int y = 0; y < 38; ++y) std::memcpy(p.data + (6 + y) * 160 + 6, pic.data + y * 160, 72 * 4); }
         else { p.Rect(6, 6, 72, 38, 0x2b232a); p.Rect(6, 36, 72, 8, 0x8a6a50); p.Rect(6, 36, 72, 1, 0xb98a66); Thing(p, 42 + dx, 36, done || bought_ > 0); p.Rect(0, 5, 5, 40, 0x3a2e2c); p.Rect(79, 5, 81, 40, 0x3a2e2c); }
         p.Box(5, 5, 74, 40, 0x17151d);
         Somebody(p, kBo, 122, 52, t, -1, -1, bought_ > 0); p.Rect(82, 46, 78, 3, 0x8a6a50); if (bought_ > 0) for (int i = 0; i < 6; ++i) { const fl u = 1.6f - bought_; p.Rect(R(42 + std::cos(i * 1.05f) * u * 30), R(25 - std::sin(i * 1.05f) * u * 18), 2, 2, Tint(0x2b232a, kWarm, Sat(bought_))); }
@@ -207,17 +209,17 @@ public:
         for (int i = 0; i < 5 && at_ < sLantern && i < Steps(at_); ++i) { p.Rect(85 + i * 6, 8, 4, 4, i <= Level(at_) - (at_ == sBoat ? 1 : 0) ? kHoneyC : 0x5a4a44); if (Tackle(at_) && i == view_) p.Rect(85 + i * 6, 13, 4, 1, kWarm); }
         for (int i = 0; i < sAll; ++i) p.Rect(80 - sAll * 2 + i * 4, 47, 2, 2, i == at_ ? kWarm : Done(i) ? 0x5a4a44 : 0x8f7a68);
         Sheet(p, 3, 51, 153, 33); Say(p, zh ? q.zh : q.en, 8, 63, kPaperInk); if (own && view_ != w.InUse(at_ - sRod)) { const char* s = g.T("Take", "换上"); Say(p, s, 137, 63, kPaperInk, Align::kRight); DrawSign(p, Mark::kA, 141, 53, 0); } else if (done) { const char* s = own ? g.T("In use", "在用") : g.T("Yours", "已有"); Say(p, s, 151, 63, kFaint, Align::kRight); } else { DrawSign(p, Mark::kA, 141, 53, 0); std::snprintf(b, sizeof b, "%d", q.price); Money(p, q.price, 138, 55, w.s.stamps >= q.price ? kPaperInk : 0xb0a08c); }
-        const char* say = zh ? q.say_zh : q.say_en; const int n = LettersWidth(say); if (n <= 145) Say(p, say, 8, 78, kFaint); else { static Pen s(145, 16); s.Clear(); const fl u = std::fmod(t, 8.0f); Say(s, say, -R((n - 145) * Sat((u - 1.2f) / ((n - 145) / 24.0f + 0.5f))), 12, kFaint); p.Lay(s, 8, 66); }
+        const char* say = zh ? q.say_zh : q.say_en; const int n = LettersWidth(say); if (n <= 145) Say(p, say, 8, 78, kFaint); else { Pen& s = Spare<2736>(145, 16); s.Clear(); const fl u = std::fmod(t, 8.0f); Say(s, say, -R((n - 145) * Sat((u - 1.2f) / ((n - 145) / 24.0f + 0.5f))), 12, kFaint); p.Lay(s, 8, 66); }
     }
-    Keys Play() override { Keys k; if (t_ > 0.45f) { t_ = 0.3f; static constexpr uint8_t order[] = {sRod, sBoat, sReel, sLine, sBait1, sCrate, sLantern, sBait2, sBait3, sBait4, sBait5, sWorks}; int want = -1; uint32_t least = 1u << 30; for (int i : order) if (!Done(i) && Next(i).price < least) least = Next(i).price, want = i; if (g.w.s.boat < 5 && g.w.s.rod >= std::min<int>(3, g.w.s.boat)) { want = sBoat; least = Next(sBoat).price; } if (want >= 0 && g.w.s.stamps >= least) { if (at_ != want) k.right = true; else if (Tackle(at_) && view_ != Level(at_) + 1) k.down = true; else k.a = true; } else if (Tackle(at_) && Level(at_) && g.Pick(12) == 0) { if (Owned()) k.a = true; else k.up = true; } else k.b = true; } return k; }
+    Keys Play() override { Keys k; if (t_ > 0.45f) { t_ = 0.3f; static constexpr uint8_t order[] = {sRod, sBoat, sReel, sLine, sBait1, sCrate, sLantern, sBait2, sBait3, sBait4, sBait5, sWorks}; int want = -1; uint32_t least = 1u << 30; for (int i : order) if (!Done(i) && Next(i).price < least) least = Next(i).price, want = i; if (g.w.s.boat < kMostBoat && g.w.s.rod >= std::min<int>(3, g.w.s.boat)) { want = sBoat; least = Next(sBoat).price; } if (want >= 0 && g.w.s.stamps >= least) { if (at_ != want) k.right = true; else if (Tackle(at_) && view_ != Level(at_) + 1) k.down = true; else k.a = true; } else if (Tackle(at_) && Level(at_) && g.Pick(12) == 0) { if (Owned()) k.a = true; else k.up = true; } else k.b = true; } return k; }
 
 private:
     static bool Tackle(int i) { return i >= sRod && i <= sReel; }
     bool Owned() const { return Tackle(at_) && view_ <= Level(at_); }
     void Look() { if (Tackle(at_)) view_ = Done(at_) ? g.w.InUse(at_ - sRod) : Level(at_) + 1; }      // first what is still to be had
-    static int Steps(int i) { return i == sCrate ? 4 : kLevels; }
+    static int Steps(int i) { return i == sCrate ? 4 : i == sBoat ? kMostBoat : kLevels; }
     int Level(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat : i == sRod ? s.rod : i == sLine ? s.line : i == sReel ? s.reel : i == sCrate ? s.crate : i == sWorks ? s.works : 0; }
-    bool Done(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat >= 5 : i == sCrate ? s.crate >= 3 : i <= sReel ? Level(i) >= kLevels - 1 : i == sLantern ? s.lantern : i == sWorks ? s.works >= kWorkCount : s.baits >> (i - sBait1 + 1) & 1; }
+    bool Done(int i) const { const Saved& s = g.w.s; return i == sBoat ? s.boat >= kMostBoat : i == sCrate ? s.crate >= 3 : i <= sReel ? Level(i) >= kLevels - 1 : i == sLantern ? s.lantern : i == sWorks ? s.works >= kWorkCount : s.baits >> (i - sBait1 + 1) & 1; }
     Ware At(int i, int l) const { return i == sBoat ? kBoats[l] : i == sRod ? kRods[l] : i == sLine ? kLines[l] : i == sReel ? kReels[l] : i == sCrate ? kCrates[l] : i == sLantern ? kLanternWare[0] : kBaitWares[i - sBait1 + 1]; }
     Ware Next(int i) const { if (i == sWorks) return kWorks[g.w.s.works]; return At(i, i < sLantern ? Level(i) + 1 : 0); }
     Ware Have(int i) const { if (i == sWorks) return kWorks[std::max(0, g.w.s.works - 1)]; return At(i, Level(i)); }
@@ -231,7 +233,7 @@ private:
             case sCrate: { const int c = std::min(3, l); if (c == 0) { for (int j = 0; j < 14; ++j) p.Rect(x - 8 + j / 5, y - 14 + j, 17 - j / 5 * 2, 1, 0x97a0ae); } else if (c == 1) { p.Rect(x - 13, y - 15, 27, 15, 0xb98a66); for (int j : {0, 5, 10}) p.Rect(x - 13, y - 11 + j, 27, 1, 0x7c5a42); p.Rect(x - 13, y - 15, 2, 15, 0x8a6248); p.Rect(x + 12, y - 15, 2, 15, 0x8a6248); } else if (c == 2) { p.Rect(x - 15, y - 18, 31, 18, 0xd8dee2); p.Rect(x - 16, y - 20, 33, 4, 0x5f757a); p.Rect(x - 3, y - 17, 7, 3, 0x97a0ae); } else { p.Rect(x - 18, y - 28, 37, 28, 0xbcc4cc); p.Rect(x - 12, y - 24, 19, 24, 0xe2e8ec); p.Rect(x + 3, y - 14, 2, 6, 0x4d4654); for (int i = 0; i < 3; ++i) p.Rect(x + 11, y - 23 + i * 5, 5, 2, 0x8b929c); } break; }
             case sWorks: { const int n = std::clamp(Level(at_) - (have ? 1 : 0), 0, kWorkCount - 1); DrawWork(p, n, n == woFlags ? x - 23 : x, n == woFlags ? y - 22 : n == woClock || n == woGulls ? y + 8 : y, g.t, g.w.s.minute, n == woLamps, 0x2b232a, 0); if (n == woClock || n == woGulls) p.Rect(6, y, 72, 8, 0x8a6a50), p.Rect(6, y, 72, 1, 0xb98a66); break; }      // the tall ones stand behind the bench
             case sLantern: p.Rect(x - 7, y - 3, 15, 3, 0x5a3f36); p.Rect(x - 5, y - 17, 11, 14, kWarm); p.Rect(x - 2, y - 13, 5, 9, 0xfffbe8); p.Rect(x - 7, y - 19, 15, 2, 0x5a3f36); p.Rect(x - 3, y - 22, 7, 3, 0x5a3f36); Hoop(p, x, y - 24, 3, 0x8a6248); for (int r = 9; r < 20; r += 4) Hoop(p, x, y - 10, r + std::sin(g.t * 3) * 0.6f, Tint(0x2b232a, kWarm, 0.16f - r * 0.006f)); break;
-            default: { static Pen one(9, 9); one.Clear(); BaitSign(one, at_ - sBait1 + 1, 0, 0); p.Rect(x - 17, y - 2, 35, 2, 0xd9cdb8); for (int j = 0; j < 9; ++j) for (int i = 0; i < 9; ++i) if (one.data[j * 9 + i]) p.Rect(x - 13 + i * 3, y - 29 + j * 3, 3, 3, one.data[j * 9 + i]); break; }
+            default: { Pen& one = Spare<5056>(9, 9); one.Clear(); BaitSign(one, at_ - sBait1 + 1, 0, 0); p.Rect(x - 17, y - 2, 35, 2, 0xd9cdb8); for (int j = 0; j < 9; ++j) for (int i = 0; i < 9; ++i) if (one.data[j * 9 + i]) p.Rect(x - 13 + i * 3, y - 29 + j * 3, 3, 3, one.data[j * 9 + i]); break; }
         }
     }
     int at_ = sRod, view_ = 1; fl t_ = 0, bought_ = 0, slide_ = 0, no_ = 0;
@@ -266,7 +268,7 @@ private:
     bool Asks(int i) const { return tide::Asks(g.w, Row(i)); }
     bool Fit(int o) const { const World& w = g.w; for (int i = 0; i < w.s.hold_n; ++i) if (w.Fits(w.s.orders[o], w.s.hold[i].fish, w.s.hold[i].mm10)) return true; return false; }
     void Gift() { if (g.w.s.mail_n && At(at_) < 0 && at_ - Orders() < New_) { const int i = at_ - Orders(); if (!(opened_ >> i & 1)) { opened_ |= 1 << i; const int q = TaleAt(Row(at_)).gift; if (q) { g.Sound("coin", 5); g.Feel(fCoin); } } } }
-    void Head(Pen& p, int who, int x, int y) { static Pen s(28, 40); s.Clear(); Somebody(s, who, 13, who == kInkCat ? 34 : 36, g.t, 1); const int from = who == kInkCat ? 20 : who == kPip ? 12 : who == kSeven || who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(from + j) * 28 + i + 2]) p.Dot(x - 4 + i, y + j, s.data[(from + j) * 28 + i + 2]); }
+    void Head(Pen& p, int who, int x, int y) { Pen& s = Spare<5200>(28, 40); s.Clear(); Somebody(s, who, 13, who == kInkCat ? 34 : 36, g.t, 1); const int from = who == kInkCat ? 20 : who == kPip ? 12 : who == kSeven || who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(from + j) * 28 + i + 2]) p.Dot(x - 4 + i, y + j, s.data[(from + j) * 28 + i + 2]); }
     int at_ = 0, from_ = 0, lines_ = 0, New_ = 0, seen_ = 0; uint32_t opened_ = 0, sent_ = 0; fl t_ = 0;
 };
 }  // namespace

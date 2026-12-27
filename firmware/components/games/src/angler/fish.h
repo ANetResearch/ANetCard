@@ -56,8 +56,9 @@ struct Species {                     // names and sentences: FishName, FishLine
 };
 static_assert(sizeof(Species) % 8 == 0);
 #if TIDE_POCKET
-// The pocket edition keeps only the animals it has, where the program lies: which row belongs to a number stands in a table of its own, row 0 is nobody.
-struct FishTable { const Species* row = nullptr; const uint16_t* of = nullptr; const Species& operator[](int i) const { return row[of[i]]; } };
+// The table of the pocket edition stays where its content lies. The small content has only some of the animals: which row belongs to a number stands in a table of its own
+// (of), row 0 is nobody. The whole one has them all, and the unknown ones (from 696 on) stand beside it in the memory.
+struct FishTable { const Species* row = nullptr; const uint16_t* of = nullptr; Species* odd = nullptr; const Species& operator[](int i) const { return of ? row[of[i]] : i >= 696 ? (odd ? odd[i - 696] : row[0]) : row[i]; } };
 extern FishTable kFish;
 #else
 extern const Species* kFish;           // kMostFish rows: those of the packed file (text.h; kFishCount is in pack_ids.inc), then nothing, then the unknown ones

@@ -93,7 +93,7 @@ void FarRock(Tool& g) {
 
 int g_day_of_year = 0;
 #if TIDE_POCKET
-const Shore& ShoreOf(int) { static constexpr Shore none{0, 0, nullptr}; return none; }      // the shores abroad (lands.cc) stay at home
+const Shore& ShoreOf(int) { static constexpr Shore none{0x2f6b7c, 0x9aa0a0, FarRock}; return none; }      // the shores abroad (lands.cc) are not in the pocket edition yet
 #endif
 void SetDay(int day) { g_day_of_year = day; }
 Air AirAt(int minute, int sky, int water) {
@@ -125,7 +125,7 @@ void Backdrop(Pen& p, const Air& a, int place, int cam, int surf, fl t) {
         HighSea(g, false); if (!deep) for (int i = 0; i < 9; ++i) { const int x = i * 23 - cam % 23 - 8; p.Rect(x, surf - 1, 9 + H(i + cam / 23, 175) % 9, 1, Tint(0xdfe9d8, a.low, 0.25f)); }
         return;
     }
-    if constexpr (kPocket && kPocketWaters == 1) Town(g); else if (place >= kPlaces) ShoreOf(place).draw(g); else switch (place) {
+    if (place >= kPlaces) ShoreOf(place).draw(g); else switch (place) {
         case kPier: Town(g); break; case kReed: Lake(g); break; case kBrook: Brook(g); break; case kMangrove: Mangrove(g); break; case kKelp: Kelp(g); break; case kFerry: Wreck(g); break;
         case kReef: Atoll(g); break; case kRain: Jungle(g); break; case kIceEdge: Ice(g); break; case kBlueWater: HighSea(g, false); break; case kTrench: HighSea(g, true); break; default: FarRock(g); break;
     }

@@ -10,9 +10,6 @@ namespace games::tide {
 namespace sea {
 namespace {
 constexpr int kCW = kPocket ? 1 : 100, kCH = kPocket ? 1 : 58;      // the picture of an animal in the air; the pocket paints it anew each time
-// The sheet of the pocket: rows of the picture, kept with 16 bits.
-void KeepRows(const Pen& p, int from, int to) { const uint32_t* s = p.data + from * 160; uint16_t* d = pocket_room.sheet + from * 160; for (int i = (to - from) * 160; i > 0; --i) { const uint32_t v = *s++; *d++ = static_cast<uint16_t>((v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f)); } }
-void TakeRows(Pen& p, int from, int to) { const uint16_t* s = pocket_room.sheet + from * 160; uint32_t* d = p.data + from * 160; for (int i = (to - from) * 160; i > 0; --i) { const uint32_t v = *s++; *d++ = kInk | (v & 0xf800) << 8 | (v & 0x07e0) << 5 | (v & 0x001f) << 3; } }
 }  // namespace
 
 class Sea final : public SeaRules {
@@ -124,7 +121,7 @@ void Sea::Front(Pen& p, int cam, int surf) {
     const World& w = g.w; const fl t = g.t; char b[40]; const bool zh = g.zh;
     // the clock and the sky, small, in the corner
     if (do_ != dFight && do_ != dLand && do_ != dFly && !trial_.On()) { const int m = w.s.minute % 1440; std::snprintf(b, sizeof b, "%d:%02d", m / 60, m / 10 * 10); std::snprintf(b, sizeof b, "%d:%02d", m / 60, m % 60 / 10 * 10); const int x = 157 - TinyWidth(b); Tiny(p, b, x, 4, kCardWhite, kCardInk); SkySign(p, sky_, w.Moon(), air_.dark > 0.5f, x - 14, 2); }
-    if (do_ == dReady || do_ == dHome) { p.Rect(3, 71, 13, 13, kGlass); BaitSign(p, w.s.bait, 5, 73); if (bait_t_ > 0) Say(p, zh ? kBaitWares[w.s.bait].zh : kBaitWares[w.s.bait].en, 20, 82, kCardWhite, Align::kLeft, 1); std::snprintf(b, sizeof b, "%d/%d", w.s.hold_n, w.HoldRoom()); if (bait_t_ <= 0) Tiny(p, b, 19, 75, w.s.hold_n >= w.HoldRoom() ? kHoneyC : kPale, kCardInk); }
+    if (do_ == dReady || do_ == dHome) { p.Rect(3, 71, 13, 13, kGlass); BaitSign(p, w.s.bait, 5, 73); if (bait_t_ > 0) Say(p, zh ? kBaitWares[w.s.bait].zh : kBaitWares[w.s.bait].en, 20, 82, kCardWhite, Align::kLeft, 1); std::snprintf(b, sizeof b, "%d/%d", w.s.hold_n, w.HoldRoom()); if (bait_t_ <= 0 && w.s.casts >= 3) Tiny(p, b, 19, 75, w.s.hold_n >= w.HoldRoom() ? kHoneyC : kPale, kCardInk); }
     if (do_ == dMeter && !swung_) { const int x = 58, y = kSurf - 12; p.Rect(x - 1, y - 1, 52, 6, kCardInk); p.Rect(x, y, 50, 4, 0x3a363f); p.Rect(x, y, To(50 * power_), 4, power_ > K.top ? kWarm : 0xb8946c); p.Rect(x + To(50 * K.top), y, 50 - To(50 * K.top), 4, power_ > K.top ? 0xffffff : 0x8a7350); }
     if (do_ == dFly || (do_ == dWait && do_t_ < 1.3f)) { const fl q = do_ == dFly ? Sat(do_t_ / fly_) : 1; std::snprintf(b, sizeof b, zh ? "%d 米" : "%d m", To(dist_ * q)); const int y = std::max(14, To(surf + (do_ == dFly ? by_ : 0) - 9)); Say(p, b, To(bx_) - cam, y, perfect_ ? kWarm : kCardWhite, Align::kCenter, 1); if (do_ == dWait && (perfect_ || farther_)) Say(p, perfect_ ? g.T("Perfect", "完美") : g.T("Farthest yet", "目前最远"), To(bx_) - cam, y - 13 > 11 ? y - 13 : y + 13, kWarm, Align::kCenter, 1); else if (do_ == dWait && timing_) Say(p, timing_ < 0 ? g.T("A little early", "松手早了点") : g.T("A little late", "松手晚了点"), To(bx_) - cam, y - 13 > 11 ? y - 13 : y + 13, kPale, Align::kCenter, 1); }
     if ((do_ == dWait || do_ == dBite) && cam > 24 && !trial_.On()) {      // the hero looks out of a small window while the float is far away
@@ -132,7 +129,7 @@ void Sea::Front(Pen& p, int cam, int surf) {
     }
     if (do_ == dBite && !calm_) { const int x = To(bx_) - cam, y = std::max(4, surf - 22 + (static_cast<int>(t * 12) & 1)); p.Rect(x - 2, y - 1, 5, 14, kCardInk); p.Rect(x - 1, y, 3, 7, kWarm); p.Rect(x - 1, y + 9, 3, 3, kWarm); if (w.s.landed < 8) DrawSign(p, Mark::kA, x + 8, y + 1, static_cast<int>(t * 10) & 1); }
     if (trial_.On()) trial_.Draw(p, g, To(do_ == dFight ? FishX() : bx_ - cam), std::max(8, surf)); else if (do_ == dFight) Gauge(p);
-    if (said_t_ > 0) { said_t_ -= passed_; Say(p, said_, std::max(80, 48 + LettersWidth(said_) / 2), 24, kCardWhite, Align::kCenter, 1); if (do_ == dLost && why_[0] && do_t_ > 0.35f) Say(p, why_, 80, 38, kHoneyC, Align::kCenter, 1); }
+    if (said_t_ > 0) { said_t_ -= passed_; Say(p, said_, std::min(157 - LettersWidth(said_) / 2, std::max(80, 48 + LettersWidth(said_) / 2)), 24, kCardWhite, Align::kCenter, 1); if (do_ == dLost && why_[0] && do_t_ > 0.35f) Say(p, why_, 80, 38, kHoneyC, Align::kCenter, 1); }
     if (do_ == dHome) { Panel(p, 22, 46, 116, 34); Say(p, g.T("Go home?", "回去吗？"), 80, 59, kCardWhite, Align::kCenter); Tag(p, Mark::kB, g.T("Stay", "再等等"), 27, 66, false, false, kPale, 0); Tag(p, Mark::kA, g.T("Home", "回去"), 123, 66, false, true, kCardWhite, 0); }
     const char* hint = nullptr; if (do_ == dReady && w.s.casts < 3 && do_t_ > 0.6f && bait_t_ <= 0) hint = w.s.casts == 1 ? g.T("Swing the card for more", "挥动卡片，能抛得更远") : g.T("Hold A, then let go", "按住 A，再松开"); else if (do_ == dWait && w.s.landed < 2 && on_ < 0 && do_t_ > 1.6f) hint = g.T("Up, down: how deep", "上下键：钩子深浅"); else if (do_ == dWait && w.s.landed < 2 && on_ >= 0) hint = g.T("Wait until it goes under", "等浮漂沉下去"); else if (do_ == dFight && w.s.landed < 3) hint = way_ == wRun || way_ == wDive || way_ == wSulk || way_ == wCling || way_ == wSuck ? g.T("It pulls. Let go of A", "它在拉，松开 A") : g.T("Hold A to reel in", "按住 A 收线");
     if (hint && !trial_.On() && !g.radio.On() && soon_t_ <= 0 && shark_ <= 0 && swallow_ <= 0) { const int w0 = LettersWidth(hint); p.Rect(158 - w0 - 6, 72, w0 + 7, 14, kGlass); Say(p, hint, 156, 83, kCardWhite, Align::kRight); }

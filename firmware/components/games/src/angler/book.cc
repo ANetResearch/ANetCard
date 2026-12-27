@@ -11,10 +11,10 @@
 namespace games::tide {
 namespace {
 constexpr int kCols = 7, kRows = 3, kCellW = 21, kCellH = 19, kX = 7, kY = 17;
-const int kThings = kWaterCount, kSigns_ = kWaterCount + 2, kHands = kWaterCount + 3, kParts = kWaterCount + 4, kBoxes = kWaterCount + 5, kLetters = kWaterCount + 6, kPapers = kWaterCount + 7, kSheets = kWaterCount + 8;      // the waters one has been to, the found things, the postmarks, the signs on the water, the techniques, what is in pieces, the matchbox labels, the letters, the certificates
+const int kThings = kWaterCount, kSigns_ = kWaterCount + 2, kHands = kWaterCount + 3, kParts = kWaterCount + 4, kBoxes = kWaterCount + 5, kLetters = kWaterCount + 6, kPapers = kWaterCount + 7, kSheets = kWaterCount + (kPocket ? 7 : 8);      // the waters one has been to, the found things, the postmarks, the signs on the water, the techniques, what is in pieces, the matchbox labels, the letters, the certificates
 class Book final : public Page {
 public:
-    explicit Book(App& a) : Page(a), sheet_(kCols * kCellW, kRows * kCellH) {}
+    explicit Book(App& a) : Page(a), sheet_(kPocket ? 1 : kCols * kCellW, kPocket ? 1 : kRows * kCellH) {}
     void Enter() override {
         t_ = 0; dirty_ = true; if (letters_ < 0) { letters_ = 0; for (int i = 0; i < TaleCount() && letters_ < kMostLetters; ++i) if (TaleAt(i).moment == mPost || TaleAt(i).moment == mBottle) letter_[letters_++] = static_cast<uint16_t>(i); } if (g.arg == -1) { g.Sound("page"); List(); return; } back_ = g.before; plate_ = false; box_ = g.w.s.place; box_at_ = -1; page_ = std::clamp((g.arg - 2) / 4, 0, kSheets - 1); if (g.arg == 1) page_ = g.w.s.place; if (g.arg == 2 && g.before == pgHarbour) page_ = g.w.s.base ? g.w.s.base : last_; at_ = 0; List(); g.Sound("page"); g.Feel(fPage);
         for (int i = 0; i < n_; ++i) if (g.w.s.first[list_[i]] == g.w.s.day + 1) at_ = i;
@@ -25,17 +25,17 @@ public:
             if (page_ == kHands) { if (k.a || k.b || k.select) plate_ = false, dirty_ = true, g.Sound("page"); return; }
             const int was = at_; if (k.right || k.down || k.wheel > 0) at_ = (at_ + 1) % size; if (k.left || k.up || k.wheel < 0) at_ = (at_ + size - 1) % size; if (was != at_) g.Sound("page"), t_ = 0, from_ = 0; if (k.b || k.select) { plate_ = false; dirty_ = true; g.Sound("page"); return; }
             if (page_ == kLetters) { if (was != at_) { const int way = k.right || k.down || k.wheel > 0 ? 1 : size - 1; for (int i = 0; i < size && !Read(at_); ++i) at_ = (at_ + way) % size; } if (k.a && t_ > 0.15f && Read(at_)) { if (from_ + 3 < lines_) from_ = std::min(from_ + 3, lines_ - 3), g.Sound("page"); else if (Asks(g.w, letter_[at_])) { g.tale = {letter_[at_], pgBook, -1, -1, -1, true}; g.Go(pgTale); } else plate_ = false, dirty_ = true, g.Sound("page"); } return; }
-            if (k.a && t_ > 0.15f) { if (page_ < kThings && g.w.s.count[list_[at_]]) { const int f = list_[at_]; int minute = 10 * 60; const Species& s = kFish[f]; if (!(s.hours & hDay)) minute = s.hours & hDusk ? 18 * 60 : s.hours & hDawn ? 6 * 60 : 22 * 60; int sky = 0; while (sky < kSkies - 1 && !(s.skies >> sky & 1)) ++sky; g.card = {f, g.w.s.best[f], -1, minute, sky, page_, true}; g.Go(pgCard); } else if (page_ == kThings && from_ + 2 < lines_) ++from_; }
+            if (k.a && t_ > 0.15f) { if (page_ < kThings && g.w.s.count[list_[at_]]) { const int f = list_[at_]; int minute = 10 * 60; const Species& s = kFish[f]; if (!(s.hours & hDay)) minute = s.hours & hDusk ? 18 * 60 : s.hours & hDawn ? 6 * 60 : 22 * 60; int sky = 0; while (sky < kSkies - 1 && !(s.skies >> sky & 1)) ++sky; if (kPocket) return; g.card = {f, g.w.s.best[f], -1, minute, sky, page_, true}; g.Go(pgCard); } else if (page_ == kThings && from_ + 2 < lines_) ++from_; }
             return;
         }
         if (page_ == kBoxes && (k.up || k.down)) { const int way = k.down ? 1 : kWaterCount - 1; do box_ = (box_ + way) % kWaterCount; while (!Been(box_)); g.Sound("page"); return; }
         const int was = at_, sheet = page_; if (k.select) page_ = page_ == kThings + 1 ? last_ : kThings + 1; else if (k.right || k.wheel > 0) { if (at_ % Cols() == Cols() - 1 || at_ + 1 >= size) Leaf(1); else ++at_; } else if (k.left || k.wheel < 0) { if (at_ % Cols() == 0) Leaf(-1); else --at_; } else if (k.down) at_ = at_ + Cols() < size ? at_ + Cols() : at_ / Cols() < (size - 1) / Cols() ? size - 1 : at_; else if (k.up) at_ = std::max(at_ - Cols(), at_ % Cols());
         if (page_ != sheet) { turn_ = page_ > sheet || (sheet == kSheets - 1 && !page_) ? 1 : -1; at_ = 0; top_ = 0; dirty_ = true; List(); if (page_ < kThings) last_ = page_; g.Sound("page"); g.Feel(fPage); t_ = 0; } else if (at_ != was) g.Sound("tick");
         const int row = at_ / Cols(); if (row < top_) top_ = row, dirty_ = true; if (row >= top_ + Rows()) top_ = row - Rows() + 1, dirty_ = true;
-        if (k.a && page_ == kPapers && at_ < earned_ && t_ > 0.15f) { g.Go(pgCert, at_); return; }
+        if (!kPocket && k.a && page_ == kPapers && at_ < earned_ && t_ > 0.15f) { g.Go(pgCert, at_); return; }
         if (k.a && (page_ <= kThings || (page_ == kHands && g.w.s.hand_n) || (page_ == kLetters && Read(at_))) && t_ > 0.15f) { plate_ = true; from_ = 0; t_ = 0; g.Sound("page"); } if (k.b) { g.Sound("page"); g.Go(back_ == pgCard ? pgHarbour : back_); }
     }
-    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kHands) Hundreds(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else if (page_ == kParts) Parts(p); else if (page_ == kBoxes) Boxes(p); else Sheet_(p); }
+    void Draw(Pen& p) override { p.Rect(0, 0, 160, 86, kPaper); p.Rect(0, 0, 3, 86, 0xd9cbb4); p.Rect(3, 0, 1, 86, 0xc9b9a0); if (plate_) { if (page_ < kThings) Plate(p); else if (page_ == kHands) Hundreds(p); else if (page_ == kLetters) { p.Rect(0, 0, 160, 86, 0x4a3a36); lines_ = DrawLetter(p, g, letter_[at_], -1, 6, from_, t_); if (from_ + 3 >= lines_ && Asks(g.w, letter_[at_])) Tag(p, Mark::kA, g.T("Answer", "回信"), 143, 66, static_cast<int>(g.t * 2) & 1, true, kPaperInk, 0); } else Thing(p); } else if (page_ == kLetters) Album(p); else if (!kPocket && page_ == kPapers) Papers(p); else if (page_ == kThings + 1) Marks(p); else if (page_ == kSigns_) Notebook(p); else if (page_ == kHands) Techniques(p); else if (page_ == kParts) Parts(p); else if (page_ == kBoxes) Boxes(p); else Sheet_(p); }
     Keys Play() override { Keys k; if (t_ > 0.5f) { t_ = 0.2f; if (plate_) k.b = true, ++seen_; else if (seen_ > 1) k.b = true, seen_ = 0; else if (g.Pick(3)) k.right = true; else if (page_ <= kThings || page_ >= kLetters) k.a = true; else k.b = true; } return k; }
 
 private:
@@ -63,18 +63,21 @@ private:
         }
         const int rows = (earned_ + open_ + 5) / 6; if (rows > 3) { p.Rect(156, 19, 1, 50, kPaper2); p.Rect(155, 19 + top_ * 50 / rows, 3, std::max(4, 150 / rows), 0xb5a68c); } p.Rect(4, 73, 156, 13, kPaper); p.Rect(8, 73, 146, 1, kPaper2); Say(p, CertTitle(paper_[at_], zh), 8, 83, at_ < earned_ ? kPaperInk : kFaint);
     }
-    void List() { n_ = 0; if (page_ == kPapers) { Count_(); return; } if (page_ >= kThings) return; for (int i = 0; i < kFishCount && n_ < kMost; ++i) if (g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); for (int i = kFirstUnknown; i < kMostFish && n_ < kMost; ++i) if (g.w.s.count[i] && g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); }      // the unknown stand at the end, once one has met them
+    void List() { n_ = 0; if (!kPocket && page_ == kPapers) { Count_(); return; } if (page_ >= kThings) return; for (int i = 0; i < kFishCount && n_ < kMost; ++i) if (g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); for (int i = kFirstUnknown; i < kMostFish && n_ < kMost; ++i) if (g.w.s.count[i] && g.w.Lives(i, page_)) list_[n_++] = static_cast<uint16_t>(i); }      // the unknown stand at the end, once one has met them
     void Head(Pen& p, const char* what, int n, int of) { char b[16]; Say(p, what, 8, 13, kPaperInk); std::snprintf(b, sizeof b, "%d/%d", n, of); const int w = TinyWidth(b); if (LettersWidth(what) + w < 143) Tiny(p, b, 154 - w, 5, kFaint); p.Rect(8, 15, 146, 1, kPaper2); }
     void Sheet_(Pen& p) {
         const World& w = g.w; const bool zh = g.zh, finds = page_ == kThings; int have = 0, of = kFindCount; if (finds) { for (int i = 0; i < kFindCount; ++i) have += w.s.finds[i] > 0; } else have = w.Known(page_, &of);
         Head(p, finds ? g.T("Found things", "捡到的东西") : WaterName(page_, zh), have, of); if (!finds && w.s.lights >> page_ & 1) { const int x = 14 + LettersWidth(WaterName(page_, zh)); p.Rect(x, 5, 5, 6, kHoneyC); p.Rect(x + 1, 6, 3, 4, 0xfffbe8); p.Rect(x - 1, 11, 7, 1, kPaperInk); }
-        if (dirty_) { dirty_ = false; next_ = 0; sheet_.Rect(0, 0, sheet_.w, sheet_.h, kPaper); }
+        // In the pocket it is printed on the page itself, and the rows of the page are kept.
+        Pen& to = kPocket ? p : sheet_; const int ox = kPocket ? kX : 0, oy = kPocket ? kY : 0; if (wiped_ != Wiped()) wiped_ = Wiped(), dirty_ = true; if (kPocket && !dirty_) TakeRows(p, kY, kY + kRows * kCellH);
+        if (dirty_) { dirty_ = false; next_ = 0; to.Rect(ox, oy, kCols * kCellW, kRows * kCellH, kPaper); }
         for (int k = 0; k < 2 && next_ < kCols * kRows; ++next_) {      // printed a few at a time
-            const int i = top_ * kCols + next_; if (i >= Size()) { next_ = kCols * kRows; break; } const int cx = next_ % kCols * kCellW + kCellW / 2, cy = next_ / kCols * kCellH + kCellH / 2 - 1;
-            if (finds) { const bool is = w.s.finds[i]; if (is) DrawFind(sheet_, i, cx, cy, 0, 0, false); else Say(sheet_, "?", cx - 2, cy + 5, 0xc9b9a0); continue; }
-            const int f = list_[i]; Dress d; d.swim = 0; d.t = 0.4f; d.plate = true; int n = 18; while (n > 9 && FishHeight(f, n) > 14) --n; if (!w.s.count[f]) { if (kFish[f].rare == kLegend) { Say(sheet_, "?", cx - 2, cy + 5, 0xb98a96); continue; } d.shade = true; d.veil = 0xd9cdb8; d.edge = false; } else if (w.Rank(f, w.s.best[f]) == 3) sheet_.Rect(cx + 7, cy + 7, 2, 2, kHoneyC); DrawFish(sheet_, f, cx, cy, n, d); ++k;
+            const int i = top_ * kCols + next_; if (i >= Size()) { next_ = kCols * kRows; break; } const int cx = ox + next_ % kCols * kCellW + kCellW / 2, cy = oy + next_ / kCols * kCellH + kCellH / 2 - 1;
+            if (finds) { const bool is = w.s.finds[i]; if (is) DrawFind(to, i, cx, cy, 0, 0, false); else Say(to, "?", cx - 2, cy + 5, 0xc9b9a0); continue; }
+            const int f = list_[i]; Dress d; d.swim = 0; d.t = 0.4f; d.plate = true; int n = 18; while (n > 9 && FishHeight(f, n) > 14) --n; if (!w.s.count[f]) { if (kFish[f].rare == kLegend) { Say(to, "?", cx - 2, cy + 5, 0xb98a96); continue; } d.shade = true; d.veil = 0xd9cdb8; d.edge = false; } else if (w.Rank(f, w.s.best[f]) == 3) to.Rect(cx + 7, cy + 7, 2, 2, kHoneyC); DrawFish(to, f, cx, cy, n, d); ++k;
         }
-        const int dx = R(turn_ * 40); for (int y = 0; y < sheet_.h; ++y) for (int x = std::max(0, -dx); x < std::min(sheet_.w, sheet_.w - dx); ++x) p.data[(kY + y) * 160 + kX + x] = sheet_.data[y * sheet_.w + x + dx];
+        if (kPocket) KeepRows(p, kY, kY + kRows * kCellH), key_ = -1;      // the plate has its animal on the same sheet
+        const int dx = R(turn_ * 40); if (!kPocket) for (int y = 0; y < sheet_.h; ++y) for (int x = std::max(0, -dx); x < std::min(sheet_.w, sheet_.w - dx); ++x) p.data[(kY + y) * 160 + kX + x] = sheet_.data[y * sheet_.w + x + dx];
         const int rows = (Size() + kCols - 1) / kCols; if (rows > kRows) { p.Rect(156, kY + 2, 1, kRows * kCellH - 4, kPaper2); p.Rect(155, kY + 2 + top_ * (kRows * kCellH - 4) / rows, 3, std::max(4, kRows * (kRows * kCellH - 4) / rows), 0xb5a68c); }
         const int row = at_ / kCols - top_, x = kX + at_ % kCols * kCellW, y = kY + row * kCellH; if (row >= 0 && row < kRows) p.Box(x, y, kCellW, kCellH - 1, kBerryC);
         const int i = at_; const char* name = finds ? (w.s.finds[i] ? (zh ? kFinds[i].zh : kFinds[i].en) : g.T("Not found yet", "还没捡到")) : w.s.count[list_[i]] ? (FishName(list_[i], zh)) : kFish[list_[i]].rare == kLegend ? g.T("One of the old ones", "一条老家伙") : g.T("Not met yet", "还没见过"); p.Rect(4, 74, 156, 12, kPaper); p.Rect(8, 73, 146, 1, kPaper2); Say(p, name, 8, 83, finds ? (w.s.finds[i] ? kPaperInk : kFaint) : w.s.count[list_[i]] ? kPaperInk : kFaint); if (!finds && w.s.count[list_[i]]) Medal(p, w.Rank(list_[i], w.s.best[list_[i]]), 147, 77);
@@ -86,9 +89,9 @@ private:
     void Plate(Pen& p) {
         const World& w = g.w; const bool zh = g.zh; const int f = list_[at_]; const Species& s = kFish[f]; const bool known = w.s.count[f], old = s.rare == kLegend; char b[80];
         if (known) {
-            int n = std::clamp(PixelsFor(w.s.best[f] * 0.1f, 200) * 6 / 5, 44, 112); while (n > 26 && FishHeight(f, n) > 34) n -= 3; Dress d; d.plate = true; d.t = g.t; d.swim = 0.4f; if (key_ != f) { key_ = f; fish_t_ = -9; } if (g.t - fish_t_ > 0.12f) { fish_t_ = g.t; big().Rect(0, 0, 128, 38, kPaper); DrawFish(big(), f, 64, 19, n, d); } p.Lay(big(), 16, 1);
+            int n = std::clamp(PixelsFor(w.s.best[f] * 0.1f, 200) * 6 / 5, 44, 112); while (n > 26 && FishHeight(f, n) > 34) n -= 3; Dress d; d.plate = true; d.t = g.t; d.swim = 0.4f; if (key_ != f || wiped_ != Wiped()) { key_ = f; wiped_ = Wiped(); fish_t_ = -9; } if (g.t - fish_t_ > 0.12f) { fish_t_ = g.t; big().Rect(0, 0, 128, 38, kPaper); DrawFish(big(), f, 64, 19, n, d); } p.Lay(big(), 16, 1);
             const char* name = FishName(f, zh); Say(p, name, 8, 50, kPaperInk); Medal(p, w.Rank(f, w.s.best[f]), 13 + LettersWidth(name), 42); const int mm = w.s.best[f]; if (mm >= 1000) std::snprintf(b, sizeof b, "%d.%02d m", mm / 1000 / 10 * 10 + mm / 1000 % 10, mm / 10 % 100); else std::snprintf(b, sizeof b, "%d.%d cm", mm / 10, mm % 10); if (LettersWidth(name) + LettersWidth(b) < 125) Say(p, b, 154, 50, kFaint, Align::kRight);
-            const char* line = FishLine(f, zh); lines_ = SayWrap(p, line, 8, 62, 146, 2, kFaint, 0, 12); Clocks(p, s, 8, 78); BaitSign(p, s.bait, 76, 76, true); std::snprintf(b, sizeof b, "x%d", w.s.count[f]); Tiny(p, b, 90, 78, kFaint); if (lines_ < 3) DrawSign(p, Mark::kA, 146, 74, 0); LittleCard(p, 132, 77);
+            const char* line = FishLine(f, zh); lines_ = SayWrap(p, line, 8, 62, 146, 2, kFaint, 0, 12); Clocks(p, s, 8, 78); BaitSign(p, s.bait, 76, 76, true); std::snprintf(b, sizeof b, "x%d", w.s.count[f]); Tiny(p, b, 90, 78, kFaint); if (lines_ < 3) DrawSign(p, Mark::kA, 146, 74, 0); if (!kPocket) LittleCard(p, 132, 77);
         } else {
             Dress d; d.shade = true; d.veil = 0xd9cdb8; d.edge = false; d.t = g.t; int n = 84; while (n > 26 && FishHeight(f, n) > 32) n -= 3; if (old) { Postmark(p, 80, 21, 15, 0xc9b9a0, static_cast<int>(g.t * 3)); Say(p, "?", 78, 26, 0xb5a68c); } else DrawFish(p, f, 80, 20, n, d);
             Say(p, old ? g.T("One of the old ones", "一条老家伙") : g.T("Not met yet", "还没见过"), 8, 50, kFaint);
@@ -147,10 +150,10 @@ private:
         }
     }
     void LittleCard(Pen& p, int x, int y) { p.Rect(x, y, 10, 7, kPaper2); p.Box(x, y, 10, 7, kFaint); p.Rect(x + 6, y + 2, 2, 2, kBerryC); }
-    static Pen& big() { static Pen b(128, 38); return b; }
+    static Pen& big() { return Spare<2>(128, 38); }
     uint8_t paper_[kMostCerts] = {}; int earned_ = 0, open_ = 0;
     static constexpr int kMost = 176, kMostLetters = 480; uint16_t letter_[kMostLetters] = {}; int letters_ = -1;
-    int box_at_ = -1; Label box_is_;      // the chosen matchbox: looking it up means looking at all animals
+    unsigned wiped_ = 0; int box_at_ = -1; Label box_is_;      // the chosen matchbox: looking it up means looking at all animals
     Pen sheet_; uint16_t list_[kMost] = {}; int n_ = 0, page_ = 0, last_ = 0, at_ = 0, top_ = 0, box_ = 0, next_ = 0, lines_ = 0, from_ = 0, key_ = -1, seen_ = 0; fl t_ = 0, turn_ = 0, fish_t_ = -9; bool dirty_ = true, plate_ = false; PageId back_ = pgHarbour;
 };
 }  // namespace

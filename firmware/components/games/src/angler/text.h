@@ -10,6 +10,7 @@ namespace games::tide {
 #include "pack_ids.inc"
 bool OpenContent();                                         // false: the file is missing, damaged, or belongs to another version of the program
 bool HasContent();
+uint32_t ContentVersion();                                  // of the whole content of the pocket edition; 0: it plays with the small one in the program
 const char* Text(int id);                                   // "" when there is none
 Pack::Block Content(const char* name);
 }  // namespace games::tide

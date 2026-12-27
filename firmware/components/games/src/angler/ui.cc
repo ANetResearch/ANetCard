@@ -2,6 +2,8 @@
 #include <cstdio>
 
 #include "app.h"
+
+#include <cstdlib>
 #include "games/fine.h"
 
 namespace games::tide {
@@ -56,7 +58,16 @@ void Postmark(Pen& p, int x, int y, int r, uint32_t c, int turn) {
 void Medal(Pen& p, int rank, int x, int y) { static constexpr uint32_t k[4][2] = {{0x5a5560, 0x46424c}, {0xad7a4e, 0x7c5232}, {0xc6ccd2, 0x8b929c}, {0xf0c462, 0xb98238}}; p.Rect(x + 2, y, 3, 7, k[rank][0]); p.Rect(x + 1, y + 1, 5, 5, k[rank][0]); p.Rect(x, y + 2, 7, 3, k[rank][0]); p.Rect(x + 2, y + 6, 3, 1, k[rank][1]); p.Rect(x + 5, y + 4, 1, 2, k[rank][1]); p.Dot(x + 6, y + 4, k[rank][1]); if (rank) { p.Rect(x + 3, y + 2, 1, 3, kPaper); p.Rect(x + 2, y + 3, 3, 1, kPaper); } }
 void Blob(Pen& p, fl x, fl y, fl r, uint32_t c) { const int X = R(x), Y = R(y), n = static_cast<int>(r); for (int j = -n; j <= n; ++j) { const int q = static_cast<int>(std::sqrt(std::max(0.0f, r * r - j * j)) + 0.35f); p.Rect(X - q, Y + j, 2 * q + 1, 1, c); } }
 void Hoop(Pen& p, fl x, fl y, fl r, uint32_t c, fl a, fl b) { const int n = std::max(1, static_cast<int>(r * 7) + 1); const fl s = std::sin((b - a) / n), k = std::cos((b - a) / n); fl u = std::cos(a) * r, v = std::sin(a) * r; for (int i = 0; i <= n; ++i) { p.Dot(R(x + u), R(y + v), c); const fl w = u * k - v * s; v = u * s + v * k; u = w; } }
+#if TIDE_POCKET
+// The sheet of the pocket: rows of the picture, kept with 16 bits.
+void KeepRows(const Pen& p, int from, int to) { const uint32_t* s = p.data + from * 160; uint16_t* d = pocket_room.sheet + from * 160; for (int i = (to - from) * 160; i > 0; --i) { const uint32_t v = *s++; *d++ = static_cast<uint16_t>((v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f)); } }
+void TakeRows(Pen& p, int from, int to) { const uint16_t* s = pocket_room.sheet + from * 160; uint32_t* d = p.data + from * 160; for (int i = (to - from) * 160; i > 0; --i) { const uint32_t v = *s++; *d++ = kInk | (v & 0xf800) << 8 | (v & 0x07e0) << 5 | (v & 0x001f) << 3; } }
+Pen& Scratch(int) { static Pen none(1, 1, nullptr); std::abort(); return none; }      // 55 KB each: nothing in the pocket may ask for them
+#else
+void KeepRows(const Pen&, int, int) {}
+void TakeRows(Pen&, int, int) {}
 Pen& Scratch(int which) { static Pen a(kViewW, kViewH), b(kViewW, kViewH); return which ? b : a; }
+#endif
 void Dim(Pen& p, int k) { for (int i = 0, n = p.w * p.h; i < n; ++i) { const uint32_t v = p.data[i]; p.data[i] = (IsFine(v) ? kFineTag : kInk) | (((v & 0xff00ff) * k >> 8) & 0xff00ff) | (((v & 0xff00) * k >> 8) & 0xff00); } if (p.fine) p.fine->Wash(0, 1 - k / 256.0f); }
 void LittleMark(Pen& p, int x, int y) {
     static constexpr const char* a[] = {"..rrrrrrr..", ".rkkkkkkkr.", "rkkrkkkrkkr", "rkkkkkkkkkr", "rkkwkkkwkkr", "rkkwkkkwkkr", "rkkkkkkkkkr", "rkkkwwwkkkr", ".rkkkkkkkr.", "..rrkkrrr..", "...rkr....."}; p.Draw(Art(a), x, y, Inks{{'r', kSignal}, {'k', 0x100f12}, {'w', 0xffffff}});
