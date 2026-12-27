@@ -590,7 +590,8 @@ void Console(const char* args) {
     else if (starts("wipe")) {     // the bench's own store and folder
 #ifdef ANET_TEST_STORE
         Hold h;
-        if (vault) { home::Wipe(vault); vault->Close(); unlink(kFile); }
+        if (vault) { home::Wipe(vault); home::Block(vault, true); vault->Close(); std::printf("HC mind wipe file=%d\n", unlink(kFile)); }
+        return;      // nothing opens it again: the state below would
 #endif
     }
 #endif
