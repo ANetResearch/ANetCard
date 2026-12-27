@@ -23,6 +23,15 @@
 #include "config.h"
 #include "esp_codec_dev_defaults.h"
 
+// A bench image is driven by scripts, in a room with people: it hears nothing, whatever is pressed.
+static esp_err_t ReadMicrophone(i2s_chan_handle_t from, void* to, size_t size, size_t* got, uint32_t wait_ms) {
+    const esp_err_t r = i2s_channel_read(from, to, size, got, wait_ms);
+#ifdef ANET_TEST_BUILD
+    memset(to, 0, size);
+#endif
+    return r;
+}
+
 namespace hw {
 namespace {
 
@@ -368,9 +377,9 @@ esp_err_t AudioRecordStream(BlockCallback callback, void* context) {
     int16_t mono[kFrames];
     size_t got = 0;
     // Discard the stale DMA contents.
-    for (int i = 0; i < 4; ++i) i2s_channel_read(rx, stereo, sizeof(stereo), &got, 200);
+    for (int i = 0; i < 4; ++i) ReadMicrophone(rx, stereo, sizeof(stereo), &got, 200);
     while (true) {
-        esp_err_t result = i2s_channel_read(rx, stereo, sizeof(stereo), &got, 500);
+        esp_err_t result = ReadMicrophone(rx, stereo, sizeof(stereo), &got, 500);
         if (result != ESP_OK) return result;
         const size_t frames = got / (2 * sizeof(int16_t));
         int peak = 0;
@@ -439,11 +448,11 @@ esp_err_t AudioRecord(int16_t* samples, size_t count, LevelCallback level_cb, vo
     if (!AudioReady() || AudioInput() != ESP_OK) return ESP_ERR_INVALID_STATE;
     size_t got = 0;
     // Discard ~100 ms of stale DMA data.
-    for (int i = 0; i < 2; ++i) i2s_channel_read(rx, block, sizeof(block), &got, 200);
+    for (int i = 0; i < 2; ++i) ReadMicrophone(rx, block, sizeof(block), &got, 200);
     int left_max = 0;
     int right_max = 0;
     for (size_t done = 0; done < count;) {
-        esp_err_t result = i2s_channel_read(rx, block, sizeof(block), &got, 500);
+        esp_err_t result = ReadMicrophone(rx, block, sizeof(block), &got, 500);
         if (result != ESP_OK) return result;
         const size_t frames = std::min(got / (2 * sizeof(int16_t)), count - done);
         int left = 0;
@@ -517,7 +526,7 @@ void StressTask(void*) {
         last = now;
         // Drain stale microphone data first, then count from a clean state.
         if (stress_report.blocks_in == 8) rx_base = receive_overflows.load();
-        if (i2s_channel_read(rx, in, sizeof(in), &done, 200) == ESP_OK) {
+        if (ReadMicrophone(rx, in, sizeof(in), &done, 200) == ESP_OK) {
             stress_report.blocks_in++;
             for (size_t i = 0; i < done / sizeof(int16_t); ++i) peak = std::max(peak, std::abs(static_cast<int>(in[i])));
         }

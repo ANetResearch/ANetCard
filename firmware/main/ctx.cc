@@ -459,6 +459,8 @@ void Console(const char* args) {
         else if (!std::strncmp(args, "direct ", 7)) { SetDirect(!std::strcmp(args + 7, "on")); Token(t); std::printf("HC ctx token=%s\n", t); }
         else if (!std::strcmp(args, "code")) { NewCode(c); std::printf("HC ctx code=%s\n", c); }
         else if (!std::strcmp(args, "page")) ui::Push(Page());
+        else if (!std::strcmp(args, "where")) std::printf("HC ctx where=%s\n", ui::TopPage() ? ui::TopPage()->Name() : "home");
+        else if (!std::strncmp(args, "focus ", 6) && IsPage(ui::TopPage())) { ui::TopPage()->focus = std::clamp(std::atoi(args + 6), 0, std::max(0, ui::TopPage()->FocusCount() - 1)); ui::RequestFullRedraw(); }
         else if (!std::strncmp(args, "usb ", 4)) SetUsb(static_cast<Usb>(std::clamp(std::atoi(args + 4), 0, 2)));
         else if (!std::strcmp(args, "on") || !std::strcmp(args, "off")) { SetOn(args[1] == 'n'); Settle(); }
         else if (!std::strcmp(args, "forget")) for (int i = 0; i < kComputers; ++i) Remove(i);
