@@ -7,7 +7,7 @@ description: Answers "what would I think", "how did I decide this before", "what
 
 The card holds what a person said, decided and thought, with days and reasons. It is a record of a person, not the person.
 
-1. Call `context_search` with the question in the owner's language; then again with the two or three things the question is really about (money, courage, family, craft). For a large question call `context_pack`.
+1. Call `context_search` with the question in the owner's language; then again with the two or three things the question is really about (money, courage, family, craft). For a large question call `context_list`.
 2. Answer in three parts, in this order, and keep them apart:
    - **On record.** What the memories say, each with its day. Quote words of kind `words` exactly, everything else in your own sentence.
    - **From that.** What follows for this question, said as your conclusion: "Two of their decisions went the same way, so they would probably …". Say how sure you are and what speaks against it. A later memory outweighs an earlier one; say so when a view changed.

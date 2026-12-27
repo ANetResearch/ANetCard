@@ -18,7 +18,7 @@
 2. 记忆的种类与可见范围
 -----------------------
 
-种类有八种：事实、喜好、决定、人、工作、看法、事件、原话。可见范围有三档：
+种类有九种：事实、喜好、决定、人、工作、看法、事件、原话、未了结的事。每条可以注明所属的项目。可见范围有三档：
 
 .. list-table::
    :header-rows: 1
@@ -46,33 +46,11 @@
 4. 带到其他 AI 工具
 -------------------
 
-``tools/context/anet_context.py`` 用一根 USB 线连接卡片与电脑，只需要 Python 3.9，不需要安装其他软件，电脑上不留副本。
-
-.. code-block:: console
-
-   $ claude mcp add anet-card -- python3 /path/to/anet_context.py mcp
-   $ python3 anet_context.py find "屏幕能不能移动"
-   $ python3 anet_context.py pack -o context.md
-
-作为 MCP 服务，它提供五个工具：``card_status``、``context_pack``、``context_search``、``context_remember``、
-``context_forget``。不支持 MCP 的工具可以直接使用 ``pack`` 生成的 Markdown 文件；该文件是明文，由主人自行保管。
+卡片自身就是供 AI 程序使用的服务器，经 USB 线或主人允许的局域网使用；配对、许可、协议与威胁见 :doc:`context-server`。
 ``tools/context/skills`` 另有两份技能：``ask-my-memory`` 用于做决定之前查对以往的想法，``tidy-my-memory`` 用于定期清理。
 
-串口协议每行一条，以 ``@M`` 开头，内容为 JSON，``i`` 为编号，回答带同一个编号。
-
-.. code-block:: text
-
-   @M {"i":1,"op":"hello"}
-   @M {"i":2,"op":"ask","app":"Claude Code","for":"设计下一版外壳","write":0}
-   @M {"i":2,"ok":1,"t":"…","minutes":60,"sens":"open","write":0}
-   @M {"i":3,"op":"find","t":"…","q":"屏幕能不能移动"}
-
-其余操作为 ``list``、``add``、``forget``、``bye``。拒绝时 ``ok`` 为 0，``why`` 为 ``refused``、``no answer``、``busy`` 等。
-询问页出现后的前 0.7 秒不接受按键，以免把原本按给上一页的键当作同意。
-
-**电脑不能替主人同意。** 串口控制台可以模拟按键，用于开发测试；这样的按键不算同意，记忆页不能经串口截屏，
-控制台也不显示、不更改记忆。以环境变量 ``ANETCARD_TEST_BUILD=1`` 编译的测试固件没有这些限制，只用于台架，
-连接时会声明自己是测试固件，不得发布。
+以环境变量 ``ANETCARD_TEST_BUILD=1`` 编译的测试固件接受控制台模拟的按键，并使用单独的记忆文件与密钥；只用于台架，不得发布。
+``ANETCARD_TEST_BUILD=show`` 同样使用单独的文件，但只接受手按键。
 
 5. 存储格式与备份
 -----------------

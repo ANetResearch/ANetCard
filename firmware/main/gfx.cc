@@ -390,18 +390,25 @@ uint32_t NextCodePoint(const char*& p) {
     return code;
 }
 
-const anet_cjk_glyph_t* FindCjk(const anet_cjk_font_t* cjk, uint32_t code) {
-    if (!cjk || code > 0xFFFF) return nullptr;
+bool FindCjk(const anet_cjk_font_t* cjk, uint32_t code, anet_cjk_glyph_t* out) {
+    if (!cjk || code > 0xFFFF) return false;
     int lo = 0;
     int hi = cjk->count - 1;
     while (lo <= hi) {
         const int mid = (lo + hi) / 2;
-        const uint16_t c = cjk->glyphs[mid].code;
-        if (c == code) return &cjk->glyphs[mid];
+        const uint16_t c = cjk->codes ? cjk->codes[mid] : cjk->glyphs[mid].code;
+        if (c == code) {
+            if (!cjk->codes) { *out = cjk->glyphs[mid]; return true; }
+            *out = cjk->glyphs[cjk->picks[2 * mid]];
+            out->code = c;
+            out->offset = cjk->blocks[mid / 16];
+            for (int i = mid & ~15; i < mid; ++i) out->offset += cjk->picks[2 * i + 1];
+            return true;
+        }
         if (c < code) lo = mid + 1;
         else hi = mid - 1;
     }
-    return nullptr;
+    return false;
 }
 
 // Advance of a code point that has no glyph: a narrow gap, so missing
@@ -413,8 +420,8 @@ int MissingAdvance(const anet_font_t& font) { return font.height / 2; }
 // uneven gaps), and glyphs are placed at the rounded running position.
 int Advance(const anet_font_t& font, uint32_t code) {
     if (code <= 126) return font.glyphs[code].advance;
-    const anet_cjk_glyph_t* glyph = FindCjk(font.cjk, code);
-    return 4 * (glyph ? glyph->advance : MissingAdvance(font));
+    anet_cjk_glyph_t glyph;
+    return 4 * (FindCjk(font.cjk, code, &glyph) ? glyph.advance : MissingAdvance(font));
 }
 
 int QuarterToPixels(int q) { return (q + 2) >> 2; }
@@ -443,27 +450,39 @@ void Unpack(const uint8_t* p, const uint16_t* model, int width, int height, uint
         std::memcpy(above, row, width + 2);
     }
 }
+#if CONFIG_IDF_TARGET_ESP32C6
+// No external memory: one glyph at a time, unpacked for every drawing.
+const uint8_t* Unpacked(const anet_cjk_font_t& font, const anet_cjk_glyph_t& glyph) {
+    static uint8_t memory[384];              // the largest of the program's fonts is 26 by 26 pixels, 338 bytes
+    if (glyph.width > 64 || (glyph.width + 1u) / 2 * glyph.height > sizeof(memory)) return nullptr;
+    Unpack(font.bitmap + glyph.offset, font.model, glyph.width, glyph.height, memory);
+    return memory;
+}
+#else
 // The glyphs used last stay unpacked: a page draws the same ones in every picture.
 const uint8_t* Unpacked(const anet_cjk_font_t& font, const anet_cjk_glyph_t& glyph) {
     constexpr int kSets = 64, kWays = 3, kSize = 512;
-    struct Place { const anet_cjk_glyph_t* glyph; uint32_t used; };
+    struct Place { const uint8_t* packed; uint32_t used; };
     static Place places[kSets][kWays];
     static uint8_t* memory = nullptr;
     static uint32_t clock = 0;
     if (glyph.width > 64 || (glyph.width + 1) / 2 * glyph.height > kSize) return nullptr;
     if (!memory) memory = static_cast<uint8_t*>(heap_caps_malloc(kSets * kWays * kSize, MALLOC_CAP_SPIRAM));
     if (!memory) return nullptr;
+    const uint8_t* const packed = font.bitmap + glyph.offset;
     const int set = (glyph.code * 31u + glyph.height * 7u + (reinterpret_cast<uintptr_t>(&font) >> 3)) % kSets;
     int oldest = 0;
     for (int i = 0; i < kWays; ++i) {
-        if (places[set][i].glyph == &glyph) { places[set][i].used = ++clock; return memory + (set * kWays + i) * kSize; }
+        if (places[set][i].packed == packed) { places[set][i].used = ++clock; return memory + (set * kWays + i) * kSize; }
         if (places[set][i].used < places[set][oldest].used) oldest = i;
     }
     uint8_t* out = memory + (set * kWays + oldest) * kSize;
-    places[set][oldest] = {&glyph, ++clock};
-    Unpack(font.bitmap + glyph.offset, font.model, glyph.width, glyph.height, out);
+    places[set][oldest] = {packed, ++clock};
+    Unpack(packed, font.model, glyph.width, glyph.height, out);
     return out;
 }
+
+#endif
 
 void DrawCjk(const anet_font_t& font, const anet_cjk_glyph_t& glyph, int x, int y, Color color) {
     // Baseline shared with the Latin glyphs of the same font.
@@ -491,10 +510,10 @@ int Text(const anet_font_t& font, int x0, int y, const char* text, Color color) 
         const uint32_t code = NextCodePoint(p);
         const int x = x0 + QuarterToPixels(q);
         if (code > 126) {
-            const anet_cjk_glyph_t* glyph = FindCjk(font.cjk, code);
-            if (glyph) {
-                DrawCjk(font, *glyph, x, y, color);
-                q += 4 * glyph->advance;
+            anet_cjk_glyph_t glyph;
+            if (FindCjk(font.cjk, code, &glyph)) {
+                DrawCjk(font, glyph, x, y, color);
+                q += 4 * glyph.advance;
             } else {
                 diag::Glyph(code);   // drawn as a gap: the journal says which character
                 q += 4 * MissingAdvance(font);
