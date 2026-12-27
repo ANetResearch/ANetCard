@@ -25,6 +25,7 @@ namespace {
 
 constexpr char kMount[] = "/store";
 constexpr char kContacts[] = "/store/contacts.bin";
+constexpr char kContactsNew[] = "/store/contacts.new";
 static_assert(sizeof(Contact) == 176, "contacts.bin record size");
 constexpr char kMessages[] = "/store/m";
 constexpr char kVoice[] = "/store/v";
@@ -169,16 +170,31 @@ void SortContacts() {
 
 esp_err_t WriteContacts() {
     Recount();
-    FILE* f = std::fopen(kContacts, "wb");
+    // A short list lies in one block of the flash, and a block changes as a whole (safe_store.cc): as long as its length stays, it is written where it is.
+    struct stat st;
+    const size_t size = contact_count * sizeof(Contact);
+    if (size && size <= 4096 && stat(kContacts, &st) == 0 && static_cast<size_t>(st.st_size) == size) {
+        FILE* f = std::fopen(kContacts, "r+b");
+        if (!f) return ESP_FAIL;
+        const bool ok = std::fwrite(contacts, 1, size, f) == size;
+        changed = true;
+        return std::fclose(f) == 0 && ok ? ESP_OK : ESP_FAIL;
+    }
+    // Otherwise a new file, then in place of the old one: emptied and filled again it would be lost with the power.
+    FILE* f = std::fopen(kContactsNew, "wb");
     if (!f) return ESP_FAIL;
     const size_t n = std::fwrite(contacts, sizeof(Contact), contact_count, f);
-    std::fclose(f);
+    const bool closed = std::fclose(f) == 0;
+    if (n != static_cast<size_t>(contact_count) || !closed) { unlink(kContactsNew); return ESP_FAIL; }
+    unlink(kContacts);
+    if (rename(kContactsNew, kContacts) != 0) return ESP_FAIL;      // LoadContacts finds it
     changed = true;
     return n == static_cast<size_t>(contact_count) ? ESP_OK : ESP_FAIL;
 }
 
 void LoadContacts() {
     struct stat st;
+    if (stat(kContacts, &st) != 0) rename(kContactsNew, kContacts);      // the power went between the two steps
     const int stored = stat(kContacts, &st) == 0 ? std::min<int>(kMaxContacts, st.st_size / sizeof(Contact)) : 0;
     if (!Reserve(stored)) return;
     FILE* f = std::fopen(kContacts, "rb");
