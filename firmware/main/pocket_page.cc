@@ -317,6 +317,7 @@ private:
     // A handshake with the network needs the memory the game wants: it is waited for, and no new one begins while the page is open (card.cc).
     bool Try() {
         if (by_ui_ && !asked_) { by_ui_ = false; asked_ = true; return true; }      // first the words, then the work
+        if (copied_ == 0 && anode::Busy() && esp_timer_get_time() - since_open_ < 20000000) { by_ui_ = false; return false; }      // looking on the TF card takes 14 KB: not beside a fetch
         if (copied_ >= 0 && (copied_ > 0 || pocket_content::Wanted())) { by_ui_ = false; const int k = pocket_content::Step(); if (k < 0 || k == 100) { copied_ = -1; since_open_ = esp_timer_get_time(); } else copied_ = std::max(1, k); return true; }      // the rest of the coast comes from the TF card, once
         copied_ = -1; const int64_t waited = esp_timer_get_time() - since_open_; if ((anode::Busy() && waited < 20000000) || (!Enough() && waited < 8000000)) { by_ui_ = false; return false; }      // soon after the card has started, the network still holds memory that it gives back
         if (!Open()) { open_ = false; Close(); ui::Pop(); ui::Toast(T("Not enough memory now", "现在内存不够"), true); return false; }
