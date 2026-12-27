@@ -87,8 +87,9 @@ int main(int argc, char** v) {
     }
     if (what == "turns") {      // the content goes and comes between two openings: whole, small, whole ... Nothing may still point into the one before
         Card c; Fingers f; int bad = 0; for (int k = 0; k < std::atoi(v[2]); ++k) {
-            const bool small = k % 3 == 1; if (small) setenv("GAMES_SMALL", "1", 1); else unsetenv("GAMES_SMALL"); Pocket* g = Pocket::Open(k + 1, frame); if (!g) return 3; if ((Pocket::Content() == 0) != small) ++bad; const Pack::Block snd = Content("sounds"); c.mix.Open(snd.data, snd.size);
-            g->Auto(); for (int i = 0; i < 9 * 1200; ++i) { g->Run(0.05 + 1e-7, f, c); if (g->Fresh()) g->Draw(); } c.mix.Stop(); delete g; Pocket::Release();
+            const bool small = k % 3 == 1; if (small) setenv("GAMES_SMALL", "1", 1); else unsetenv("GAMES_SMALL"); void* at = k & 1 ? std::memset(std::malloc(Pocket::Largest()), 0xa5, Pocket::Largest()) : nullptr;      // every second one lives in a room given to it, which is not empty
+            Pocket* g = Pocket::Open(k + 1, frame, at); if (!g) return 3; if ((Pocket::Content() == 0) != small || (at && g != at)) ++bad; const Pack::Block snd = Content("sounds"); c.mix.Open(snd.data, snd.size);
+            g->Auto(); for (int i = 0; i < 9 * 1200; ++i) { g->Run(0.05 + 1e-7, f, c); if (g->Fresh()) g->Draw(); } c.mix.Stop(); if (at) g->~Pocket(), std::free(at); else delete g; Pocket::Release();
         }
         std::printf("%s turns, %d wrong\n", v[2], bad); return bad;
     }

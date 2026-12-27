@@ -171,7 +171,7 @@ public:
             if (FILE* f = std::fopen(path, "rb")) { std::setvbuf(f, nullptr, _IONBF, 0); n = static_cast<int>(std::fread(data, 1, most, f)); std::fclose(f); }
             else n = errno == ENOENT || errno == ENOTDIR ? 0 : -1;
         }
-        store::Pin(false); store::Release(); return n;      // mounted it would hold 9 KB for 45 s more
+        store::Pin(false); read = true; return n;      // the volume is released after this step: the game reads several records in one
     }
     bool Save(const char* name, const void* data, int n) override {
         const int64_t t0 = esp_timer_get_time(); store::Pin(true); bool ok = false;
@@ -188,7 +188,7 @@ public:
         const time_t now = time(nullptr); tm t{}; localtime_r(&now, &t); const int y = t.tm_year + 1900 - (t.tm_mon < 2), m = (t.tm_mon + 10) % 12, era = y / 400, yoe = y - era * 400, doy = (153 * m + 2) / 5 + t.tm_mday - 1;
         return {true, era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468, t.tm_hour * 60 + t.tm_min};
     }
-    uint32_t save_ms = 0, saves = 0, pulses = 0; bool saved = false;
+    uint32_t save_ms = 0, saves = 0, pulses = 0; bool saved = false, read = false;
 };
 Card card;
 
@@ -242,7 +242,8 @@ public:
         if (give_.load()) { ui::Pop(); return false; }      // somebody wants to write where the content lies
         if (!game_) return Try();
         if (room->dark.exchange(false) && !game_->Paused()) fingers_->Clear(), game_->Start();      // once: a key that comes during the pause, with the display dark, is for the pause
-        const int64_t t0 = esp_timer_get_time(); fingers_->Read(); game_->Run(dt, *fingers_, card); const int64_t t1 = esp_timer_get_time(); step_us_ += t1 - t0; step_most_ = std::max(step_most_, t1 - t0); if (t1 - t0 > 60000) std::printf("HC games long step ms=%.1f page=%s\n", (t1 - t0) / 1000.0, game_->Where());
+        const int64_t t0 = esp_timer_get_time(); fingers_->Read(); game_->Run(dt, *fingers_, card); if (card.read) card.read = false, store::Release();      // mounted it would hold 9 KB for 45 s more
+        const int64_t t1 = esp_timer_get_time(); step_us_ += t1 - t0; step_most_ = std::max(step_most_, t1 - t0); if (t1 - t0 > 60000) std::printf("HC games long step ms=%.1f page=%s\n", (t1 - t0) / 1000.0, game_->Where());
         if (game_->Over()) { ui::Pop(); return false; }
         if (script_) Follow();
         Lamps();
