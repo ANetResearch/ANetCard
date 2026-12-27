@@ -1,4 +1,4 @@
-// "Tidings", the pocket edition, for a card with 60 KB of memory to spare (ESP32-C6): the old pier, the rules of the full edition, no packed file. It stands on no shelf: a page
+// "Tidings", the pocket edition, for a card with 60 KB of memory to spare (ESP32-C6): the home coast from a content outside the program, or the old pier alone, by the rules of the full edition. It stands on no shelf: a page
 // of the card runs it directly. It paints into the picture memory of the card and needs no other for its pictures; everything it takes is given back when it is deleted.
 #pragma once
 #include "games/game.h"
@@ -12,6 +12,10 @@ public:
     static int Need();                                         // so many bytes at least, in the largest piece Largest()
     static int Largest();
     static unsigned Content();                                 // the version of the whole content; 0: the small one in the program, with the old pier alone
+    // Where the parts of the whole content belong: a data partition, its kind, where in it, how much room there is. For whoever puts them there, before Need(), Content() or Open() is called for the first time.
+    struct Part { const char* partition; int kind; uint32_t at, room; };
+    static bool PartAt(int i, Part* p);
+    static uint32_t Key();                                     // the content this program was made with: the block "id" of every part
     static bool Sounds(const uint8_t** data, uint32_t* size);  // for PocketMixer::Open; after Open()
     virtual void Anew() = 0;                                   // somebody else has written into the picture memory
     virtual bool GoTo(const char* word) = 0;                    // for tests: straight to a page, with enough of everything; only in the game that plays by itself, which saves nothing

@@ -34,6 +34,8 @@ bool OpenWhole() {
 FishTable kFish;
 bool Complete() { return complete; }
 uint32_t ContentVersion() { return complete ? version : 0; }
+const Pack::Place* PartOf(int i) { return i >= 0 && i < kPartN ? kParts + i : nullptr; }
+uint32_t ProgramKey() { return kContentKey; }
 bool OpenContent() {
     if (complete || number) return true; if (!std::getenv("GAMES_SMALL") && OpenWhole()) return true;
 #if ESP_PLATFORM

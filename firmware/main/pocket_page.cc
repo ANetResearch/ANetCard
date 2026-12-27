@@ -37,6 +37,7 @@
 #include "hw.h"
 #include "i18n.h"
 #include "look.h"
+#include "pocket_content.h"
 #include "power.h"
 #include "store.h"
 
@@ -183,8 +184,8 @@ public:
     bool FadeTransition() const override { return true; }
     uint32_t IdleTimeoutMs() const override { return game_ && !game_->Paused() ? 300000 : 60000; }      // a game without an end must not burn all night
 
-    void Enter() override { open_ = true; since_open_ = esp_timer_get_time(); by_ui_ = true; asked_ = false; std::fill(shown_, shown_ + 6, 255); Count(); }
-    void Leave() override { open_ = false; Close(); }
+    void Enter() override { open_ = true; since_open_ = esp_timer_get_time(); by_ui_ = true; asked_ = false; copied_ = 0; std::fill(shown_, shown_ + 6, 255); Count(); }
+    void Leave() override { open_ = false; pocket_content::End(); Close(); }
 
     bool HandleKey(const hw::KeyEvent& e) override {
         int k;
@@ -223,7 +224,7 @@ public:
     // For the interface. It has cleared the picture memory, so that the picture is painted anew, spread over it, and painted once more afterwards.
     void Draw() override {
         by_ui_ = true; sent_at_ = esp_timer_get_time();
-        if (!game_) { if (asked_) gfx::TextCentered(kFontUi, gfx::kWidth / 2, gfx::kHeight / 2 - kFontUi.height / 2, T("One moment", "请稍候"), look::kMuted); return; }
+        if (!game_) { if (asked_) { char b[64]; if (copied_ > 0) std::snprintf(b, sizeof b, T("Copying from the TF card: %d%%", "正在从 TF 卡复制：%d%%"), copied_); gfx::TextCentered(kFontUi, gfx::kWidth / 2, gfx::kHeight / 2 - kFontUi.height / 2, copied_ > 0 ? b : T("One moment", "请稍候"), look::kMuted); } return; }
         Show();
     }
     void Show() { if (!game_) return; UntilSent(); game_->Forget(); game_->Anew(); game_->Draw(); game_->Spread(); }
@@ -282,7 +283,8 @@ private:
     // A handshake with the network needs the memory the game wants: it is waited for, and no new one begins while the page is open (card.cc).
     bool Try() {
         if (by_ui_ && !asked_) { by_ui_ = false; asked_ = true; return true; }      // first the words, then the work
-        const int64_t waited = esp_timer_get_time() - since_open_; if ((anode::Busy() && waited < 20000000) || (!Enough() && waited < 8000000)) { by_ui_ = false; return false; }      // soon after the card has started, the network still holds memory that it gives back
+        if (copied_ >= 0 && (copied_ > 0 || pocket_content::Wanted())) { by_ui_ = false; const int k = pocket_content::Step(); if (k < 0 || k == 100) { copied_ = -1; since_open_ = esp_timer_get_time(); } else copied_ = std::max(1, k); return true; }      // the rest of the coast comes from the TF card, once
+        copied_ = -1; const int64_t waited = esp_timer_get_time() - since_open_; if ((anode::Busy() && waited < 20000000) || (!Enough() && waited < 8000000)) { by_ui_ = false; return false; }      // soon after the card has started, the network still holds memory that it gives back
         if (!Open()) { open_ = false; Close(); ui::Pop(); ui::Toast(T("Not enough memory now", "现在内存不够"), true); return false; }
         std::printf("HC games open content=%u free=%u largest=%u\n", games::Pocket::Content(), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
         by_ui_ = false; Count(); return false;
@@ -336,6 +338,7 @@ private:
 
     games::Pocket* game_ = nullptr; Fingers* fingers_ = nullptr;
     bool open_ = false, by_ui_ = false, asked_ = false, script_ = false; int landing_ = 0, landed_ = 0, lost_ = 0; uint32_t gaps_ = 0, pulses_ = 0; int64_t script_at_ = 0; const char* where_ = ""; uint8_t shown_[6] = {}; size_t free_before_ = 0;
+    int copied_ = 0;      // per cent; -1: there is nothing to copy
     int64_t since_open_ = 0, sent_at_ = 0, lamps_at_ = 0, since_ = 0, step_us_ = 0, draw_us_ = 0, wait_us_ = 0, copy_us_ = 0, step_most_ = 0, draw_most_ = 0; uint32_t pictures_ = 0;
 };
 PocketPage page;

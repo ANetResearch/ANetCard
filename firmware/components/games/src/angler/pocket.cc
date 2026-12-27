@@ -163,6 +163,8 @@ App& PocketApp(Pocket& g) { return static_cast<PocketGame&>(g).app(); }
 }  // namespace tide
 
 unsigned Pocket::Content() { return tide::OpenContent() ? tide::ContentVersion() : 0; }
+bool Pocket::PartAt(int i, Part* p) { const Pack::Place* w = tide::PartOf(i); if (w) *p = {w->partition, w->kind, w->at, w->room}; return w != nullptr; }
+uint32_t Pocket::Key() { return tide::ProgramKey(); }
 int Pocket::Largest() { return static_cast<int>(sizeof(tide::PocketGame)); }
 int Pocket::Need() { return Largest() + (tide::OpenContent() && tide::Complete() ? 8192 : 4096); }      // the game, and its pages
 Pocket* Pocket::Open(uint32_t seed, void* frame) {
