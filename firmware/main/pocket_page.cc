@@ -24,6 +24,7 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_random.h>
+#include <esp_partition.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -62,7 +63,7 @@ struct Room {
     std::atomic<bool> failed{false}; std::atomic<uint32_t> send_us{0}, send_most{0}, rows{0}, windows{0};
     std::atomic<uint32_t> gaps{0}, level{0}, level_least{~0u}, blocks{0}, mix_left{0}, motion_left{0}, readings{0}, late{0}, lost{0}, longest{0};
 };
-Room* room = nullptr;
+Room* room = nullptr; std::atomic<bool> give_{false};
 
 // Above everything that paints or talks to the network: a block of 15 ms takes less than one to mix.
 void MixTask(void*) {
@@ -184,8 +185,8 @@ public:
     bool FadeTransition() const override { return true; }
     uint32_t IdleTimeoutMs() const override { return game_ && !game_->Paused() ? 300000 : 60000; }      // a game without an end must not burn all night
 
-    void Enter() override { open_ = true; since_open_ = esp_timer_get_time(); by_ui_ = true; asked_ = false; copied_ = 0; std::fill(shown_, shown_ + 6, 255); Count(); }
-    void Leave() override { open_ = false; pocket_content::End(); Close(); }
+    void Enter() override { open_ = true; mine_ = xTaskGetCurrentTaskHandle(); hw::NetHold(true); since_open_ = esp_timer_get_time(); by_ui_ = true; asked_ = false; copied_ = 0; std::fill(shown_, shown_ + 6, 255); Count(); }
+    void Leave() override { open_ = false; mine_ = nullptr; hw::NetHold(false); pocket_content::End(); Close(); }
 
     bool HandleKey(const hw::KeyEvent& e) override {
         int k;
@@ -209,9 +210,10 @@ public:
 
     bool Update(float dt) override {
         if (!open_) return false;
+        if (give_.load()) { ui::Pop(); return false; }      // somebody wants to write where the content lies
         if (!game_) return Try();
         if (room->dark.exchange(false) && !game_->Paused()) fingers_->Clear(), game_->Start();      // once: a key that comes during the pause, with the display dark, is for the pause
-        const int64_t t0 = esp_timer_get_time(); fingers_->Read(); game_->Run(dt, *fingers_, card); const int64_t t1 = esp_timer_get_time(); step_us_ += t1 - t0; step_most_ = std::max(step_most_, t1 - t0);
+        const int64_t t0 = esp_timer_get_time(); fingers_->Read(); game_->Run(dt, *fingers_, card); const int64_t t1 = esp_timer_get_time(); step_us_ += t1 - t0; step_most_ = std::max(step_most_, t1 - t0); if (t1 - t0 > 60000) std::printf("HC games long step ms=%.1f page=%s\n", (t1 - t0) / 1000.0, game_->Where());
         if (game_->Over()) { ui::Pop(); return false; }
         if (script_) Follow();
         Lamps();
@@ -229,6 +231,8 @@ public:
     }
     void Show() { if (!game_) return; UntilSent(); game_->Forget(); game_->Anew(); game_->Draw(); game_->Spread(); }
 
+    bool There() const { return mine_ != nullptr; }
+    bool Mine() const { return mine_ == xTaskGetCurrentTaskHandle(); }
     bool Playing() const { return game_ != nullptr; }
     void Watch() { if (game_) game_->Auto(); }
     void Jump(const char* word) { const bool ok = game_ && game_->GoTo(word); Count(); std::printf("HC games jump ok=%d to=%s\n", ok, word); }
@@ -286,7 +290,7 @@ private:
         if (copied_ >= 0 && (copied_ > 0 || pocket_content::Wanted())) { by_ui_ = false; const int k = pocket_content::Step(); if (k < 0 || k == 100) { copied_ = -1; since_open_ = esp_timer_get_time(); } else copied_ = std::max(1, k); return true; }      // the rest of the coast comes from the TF card, once
         copied_ = -1; const int64_t waited = esp_timer_get_time() - since_open_; if ((anode::Busy() && waited < 20000000) || (!Enough() && waited < 8000000)) { by_ui_ = false; return false; }      // soon after the card has started, the network still holds memory that it gives back
         if (!Open()) { open_ = false; Close(); ui::Pop(); ui::Toast(T("Not enough memory now", "现在内存不够"), true); return false; }
-        std::printf("HC games open content=%u free=%u largest=%u\n", games::Pocket::Content(), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+        std::printf("HC games open content=%u pages=%d free=%u largest=%u\n", games::Pocket::Content(), games::Pocket::FirstPage(), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
         by_ui_ = false; Count(); return false;
     }
     static bool Enough() {
@@ -316,7 +320,7 @@ private:
         }
         const bool had = game_; delete game_; game_ = nullptr; delete fingers_; fingers_ = nullptr; if (room && room->idle && !room->send.load()) vSemaphoreDelete(room->idle), room->idle = nullptr;
         if (room && (room->mix.load() || room->motion.load() || room->send.load())) ESP_LOGE("games", "a task did not end"); else delete room;      // rather lost than taken from under it
-        room = nullptr; store::Release(); hw::LedsOff();
+        room = nullptr; games::Pocket::Release(); store::Release(); hw::LedsOff();
         if (had) std::printf("HC games closed free=%u before=%u\n", static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)), static_cast<unsigned>(free_before_));
     }
     // Hands over the rows that have changed. Nothing is on its way: UntilSent.
@@ -338,10 +342,20 @@ private:
 
     games::Pocket* game_ = nullptr; Fingers* fingers_ = nullptr;
     bool open_ = false, by_ui_ = false, asked_ = false, script_ = false; int landing_ = 0, landed_ = 0, lost_ = 0; uint32_t gaps_ = 0, pulses_ = 0; int64_t script_at_ = 0; const char* where_ = ""; uint8_t shown_[6] = {}; size_t free_before_ = 0;
+    TaskHandle_t mine_ = nullptr;      // of the interface, while the page is there
     int copied_ = 0;      // per cent; -1: there is nothing to copy
     int64_t since_open_ = 0, sent_at_ = 0, lamps_at_ = 0, since_ = 0, step_us_ = 0, draw_us_ = 0, wait_us_ = 0, copy_us_ = 0, step_most_ = 0, draw_most_ = 0; uint32_t pictures_ = 0;
 };
 PocketPage page;
+}  // namespace
+// Whoever writes to the partitions behind which the content lies has the game closed first; the pages are given back in Leave(). CMakeLists.txt leads every call of these two functions here (--wrap), so that no update can forget it.
+bool FreeContent() {      // false: it could not be closed, and nothing may be written
+    if (!page.There()) return true;
+    if (page.Mine()) { ui::Pop(); page.Leave(); return true; }
+    give_.store(true); for (int i = 0; i < 500 && page.There(); ++i) vTaskDelay(pdMS_TO_TICKS(10));
+    give_.store(false); return !page.There();
+}
+namespace {
 }  // namespace
 
 ui::Page* Page() { return &page; }
@@ -352,6 +366,12 @@ void Turn(int) {}
 bool Playing() { return page.Playing(); }
 void Show() { if (ui::TopPage() == &page) page.Show(); }
 
+#ifdef ANET_TEST_BUILD
+static void Spoil(void*) {
+    const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, static_cast<esp_partition_subtype_t>(0x40), "bootanim"); const esp_err_t e = p ? esp_partition_erase_range(p, 0x78000 + 0x20000, 4096) : ESP_FAIL;
+    std::printf("HC games spoiled=%s open=%d\n", esp_err_to_name(e), page.There());
+}
+#endif
 void Command(const char* a) {
     while (*a == ' ') ++a;
     power::Touch();
@@ -360,6 +380,12 @@ void Command(const char* a) {
     if (!std::strncmp(a, "save", 4)) { page.SaveTest(); return; }
     if (!std::strncmp(a, "catch", 5)) { page.Catch(); return; }
     if (!std::strncmp(a, "jump ", 5)) { page.Jump(a + 5); return; }      // after "watch": harbour, stall, shop, mail, tanks, evening, chart, book<leaf>, water<0..11>, tale<row>
+#ifdef ANET_TEST_BUILD
+    if (!std::strncmp(a, "spoil", 5)) {      // what an update would do while the game is open: a sector in the midst of the second part is erased, from a task of its own ("spoil") or from this one ("spoil here"). The content has to be installed anew afterwards
+        if (std::strstr(a, "here")) Spoil(nullptr); else xTaskCreate([](void*) { Spoil(nullptr); vTaskDelete(nullptr); }, "spoil", 3072, nullptr, 3, nullptr);
+        return;
+    }
+#endif
     if (!std::strncmp(a, "watch", 5)) { page.Watch(); std::printf("HC games watch ok=%d\n", page.Playing()); return; }
     if (!std::strncmp(a, "key ", 4)) {      // key <name> [down|up]
         static constexpr const char* kNames[8] = {"left", "right", "up", "down", "a", "b", "select", "start"}; char name[8] = "", how[6] = ""; std::sscanf(a + 4, "%7s %5s", name, how);
@@ -369,4 +395,11 @@ void Command(const char* a) {
     page.Report();
 }
 }  // namespace arcade_page
+extern "C" {
+esp_err_t __real_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size);
+esp_err_t __real_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size);
+static bool Holds(const esp_partition_t* p) { return p && p->type == ESP_PARTITION_TYPE_DATA && (p->subtype == 0x40 || p->subtype == 0x41); }
+esp_err_t __wrap_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size) { return Holds(p) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_write(p, at, data, size); }
+esp_err_t __wrap_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size) { return Holds(p) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_erase_range(p, at, size); }
+}
 #endif

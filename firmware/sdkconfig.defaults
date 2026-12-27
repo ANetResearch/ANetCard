@@ -34,6 +34,7 @@ CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 
 # -O2: the UI renders every frame in software.
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_COMPILER_SAVE_RESTORE_LIBCALLS=y
 
 # Power: dynamic frequency scaling and automatic light sleep while the screen
 # is off (firmware/main/power.cc holds locks while it is on). Profiling adds

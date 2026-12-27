@@ -40,6 +40,7 @@ exec docker run --rm \
     -v "$common:$common:ro" \
     --user "$(id -u):$(id -g)" \
     -e HOME=/tmp \
+    -e "ANETCARD_TEST_BUILD=${ANETCARD_TEST_BUILD:-}" \
     -e IDF_GIT_SAFE_DIR=/opt/esp/idf:/project \
     -v "$root:/project" \
     -v "$signing:/signing:ro" \

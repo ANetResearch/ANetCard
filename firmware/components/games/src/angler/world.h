@@ -222,7 +222,9 @@ public:
     bool Fits(const Order& o, int fish, int mm10) const;
     int Give(int order);                                                 // hands over what fits from the crate; how many
     void OrderText(const Order& o, bool zh, char* out, int size) const;
-    int DateFish() const;                                                // the fish of the day outside (or of this day)
+    int DateFish() const;
+    int DateFish_() const;
+    struct DateKey { int64_t outside = 0; uint64_t lights = 0; uint16_t day = 0; uint8_t base = 0, boat = 0, lantern = 0, season = 0; unsigned turn = 0; bool operator==(const DateKey&) const = default; }; mutable DateKey date_key_; mutable int date_fish_ = -2;                                                // the fish of the day outside (or of this day)
     int Certify();                                                       // announces the certificates that have been earned since; the row of the best of them, or -1
     int Lesson() const;                                                  // the technique that somebody would tell of now, or -1
     int outside = 0;                                                     // the day outside, 0: not known

@@ -152,7 +152,7 @@ bool World::LegendReady(int place) const { const int i = LegendOf(place); return
 // Every water has a table of its own (tools/gen_tidings.py makes it of the records of that water and of how rare the kind is at all). First the grade is drawn, then one
 // of that grade that is there at this hour, this deep, in this weather. So a rare one stays rare in a water with many kinds and in one with few.
 int World::GradeOf(int i, int water) const {
-    if (IsUnknown(i)) return rUnknown; if (kFish[i].rare == kLegend) return rLegendary; static const Pack::Block b = Content("grade");
+    if (IsUnknown(i)) return rUnknown; if (kFish[i].rare == kLegend) return rLegendary; static Pack::Block b; static unsigned turn = ~0u; if (turn != ContentTurn()) turn = ContentTurn(), b = Content("grade");
 #if TIDE_POCKET
     if (!Complete()) { static const int rows = static_cast<int>(Content("fish").size / sizeof(Species)); return b.data[water * rows + kFish.of[i]]; }
 #endif
@@ -303,7 +303,10 @@ void World::OrderText(const Order& o, bool zh, char* out, int size) const {
         default: std::snprintf(out, size, "%s", ""); break;
     }
 }
-int World::DateFish() const {
+int World::DateFish() const {      // asked for at every choice of an animal, and the same for a whole day: worked out again only when something it depends on has changed
+    const DateKey k{outside, s.lights, s.day, s.base, s.boat, s.lantern, static_cast<uint8_t>(SeasonNow()), ContentTurn()}; if (date_fish_ == -2 || !(k == date_key_)) date_key_ = k, date_fish_ = DateFish_(); return date_fish_;
+}
+int World::DateFish_() const {
     const uint32_t day = outside ? static_cast<uint32_t>(outside) : s.day + 4000u; int n = 0, got = -1;
     for (int i = 0; i < kFishCount; ++i) { const Species& f = kFish[i]; if (f.rare > kRare || f.guard || !(f.seasons >> SeasonNow() & 1)) continue; bool open = s.base && Lives(i, s.base); for (int p = 0; p < kPlaces && !open; ++p) open = Lives(i, p) && (s.lights >> p & 1 || p == 0) && Open(p); if (!open || (f.hours == hNight && !s.lantern)) continue; if (Dice(day, 5) % static_cast<uint32_t>(++n) == 0) got = i; }
     return got;

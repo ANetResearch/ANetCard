@@ -61,17 +61,24 @@ int main(int argc, char** v) {
         tell("before"); if (std::atoi(v[4])) { g->Auto(); for (int i = 0; i < std::atoi(v[4]) * 1200; ++i) { g->Run(0.05 + 1e-7, f, c); if (g->Fresh()) g->Draw(); } a.automatic = false; } tell("after"); g->Rest(c);
         FILE* o = std::fopen(v[3], "wb"); if (!o) return 1; std::fwrite(&a.w.s, 1, sizeof(Saved), o); std::fclose(o); delete g; return 0;
     }
+    if (what == "turns") {      // the content goes and comes between two openings: whole, small, whole ... Nothing may still point into the one before
+        Card c; Fingers f; int bad = 0; for (int k = 0; k < std::atoi(v[2]); ++k) {
+            const bool small = k % 3 == 1; if (small) setenv("GAMES_SMALL", "1", 1); else unsetenv("GAMES_SMALL"); Pocket* g = Pocket::Open(k + 1, frame); if (!g) return 3; if ((Pocket::Content() == 0) != small) ++bad; const Pack::Block snd = Content("sounds"); c.mix.Open(snd.data, snd.size);
+            g->Auto(); for (int i = 0; i < 9 * 1200; ++i) { g->Run(0.05 + 1e-7, f, c); if (g->Fresh()) g->Draw(); } c.mix.Stop(); delete g; Pocket::Release();
+        }
+        std::printf("%s turns, %d wrong\n", v[2], bad); return bad;
+    }
     if (what == "saves") {
         int bad = 0; OpenContent(); for (int k = 0; k < std::atoi(v[2]); ++k) {
-            Card c; Fingers f; { Pocket* g = Pocket::Open(k + 1, frame); for (int i = 0; i < 20; ++i) g->Run(0.05, f, c); PocketApp(*g).w.s.stamps = 77; g->Rest(c); PocketApp(*g).w.s.stamps = 78; g->Rest(c); delete g; }
+            Card c; Fingers f; { Pocket* g = Pocket::Open(k + 1, frame); for (int i = 0; i < 20; ++i) g->Run(0.05, f, c); PocketApp(*g).w.s.stamps = 77; g->Rest(c); PocketApp(*g).w.s.stamps = 78; g->Rest(c); delete g, Pocket::Release(); }
             auto it = c.disk.begin(); if (k & 1) ++it; const bool newer = it->first == "tidepock.0"; it->second[k * 37 % it->second.size()] ^= 1 << (k & 7); if (k % 3 == 0) it->second.resize(k * 13 % it->second.size());
-            Pocket* g = Pocket::Open(99, frame); for (int i = 0; i < 20; ++i) g->Run(0.05, f, c); const uint32_t s = PocketApp(*g).w.s.stamps; bad += s != 77 && s != 78; (void)newer; delete g;
+            Pocket* g = Pocket::Open(99, frame); for (int i = 0; i < 20; ++i) g->Run(0.05, f, c); const uint32_t s = PocketApp(*g).w.s.stamps; bad += s != 77 && s != 78; (void)newer; delete g, Pocket::Release();
         }
         for (int k = 0; k < 8; ++k) {      // a record from a later version stays as it is, whether longer or only of a later number; B leaves
             Card c; Keep a("tidepock"); std::vector<uint8_t> big(sizeof(Saved) + 700); World o; std::memcpy(big.data(), &o.s, sizeof o.s); if (k & 4) a.Write(c, big.data(), sizeof(Saved), kSaveVersion); static constexpr int n[] = {sizeof(Saved), sizeof(Saved) + 1, sizeof(Saved) + 700, 300}; a.Write(c, big.data(), n[k & 3], kSaveVersion + 1);
-            const auto before = c.disk; Fingers f; Pocket* g = Pocket::Open(5, frame); for (int i = 0; i < 300; ++i) f.h.a = i / 6 & 1, g->Run(0.05, f, c), g->Draw(); g->Start(); for (int i = 0; i < 9; ++i) g->Run(0.05, f, c), g->Draw(); g->Rest(c); const bool good = PocketApp(*g).Strange() && c.disk == before && !g->Over(); f.h.a = false; f.h.b = true; for (int i = 0; i < 9; ++i) g->Run(0.05, f, c); bad += !good || !g->Over(); if (!good || !g->Over()) std::printf("later record, case %d: wrong\n", k); delete g;
+            const auto before = c.disk; Fingers f; Pocket* g = Pocket::Open(5, frame); for (int i = 0; i < 300; ++i) f.h.a = i / 6 & 1, g->Run(0.05, f, c), g->Draw(); g->Start(); for (int i = 0; i < 9; ++i) g->Run(0.05, f, c), g->Draw(); g->Rest(c); const bool good = PocketApp(*g).Strange() && c.disk == before && !g->Over(); f.h.a = false; f.h.b = true; for (int i = 0; i < 9; ++i) g->Run(0.05, f, c); bad += !good || !g->Over(); if (!good || !g->Over()) std::printf("later record, case %d: wrong\n", k); delete g, Pocket::Release();
         }
-        Card c; c.shut = true; Fingers f; Pocket* g = Pocket::Open(5, frame); for (int i = 0; i < 200; ++i) g->Run(0.05, f, c), g->Draw(); g->Rest(c); bad += c.saves != 0; delete g; std::printf("%s rounds, %d wrong; one record %zu bytes\n", v[2], bad, sizeof(Saved) + kKeepHead); return bad;
+        Card c; c.shut = true; Fingers f; Pocket* g = Pocket::Open(5, frame); for (int i = 0; i < 200; ++i) g->Run(0.05, f, c), g->Draw(); g->Rest(c); bad += c.saves != 0; delete g, Pocket::Release(); std::printf("%s rounds, %d wrong; one record %zu bytes\n", v[2], bad, sizeof(Saved) + kKeepHead); return bad;
     }
     Card c; Fingers f; uint32_t seed = 7; int from = 4; if (argc > from && !std::strncmp(v[from], "seed", 4)) seed = std::atoi(v[from++] + 4); OpenContent(); const Pack::Block s = Content("sounds"); c.mix.Open(s.data, s.size); int16_t b[240];
     Pocket* g = Pocket::Open(seed, frame); if (!g) return 3; App& a = PocketApp(*g); World& w = a.w; std::vector<std::vector<uint32_t>> shots; int turn = 0; auto step = [&](int n) { while (n-- > 0) { g->Run(kStep + 1e-7, f, c); if (++turn % 3 == 0 && g->Fresh()) g->Draw(); c.mix.Mix(b, 240); } }; step(3);

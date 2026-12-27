@@ -11,6 +11,8 @@ public:
     static Pocket* Open(uint32_t seed, void* frame);           // nullptr: there is no memory for it
     static int Need();                                         // so many bytes at least, in the largest piece Largest()
     static int Largest();
+    static void Release();                                     // after the game has been deleted, or was never opened: nothing of the content is read or mapped any more
+    static int FirstPage();                                    // the page of the chip the whole content is mapped into, for the console
     static unsigned Content();                                 // the version of the whole content; 0: the small one in the program, with the old pier alone
     // Where the parts of the whole content belong: a data partition, its kind, where in it, how much room there is. For whoever puts them there, before Need(), Content() or Open() is called for the first time.
     struct Part { const char* partition; int kind; uint32_t at, room; };

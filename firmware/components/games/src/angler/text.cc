@@ -38,6 +38,7 @@ const Pack::Place* PartOf(int i) { return i >= 0 && i < kPartN ? kParts + i : nu
 uint32_t ProgramKey() { return kContentKey; }
 bool OpenContent() {
     if (complete || number) return true; if (!std::getenv("GAMES_SMALL") && OpenWhole()) return true;
+    for (int i = kPartN - 1; i >= 0; --i) part[i].Close();
 #if ESP_PLATFORM
     if (!pack.Take(kPocketPak, static_cast<uint32_t>(kPocketEnd - kPocketPak))) return false;
 #else
@@ -47,6 +48,14 @@ bool OpenContent() {
     if (!Key(pack) || at.size % 4 || !text || of.size != kMostFish * 2u || !fish || fish.size % sizeof(Species) || !LettersFrom(font.data, font.size)) return false;
     texts = reinterpret_cast<const char*>(text.data); count = static_cast<int>(at.size / 4); kFish = {reinterpret_cast<const Species*>(fish.data), reinterpret_cast<const uint16_t*>(of.data), nullptr};
     number = reinterpret_cast<const uint16_t*>(at.data); begins = number + count; return true;
+}
+unsigned turn = 0;
+int ContentPage() { return part[0].Page(); }
+unsigned ContentTurn() { return turn; }
+void CloseContent() {
+    ++turn; for (int i = kPartN - 1; i >= 0; --i) part[i].Close();
+    if (!complete && number) pack.Close();
+    complete = false; version = 0; pieces = 0; number = begins = off = begin = nullptr; texts = nullptr; count = 0; kFish.row = nullptr; kFish.of = nullptr;
 }
 bool HasContent() { return complete || number; }
 const char* Text(int id) {

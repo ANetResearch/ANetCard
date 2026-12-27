@@ -14,11 +14,13 @@ public:
     struct Place { const char* partition; uint8_t kind; uint32_t at, room; };      // a piece of a partition that holds something else as well
     bool OpenAt(const Place& where, const char* file);      // file: the name on a computer
     bool Take(const uint8_t* data, uint32_t size) { return all_ || Good(data, size); }      // one that is part of the program
+    void Close();                                           // it is no longer read: what points into it is worth nothing from now on. For one of OpenAt() or Take()
+    int Page() const { return static_cast<int>(page_); }    // on the card: the first page of 64 KB it is mapped into
     bool Ready() const { return all_; }
     Block Get(const char* name) const;                      // empty when there is none
 
 private:
     bool Good(const uint8_t* data, uint32_t size);
-    const uint8_t* all_ = nullptr; uint32_t size_ = 0;
+    const uint8_t* all_ = nullptr; uint32_t size_ = 0, page_ = 0, pages_ = 0; bool own_ = false;      // on the card: the pages it is mapped into; on a computer: whether the memory is its own
 };
 }  // namespace games

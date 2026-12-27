@@ -162,6 +162,8 @@ private:
 App& PocketApp(Pocket& g) { return static_cast<PocketGame&>(g).app(); }
 }  // namespace tide
 
+int Pocket::FirstPage() { return tide::ContentPage(); }
+void Pocket::Release() { tide::CloseContent(); }
 unsigned Pocket::Content() { return tide::OpenContent() ? tide::ContentVersion() : 0; }
 bool Pocket::PartAt(int i, Part* p) { const Pack::Place* w = tide::PartOf(i); if (w) *p = {w->partition, w->kind, w->at, w->room}; return w != nullptr; }
 uint32_t Pocket::Key() { return tide::ProgramKey(); }

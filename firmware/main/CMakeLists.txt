@@ -34,3 +34,6 @@ endif()
 if("$ENV{ANETCARD_TEST_BUILD}" STREQUAL "1")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE ANET_TEST_BUILD)
 endif()
+if(IDF_TARGET STREQUAL "esp32c6")      # pocket_page.cc: the game is closed before anybody writes where its content lies
+    target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_partition_write" "-Wl,--wrap=esp_partition_erase_range")
+endif()

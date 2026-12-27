@@ -30,8 +30,9 @@ Label LabelAt(const World& w, int water, int season) {
     return l;
 }
 Label LabelNow(const World& w) {
-    static Label l; static uint32_t seed = 0; static int water = -1, season = -1; const int a = w.Now(), b = w.SeasonNow();
-    if (a != water || b != season || seed != w.s.seed) water = a, season = b, seed = w.s.seed, l = LabelAt(w, a, b); return l;
+    static int water_ = -1;
+    static Label l; static uint32_t seed = 0; static unsigned turn = 0; if (turn != ContentTurn()) turn = ContentTurn(), water_ = -1; static int season = -1; const int a = w.Now(), b = w.SeasonNow();
+    if (a != water_ || b != season || seed != w.s.seed) water_ = a, season = b, seed = w.s.seed, l = LabelAt(w, a, b); return l;
 }
 bool HasLabel(const Saved& s, int label, bool gilt) { return Bit(gilt ? s.gilts : s.labels, label); }
 int LabelsOf(const Saved& s, bool gilt) { int n = 0; for (int i = 0; i < kWaterCount * 4; ++i) n += HasLabel(s, i, gilt); return n; }

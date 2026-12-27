@@ -270,6 +270,9 @@ int NetSavedNetworks(char ssids[][33], int capacity);
 // Keeps the station connected in the background: picks the strongest saved
 // network, reconnects after a loss, and enables modem power save.
 esp_err_t NetAutoConnect(bool enable);
+// No network is joined by itself while something needs an even beat, a game on the ESP32-C6: the key of a WPA network takes 0.3 s of the
+// Wi-Fi task, which stands above the sound. A connection that is there stays; afterwards joining goes on at once.
+void NetHold(bool hold);
 // Current SSID and RSSI when connected.
 bool NetLink(char* ssid, size_t ssid_len, int* rssi);
 // Wall clock: SNTP after the first connection, kept by the RTC afterwards.
