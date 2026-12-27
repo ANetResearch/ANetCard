@@ -49,7 +49,7 @@ def build():
     d = tempfile.mkdtemp(prefix='mind-'); mono = ROOT + '/firmware/components/anetlite/third_party/monocypher'
     mono = next(os.path.join(p, 'monocypher.c') for p, _, f in os.walk(ROOT + '/firmware/components/anetlite') if 'monocypher.c' in f)
     subprocess.run(['gcc', '-O2', '-c', mono, '-o', d + '/mono.o'], check=True)
-    subprocess.run(['g++', '-std=c++20', '-O2', '-I' + os.path.dirname(mono), HERE + '/card.cc', ROOT + '/firmware/main/mind_keep.cc', ROOT + '/firmware/main/mind_core.cc', d + '/mono.o', '-o', d + '/card'], check=True)
+    subprocess.run(['g++', '-std=c++20', '-O2', '-I' + os.path.dirname(mono), HERE + '/card.cc', ROOT + '/firmware/main/mind_keep.cc', ROOT + '/firmware/main/mind_core.cc', ROOT + '/firmware/main/mind_tf.cc', d + '/mono.o', '-o', d + '/card'], check=True)
     return d
 
 
