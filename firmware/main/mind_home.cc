@@ -113,7 +113,9 @@ void Come(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random) {
     if (lost) Go(v);
     else if (asked && Ms() - asked < kAskAgainMs) return;
     asked = Ms();
-    if (heap_caps_get_free_size(MALLOC_CAP_8BIT) < 40 * 1024) return;      // a game or a call has the memory; the newest part answers
+    // The file system takes about 6 KB while mounted, the archive 3, a search 8 for its moment. A game or a call may need the rest: then the newest part answers.
+    const size_t room = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    if (room < 28 * 1024 || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < 10 * 1024) { std::printf("HC mind tf: no room now, free=%u\n", static_cast<unsigned>(room)); return; }
     int64_t t = Us();
     if (blocked || hw::StorageMount() != ESP_OK) { state = Tf::kOut; doubted = false; return; }
     fig.mount_ms = (Us() - t) / 1000;
@@ -141,7 +143,7 @@ void Come(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random) {
     if (!v->Attach(archive)) { state = archive->Damaged() ? Tf::kOut : v->Behind(*archive) ? Tf::kOld : Tf::kFull; Go(v); return; }
     fig.attach_ms = (Us() - t) / 1000;
     state = Tf::kHere;
-    std::printf("HC mind tf: here, living=%d taken=%lu mount=%lums open=%lums attach=%lums\n", archive->Living(), static_cast<unsigned long>(archive->Last() - last), static_cast<unsigned long>(fig.mount_ms), static_cast<unsigned long>(fig.open_ms), static_cast<unsigned long>(fig.attach_ms));
+    std::printf("HC mind tf: here, living=%d taken=%lu mount=%lums open=%lums attach=%lums heap before=%u after=%u\n", archive->Living(), static_cast<unsigned long>(archive->Last() - last), static_cast<unsigned long>(fig.mount_ms), static_cast<unsigned long>(fig.open_ms), static_cast<unsigned long>(fig.attach_ms), static_cast<unsigned>(room), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)));
     Awake();
 }
 
