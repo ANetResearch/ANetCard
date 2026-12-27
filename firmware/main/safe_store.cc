@@ -6,6 +6,7 @@
 #include <diskio_wl.h>
 #include <esp_log.h>
 #include <esp_partition.h>
+#include <esp_random.h>
 #include <esp_timer.h>
 #include <wear_levelling.h>
 
@@ -41,6 +42,21 @@ public:
         return ok;
     }
 };
+
+// Behind the choice of the slot in both blocks of "otadata": see SafeBlock::Marks.
+class OtaMarks : public SafeBlock::Marks {
+public:
+    const esp_partition_t* p = nullptr;
+    bool Read(int side, uint32_t at, void* to, uint32_t n) override { return esp_partition_read(p, side * SafeBlock::kBlock + kAt + at, to, n) == ESP_OK; }
+    bool Write(int side, uint32_t at, const void* from, uint32_t n) override { return esp_partition_write(p, side * SafeBlock::kBlock + kAt + at, from, n) == ESP_OK; }
+private:
+    static constexpr uint32_t kAt = SafeBlock::kBlock - kRoom;
+};
+uint32_t Generation() {
+    OtaMarks m;
+    m.p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, nullptr);
+    return m.p && m.p->size >= 2 * SafeBlock::kBlock ? SafeBlock::Generation(&m, esp_random()) : esp_random();
+}
 
 Chip chip;
 SafeBlock safe;
@@ -78,11 +94,12 @@ extern "C" esp_err_t __wrap_ff_diskio_register_wl_partition(BYTE drive, wl_handl
     chip.wl = handle;
     if (state == 0) {
         chip.spare = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, kWhere, nullptr);
-        const auto s = chip.spare && chip.spare->size >= kFrom + kBlocks * SafeBlock::kBlock ? safe.Begin(&chip, kBlocks, wl_size(handle) / SafeBlock::kBlock) : SafeBlock::Start::kFailed;
+        const auto s = chip.spare && chip.spare->size >= kFrom + kBlocks * SafeBlock::kBlock ? safe.Begin(&chip, kBlocks, wl_size(handle) / SafeBlock::kBlock, Generation()) : SafeBlock::Start::kFailed;
         state = s == SafeBlock::Start::kFailed ? -1 : 1;
         figures.repaired = s == SafeBlock::Start::kRepaired;
         figures.on = state > 0;
         if (state < 0) ESP_LOGE("store", "no spare blocks: writing is not safe against a loss of power");
+        if (s == SafeBlock::Start::kKept) ESP_LOGW("store", "another program may have run: a block stays as it is");
         if (figures.repaired) ESP_LOGW("store", "a block that was cut off has been restored");
         if (state < 0) return r;
     }

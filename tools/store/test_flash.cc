@@ -71,7 +71,7 @@ static bool Same(const List& a, const List& b) { return a.size() == b.size() && 
 
 int main(int argc, char** argv) {
     const bool use = argc > 1 && !std::strcmp(argv[1], "safe"), old = argc > 2 && !std::strcmp(argv[2], "old"); const int rounds = argc > 3 ? std::atoi(argv[3]) : 300;
-    chip = new Chip; if (use) { safe = new SafeBlock; safe->Begin(chip, kSpare, kVolume); }
+    chip = new Chip; if (use) { safe = new SafeBlock; safe->Begin(chip, kSpare, kVolume, 1); }
     std::vector<BYTE> work(B * 2); MKFS_PARM how{FM_ANY | FM_SFD, 1, 0, 0, B}; if (f_mkfs("0:", &how, work.data(), work.size()) != FR_OK) { std::printf("no volume\n"); return 1; }
     if (argc > 4) {      // what one incoming message costs: added to its conversation, the list of contacts written anew
         fs = new FATFS{}; f_mount(fs, "0:", 1); List l(argc > 5 ? std::atoi(argv[5]) : 20); SaveList(l, old);
@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
     }
     uint8_t key[32]; for (auto& k : key) k = rng(); auto chance = [](uint8_t* p, size_t n) { while (n--) *p++ = rng(); };
     std::map<uint32_t, std::string> known; List list, list_next; std::string talk, talk_next; int serial = 0, no_mount = 0, no_open = 0, lost_memory = 0, lost_list = 0, lost_talk = 0, whole = 0; long blocks = 0, ops = 0, adds = 0, starts_cut = 0;
-    auto fresh = [&] { auto* n = new Chip; delete chip; chip = n; if (safe) { delete safe; safe = new SafeBlock; safe->Begin(chip, kSpare, kVolume); } f_mkfs("0:", &how, work.data(), work.size()); known.clear(); list.clear(); talk.clear(); };
+    auto fresh = [&] { auto* n = new Chip; delete chip; chip = n; if (safe) { delete safe; safe = new SafeBlock; safe->Begin(chip, kSpare, kVolume, 1); } f_mkfs("0:", &how, work.data(), work.size()); known.clear(); list.clear(); talk.clear(); };
     for (int r = 0; r < rounds; ++r) {
         fs = new FATFS{}; auto* v = new mind::Vault; bool in_list = false, in_talk = false; std::string pending; uint32_t gone = 0; list_next = list; talk_next = talk;
         if (f_mount(fs, "0:", 1) == FR_OK && v->Open("0:MIND.LOG", key, chance)) {
@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
         }
         delete v; f_mount(nullptr, "0:", 0); delete fs;
         // The next start; now and then the power goes again while it begins.
-        for (int t = 0;; ++t) { chip->off = false; chip->cut = t < 2 && rng() % 3 == 0 ? chip->ops + 1 + rng() % 4 : -1; if (!safe) break; delete safe; safe = new SafeBlock; if (safe->Begin(chip, kSpare, kVolume) != SafeBlock::Start::kFailed) break; if (!chip->off) { std::printf("no start\n"); return 1; } ++starts_cut; }
+        for (int t = 0;; ++t) { chip->off = false; chip->cut = t < 2 && rng() % 3 == 0 ? chip->ops + 1 + rng() % 4 : -1; if (!safe) break; delete safe; safe = new SafeBlock; if (safe->Begin(chip, kSpare, kVolume, 1) != SafeBlock::Start::kFailed) break; if (!chip->off) { std::printf("no start\n"); return 1; } ++starts_cut; }
         chip->cut = -1; chip->off = false;
         fs = new FATFS{}; v = new mind::Vault; bool good = true;
         if (f_mount(fs, "0:", 1) != FR_OK) { ++no_mount; good = false; }
