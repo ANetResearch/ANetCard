@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Packs the Chinese glyphs of the fonts to about 40 % of their size, without loss, for the ESP32-S3 boards.
+"""Packs the Chinese glyphs of the fonts to about 40 % of their size, without loss, and their table to a third.
 
     pack_fonts.py fonts.c fonts_packed.c          the fonts of the program (called by the build)
     pack_fonts.py readfont.bin readfont-s3.bin    a font pack for a data partition
@@ -108,6 +108,7 @@ def pack_c(source: Path, target: Path) -> None:
     def numbers(body: str) -> list[int]:
         return [int(v) for v in re.findall(r"-?\d+", body)]
 
+    lists: dict[tuple[int, ...], str] = {}      # the same codes are written once
     for name in re.findall(r"static const uint8_t (k\w+Cjk)Bitmap", text):
         bitmap = re.search(rf"static const uint8_t {name}Bitmap\[\d+\] = {{(.*?)}};", text, re.S)
         glyphs = re.search(rf"static const anet_cjk_glyph_t {name}Glyphs\[(\d+)\] = {{(.*?)\n}};", text, re.S)
@@ -116,10 +117,22 @@ def pack_c(source: Path, target: Path) -> None:
         lines = [f"static const uint8_t {name}Bitmap[{len(data)}] = {{"]
         lines += [",".join(map(str, data[i:i + 48])) + "," for i in range(0, len(data), 48)]
         lines += ["};", f"static const uint16_t {name}Model[81 * 17] = {{"] + [",".join(map(str, r)) + "," for r in model] + ["};"]
-        table = [f"static const anet_cjk_glyph_t {name}Glyphs[{glyphs[1]}] = {{"]
-        table += ["{%s}," % ",".join(map(str, r[:6] + [o])) for r, o in zip(rows, offsets)] + ["};"]
+        # Few shapes for thousands of codes: a byte says which, another how long the packed glyph is.
+        shapes = sorted({tuple(r[1:6]) for r in rows})
+        length = [b - a for a, b in zip(offsets, offsets[1:] + [len(data)])]
+        codes = tuple(r[0] for r in rows)
+        assert len(shapes) < 256 and max(length) < 256 and list(codes) == sorted(codes), name
+        for i, o in enumerate(offsets):      # as gfx.cc adds them up
+            assert offsets[i & ~15] + sum(length[i & ~15:i]) == o
+        lists.setdefault(codes, name)
+        table = [f"static const uint16_t {name}Codes[{len(codes)}] = {{" + ",".join(map(str, codes)) + "};"] if lists[codes] == name else []
+        table += [f"static const anet_cjk_glyph_t {name}Glyphs[{len(shapes)}] = {{"] + ["{0,%s,0}," % ",".join(map(str, r)) for r in shapes] + ["};"]
+        table += [f"static const uint8_t {name}Picks[{2 * len(codes)}] = {{" + ",".join(f"{shapes.index(tuple(r[1:6]))},{n}" for r, n in zip(rows, length)) + "};"]
+        table += [f"static const uint32_t {name}Blocks[{(len(codes) + 15) // 16}] = {{" + ",".join(map(str, offsets[::16])) + "};"]
         text = text.replace(glyphs[0], "\n".join(table)).replace(bitmap[0], "\n".join(lines))
-        text = text.replace(f"{name}Glyphs, {name}Bitmap, NULL}}", f"{name}Glyphs, {name}Bitmap, {name}Model}}")
+        old = f"{name}Glyphs, {name}Bitmap, NULL}}"
+        assert old in text, name
+        text = text.replace(old, f"{name}Glyphs, {name}Bitmap, {name}Model, {lists[codes]}Codes, {name}Picks, {name}Blocks}}")
     target.write_text(text, encoding="utf-8")
 
 
