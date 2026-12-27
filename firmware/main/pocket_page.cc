@@ -25,6 +25,10 @@
 #include <esp_log.h>
 #include <esp_random.h>
 #include <esp_partition.h>
+#ifdef ANET_TEST_BUILD
+#include <sys/stat.h>
+#include <esp_vfs_fat.h>
+#endif
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -367,6 +371,21 @@ bool Playing() { return page.Playing(); }
 void Show() { if (ui::TopPage() == &page) page.Show(); }
 
 #ifdef ANET_TEST_BUILD
+// "give": the content that lies in the flash goes to the TF card, into the folder tidings and nowhere else, for a test of pocket_content.cc.
+static void Give(void*) {
+    int parts = 0; if (hw::StorageMount() == ESP_OK) {
+        uint64_t all = 0, left = 0; esp_vfs_fat_info("/sdcard", &all, &left); mkdir("/sdcard/tidings", 0775); games::Pocket::Part p; auto* b = static_cast<uint8_t*>(malloc(4096));
+        for (int i = 0; b && games::Pocket::PartAt(i, &p); ++i) {
+            const esp_partition_t* q = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, static_cast<esp_partition_subtype_t>(p.kind), p.partition); uint32_t h[4] = {}; char path[48]; std::snprintf(path, sizeof path, "/sdcard/tidings/tidepock.%d.pak", i);
+            if (!q || esp_partition_read(q, p.at, h, sizeof h) != ESP_OK || h[0] != 0x4b434150 || h[2] > p.room) break;
+            FILE* f = std::fopen(path, "wb"); bool ok = f; for (uint32_t at = 0; ok && at < h[2]; at += 4096) { const uint32_t n = std::min<uint32_t>(4096, h[2] - at); ok = esp_partition_read(q, p.at + at, b, n) == ESP_OK && std::fwrite(b, 1, n, f) == n; }
+            if (f) ok = !std::fclose(f) && ok;
+            parts += ok;
+        }
+        free(b); hw::StorageUnmount(); std::printf("HC games given parts=%d card_mb=%u used_mb=%u\n", parts, static_cast<unsigned>(all >> 20), static_cast<unsigned>((all - left) >> 20));
+    } else std::printf("HC games given parts=0 no card\n");
+    vTaskDelete(nullptr);
+}
 static void Spoil(void*) {
     const esp_partition_t* p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, static_cast<esp_partition_subtype_t>(0x40), "bootanim"); const esp_err_t e = p ? esp_partition_erase_range(p, 0x78000 + 0x20000, 4096) : ESP_FAIL;
     std::printf("HC games spoiled=%s open=%d\n", esp_err_to_name(e), page.There());
@@ -381,6 +400,7 @@ void Command(const char* a) {
     if (!std::strncmp(a, "catch", 5)) { page.Catch(); return; }
     if (!std::strncmp(a, "jump ", 5)) { page.Jump(a + 5); return; }      // after "watch": harbour, stall, shop, mail, tanks, evening, chart, book<leaf>, water<0..11>, tale<row>
 #ifdef ANET_TEST_BUILD
+    if (!std::strncmp(a, "give", 4)) { xTaskCreate(Give, "give", 6144, nullptr, 3, nullptr); return; }
     if (!std::strncmp(a, "spoil", 5)) {      // what an update would do while the game is open: a sector in the midst of the second part is erased, from a task of its own ("spoil") or from this one ("spoil here"). The content has to be installed anew afterwards
         if (std::strstr(a, "here")) Spoil(nullptr); else xTaskCreate([](void*) { Spoil(nullptr); vTaskDelete(nullptr); }, "spoil", 3072, nullptr, 3, nullptr);
         return;
