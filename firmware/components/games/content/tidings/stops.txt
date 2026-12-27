@@ -18,7 +18,7 @@ ness | A loch in Scotland | 苏格兰的一座湖 | 57.3 | -4.4 | 55.5..59 -6.5.
 scapa | Scapa Flow, Orkney | 斯卡帕湾，奥克尼 | 58.9 | -3.1 | 55..61 -8..0 | Ferry+Kelp+Pier | Ferry | 1 | 3 | 12 | Seven large ships lie here, and all the lobsters have moved in. | 七艘大船躺在湾底，龙虾早就搬进去了。
 brittany | The coast of Brittany | 布列塔尼海岸 | 48.4 | -4.8 | 46..51 -7..0 | Pier+Kelp | FarLight | 1 | 3 | 8 | The tide leaves for the afternoon and comes back running. | 潮水下午出门，回来的时候是用跑的。
 danube | The Danube delta | 多瑙河三角洲 | 45.1 | 29.4 | 43..49 13..30 | Reed+Brook | Reed | 1 | 3 | 4 | Ten countries upstream. All of them arrive here, rather slowly. | 上游有十个国家，最后都慢慢流到这里。
-cyclades | The Cyclades, Greece | 基克拉泽斯，希腊 | 37.0 | 25.4 | 34..45 6..29 | Ferry+Kelp+Pier | Pier | 1 | 3 | 14 | A cat on every wall. Ink asked for the address. | 每堵墙上都有一只猫，阿墨来要过地址。
+cyclades | The Cyclades, Greece | 基克拉泽斯，希腊 | 37.0 | 25.4 | 34..45 6..29 | Ferry+Kelp+Pier | Pier | 1 | 3 | 14 | A cat on every wall. The one from our stall would like it here. | 每堵墙上都有一只猫，我们摊上那只会喜欢这里。
 nile | The upper Nile | 尼罗河上游 | 2.3 | 31.7 | -4..15 28..37 | Rain+Reed | Rain | 2 | 3 | 5 | That log has eyes. | 那根木头有眼睛。
 congo | The Congo river | 刚果河 | -2.5 | 16.2 | -8..5 10..28 | Rain | Rain | 2 | 3 | 14 | The deepest river there is. Nobody has seen the floor. | 世界上最深的河，没人见过河底。
 redsea | The Red Sea | 红海 | 27.6 | 34.3 | 12..30 32..43 | Reef | Reef | 2 | 3 | 8 | Desert to the waterline, and then, without warning, everything. | 沙漠一直铺到水边，然后毫无预兆，什么都有了。

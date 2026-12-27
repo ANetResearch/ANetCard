@@ -5,7 +5,7 @@
 landed | 1 | paper | First Catch | 初次上钩 | has caught a fish. It has been informed. | 钓到了第一条鱼，已通知鱼本人。
 landed | 100 | paper | Certificate of Patience | 耐心证书 | has waited {n} times and was right each time. | 等了 {n} 次，每次都等到了。
 landed | 500 | ink | The Steady Hand | 稳手证书 | has landed {n} animals and dropped very few on their feet. | 钓起 {n} 只水中生物，很少砸到自己的脚。
-landed | 1000 | copper | Angler of the Harbour | 港口钓手 | is known by name to a cat, a boat builder and a thousand fish. | 一只猫、一位船匠和一千条鱼都叫得出这个名字。
+landed | 1000 | copper | Angler of the Harbour | 港口钓手 | is known by name to Xiaohong, to Jules and to a thousand fish. | 小红、于勒和一千条鱼都叫得出这个名字。
 landed | 2500 | silver | Keeper of the Line | 守线人 | has held {n} lines and let go at the right moment. | 握过 {n} 次绷紧的线，也懂得什么时候松手。
 landed | 5000 | gold | Master of Waiting | 等待大师 | knows what the sea does when nothing happens. | 知道什么都没发生的时候，海在做什么。
 landed | 10000 | lamp | Known to the Sea | 海认得的人 | need no longer introduce themselves to the sea. | 从此去海边不必再自我介绍。

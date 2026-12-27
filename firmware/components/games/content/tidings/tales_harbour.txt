@@ -1,108 +1,108 @@
 # The neighbours: what they say when one comes home, in the morning, and what they put into the letter box.
 
-# ---- Ink, who buys fish ----
-@ home ink.1 kinds>=5 odds:60
-ink: I have looked at the scales again. They say what they always say. I respect that in scales. | 秤我又看了一遍，它说的还是平时那句话。我就敬重秤这一点。
-@ home ink.2 kinds>=20 odds:60
-ink: A customer asked whether the fish is fresh. I showed him the fish. The fish looked at him. He bought two. | 有客人问鱼新不新鲜。我把鱼给他看，鱼也看了看他。他买了两条。
-@ home ink.3 kinds>=30 odds:60
-ink: I dreamed of a mackerel as long as the pier. // When I woke I had walked along it. On the whole, a good night. | 我梦见一条跟码头一样长的鲭鱼。 // 醒来发现我正沿着它走。总的来说，是个好夜晚。
-@ home ink.4 kinds>=40 odds:60
-ink: Do not say "bargain" in my shop. Say "an understanding between equals". // Then I will give you the same price. | 在我店里别说“便宜点”，要说“彼此体谅”。 // 价钱是一样的。
-? An understanding | 彼此体谅 || Bargain | 便宜点
-1> ink: How well you put it. | 说得真好。
+# ---- Xiaohong, who buys fish and calls the prices ----
+@ home xiaohong.1 kinds>=5 odds:60
+xiaohong: I had the scales tested. Nothing wrong with them. It's my thumb that's heavy. | 秤我拿去验了，没毛病。重的是我的大拇指。
+@ home xiaohong.2 kinds>=20 odds:60
+xiaohong: A man asked if it was fresh. I showed him the fish. The fish looked at him. He bought two. | 有客人问新不新鲜。我把鱼给他看，鱼也看了看他。他买了两条。
+@ home xiaohong.3 kinds>=30 odds:60
+xiaohong: I dreamt of a mackerel as long as the pier. // I woke up still calling the price. My son had put his hand up. | 我梦见一条跟码头一样长的鲭鱼。 // 醒来的时候还在喊价，我儿子都举手了。
+@ home xiaohong.4 kinds>=40 odds:60
+xiaohong: Don't say "cheaper" at my stall. Say "what's your best price". // Then I'll give you the same price. | 在我摊上别说“便宜点”，要说“多少钱能成”。 // 价钱是一样的。
+? Your best price | 多少钱能成 || Cheaper | 便宜点
+1> xiaohong: There. That's how you ask. | 这就对了，会说话。
 1> + stamps 9
-2> ink: I did not hear that. | 我没听见。
-@ home ink.5 kinds>=60 odds:60 sky:Rain
-ink: It is raining. I am not wet. I have decided against it. | 下雨了。我没湿，我决定不湿。
-@ home ink.6 landed>=200 odds:60
-ink: You know, you could sell me nothing for once. Just come by. I would find a reason to be annoyed. | 其实你也可以什么都不卖，就过来坐坐。我会找个理由不高兴的。
-@ home ink.7 landed>=300 odds:55
-ink: I was asked to describe you. I said: smells of the right things. That is all that one needs to know. | 有人让我形容你。我说：身上的味道对。别的不用知道。
-@ home ink.8 kinds>=90 odds:55
-ink: The seahorse stays in the window. It is not for sale. It is the manager. | 橱窗里那只海马不卖，它是经理。
-@ home ink.9 kinds>=110 hour:Night odds:60
-ink: Closed. That is, open, but I am looking at the moon. Put the fish down and look too. | 打烊了。也就是说，还开着，不过我在看月亮。把鱼放下，一起看。
+2> xiaohong: I didn't hear that. | 我没听见。
+@ home xiaohong.5 kinds>=60 odds:60 sky:Rain
+xiaohong: It's raining. The fish don't mind. You're the one dripping on my scales. | 下雨了。鱼不怕，就你在往我秤上滴水。
+@ home xiaohong.6 landed>=200 odds:60
+xiaohong: You could come by with nothing for once. I'd still find something wrong with it. | 哪天你空着手来也行。我照样能挑出毛病。
+@ home xiaohong.7 landed>=300 odds:55
+xiaohong: Somebody asked me what you look like. I said: wet to the knees, smells right. | 有人问我你长什么样。我说：裤腿湿到膝盖，味道对。
+@ home xiaohong.8 kinds>=90 odds:55
+xiaohong: The seahorse stays in the window. It's not for sale. It's the manager. | 橱窗里那只海马不卖，它是经理。
+@ home xiaohong.9 kinds>=110 hour:Night odds:60
+xiaohong: We're closed. Look at that moon. Put the fish down and look, and then I'll weigh it. | 收摊了。你看这月亮。鱼搁下，先看一眼，看完我再过秤。
 + luck 1
-@ home ink.10 day>=40 odds:50
-ink: Somebody has counted my lives. He came to six. I did not correct him. One should have something put by. | 有人数过我有几条命，数出来是六条。我没纠正他，总得留点底。
-@ dawn ink.11 kinds>=15 odds:60
-ink: I have rearranged your shoes in order of taste. | 你的鞋，我按味道重新排过了。
-@ dawn ink.12 day>=12 odds:55
-ink: The gulls have elected a spokesman. He came to see me this morning. // We have reached an agreement. There is one gull less at the meeting. He is only on holiday. | 海鸥们选了个代表，今天早上来见我。 // 我们谈妥了，会上少了一只。它只是去度假了。
-@ post ink.13 odds:55 kinds>=55 who:ink
-: Bill. For looking: nothing. For looking at length: nothing. For the bench in front of the shop on which you ate your bread: nothing, but I have noticed. Ink | 账单。看：不收钱。看了很久：不收钱。坐在店门口长椅上吃面包：不收钱，但我注意到了。阿墨
-@ post ink.14 odds:55 kinds>=100 who:ink gift:20
-: Enclosed twenty stamps too much, which I paid you in spring by mistake. That is, too little. That is, they are yours. I do not wish to discuss it. Ink | 附上二十张邮票，是我春天多付给你的。不对，是少付的。反正是你的，我不想讨论。阿墨
-@ post ink.15 odds:55 season:Winter who:ink
-: It is cold on the ice. I do not mean me. I mean the fish. Somebody should bring a blanket. For the fish. I take size S. Ink | 冰上很冷。我不是说我，我是说鱼。该有人送条毯子来，给鱼的。我穿小号。阿墨
+@ home xiaohong.10 day>=40 odds:50
+xiaohong: A man asked how long I've been shouting here. I said six years. It's twenty. He'd have wanted it cheaper. | 有人问我在这儿喊了几年，我说六年。其实二十年了。说实话，他就该套近乎要便宜了。
+@ dawn xiaohong.11 kinds>=15 odds:60
+xiaohong: The cat has put your shoes in order, by smell. She was very thorough. | 你的鞋，猫按味道排好了，排得很仔细。
+@ dawn xiaohong.12 day>=12 odds:55
+xiaohong: The gulls sent somebody to see me this morning. // I gave him a herring and a bidding number. He's forty. | 海鸥今早派了个代表来见我。 // 我给了它一条鲱鱼，一块号牌。它是四十号。
+@ post xiaohong.13 odds:55 kinds>=55 who:xiaohong
+: Bill. For looking: nothing. For looking a long time: nothing. For eating your bread on my bench: nothing, but I saw you. Xiaohong | 账单。看：不收钱。看半天：不收钱。坐在我摊前长凳上吃面包：不收钱，但我看见了。小红
+@ post xiaohong.14 odds:55 kinds>=100 who:xiaohong gift:20
+: Here are twenty stamps too many from the spring. No, too few. Anyway, they're yours. Don't argue. Xiaohong | 附上二十张邮票，是春天多付给你的。不对，是少付的。反正是你的，别跟我争。小红
+@ post xiaohong.15 odds:55 season:Winter who:xiaohong
+: It's cold on the ice. I don't mean me. I mean the fish. If there's a blanket to spare, for the fish, I take a large. Xiaohong | 冰上冷。我不是说我，我是说鱼。谁家有多余的毯子，给鱼的，我穿大号。小红
 
-# ---- Bo, who builds boats ----
-@ home bo.1 odds:60 day>=1
-bo: A knot is a promise with a rope. Yours is more of an intention. Give it to me. | 绳结就是用绳子许的诺。你打的这个，只能算有这份心。给我吧。
-@ home bo.2 boat>=1 odds:60
-bo: You have scratched her. Good. Now she knows where the left side ends. | 你把她刮了一道。挺好，现在她知道自己左边到哪儿为止了。
-@ home bo.3 landed>=60 odds:60
-bo: My grandfather could tell the weather from his knee. I can only tell the knee from the weather. | 我爷爷能从膝盖看出天气。我只能从天气看出膝盖。
-@ home bo.4 boat>=2 odds:60
-bo: You want to go faster. Everybody wants to. The sea is as long as before, all the same. | 你想快一点，人人都想快。可海还是那么长。
-@ home bo.5 boat>=2 odds:55 hour:Dusk+Night
+# ---- Jules, who sees to the boats ----
+@ home jules.1 odds:60 day>=1
+jules: That knot won't hold, boss. Round the post. Now under. That'll do. | 这么拴不住，老板。绕桩子一圈。再从底下穿。行了。
+@ home jules.2 boat>=1 odds:60
+jules: You've scratched her, boss. And paint's gone up. | 你把她刮了一道，老板。漆又涨价了。
+@ home jules.3 landed>=60 odds:60
+jules: My knee says rain. It's been saying so all week. | 我这膝盖说要下雨，都说了一个星期了。
+@ home jules.4 boat>=2 odds:60
+jules: Faster? That's another litre an hour, boss. | 再快点？那每个钟头得多烧一升，老板。
+@ home jules.5 boat>=2 odds:55 hour:Dusk+Night
 + film tea
-bo: I was going to go home an hour ago. Then the light fell on the planks like that. So I am still here. | 一个小时前我就该回家了。后来光照在木板上，照成那样，我就还在这里。
+jules: I was going home an hour ago. Then the light came across the planks. So I'm still here. | 一个钟头以前我就该回家了。后来光照到木板上，我就没走。
 + luck 1
-@ home bo.6 boat>=3 odds:55
-bo: The engine has a noise. I have listened to it all day. It is not a fault. It is humming. | 引擎有个响声，我听了一整天。不是毛病，它在哼歌。
-@ home bo.7 landed>=250 odds:55
-bo: Never paint a boat on a Friday. My father said so. He never said why. He was finished by Thursday. | 星期五不要给船上漆。我父亲说的，没说为什么。他总是星期四就干完了。
-@ home bo.8 boat>=4 odds:55
-bo: So she is a lighthouse and a boat. I asked her what she feels like today. // She rocked a little. Today she is a boat. | 她又是灯塔又是船。 // 我问她今天想当哪个，她晃了晃。今天是船。
-@ dawn bo.9 day>=5 odds:60
-bo: Red sky in the morning, sailor's warning. That is what one says. // But look at it for a moment before you are warned. | 早霞不出门，老话这么说。 // 不过先看一眼，再听劝。
-@ dawn bo.10 day>=14 odds:55
-bo: Last night I repaired the third plank of the pier. It creaked. // Now I cannot hear when you come home, and I do not like it. I shall make it creak again. | 昨晚我把码头第三块木板修好了，它老响。 // 现在听不见你回来，我不习惯，我再把它弄响。
-@ dawn bo.11 season:Spring odds:60
-bo: Spring. The boats are upside down on the beach, and under each of them somebody lives. // I knock before I turn them over. | 春天了，船都倒扣在沙滩上，每条底下都住着谁。 // 我翻之前会先敲敲门。
-@ post bo.12 who:bo odds:55 boat>=1
-: I enclose a nail. It was left over when I built your boat. I do not know from where. If you find out, do not go there. Bo | 附上一枚钉子，是造你那条船时多出来的，不知道该在哪儿。你要是发现了，别往那里去。老波
-@ post bo.13 who:bo odds:55 landed>=350
-: One gets asked what the best boat was. I always say: the next one. That is for customers. It was a door, when I was six. It got as far as the reeds. Bo | 常有人问我，造过最好的船是哪条。我总说：下一条。那是说给客人听的。其实是六岁那年的一扇门，漂到了芦苇丛。老波
-@ post bo.14 who:bo odds:55 season:Autumn
-: Store your ropes dry, your varnish cool and your temper outside. That is all that I know about the winter. Bo | 绳子放干处，清漆放凉处，脾气放门外。关于过冬，我就知道这么多。老波
+@ home jules.6 boat>=3 odds:55
+jules: The engine's got a noise. I listened to it all day. There's nothing wrong. No charge. | 引擎有个响声，我听了一整天。没毛病，不收钱。
+@ home jules.7 landed>=250 odds:55
+jules: I don't paint on a Friday, boss. The shop wants two cents more on a Friday. | 星期五我不刷漆，老板。店里一到星期五就贵两分。
+@ home jules.8 boat>=4 odds:55
+jules: A lighthouse and a boat. // That's two lots of oil, boss. | 又是灯塔又是船。 // 这得烧两份油，老板。
+@ dawn jules.9 day>=5 odds:60
+jules: Red sky, boss. Half a tide till the rain. // Have a look at it. It's free. | 天都红了，老板。再过半个潮就下雨。 // 先看一眼吧，不要钱。
+@ dawn jules.10 day>=14 odds:55
+jules: I mended the third plank last night. It doesn't creak now. // I couldn't hear you come in. I'll loosen it again. | 昨晚我把码头第三块木板修好了，不响了。 // 你回来我都听不见，我再把它弄松。
+@ dawn jules.11 season:Spring odds:60
+jules: Spring, boss. The boats are bottom up on the beach. // Knock before you turn one over. Things live under there. | 开春了，老板。船都倒扣在沙滩上。 // 翻之前先敲敲，底下住着东西呢。
+@ post jules.12 who:jules odds:55 boat>=1
+: Here's a nail. It was left over from your boat. I don't know where it goes. If you find the place, don't stand there. Jules | 附上一枚钉子，是你那条船上多出来的，不知道该钉哪儿。你要是找着了，别站在那儿。于勒
+@ post jules.13 who:jules odds:55 landed>=350
+: You asked about my first boat. It was a door. I was six. It got as far as the reeds. We're still short a door. Jules | 你问我头一条船。那是一扇门，我六岁，漂到了芦苇丛。家里到现在还差一扇门。于勒
+@ post jules.14 who:jules odds:55 season:Autumn
+: Ropes in the dry. Varnish out of the frost. That's all there is to winter, boss. Petrol's dear till spring. Jules | 绳子放干处，清漆别冻着。过冬就这些，老板。油得贵到开春。于勒
 
-# ---- doctor Fen, who measures ----
-@ home fen.1 kinds>=8 odds:60
-fen: I have written nine hundred pages on the herring. // On page one it says: "It is silver." I should have stopped there. | 关于鲱鱼我写了九百页。第一页写着： // “它是银色的。”写到那里就该停笔。
-@ home fen.2 kinds>=25 odds:60
-fen: Science rests on three pillars: patience, precision and dry socks. I am standing on two. | 科学有三根支柱：耐心、精确和干袜子。我现在只站着两根。
-@ home fen.3 kinds>=40 odds:60
-fen: Is that a fin or a mistake? In my field one says: both, at first. | 那是鳍，还是长错了？在我们这一行，一开始两样都算。
-@ home fen.4 kinds>=55 odds:55
-fen: I have been waiting for eleven years to see that one alive. // Kindly hold it up a little. Kindly do not say anything. Thank you. | 为了看它活着的样子，我等了十一年。 // 请举高一点，请先别说话。谢谢。
+# ---- Henrietta, who measures ----
+@ home henrietta.1 kinds>=8 odds:60
+henrietta: I've written nine hundred pages on the herring. // On page one it says: "It is silver." I should have stopped there. | 关于鲱鱼我写了九百页。第一页写着： // “它是银色的。”写到那里就该停笔。
+@ home henrietta.2 kinds>=25 odds:60
+henrietta: Science rests on three pillars: patience, precision and dry socks. I'm standing on two. | 科学有三根支柱：耐心、精确和干袜子。我现在只站着两根。
+@ home henrietta.3 kinds>=40 odds:60
+henrietta: Is that a fin or a mistake? In my field we say: both, at first. | 那是鳍，还是长错了？在我们这一行，一开始两样都算。
+@ home henrietta.4 kinds>=55 odds:55
+henrietta: I've waited ten years to see that one alive. Eleven, actually. // Could you hold it up a little? And please don't say anything. Thank you. | 为了看它活着的样子，我等了十年。不对，十一年。 // 请举高一点，先别说话。谢谢。
 + stamps 15
-@ home fen.5 kinds>=75 odds:55
-fen: I discussed your fish with a colleague until midnight. // Then we noticed that we were of the same opinion. We were both rather embarrassed. | 为了您的鱼，我跟一位同事争到半夜。 // 后来发现我们意见一致，两人都有点不好意思。
-@ home fen.6 landed>=220 odds:55
-fen: Did you know that one tells the age of a fish by its ear? One cannot tell mine. I have tried. | 您知道吗，看耳石就能知道鱼的年纪。我的看不出来，我试过。
-@ home fen.7 kinds>=120 odds:55
-fen: May I ask you something privately? When it lets go of the hook and looks at you, what do you say to it? | 能问您一件私事吗？它脱了钩看着您的时候，您对它说什么？
+@ home henrietta.5 kinds>=75 odds:55
+henrietta: I argued about your fish with a colleague until midnight. // Then we noticed that we agreed. It was rather embarrassing. | 为了您的鱼，我跟一位同事争到半夜。 // 后来发现我们意见一致，两人都有点不好意思。
+@ home henrietta.6 landed>=220 odds:55
+henrietta: You can tell the age of a fish by its ear. You can't tell mine. I've tried. | 看耳石就能知道鱼的年纪。我的看不出来，我试过。
+@ home henrietta.7 kinds>=120 odds:55
+henrietta: May I ask you something privately? When it lets go of the hook and looks at you, what do you say to it? | 能问您一件私事吗？它脱了钩看着您的时候，您对它说什么？
 ? Sorry | 对不起 || See you | 再见
-1> fen: Yes. I say that too. I had thought it was unscientific. | 是的，我也这么说。我还以为这不科学。
+1> henrietta: Yes. I say that too. I thought it was unscientific. | 是的，我也这么说。我还以为这不科学。
 1> + luck 1
-2> fen: And do you? See it again? Kindly measure it, if so. | 那再见到了吗？要是见到，请量一量。
+2> henrietta: And do you? See it again? Measure it, if you do. | 那再见到了吗？要是见到，请量一量。
 2> + luck 1
-@ dawn fen.8 kinds>=20 odds:60
-fen: I got up at four to observe the tide. It came. I have ticked it off. | 我四点起床观察潮水。它来了，我打了勾。
-@ dawn fen.9 kinds>=45 odds:55
-fen: My glasses are in the lake. I saw them quite clearly from the boat. That is, I assume that I did. | 我的眼镜掉湖里了。从船上看得清清楚楚。应该是看清了。
-@ post fen.10 who:fen odds:55 kinds>=30
-: I have a request. In entry fourteen you write "about so long". Kindly send me the hands. Fen | 有一事相求。第十四条您写的是“大约这么长”，请把当时比划的那双手寄来。芬
-@ post fen.11 who:fen odds:55 kinds>=65
-: At the congress I showed your drawing of the flounder. The hall was silent. Then somebody at the back said: "It looks like my uncle." The paper was accepted. Fen | 在年会上，我展示了您画的比目鱼。全场安静，后排有人说：“像我舅舅。”论文通过了。芬
+@ dawn henrietta.8 kinds>=20 odds:60
+henrietta: I got up at four to observe the tide. It came. I've ticked it off. | 我四点起床观察潮水。它来了，我打了勾。
+@ dawn henrietta.9 kinds>=45 odds:55
+henrietta: My twelfth jam jar is at the bottom of the lake. I can see it from the boat. The label's the right way up. | 我的第十二个果酱瓶掉湖里了。从船上看得清清楚楚，标签还朝上。
+@ post henrietta.10 who:henrietta odds:55 kinds>=30
+: I have a request. In entry fourteen you write "about so long". Could you send me the hands? Henrietta | 有一事相求。第十四条您写的是“大约这么长”，请把当时比划的那双手寄来。亨丽埃塔
+@ post henrietta.11 who:henrietta odds:55 kinds>=65
+: At the congress I showed your drawing of the flounder. The hall was silent. Then somebody at the back said: "It looks like my uncle." The paper was accepted. Henrietta | 在年会上，我展示了您画的比目鱼。全场安静，后排有人说：“像我舅舅。”论文通过了。亨丽埃塔
 + stamps 25
-@ post fen.12 who:fen odds:55 kinds>=95
-: I have finally answered the question of what fish think. The study took nine years. They think: "not again". Fen | 鱼在想什么，这个问题我终于答出来了，研究用了九年。它们想的是：“怎么又来了。”芬
-@ post fen.13 who:fen odds:50 kinds>=140
-: I was young when I began, and I wanted to know everything about one fish. Now I am old and should like to know one thing about every fish. You have made that possible, one morning at a time. Fen | 我年轻时开始做这行，想把一种鱼弄得明明白白。如今老了，只想对每一种鱼都知道一点点。是您一个早晨一个早晨地帮我做到的。芬
+@ post henrietta.12 who:henrietta odds:55 kinds>=95
+: I've finally answered the question of what fish think. The study took nine years. They think: "not again". Henrietta | 鱼在想什么，这个问题我终于答出来了，研究用了九年。它们想的是：“怎么又来了。”亨丽埃塔
+@ post henrietta.13 who:henrietta odds:50 kinds>=140
+: When I started I wanted to know everything about one fish. Now I'd like to know one thing about every fish. You've made that possible, one morning at a time. Henrietta | 刚入行的时候，我想把一种鱼弄得明明白白。现在我只想对每一种鱼都知道一点点。是您一个早晨一个早晨地帮我做到的。亨丽埃塔
 + stamps 60
 
 # ---- Unit 7, an agent ----
@@ -140,43 +140,43 @@ seven: I have sorted your fish by how they look at one. // There are four groups
 2> me: "Then I am already here," it said. | “那我已经来了。”它说。
 2> + luck 2
 
-# ---- Pip, seven and a half ----
-@ home pip.1 day>=2 odds:60
-pip: What did you catch? How big? Bigger than me? Bigger than you? Bigger than the sea? | 你钓到什么了？多大？比我大吗？比你大吗？比海大吗？
-@ home pip.2 kinds>=12 odds:60
-pip: If a crab goes forwards, is it then ill? | 螃蟹要是往前走，是不是生病了？
+# ---- Dou, seven ----
+@ home dou.1 day>=2 odds:60
+dou: What did you catch? How big? Bigger than me? Bigger than you? Bigger than the sea? | 你钓到什么了？多大？比我大吗？比你大吗？比海大吗？
+@ home dou.2 kinds>=12 odds:60
+dou: If a crab walks forwards, is it ill? | 螃蟹要是往前走，是不是生病了？
 ? Yes, very | 是，病得很重 || It has turned round | 它转过身了
-1> pip: I knew it. I will make it tea. | 我就知道。我给它泡茶去。
-2> pip: Oh. Then everybody can walk sideways. | 哦，那谁都会横着走了。
-@ home pip.3 visits>=30 odds:60
-pip: I have shown a man round your tanks. He gave me a stamp. // I told him that the snail was called Gerald. Now it has to be. | 我带一位叔叔参观了你的水缸，他给了我一张邮票。 // 我说那只螺叫大福，现在它只好叫大福了。
+1> dou: I knew it. I'll make it tea. | 我就知道。我给它泡茶去。
+2> dou: Oh. Then everybody can walk sideways. | 哦，那谁都会横着走了。
+@ home dou.3 visits>=30 odds:60
+dou: I've shown a man round your tanks. He gave me a stamp. // I told him that the snail was called Gerald. Now it has to be. | 我带一位叔叔参观了你的水缸，他给了我一张邮票。 // 我说那只螺叫大福，现在它只好叫大福了。
 + stamps 1
-@ home pip.4 landed>=100 odds:60
-pip: I fished too. I caught a stick. It was so sad that I put it back. | 我也钓鱼了，钓到一根棍子。它看着太伤心，我就放回去了。
-@ home pip.5 kinds>=45 odds:55
-pip: Grandfather says that you are "a case". Is that good? | 爷爷说你“真是没治了”。这是好话吗？
-@ home pip.6 day>=30 odds:55
-pip: I am seven and three quarters now. It went very fast at the end. | 我现在七岁零九个月了。最后那段过得特别快。
-@ dawn pip.7 day>=4 odds:60
-pip: I got up before the sun. I waited for it. It was late. | 我比太阳起得早，就等它。它迟到了。
-@ dawn pip.8 kinds>=22 odds:60
-pip: I have told the tide a secret. It took it away. Tomorrow I will see whether it has kept it. | 我告诉潮水一个秘密，它带走了。明天我来看看，它有没有守住。
-@ dawn pip.9 after:pip.8 odds:80
-pip: The tide came back and said nothing. It is my best friend. | 潮水回来了，什么也没说。它是我最好的朋友。
+@ home dou.4 landed>=100 odds:60
+dou: I fished too. I caught a stick. It was so sad that I put it back. | 我也钓鱼了，钓到一根棍子。它看着太伤心，我就放回去了。
+@ home dou.5 kinds>=45 odds:55
+dou: Grandfather says that you are "a case". Is that good? | 爷爷说你“真是没治了”。这是好话吗？
+@ home dou.6 day>=30 odds:55
+dou: I'm seven and a quarter now. It went very fast at the end. | 我现在七岁零三个月了。最后那段过得特别快。
+@ dawn dou.7 day>=4 odds:60
+dou: I got up before the sun. I waited for it. It was late. | 我比太阳起得早，就等它。它迟到了。
+@ dawn dou.8 kinds>=22 odds:60
+dou: I've told the tide a secret. It took it away. Tomorrow I'll see whether it has kept it. | 我告诉潮水一个秘密，它带走了。明天我来看看，它有没有守住。
+@ dawn dou.9 after:dou.8 odds:80
+dou: The tide came back and said nothing. It's my best friend. | 潮水回来了，什么也没说。它是我最好的朋友。
 + luck 1
-@ post pip.10 who:pip odds:55 day>=9
-: This is a letter from Gerald the snail. He cannot write so I write. He says it is nice in the tank but the fish are too fast. Pip and Gerald | 这是那只螺写的信。它不会写字，所以我来写。它说水缸里很好，就是鱼太快了。皮皮和螺
-@ post pip.11 who:pip odds:55 day>=25
-: In school we had to say what we want to be. I said a lighthouse. The teacher said that one cannot be that. Please write to her. Pip | 学校让我们说长大想当什么，我说灯塔。老师说这个当不了。请你给老师写封信。皮皮
+@ post dou.10 who:dou odds:55 day>=9
+: This is a letter from Gerald the snail. He can't write so I write. He says it's nice in the tank but the fish are too fast. Dou and Gerald | 这是那只螺写的信。它不会写字，所以我来写。它说水缸里很好，就是鱼太快了。豆豆和螺
+@ post dou.11 who:dou odds:55 day>=25
+: In school we had to say what we want to be. I said a lighthouse. The teacher said you can't be that. Please write to her. Dou | 学校让我们说长大想当什么，我说灯塔。老师说这个当不了。请你给老师写封信。豆豆
 ? I will write | 我来写 || Stand still first | 先学会站着
 1> me: I wrote: it is a respectable profession. One stands up straight and is there at night. | 我写道：这是一份体面的职业。站得直，夜里在。
 1> + stamps 5
-2> pip: I have been standing for ten minutes. Two people have already found their way. | 我站了十分钟，已经有两个人找到路了。
+2> dou: I've been standing for ten minutes. Two people have already found their way. | 我站了十分钟，已经有两个人找到路了。
 2> + stamps 5
-@ post pip.12 who:pip odds:50 year>=1
-: I am eight now. I can write longer sentences now but I still mean the same. Pip | 我八岁了。现在会写长句子了，不过意思还跟以前一样。皮皮
-@ post pip.13 who:pip odds:50 season:Summer day>=20
-: It is so warm that Ink is lying flat. I measured him. He is 94. Normally he is 51. Pip | 天太热，阿墨都摊平了。我量了，九十四厘米，平时是五十一。皮皮
+@ post dou.12 who:dou odds:50 year>=1
+: I'm eight now. I can write longer sentences now but I still mean the same. Dou | 我八岁了。现在会写长句子了，不过意思还跟以前一样。豆豆
+@ post dou.13 who:dou odds:50 season:Summer day>=20
+: It's so warm that the cat is lying flat. I measured her. She's 94. Normally she's 51. Dou | 天太热，猫都摊平了。我量了，九十四厘米，平时是五十一。豆豆
 
 # ---- the far light ----
 @ post keep.1 who:keeper odds:55 lamps>=1 day>=5

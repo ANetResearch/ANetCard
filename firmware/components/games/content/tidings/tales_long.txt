@@ -103,20 +103,20 @@ me: Two bays on, to the left of the dark place. // There. It blinks unevenly, li
 # ---- each of the ten things for the harbour has somebody who is glad of it ----
 @ post work.1 by:From_up_the_hill/山坡上的人 odds:85 works>=1
 : I come home at half past eleven, every evening, by way of the pier. Until last week I counted the steps, because of the place where the plank is missing. // I have forgotten how many it was. Thank you. | 我每晚十一点半回家，要走过码头。上星期以前，我都数着步子走，因为有个地方少了块板。 // 现在我已经忘了是多少步。谢谢。
-@ home work.2 who:bo odds:80 works>=2
-bo: I have been watching the bench. Mornings the net mender, noon a gull, evenings two strangers. | 我一直在看那张长椅。早上是补网的，中午是海鸥，傍晚是两个互不认识的人。
+@ home work.2 who:jules odds:80 works>=2
+jules: I've been watching that bench. Mornings, the net mender. Noon, a gull. Evenings, two strangers. | 我一直在看那张长椅。早上是补网的，中午是海鸥，傍晚是两个互不认识的人。
 me: And at night? | 夜里呢？
-bo: At night it is wet. // That is me, then. I bring a cloth. | 夜里它是湿的。 // 夜里坐的是我，我带块布。
-@ post work.3 who:fen odds:80 works>=3
-: The flowers on the quay open eleven minutes before high water. I have known it for a week and have told nobody. // I have not found out how they know. When I ask them, I water them. Fen | 码头上的花，总在涨满潮前十一分钟开。我知道一个星期了，没告诉别人。 // 它们怎么知道的，我还没查出来。我每次去问，就顺便浇水。芬
-@ home work.4 who:ink odds:80 works>=4
-ink: The tree leans. | 那棵树是歪的。
+jules: At night it's wet. // That's me, then. I bring a cloth. | 夜里它是湿的。 // 夜里坐的是我，我带块布。
+@ post work.3 who:henrietta odds:80 works>=3
+: The flowers on the quay open eleven minutes before high water. I've known it for a week and have told nobody. // I haven't found out how they know. When I ask them, I water them. Henrietta | 码头上的花，总在涨满潮前十一分钟开。我知道一个星期了，没告诉别人。 // 它们怎么知道的，我还没查出来。我每次去问，就顺便浇水。亨丽埃塔
+@ home work.4 who:xiaohong odds:80 works>=4
+xiaohong: That tree leans. | 那棵树是歪的。
 me: It was sold like that. | 买来就这样。
-ink: I am not complaining. If one lies under it at four o'clock, it leans exactly over me. // I mention it as a fact about trees. | 我没有抱怨。四点钟躺在底下，它正好歪到我头顶上。 // 我只是陈述一个关于树的事实。
-@ dawn work.5 who:pip odds:80 works>=5
-pip: I counted the flags. There are more than there are countries that I know. | 我数了彩旗，比我知道的国家还多。
+xiaohong: I'm not complaining. At four o'clock the shade is right on my scales. // The cat thinks it's for her. | 我没有抱怨。四点钟，树荫正好落在我的秤上。 // 猫以为是给它的。
+@ dawn work.5 who:dou odds:80 works>=5
+dou: I counted the flags. There are more than there are countries that I know. | 我数了彩旗，比我知道的国家还多。
 me: What are the others for? | 多出来的是哪里的？
-pip: For the ones that have not been yet. | 给还没来过的地方。
+dou: For the ones that haven't been yet. | 给还没来过的地方。
 @ post work.6 by:All_the_harbour/港口全体 odds:80 works>=6
 : Regarding the clock: it is four minutes fast. We have held a meeting. // The clock stays. We go four minutes earlier now, and are pleased every evening about the four minutes. | 关于那座钟：它快四分钟。我们为此开了会。 // 钟不动。大家改为早四分钟出门。每天傍晚，都为多出来的四分钟高兴。
 @ home work.7 who:seven odds:80 works>=7
@@ -125,12 +125,12 @@ me: And do they live in it? | 它们住进去了吗？
 seven: No. They sit on the roof and look at it from there. // I believe that they are waiting to be asked in. | 没有。它们坐在屋顶上，从那儿看着房子。 // 我想，它们在等谁请它们进去。
 @ night work.8 works>=8 odds:80
 me: I looked through the telescope. Far out there was a light, and beside the light a small bright spot. // It took me some time. It was the glass of another telescope. // I waved. One cannot know. | 我用望远镜看了看。很远的地方有盏灯，灯旁边有个小亮点。 // 看了好一会儿，才认出那是另一架望远镜的镜片。 // 我挥了挥手。谁知道呢。
-@ post work.9 who:pip odds:80 works>=9
-: I have looked inside the big boot. There is nothing in it except a bit of rain and an echo. I said "hello" and it said "hello", so it is polite. Pip | 我看了大靴子里面，只有一点雨水和一个回声。我说“你好”，它也说“你好”，还挺有礼貌。皮皮
-@ dawn work.10 who:bo odds:98 works>=10
-bo: Seven forty. Listen. | 七点四十。听。
+@ post work.9 who:dou odds:80 works>=9
+: I've looked inside the big boot. There's nothing in it except a bit of rain and an echo. I said "hello" and it said "hello", so it's polite. Dou | 我看了大靴子里面，只有一点雨水和一个回声。我说“你好”，它也说“你好”，还挺有礼貌。豆豆
+@ dawn work.10 who:jules odds:98 works>=10
+jules: Seven forty, boss. Listen. | 七点四十，老板。听。
 + sound horn
-bo: My father painted her rails, I painted them after him, and yesterday I did it again. // They are still wet. I told the passengers. They said that they are used to it. | 她的栏杆，我父亲刷过，我后来刷过，昨天又刷了一遍。 // 漆还没干。我跟乘客说了，他们说，湿一点没关系，早习惯了。
+jules: My father painted her rails. Then I did. Yesterday I did them again. // They're still wet. The passengers say they're used to it. | 她的栏杆，我父亲刷过，我后来刷过，昨天又刷了一遍。 // 漆还没干。乘客说湿一点没关系，早习惯了。
 + luck 3
 @ post work.11 by:Row_two/第二排 odds:80 after:work.10 works>=10 gift:20
 : We are on the 7.40 again. It is much louder up here, and one sees where one is going. // We had not known that there is a pier with lamps, a bench, flowers and a boot. From below one only heard the footsteps. | 我们又坐上了七点四十那班。上面吵多了，不过看得见要去哪儿。 // 我们从前不知道，那里有座码头，有灯，有长椅，有花，还有一只靴子。在底下，只听得见脚步声。
@@ -140,46 +140,46 @@ bo: My father painted her rails, I painted them after him, and yesterday I did i
 : A seat in our row was empty this morning. The one from the window has got off, at your pier, with a suitcase, and did not turn round. // We were very pleased. We have put a coat on the seat, so that nobody has to explain it. | 今天早上，我们这一排空了一个座位。靠窗那位下了船，在你的码头，提着箱子，没有回头。 // 我们都很高兴。座位上放了件外套，省得有人要解释。
 
 # ---- the hand: what others notice when somebody has done a thing for long ----
-@ home hand.pluck who:ink odds:85 skill:pluck=3
-ink: You used to tap the line as one knocks at a door. | 你以前拨线，像在敲门。
+@ home hand.pluck who:xiaohong odds:85 skill:pluck=3
+xiaohong: You used to tap the line like somebody knocking. | 你以前拨线，像在敲门。
 me: And now? | 现在呢？
-ink: Now you knock as one does when one has a key. | 现在像自己有钥匙的人在敲门。
-@ home hand.jig who:pip odds:85 skill:jig=3
-pip: I held my hand on your rod while you were doing the wobbling. | 你抖竿的时候，我把手放在竿上了。
+xiaohong: Now you tap it like somebody with a key. | 现在像自己有钥匙的人。
+@ home hand.jig who:dou odds:85 skill:jig=3
+dou: I held my hand on your rod while you were doing the wobbling. | 你抖竿的时候，我把手放在竿上了。
 me: And? | 怎么样？
-pip: It is not wobbling. It is somebody small who is afraid and hopes that nobody sees. // I would have bitten. | 那不是抖。是个小家伙很害怕，又希望别人没看见。 // 要是我，我就咬了。
-@ home hand.pump who:bo odds:85 skill:pump=3
-bo: I no longer hear you when you lift them. | 你现在抬竿，我听不见声音了。
+dou: It isn't wobbling. It's somebody small who is afraid and hopes that nobody sees. // I'd have bitten. | 那不是抖。是个小家伙很害怕，又希望别人没看见。 // 要是我，我就咬了。
+@ home hand.pump who:jules odds:85 skill:pump=3
+jules: I can't hear you lifting them now, boss. | 你现在抬竿，我听不见声音了，老板。
 me: Is that good? | 这样好吗？
-bo: The rod used to groan, then the reel, then you. // Now only the fish says something. | 以前先是竿叫，再是轮叫，最后是你叫。 // 现在只有鱼吭声。
+jules: First it was the rod that creaked. Then the reel. Then you. // Now it's only the fish. | 以前先是竿叫，再是轮叫，最后是你叫。 // 现在只有鱼吭声。
 @ post hand.give who:seven odds:85 skill:give=3
 : I have laid all your runs over one another. In the beginning you answered after 0.6 seconds. Now you let the line go before the fish pulls. // I have looked for the error in my clock. There is none. Unit 7 | 我把你每次送线的记录叠在一起看。一开始，你要零点六秒才有反应。现在，鱼还没拉，你就松了。 // 我去查自己的钟有没有错。没有。七号
-@ home hand.rush who:bo odds:85 skill:rush=3
-bo: The last metre. There everybody gets loud. You have gone quiet. | 最后一米，人人都手忙脚乱，你倒安静了。
+@ home hand.rush who:jules odds:85 skill:rush=3
+jules: That last metre. Everybody gets loud there. You've gone quiet, boss. | 最后一米，人人都吵吵嚷嚷。你倒安静了，老板。
 me: I count. | 我在数数。
-bo: How far? | 数到几？
+jules: How far? | 数到几？
 me: I do not know. I have never got to the end. | 不知道，从来没数完过。
-@ post hand.twice who:fen odds:85 skill:twice=3
-: I have examined the jaw of your last sturgeon. One hole, although you struck twice. // The second one went through the first. I have measured it twice and then had to sit down. Fen | 我检查了您最近那条鲟鱼的下颌。您提了两次竿，却只有一个孔。 // 第二下正好从第一下的孔里穿过。我量了两遍，然后不得不坐下。芬
-@ home hand.shake who:pip odds:85 skill:shake=3
-pip: You shook, and the reef let go. Did it say anything? | 你一摇，礁石就松开了。它说什么了吗？
+@ post hand.twice who:henrietta odds:85 skill:twice=3
+: I've examined the jaw of your last sturgeon. One hole, although you struck twice. // The second one went through the first. I've measured it twice and then had to sit down. Henrietta | 我检查了您最近那条鲟鱼的下颌。您提了两次竿，却只有一个孔。 // 第二下正好从第一下的孔里穿过。我量了两遍，然后不得不坐下。亨丽埃塔
+@ home hand.shake who:dou odds:85 skill:shake=3
+dou: You shook, and the reef let go. Did it say anything? | 你一摇，礁石就松开了。它说什么了吗？
 me: No. I think that it had only been waiting for somebody to ask properly. | 没有。我想它只是在等人好好开口。
 @ post hand.trace who:keeper odds:85 skill:trace=3
 : Last night you drew something in the air with your rod, a round thing, and closed it exactly where you had begun. // I was looking your way just then. I turned the lamp once more over the place, in case it was still there. | 昨晚你用竿在空中画了个圆，收笔正好落在起笔的地方。 // 我刚好朝你那边看。我让灯又照了那里一遍，看它还在不在。
 @ dawn hand.all odds:90 skill:pluck=3 skill:jig=3 skill:pump=3 skill:give=3 skill:rush=3 skill:twice=3 skill:shake=3 skill:trace=3
 me: I took the old bamboo pole from behind the door, just to hold it. // It is lighter than I remembered. In the beginning it was the rod that could do so little. | 我把门后那根旧竹竿拿出来，只是想握一握。 // 比记忆里轻。刚开始，我还以为是这根竿不行。
-@ post hand.master who:bo odds:85 skill:rush=4
-: Somebody asked me for a rod like yours. I said: which one. He said: the one that does that. // I sold him a good one. I did not have the heart to tell him. Bo | 有人来找我，想买一根和你一样的竿。我问，哪一根。他说，会那样钓的那根。 // 我卖了他一根好的。实话我没忍心说。老波
+@ post hand.master who:jules odds:85 skill:rush=4
+: A man wanted a rod like yours. I said, which one. He said, the one that does that. // I sold him a good one. He's got the receipt. Jules | 有人来找我，想买一根和你一样的竿。我问，哪一根。他说，会那样钓的那根。 // 我卖了他一根好的，收条也开了。于勒
 
 # ---- the mail boat is out ----
 @ post nt.1 by:Quill,_at_sea/顺路号的奎 odds:75 year>=3 landed>=2800
 : Your letter for the next island was addressed in such small writing that we have delivered it to three. // All three were pleased. Kindly go on writing like that. Quill | 你寄往下一座岛的那封信，字写得太小，我们只好送了三座岛。 // 三座岛都很高兴。请继续这么写。奎
-@ post nt.2 by:Tin,_at_sea/顺路号的丁 odds:75 after:nt.1 landed>=4400
-: To whoever built this engine room: there was a note under the third plate. "Knock here first." I knocked. It runs. // Tell him that I have put the note back. Tin | 致修这间机舱的人：第三块铁板下面有张字条，写着“先敲这里”。我敲了，机器就转了。 // 请转告，字条我放回原处了。丁
-@ home nt.3 who:bo odds:80 after:nt.2
-bo: She put the note back. | 字条放回去了。
+@ post nt.2 by:Tin,_at_sea/顺路号的阿锡 odds:75 after:nt.1 landed>=4400
+: To whoever built this engine room: there was a note under the third plate. "Knock here first." I knocked. It runs. // Tell him that I have put the note back. Tin | 致修这间机舱的人：第三块铁板下面有张字条，写着“先敲这里”。我敲了，机器就转了。 // 请转告，字条我放回原处了。阿锡
+@ home nt.3 who:jules odds:80 after:nt.2
+jules: The note's back where it was. | 字条放回原处了。
 me: Is that good? | 这样好吗？
-bo: Most people throw it away once it runs. | 大多数人，机器一转，就把它扔了。
+jules: Most people chuck it out once the engine runs. | 大多数人，机器一转，就把它扔了。
 @ post nt.4 by:Pom,_at_sea/顺路号的石榴 odds:75 after:nt.1 landed>=6400
 : I asked in every harbour how they cook their fish. Everywhere they said: the way my grandmother did. // I have eleven recipes now, and they are all the same one. I am sending it to you, you know it. Pom | 每到一个港口，我都问人家怎么做鱼。到处都说：照我奶奶的做法。 // 现在我有十一份菜谱，全是同一份。寄给你一份，你一定也会。石榴
 @ post nt.5 by:The_captain/顺路号的船长 odds:75 after:nt.1 landed>=8600
@@ -193,32 +193,32 @@ me: A boat went past far out, with a small round light in the middle. // It blew
 # ---- what one has collected ----
 @ post box.1 by:A_printer/印刷工 odds:75 labels>=20
 : You have twenty of ours. I have to tell you something: the cat on the winter box is my own. She would not sit still, so I drew the fish from her. // Nobody has noticed. Now you know. | 你已经有二十枚我们印的火花了。有件事得告诉你：冬天那枚上的鱼，是照我家猫画的，它不肯坐好。 // 从来没人看出来。现在你知道了。
-@ home box.2 who:ink odds:75 labels>=60
-ink: On one of your boxes there is a fish that owes me money. | 你有一盒火柴，盒上那条鱼欠我钱。
+@ home box.2 who:xiaohong odds:75 labels>=60
+xiaohong: There's a fish on one of your matchboxes that owes me money. | 你有一盒火柴，盒上那条鱼欠我钱。
 me: How do you recognise it? | 你怎么认出来的？
-ink: It is looking away. | 它不敢看我。
+xiaohong: It won't look at me. | 它不敢看我。
 @ post box.3 who:keeper odds:75 labels>=110
 : One hundred and ten boxes. I have four hundred, so another two hundred and ninety and we are level. // I looked at mine again because of you. I had forgotten that I like the plain ones best. | 一百一十盒了。我有四百盒，你再攒两百九十盒，就赶上我了。 // 因为你，我又把自己的拿出来看。忘了自己最喜欢的，原来是最朴素的那几盒。
 @ post box.4 by:A_printer/印刷工 odds:75 labels>=170 gift:40
 : The boss wants to stop with the boxes. Nobody lights anything with matches any more, he says. // I showed him your list. He looked at it for a long time, and then he ordered paper. | 老板想停印火柴盒，说现在没人用火柴点东西了。 // 我把你的清单给他看。他看了很久，然后去订纸了。
 @ night gold.1 golds>=40 odds:75
 me: Forty of the largest that anybody has written down. // They have all looked at me, too: at something quite small that was doing its best. | 有记录以来最大的，我见过四十条。 // 它们也都看过我。大概在它们眼里，我小小的，挺努力。
-@ post gold.2 who:fen odds:80 golds>=150
-: I have had to print page 80 again. The column for the length was too narrow. // The printer asked whether I had made a mistake. I said: no, a friend. Fen | 我不得不重印第八十页，因为长度那一栏太窄了。 // 印刷所问，是不是我写错了。我说，不是，是因为一位朋友。芬
-@ home gold.3 who:bo odds:80 golds>=300
-bo: Three hundred big ones. What do you look for? | 三百条大的。你看什么，就知道有大的？
+@ post gold.2 who:henrietta odds:80 golds>=150
+: I've had to print page 80 again. The column for the length was too narrow. // The printer asked whether I'd made a mistake. I said: no, a friend. Henrietta | 我不得不重印第八十页，因为长度那一栏太窄了。 // 印刷所问，是不是我写错了。我说，不是，是因为一位朋友。亨丽埃塔
+@ home gold.3 who:jules odds:80 golds>=300
+jules: Three hundred big ones, boss. What do you look for? | 三百条大的，老板。你看什么，就知道有大的？
 me: For the place where nothing is happening. | 看那块什么动静都没有的地方。
-bo: My father said that about people. | 我父亲说人的时候，也这么说。
+jules: You could have charged me for that. | 这话你本来可以收我钱的。
 @ post free.1 by:Somebody_below/底下的一位 odds:75 freed>=120
 : (Written with something soft, on the back of a leaf of kelp.) // "Came home late. Told them about you. They do not believe me. Please do it again." | （用什么软软的东西写在一片海带背面。） // “回家晚了。跟大家说了你的事，没人信。请再来一次。”
 @ sea free.2 freed>=400 odds:60
 me: One came up beside the boat, looked, and stayed for a while. // I could not say whether we had met. I have a face that one remembers. It did not. | 有条鱼浮到船边，看了看，待了一会儿。 // 我说不准以前见没见过它。我的脸很好认，它的就难了。
-@ home forms.1 who:fen odds:80 forms>=120
-fen: One hundred and twenty that are not as they ought to be. Pale ones, dark ones, one short of a stripe. | 一百二十条长得和书上不一样的。有浅的，有深的，有少一道条纹的。
+@ home forms.1 who:henrietta odds:80 forms>=120
+henrietta: One hundred and twenty that aren't as they ought to be. Pale ones, dark ones, one short of a stripe. | 一百二十条长得和书上不一样的。有浅的，有深的，有少一道条纹的。
 me: Is that a problem? | 这有问题吗？
-fen: I used to write "error" beside them. // I have been through the whole book with an eraser. | 从前我在旁边注上“误”。 // 现在我拿着橡皮，把整本书擦了一遍。
-@ post forms.2 who:pip odds:75 forms>=260
-: In our class there is one with one brown eye and one green one. I told them that this is called a form and that you have 260 of them. // Now everybody wants to be one. Pip | 我们班有个同学，一只眼睛是棕的，一只是绿的。我说，这叫“形态”，你见过二百六十种。 // 现在大家都想当一种。皮皮
+henrietta: I used to write "error" beside them. // I've been through the whole book with an eraser. | 从前我在旁边注上“误”。 // 现在我拿着橡皮，把整本书擦了一遍。
+@ post forms.2 who:dou odds:75 forms>=260
+: In our class there's one with one brown eye and one green one. I told them that this is called a form and that you have 260 of them. // Now everybody wants to be one. Dou | 我们班有个同学，一只眼睛是棕的，一只是绿的。我说，这叫“形态”，你见过二百六十种。 // 现在大家都想当一种。豆豆
 @ home sent.1 who:seven odds:80 orders>=100
 seven: One hundred orders. I have asked everybody how the fish was. | 一百张委托了。我问过每一位，鱼怎么样。
 me: And how was it? | 怎么样？
@@ -235,10 +235,10 @@ me: I have been sitting here so quietly that a crab has walked over my foot. // 
 me: The kettle and the foghorn were in tune this morning. // I waited with the tea until both had finished. | 今天早上，水壶和雾笛正好在一个调上。 // 我等它们都响完，才泡茶。
 @ bottle long.3 landed>=4000
 : To the one who finds this: I am eighty-one and have thrown a bottle for the first time. // It is easier than I thought. One should not leave such things for so long. | 给捡到的人：我八十一岁，第一次扔漂流瓶。 // 比想的容易。这种事不该拖这么久。
-@ home long.4 who:ink odds:70 landed>=4500
-ink: I have been told that I purr. | 有人说我会打呼噜。
+@ home long.4 who:xiaohong odds:70 landed>=4500
+xiaohong: They tell me I hum. | 有人说我会哼歌。
 me: You do. | 会的。
-ink: It is the ice machine. // We both do it in the evening, when it has been a long day. | 那是制冰机。 // 一天忙下来，到了傍晚，我们俩都会响。
+xiaohong: That's the ice machine. // After six I don't make a sound. Ask them at home. | 那是制冰机。 // 六点以后我一声都不出，不信问我家里人。
 @ sea long.5 landed>=5100 odds:45
 me: Two waves came from different sides, met beside the boat, and went on. // Neither of them looked any different afterwards. I did not believe it. | 两道浪从两边过来，在船边碰上，又各走各的。 // 看上去谁也没变。我不信。
 @ night long.6 landed>=5500 odds:60
@@ -257,10 +257,10 @@ me: Somebody has put a single glove on the bollard, with the fingers up. // I fo
 : Dear sea, this is the bill for my hat (2), my glasses (1), my patience (all). // Please pay in evenings. I have received nine so far, and they were good. | 致大海：这是账单。帽子两顶，眼镜一副，耐心全部。 // 请用傍晚来付。至今已收到九个，都很好。
 @ sea long.12 landed>=9800 odds:45
 me: It has stopped raining. The sea took a moment longer to notice. | 雨停了。海过了一会儿才发觉。
-@ home long.13 who:pip odds:70 landed>=10800
-pip: What is the longest that you have ever waited? | 你等得最久的一次，有多久？
+@ home long.13 who:dou odds:70 landed>=10800
+dou: What's the longest you've ever waited? | 你等得最久的一次，有多久？
 me: I do not know. I was not looking at the clock. | 不知道，那时没看钟。
-pip: Then it does not count as waiting. // Then it was just being there. | 那就不算等。 // 那叫待着。
+dou: Then it doesn't count as waiting. // Then it was just being there. | 那就不算等。 // 那叫待着。
 @ night long.14 landed>=12600 odds:60
 me: I put the lamp out for one breath, to see the stars. // Then I heard the oars of three boats stop. I lit it again quickly. | 我把灯熄了一口气的工夫，想看看星星。 // 听见有三条船的桨停了。我赶紧又点上。
 @ post long.15 by:The_map_office/海图局 odds:70 after:late.map landed>=24500
@@ -271,16 +271,16 @@ me: I had something on the line and knew what it was before I saw it. // I could
 me: There are two hollows in the doorstep. One of them is mine. // The other one was there before. I set my foot into it this morning. It fits. | 门槛上有两个坑，一个是我踩的。 // 另一个早就有了。今天早上我把脚放进去，正好。
 @ bottle long.18 landed>=20500
 : I am writing this in the place where two currents meet. Everything that floats comes by here sometime: planks, oranges, a chair. // If you are reading this, then you are in such a place as well. Good, is it not? | 我在两股海流相遇的地方写这封信。漂着的东西迟早都会经过这里：木板、橙子、一把椅子。 // 你能读到，说明你也在这样的地方。挺好的，是吧。
-@ home long.19 who:bo odds:70 landed>=23500
-bo: I have built the blue one again, as a model, from memory. | 我凭记忆把那条蓝船又做了一遍，做成模型。
+@ home long.19 who:jules odds:70 landed>=23500
+jules: I've made the blue one again, boss. A model. From memory. | 我凭记忆把那条蓝船又做了一遍，老板，做成模型。
 me: Is it like her? | 像吗？
-bo: Jo says no. He has built one too. // They stand side by side now. She was somewhere in between. | 老乔说不像，他也做了一个。 // 现在两个并排放着。她真正的样子，大概在中间。
+jules: Jo says no. He's made one too. // They're side by side now. She was somewhere in between. | 老乔说不像，他也做了一个。 // 现在两个并排放着。她真正的样子，大概在中间。
 @ sea long.20 landed>=28000 odds:45
 me: The gull came down, looked into the bucket and then at me. It left again without a word. // I felt judged, and rowed a little further out. | 海鸥落下来，看看桶里，又看看我，一声不吭地飞走了。 // 我觉得它有看法，就又往外划了一段。
 @ night long.21 landed>=33000 odds:60
 me: I have now lain awake here in every sort of weather. The rain is the best. // It asks nothing, and it stays. | 什么天气的夜，我都在这里醒着躺过。下雨最好。 // 它什么也不问，也不走。
-@ post long.22 who:ink odds:70 landed>=37000
-: Your account with me goes back so far that the first page has to be read against the light. // "One goby. Paid too much. New here. Seems all right." I do not know who wrote that. Ink | 你在我这里的账，第一页已经淡得要对着光才看得清。 // “虾虎鱼一条。付多了。新来的。看着还行。”我不知道这是谁写的。阿墨
+@ post long.22 who:xiaohong odds:70 landed>=37000
+: Your account goes back so far that I have to hold the first page up to the light. // "One goby. Paid too much. New here. Seems all right." I don't know who wrote that. Xiaohong | 你在我这里的账，第一页已经淡得要对着光才看得清。 // “虾虎鱼一条。付多了。新来的。看着还行。”我不知道这是谁写的。小红
 @ dawn long.23 landed>=44000 odds:60
 me: A child asked me for the way to the lighthouse. We were standing in front of it. // I took a step to the side. | 有个孩子问我灯塔怎么走，我们正站在灯塔前面。 // 我往旁边让了一步。
 @ sea long.24 landed>=55000 odds:45

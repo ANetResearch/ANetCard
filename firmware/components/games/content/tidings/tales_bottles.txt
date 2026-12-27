@@ -102,7 +102,7 @@
 @ bottle one.41 by:Tax_office/税务局 odds:45 stamps>=600
 : You are obliged to declare all treasure. As treasure counts: gold, silver, and whatever you would not give away. We expect an honest list. | 您有义务申报全部财宝。财宝包括：金、银，以及一切您舍不得送人的东西。请如实填写。
 ? The cat | 猫 || The view | 风景
-1> ink: I have been declared? In which column? | 我被申报了？填在哪一栏？
+1> xiaohong: You declared my cat? In which column? | 你把我的猫申报了？填在哪一栏？
 1> + stamps 10
 2> me: The answer was: "Tax free, as long as you do look at it." | 回信说：“免税，前提是您真的会去看。”
 2> + stamps 10

@@ -142,7 +142,7 @@ for part in (here / "content" / "tidings" / "finds.txt").read_text().split("\n@ 
 if len(finds) != len(sections["Find"]) // 4: fault("finds.txt and the table Find in words.txt differ")
 earth_block = bytes.fromhex("".join(l for l in (here / "content" / "tidings" / "earth.txt").read_text().split("\n") if l[:1] != "#"))
 marks = {m.lower(): i for i, m in enumerate(re.search(r"enum MarkId \{ (.*?), mkMarkCount", (out / "world.cc").read_text(), re.S)[1].replace("mk", "").replace("\n", "").replace(" ", "").split(","))}
-folk = {n: i for i, n in enumerate(("ink", "bo", "fen", "seven", "pip", "keeper"))}
+folk = {n: i for i, n in enumerate(("xiaohong", "jules", "henrietta", "seven", "dou", "keeper"))}
 fish_at = {l.split(" | ")[0].strip(): i for i, l in enumerate(x for x in (src / "fish.txt").read_text().split("\n") if x.strip() and x[0] != "#")}
 scene_at = {m: i for i, m in enumerate(("pier", "reed", "brook", "mangrove", "kelp", "ferry", "reef", "rain", "ice", "blue", "trench", "light"))}
 WORDS = {"hour": ("Hour", {"Dawn": 1, "Day": 2, "Dusk": 4, "Night": 8}), "sky": ("Sky", {"Clear": 1, "Cloud": 2, "Rain": 4, "Fog": 8, "Storm": 16, "Snow": 32}), "season": ("Season", {"Spring": 1, "Summer": 2, "Autumn": 4, "Winter": 8})}
@@ -415,7 +415,7 @@ pack(target, blocks)
 
 # ---- the pocket edition (edition.h, docs/pocket.md). Two contents with the same numbers: a small one that is a part of the program, with the old pier alone, and the
 # whole one, which lies outside it, in parts, at the free ends of data partitions. Without the whole one the card plays the small one. ----
-CONTENT = 2      # goes up by one whenever the parts are given out anew; the card shows it, and the check sum of every part
+CONTENT = 3      # goes up by one whenever the parts are given out anew; the card shows it, and the check sum of every part
 PARTS = (("uianim", 0x5C000, 0x64000), ("bootanim", 0x78000, 0x48000), ("fonts", 0xD0000, 0x10000))      # partition, where in it, how much room: the same table as kParts in src/angler/text.cc
 if target == here / "content" / "tidings.pak":
     def optional(n): q = here / "content" / "tidings" / n; return q.read_bytes() if q.exists() else b""      # made by host/pocket_sounds.cc and tools/gen_font.py
@@ -426,7 +426,7 @@ if target == here / "content" / "tidings.pak":
     for i in want: offs.append(len(text)); text += texts[i]
     assert len(text) < 65536
     # The sounds of the program: what the pier needs, but for the long ones that are heard seldom; the mixer has something like them (kLike in pocket_sound.cc). The whole content has all.
-    sounds = optional("pocket.snd"); SELDOM = {"lit", "lamp-on", "fanfare", "foghorn", "old", "morning", "postmark", "place", "thunder-near", "friend", "door", "built", "cat", "chat", "horn", "bubbles", "frog", "letter", "set-out", "step-left", "step-right", "creak"}
+    sounds = optional("pocket.snd"); SELDOM = {"say-xiaohong", "say-henrietta", "lit", "lamp-on", "fanfare", "foghorn", "old", "morning", "postmark", "place", "thunder-near", "friend", "door", "built", "cat", "chat", "horn", "bubbles", "frog", "letter", "set-out", "step-left", "step-right", "creak"}
     def fewer(block):
         if not block: return block
         n, = struct.unpack_from("<I", block); grains = [struct.unpack_from("<14sBBII", block, 4 + 24 * i) for i in range(n)]; keep = [g for g in grains if g[0].split(b"\0")[0].decode() not in SELDOM and not (g[0].startswith(b"count") and g[1] & 15 > 3)]

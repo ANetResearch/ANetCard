@@ -86,14 +86,32 @@ void Cat(Pen& p, int x, int y, fl t, int face, uint32_t c, bool sleeps) {      /
     if (sleeps) { d(-6, -1, 9, 1, hi); d(4, -3, 2, 1, hi); return; }
     d(2, -1, 2, 1, hi); if (std::fmod(t, 4.1f) > 0.15f) { d(3, -8, 1, 1, eye); d(5, -8, 1, 1, eye); }
 }
+// The four of the harbour, in the measure of Cole: 16 pixels high, Dou 12. They look to the right.
+struct Dye { char k = 0; uint32_t c = 0; };
+struct Figure { const char *head[7], *coat[5], *stand[4], *wide[4], *close[4]; Dye ink[10]; };
+constexpr Figure kFigures[] = {
+    {{"..hhhh...", ".hhHhhh..", "hhhhHhhh.", "hhhsshs..", "hhsssess.", "hhhssrsd.", ".hh.dss.."}, {"..kkkkk..", ".kkkkkKk.", ".kkkkkKk.", ".kkkkkKk.", "..kkkkK.."}, {"..kkkkk..", "..tt.tt..", "..tt.tt..", "..bb.bb.."}, {"..kkkkk..", "..tt..tt.", ".tt...tt.", ".bb....bb"}, {"..kkkkk..", "...ttt...", "...ttt...", "...bbb..."},
+        {{'h', 0x2b2632}, {'H', 0x6a6472}, {'s', 0xc98f70}, {'d', 0x95604c}, {'r', 0xb0665a}, {'e', 0x17151d}, {'k', 0x3a3846}, {'K', 0x5e5c70}, {'t', 0x474250}, {'b', 0x8d3751}}},
+    {{"..kkkkk..", ".kkKkKkk.", ".kkkkkkk.", ".wwssss..", ".wssses..", ".wwswwsd.", "..wwwww.."}, {"..kyyyy..", ".yyyyyYy.", ".yyyyyYy.", ".ydyyyYy.", "..yyyyY.."}, {"..yyyyy..", "..tt.tt..", "..tt.tt..", "..bb.bb.."}, {"..yyyyy..", "..tt..tt.", ".tt...tt.", ".bb....bb"}, {"..yyyyy..", "...ttt...", "...ttt...", "...bbb..."},
+        {{'k', 0x2f3b4c}, {'K', 0x4b5d74}, {'w', 0xcfc9c0}, {'s', 0xb98264}, {'d', 0x8c5f34}, {'e', 0x17151d}, {'y', 0xc48a2c}, {'Y', 0xe6b04a}, {'t', 0x4a4440}, {'b', 0x26242c}}},
+    {{"..hhhhh..", ".hhhHhhh.", ".hhhhhhh.", ".hyyssss.", ".hyYsses.", "..yysssd.", "...dss..."}, {"..nnnnn..", ".nonnNon.", ".nooooon.", ".nooOoon.", "..ooOoo.."}, {"..ooooo..", "..oo.oo..", "..oo.oo..", "..bb.bb.."}, {"..ooooo..", "..oo..oo.", ".oo...oo.", ".bb....bb"}, {"..ooooo..", "...ooo...", "...ooo...", "...bbb..."},
+        {{'h', 0x262229}, {'H', 0x4a4450}, {'s', 0x8c5a44}, {'d', 0x64402f}, {'e', 0x0f0d13}, {'y', 0xd9a13c}, {'Y', 0xf3cf74}, {'n', 0x2f4258}, {'o', 0xd0662c}, {'b', 0x2b2430}}},
+    {{".........", "..hhhhh..", ".hhhhhhh.", ".hhhhsss.", ".dsssses.", "..ssssss.", "..dssss.."}, {".........", ".........", "..gggGg..", ".gggggGg.", "..ggggG.."}, {".........", "..uuuuu..", "..ss.ss..", "..bb.bb.."}, {".........", "..uuuuu..", ".ss...ss.", ".bb...bb."}, {".........", "..uuuuu..", "...sss...", "...bbb..."},
+        {{'h', 0x262229}, {'s', 0xd8a274}, {'d', 0xa56e4c}, {'e', 0x17151d}, {'g', 0x8d949c}, {'G', 0xb9c0c4}, {'u', 0x35588a}, {'b', 0x7a4a36}, {'y', 0xd9a53c}, {'Y', 0xb07f28}}}};
+int FigureOf(int who) { return who == kXiaohong ? 0 : who == kJules ? 1 : who == kHenrietta ? 2 : who == kDou ? 3 : -1; }
+int HeadOf(int who) { return FigureOf(who) >= 0 ? 19 : 7; }
+int FaceOf(int who) { static constexpr int8_t k[] = {fcXiaohong, fcJules, fcHenrietta, fcDou}; const int f = FigureOf(who); return f < 0 ? static_cast<int>(kNoFace) : k[f]; }
 void Somebody(Pen& p, int who, int x, int y, fl t, int face, int frame, bool glad) {
-    if (who == kInkCat) { Cat(p, x, y, t, face); return; }
-    Face f; f.face = face; f.line = kPeople[who].line; f.frame = frame; f.eyes = std::fmod(t + who * 1.3f, 3.7f) < 0.13f ? Eyes::kShut : Eyes::kOpen; f.mouth = glad ? Mouth::kOpen : who == kFen ? Mouth::kFlat : Mouth::kSmile; if (who == kPip) f.squash = 2;
-    Smiley(p, x, y, f); const int top = y - 22 + (who == kPip ? 3 : 0) + (frame >= 0 && (frame & 2) == 0 ? 1 : 0), ex = x + face * 2;
-    if (who == kBo) { p.Rect(x - 9, top - 1, 19, 2, 0x4a5a60); p.Rect(x - 7, top - 4, 15, 3, 0x5f757a); p.Rect(x - 5, top - 5, 11, 1, 0x5f757a); p.Rect(face > 0 ? x + 8 : x - 11, top, 4, 1, 0x3a464c); }
-    if (who == kFen) for (int e : {-3, 3}) p.Box(ex + e - 2 - (e < 0 ? 1 : 0), top + 5, 6, 5, 0xe2c893);
+    const bool shut = std::fmod(t + who * 1.3f, 3.7f) < 0.13f;
+    if (const int f = FigureOf(who); f >= 0) {
+        const Figure& q = kFigures[f]; Inks inks; for (const Dye& i : q.ink) if (i.k) inks.Set(i.k, i.c); const uint32_t skin = who == kDou ? 0xd8a274 : who == kHenrietta ? 0x8c5a44 : who == kJules ? 0xb98264 : 0xc98f70;
+        const bool flip = face < 0; const int step = frame >= 0 ? frame & 3 : -1, up = step == 1 || step == 3, l = x - 4, top = y - 16 - up + (who == kDou ? 1 : 0); if (who == kDou) p.Rect(face > 0 ? x - 6 : x + 4, y - 8 - up, 3, 5, 0xd9a53c), p.Rect(face > 0 ? x - 6 : x + 4, y - 6 - up, 3, 1, 0xb07f28);      // his bag goes everywhere with him
+        p.Draw(Art(step < 0 ? q.stand : step == 0 ? q.wide : step == 2 ? q.close : q.stand), l, y - 4, inks, flip); p.Draw(Art(q.coat), l, top + 7 - (who == kDou), inks, flip); p.Draw(Art(q.head), l, top, inks, flip);
+        const int ex = face > 0 ? l + 6 + (f == 0 || f == 1 ? 0 : 1) : l + 2 - (f == 0 || f == 1 ? 0 : 1), ey = top + 4; if (shut) p.Dot(ex, ey, skin); if (glad) p.Rect(face > 0 ? ex : ex - 1, ey + 2, 2, 1, 0x5a2f34); p.Rect(x + (face > 0 ? 2 : -3), y - 6 - up + (who == kDou), 2, 1, skin); return;
+    }
+    Face f; f.face = face; f.line = kPeople[who].line; f.frame = frame; f.eyes = shut ? Eyes::kShut : Eyes::kOpen; f.mouth = glad ? Mouth::kOpen : Mouth::kSmile;
+    Smiley(p, x, y, f); const int top = y - 22 + (frame >= 0 && (frame & 2) == 0 ? 1 : 0);
     if (who == kSeven) { p.Rect(x, top - 5, 1, 5, 0x97a0ae); p.Rect(x - 1, top - 7, 3, 3, std::fmod(t, 1.6f) < 0.8f ? 0x9be0d0 : 0x41648e); }
-    if (who == kPip) { p.Rect(x - 1, top - 2, 1, 2, 0xc48464); p.Rect(x + 1, top - 3, 1, 3, 0xc48464); p.Rect(x + 3, top - 2, 1, 2, 0xc48464); }
     if (who == kKeeper) { p.Rect(x - 5, top - 1, 11, 1, 0x6b4c3a); p.Rect(x - 3, top - 7, 7, 6, kWarm); p.Rect(x - 1, top - 6, 3, 4, 0xfffbe8); p.Rect(x - 4, top - 8, 9, 1, 0x6b4c3a); p.Rect(x, top - 10, 1, 2, 0x6b4c3a); }
 }
 void Cole(Pen& p, int x, int y, const Face& f, bool rod) {

@@ -6,7 +6,7 @@ Mark | Ten kinds | 十种 | Ten kinds in the log. | 图鉴收录十种。
 Mark | Thirty kinds | 三十种 | Thirty kinds in the log. | 图鉴收录三十种。
 Mark | Sixty kinds | 六十种 | Sixty kinds in the log. | 图鉴收录六十种。
 Mark | A hundred | 一百种 | A hundred kinds in the log. | 图鉴收录一百种。
-Mark | Fen is jealous | 芬博士羡慕了 | 150 kinds in the log. | 图鉴收录一百五十种。
+Mark | Henrietta is jealous | 亨丽埃塔羡慕了 | 150 kinds in the log. | 图鉴收录一百五十种。
 Mark | The long list | 长长的名单 | 200 kinds in the log. | 图鉴收录二百种。
 Mark | The whole sea | 整片海 | Every kind there is. | 收录全部种类。
 Mark | A light | 一盏灯 | Light the first lamp. | 点亮第一盏灯。
@@ -143,7 +143,7 @@ Ware | Boat lantern | 船灯 | Then you may go out at night. | 有了它，夜�
 Ware | Another tank | 再加一个水缸 | Glass, sand, and a view. | 玻璃、沙子，和一处风景。
 Ware | Quay lamps | 码头路灯 | Three posts. Someone walks home better for it. | 三盏灯。有人回家的路好走了。
 Ware | A bench | 一张长椅 | Facing the sea. Nobody has to fish from it. | 面朝大海。坐着，不用钓鱼。
-Ware | Flower boxes | 花箱 | Fen waters them by the table of tides. | 芬按潮汐表给它们浇水。
+Ware | Flower boxes | 花箱 | Henrietta waters them by the table of tides. | 亨丽埃塔按潮汐表给它们浇水。
 Ware | A pine in a tub | 盆里的松树 | It came with a bend. We asked for that. | 来的时候就是弯的，特意选的。
 Ware | Bunting | 彩旗 | For a feast that has not been named yet. | 庆祝一个还没起名字的节日。
 Ware | Harbour clock | 港口大钟 | Now everybody is late by the same amount. | 从此大家迟到得一样多。
@@ -152,26 +152,26 @@ Ware | A telescope | 公共望远镜 | Free of charge. Somebody is looking back.
 Ware | The boot | 靴子纪念碑 | The left one. It was the first to come. | 左脚那只。它是最早来的。
 Ware | The 7.40 ferry | 七点四十分的渡轮 | It sails again. Look at the sea in the morning. | 重新开航了。早晨请看海面。
 
-Word | Wind from the west. Or from the east. | 今天是西风，也可能是东风。
-Word | I repaired nothing today. It was lovely. | 今天什么也没修，真好。
-Word | Tight line, soft hands. | 线要紧，手要松。
-Word | Fog is only a cloud that is tired. | 雾就是一朵累了的云。
-Word | No credit. No petting. | 不赊账，不给摸。
+Word | Wind's gone round, boss. Half a tide, maybe. | 风转了，老板，也就半个潮。
+Word | I mended nothing today. It cost me nothing. | 今天什么也没修，也没花钱。
+Word | Mind the rope, boss. | 当心绳子，老板。
+Word | Petrol's up four cents. | 油又涨了四分。
+Word | No credit. And no water on the fish. | 不赊账，也不许往鱼上浇水。
 Word | I can smell it from here. Good. | 我在这儿就闻到了。不错。
 Word | The gull owes me a herring. | 那只海鸥欠我一条鲱鱼。
-Word | I was not asleep. | 我没有睡着。
+Word | I'm not asleep. I'm adding up. | 我没睡着，我在算账。
 Word | I counted the waves. Eleven. | 我数了海浪，一共十一个。
-Word | My tooth is loose. It is called Ben. | 我有颗牙松了，它叫阿本。
+Word | My tooth's loose. It's called Ben. | 我有颗牙松了，它叫阿本。
 Word | Do fish know it is Monday? | 鱼知道今天是星期一吗？
-Word | I waved at a crab. It waved back. | 我向螃蟹招手，它也招手了。
+Word | You can't stand there. He's standing there. | 这儿不能站，他站着呢。
 Word | I do not sleep. I enjoy the view. | 我不睡觉，我看风景。
 Word | Somebody inland asks how salt smells. | 内陆有人问，盐是什么味道。
 Word | All letters arrived. Two were early. | 信都送到了，有两封早到。
 Word | I am learning to wait. It takes time. | 我在学习等待，这需要时间。
-Word | Kindly do not name it yourself. | 请不要自己给它起名字。
+Word | Please don't name it yourself. | 请不要自己给它起名字。
 Word | I measured the gull. It objected. | 我量了那只海鸥，它抗议了。
-Word | One more fin and I must start again. | 再多一片鳍，我就得重写。
-Word | Mud is a library. | 淤泥是一座图书馆。
+Word | One more fin and I have to start again. | 再多一片鳍，我就得重写。
+Word | Have you got an empty jam jar? | 您有空的果酱瓶吗？
 
 Find | A boot | 一只靴子 | Left foot. The sea keeps the right one. | 左脚的。右脚那只，海留着。
 Find | A letter in a bottle | 瓶中信 | 'Is anybody there?' Yes. We wrote back. | “有人在吗？”有，我们回信了。

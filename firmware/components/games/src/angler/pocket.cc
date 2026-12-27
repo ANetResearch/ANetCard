@@ -26,7 +26,7 @@ public:
     explicit Quay(App& a) : Page(a) {}
     void Enter() override {
         World& w = g.w; t_ = 0; w.s.place = 0; seen_ = -1; g.Tune(w.s.minute < 9 * 60 ? 0 : w.s.minute < 16 * 60 ? 1 : w.s.minute < 20 * 60 ? 2 : 3); at_ = Late() ? kSleep : kFish_; if (g.before == pgBook) { at_ = kLog; return; }
-        if (w.s.hold_n) { const int n = w.s.hold_n, pay = w.SellAll(); char b[60]; std::snprintf(b, sizeof b, g.zh ? "%d 条，%d 枚邮票" : "%d fish, %d stamps", n, pay); g.Toast(g.T("The cat takes them", "阿墨把鱼收走了"), b, 3); }
+        if (w.s.hold_n) { const int n = w.s.hold_n, pay = w.SellAll(); char b[60]; std::snprintf(b, sizeof b, g.zh ? "%d 条，%d 枚邮票" : "%d fish, %d stamps", n, pay); g.Toast(g.T("Xiaohong takes them", "小红把鱼收走了"), b, 3); }
         if (g.before == pgSea) g.Sound("home"), g.Save();
     }
     void Step(const Keys& k) override {

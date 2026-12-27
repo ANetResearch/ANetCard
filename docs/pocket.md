@@ -39,7 +39,7 @@
 | `src/angler/pocket_math.*` | 正弦、余弦与方向角的查表版本，误差约万分之一 |
 | `src/pocket_sound.cc` | 整数混音器，播放 4 位压缩的录音 |
 | `content/tidepock.pak` | 只有老码头的内容，119 KB，嵌入程序 |
-| `content/tidepock.0.pak`、`tidepock.1.pak`、`tidepock.2.pak` | 全部内容，408,152、287,912 与 12,704 字节，存于数据分区；第 2 部分是人像 |
+| `content/tidepock.0.pak`、`tidepock.1.pak`、`tidepock.2.pak` | 全部内容，408,528、293,000 与 24,160 字节，存于数据分区；第 2 部分是人像 |
 | `host/pocket_sounds.cc` | 用完整版的合成器生成 `content/tidings/pocket.snd` |
 | `firmware/main/pocket_content.cc` | 从 TF 卡安装内容 |
 | `firmware/main/pocket_page.cc` | C6 上的页面：按键、运动传感器、声音、电机、灯、存档、控制台 |

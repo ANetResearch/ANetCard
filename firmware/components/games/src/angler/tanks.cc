@@ -29,7 +29,7 @@ private:
 Shoal& Fish_() { static Shoal s; return s; }
 
 constexpr int kFriends = 3, kFriend = 100;      // tanks from kFriend on belong to somebody else
-const int kFriendWho[kFriends] = {kPip, kFen, kKeeper};
+const int kFriendWho[kFriends] = {kDou, kHenrietta, kKeeper};
 bool FriendOpen(const World& w, int k) { return k == 0 ? w.Told_(4) : k == 1 ? w.s.lights & 1 : (w.s.lights & (w.s.lights - 1)) != 0; }
 int FriendFish(const World& w, int k, int i) {      // the same all day long
     static constexpr int many[kFriends] = {2, 4, 5}; if (i >= many[k]) return -1; uint32_t d = Dice(w.s.day / (k == 0 ? 3 : 1) + 11 * k, i + 40 * k);

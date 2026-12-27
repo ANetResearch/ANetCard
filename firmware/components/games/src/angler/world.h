@@ -13,7 +13,7 @@ constexpr int kMostHold = 24, kMostTanks = 10, kPerTank = 5, kMostPets = kMostTa
 constexpr uint16_t kNoFish = 0xffff, kNoSlot = 0xffff;
 struct Caught { uint16_t fish = kNoFish, mm10 = 0; uint8_t form = 0; };                   // a tenth of a centimetre
 struct Model { uint16_t fish = kNoFish, mm10 = 0, day = 0; uint8_t look = 0, state = 0; };      // a model of a fish (model.h): when it is ready; how it looks; what became of it
-constexpr int kMostModels = 20, kModelKinds = 45;                        // from so many kinds on Bo makes them
+constexpr int kMostModels = 20, kModelKinds = 45;                        // from so many kinds on Jules makes them
 struct Pet { uint16_t fish = kNoFish, mm10 = 0; uint8_t tank = 0, fed = 0, form = 0; };
 struct Order { uint8_t who = 0, kind = 0, need = 0, got = 0; uint16_t what = 0, size = 0, pay = 0, day = 0; };      // kind 0: empty
 struct Stub { uint16_t slot = kNoSlot, day = 0; };                      // a tale (tale.h) and a day
@@ -106,7 +106,7 @@ struct Signs { SignRow operator[](int i) const; };
 extern const Signs kSignRows;
 
 // ---- people and their letters ----
-enum Who : uint8_t { kInkCat, kBo, kFen, kSeven, kPip, kKeeper, kWhos };
+enum Who : uint8_t { kXiaohong, kJules, kHenrietta, kSeven, kDou, kKeeper, kWhos };      // the order stands in saved games
 struct Person { const char *en, *zh, *what_en, *what_zh; uint32_t line; };
 extern const Person kPeople[kWhos];
 enum OrderKind : uint8_t { oNone, oFish, oPlace, oSize, oTrait, oFree };      // a species; anything from a place; anything so long; a kind of look; let so many go
