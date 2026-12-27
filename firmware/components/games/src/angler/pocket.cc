@@ -105,8 +105,9 @@ public:
     int Changed(Rows* runs) override {
         PocketRoom& r = pocket_room; if (r.wait) r.wait(); r.soiled = true; auto* to = reinterpret_cast<uint32_t*>(r.small); const uint32_t* s = p_.data; int n = 0, last = -99;
         for (int y = 0; y < kViewH; ++y) {
-            uint32_t sum = 0x9e3779b9; bool face = false;      // of what the row looks like on the panel; two pixels at a time
-            for (int x = 0; x < kViewW / 2; ++x, s += 2) { const uint32_t a = s[0], b = s[1]; face |= IsFace(a) | IsFace(b); uint32_t v = (a >> 8 & 0xf800) | (a >> 5 & 0x07e0) | (a >> 3 & 0x001f) | (b << 8 & 0xf8000000) | (b << 11 & 0x07e00000) | (b << 13 & 0x001f0000); if (face) v = Keyed(a, v & 0xffff) | Keyed(b, v >> 16) << 16; *to++ = v; sum = ((sum << 5 | sum >> 27) ^ v) * 0x9e3779b1u; }
+            uint32_t sum = 0x9e3779b9, all = 0; bool face = false;      // of what the row looks like on the panel; two pixels at a time. In the first sum a change of red can be undone by the blue of the next pixel, in the second it cannot
+            for (int x = 0; x < kViewW / 2; ++x, s += 2) { const uint32_t a = s[0], b = s[1]; face |= IsFace(a) | IsFace(b); uint32_t v = (a >> 8 & 0xf800) | (a >> 5 & 0x07e0) | (a >> 3 & 0x001f) | (b << 8 & 0xf8000000) | (b << 11 & 0x07e00000) | (b << 13 & 0x001f0000); if (face) v = Keyed(a, v & 0xffff) | Keyed(b, v >> 16) << 16; *to++ = v; sum = ((sum << 5 | sum >> 27) ^ v) * 0x9e3779b1u; all += v; }
+            sum = (sum ^ sum >> 16) * 0xc2b2ae35u ^ all;
             if (face) sum ^= static_cast<uint32_t>(face_at.who * 7 + face_at.x * 131 + face_at.y * 65537 + 1);
             if (sum == sent_[y] && !all_) continue; sent_[y] = sum;
             if (n && (y - last <= kGap || n == kMostRuns)) runs[n - 1].n = static_cast<uint8_t>(y - runs[n - 1].from + 1); else runs[n++] = {static_cast<uint8_t>(y), 1}; last = y;

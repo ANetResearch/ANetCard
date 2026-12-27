@@ -33,11 +33,14 @@ struct Card : Sink {
 struct Fingers : HandSource { Hands h; Hands Next() override { return h; } };
 alignas(8) uint8_t frame[kPocketFrame + 64];
 // The panel: only what is sent to it changes. After each picture it must show the whole of it.
-const char* page_name[16]; uint16_t panel[160 * 86]; long rows_sent = 0, runs_sent = 0, by_page[16][3]; bool wrong = false;
+const char* page_name[16]; uint16_t panel[320 * 172], line[640]; long rows_sent = 0, runs_sent = 0, by_page[16][3]; bool wrong = false;
 void Panel(Pocket* g, const Pen& p) {
-    Pocket::Rows r[Pocket::kMostRuns]; const int n = g->Changed(r); int rows = 0; for (int i = 0; i < n; ++i) { rows += r[i].n; for (int y = r[i].from; y < r[i].from + r[i].n; ++y) std::memcpy(panel + y * 160, g->Copy(y), 320); } rows_sent += rows; runs_sent += n;
+    Pocket::Rows r[Pocket::kMostRuns]; const int n = g->Changed(r); int rows = 0; for (int i = 0; i < n; ++i) { rows += r[i].n; for (int y = r[i].from; y < r[i].from + r[i].n; ++y) {      // as SendTask in main/pocket_page.cc does it: each row twice, but for one with a portrait
+        const uint16_t* c = g->Copy(y); bool face = false; for (int h = 0; h < 2; ++h) { uint16_t fine[320]; if (!g->Faced(y, h, fine)) break; face = true; std::memcpy(panel + (2 * y + h) * 320, fine, 640); }
+        if (!face) for (int i = 0; i < 640; ++i) panel[y * 640 + i] = c[i % 320 / 2]; } } rows_sent += rows; runs_sent += n;
     static const char* names[16]; int k = 0; while (names[k] && std::strcmp(names[k], g->Where())) ++k; names[k] = g->Where(); ++by_page[k][0]; by_page[k][1] += rows; by_page[k][2] += n; page_name[k] = names[k];
-    for (int i = 0; i < 160 * 86; ++i) { const uint32_t v = p.data[i]; if (panel[i] != static_cast<uint16_t>((v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f))) { if (!wrong) std::printf("the panel shows something else at %d,%d on %s\n", i % 160, i / 160, g->Where()); wrong = true; break; } }
+    for (int y = 0; y < 86; ++y) { Pocket::Row(p, y, line); for (int i = 0; i < 640; ++i) if (const uint16_t a = panel[y * 640 + i], b = line[i]; a != b && !(b == 1 && !a)) {      // 1 marks the portrait (kKey); black stands for it
+        if (!wrong) std::printf("the panel shows %04x and not %04x at %d,%d on %s\n", a, b, i % 320, 2 * y + i / 320, g->Where()); wrong = true; break; } }
 }      // what lies behind it must never change
 void Shown(const Pen& p, std::vector<uint32_t>* d) { d->resize(320 * 172); uint16_t two[640]; for (int y = 0; y < 86; ++y) { Pocket::Row(p, y, two); for (int i = 0; i < 640; ++i) { const uint32_t v = two[i]; (*d)[y * 640 + i] = (v & 0xf800) << 8 | (v & 0x07e0) << 5 | (v & 31) << 3; } } }
 void Know(World& w, int n) { for (int i = 0; i < kFishCount && n > 0; ++i) if (w.Lives(i, 0) && kFish[i].rare != kLegend && !w.s.count[i]) w.s.count[i] = 1 + i % 9, w.s.first[i] = 1, w.s.best[i] = w.SizeOf(i, 0.6f), --n; }
