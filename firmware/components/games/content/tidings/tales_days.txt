@@ -9,8 +9,8 @@ me: A fish. Most of it has already been eaten. | 是鱼。只是大部分已经�
 + film bones
 + find bone
 me: Bones again. I begin to feel that I am the second course. | 又是骨头。我开始觉得，自己排在第二轮。
-? Show them to Ink | 拿给阿墨看 || Throw them back | 扔回去
-1> ink: I have never seen these before. This one especially, on the left, which was delicious. | 这些我从没见过。特别是左边这根，很好吃的那根。
+? Show them to Xiaohong | 拿给小红看 || Throw them back | 扔回去
+1> xiaohong: Not mine. That's the cat's work. Look how clean she got the one on the left. | 不是我的，是猫干的。你看左边那根，啃得多干净。
 2> me: Somewhere below, a plate is being cleared. | 底下某个地方，有人正在收盘子。
 @ bite weed.1 odds:80
 + film weed
@@ -87,7 +87,7 @@ me: The harbour has a word for a day with a turtle. They say it slowly and with 
 me: Another turtle. It knows me by now. It sighed before I did. | 又是龟。它已经认得我了，我还没叹气，它先叹了。
 + count turtle 1
 @ land turtle.3 just:turtle turtle>=4 odds:95
-bo: Four turtles. My father had three and they named a bench after him. Tomorrow there is a bench. | 四只龟。我父亲当年是三只，大家用他的名字命名了一张长椅。明天给你也放一张。
+jules: Four turtles, boss. The last man had three, and he got a bench. Yours will be there tomorrow. | 四只龟了，老板。上一个人才三只，大家就给他放了张长椅。你的明天就有。
 + stamps 30
 + luck 2
 @ land big.1 size>=150 odds:70
@@ -154,64 +154,64 @@ me: I have asked what bait. "Patience", it says. I had brought worms. | 我问�
 
 # ---- the way home ----
 @ home full.1 landed>=20 odds:60
-bo: You smell of success. Please stand over there. | 你身上有成功的味道，请站到那边去。
-@ home bo.leak boat>=1 odds:60
-bo: I have mended the left side. She now leaks on the right, but with more confidence. | 左边我补好了。现在改右边漏，不过漏得更有底气。
-@ home fen.measure kinds>=15 odds:60
-fen: Your ruler is one millimetre short. // All fish are therefore larger than you think. I envy you this evening. | 您的尺子短了一毫米，所以每条鱼都比您以为的要大。 // 今晚我很羡慕您。
-@ home ink.price kinds>=10 odds:60
-ink: The price depends on the fish, the day and whether you scratch me behind the ear. // The first two are fixed. | 价钱看鱼、看日子、看你挠不挠我耳朵后面。 // 前两样是定死的。
-? Scratch | 挠一挠 || Wait | 等等看
-1> ink: Hm. | 嗯。
+jules: You smell of money, boss. Stand over there a bit. | 你身上一股钱味，老板。站过去一点。
+@ home jules.leak boat>=1 odds:60
+jules: I've mended the left side. She leaks on the right now. That's extra. | 左边我补好了。现在改右边漏，那边另算钱。
+@ home henrietta.measure kinds>=15 odds:60
+henrietta: Your ruler's a millimetre short. // So every fish is bigger than you think. I envy you this evening. | 您的尺子短了一毫米，所以每条鱼都比您以为的要大。 // 今晚我很羡慕您。
+@ home xiaohong.price kinds>=10 odds:60
+xiaohong: It depends on the fish, the day and how much water you threw on it. // The first two I can see from here. | 价钱看鱼、看日子、看你往上头浇了多少水。 // 前两样我一眼就看得出来。
+? Lift the gill cover | 掀开鳃盖 || Wait | 等等看
+1> xiaohong: All right. It's this morning's. | 行，是今早的。
 1> + stamps 6
-2> ink: I can wait too. I am a cat. | 我也可以等，我是猫。
+2> xiaohong: I can wait too. I've been up since four. | 我也能等，我四点就起来了。
 @ home seven.count landed>=100 odds:60
 seven: You have caught {landed} fish. I asked the fish as well. Their figure is lower. | 你钓到了 {landed} 条。我也去问了鱼，它们报的数要少一些。
-@ home pip.name kinds>=25 odds:60
-pip: I have given all your fish names. That one is Peter. That one is also Peter. | 我给你所有的鱼都起了名字。那条叫小明，那条也叫小明。
+@ home dou.name kinds>=25 odds:60
+dou: I've given all your fish names. That one is Peter. That one is also Peter. | 我给你所有的鱼都起了名字。那条叫小明，那条也叫小明。
 @ home none.5 none empties>=2 cool:8
-bo: You brought the sea back exactly as you found it. There are laws about that and you have kept them all. | 你把海原封不动地还回来了。这方面有好些规定，你一条没违反。
+jules: You brought it all back, boss. Not one fish missing. | 你把海原封不动地还回来了，老板。一条鱼都没少。
 @ home none.6 none empties>=3 cool:8
 seven: Zero is a very stable result. I have checked it by dividing by it. I need a moment. | 零是个很稳定的结果。我用它做了除法来验证，请让我缓一缓。
 @ home none.7 none empty>=2 cool:14
-pip: Maybe they are all at a birthday. | 也许它们都去参加生日会了。
+dou: Maybe they're all at a birthday. | 也许它们都去参加生日会了。
 @ home none.medal none empties>=7 odds:98
 + film medal
-bo: Seven days with an empty bucket. The harbour has talked it over. | 空桶七天了。
-bo: This is the Order of the Clean Bucket, second class. First class has never been given. We are all hoping. | 港口的人商量过，这是“空桶勋章”，二等。一等从来没颁过，大家都很期待。
+jules: Seven days with an empty bucket, boss. We've had a talk about it. | 空桶七天了，老板。大家商量过了。
+jules: This is the Order of the Clean Bucket, second class. Nobody's had the first yet. I'll need a receipt. | 这是“空桶勋章”，二等。一等还没有人得过。你给我写张收条。
 + stamps 40
 + flag bucket
 + sound fanfare
 + feel rare
 @ home none.medal1 none flag:bucket empties>=20 odds:98
 + film medal
-ink: First class. I have voted against it. I wanted it for myself. | 一等。我投了反对票，我自己想要。
+xiaohong: First class. I voted against it. That's twenty days with nothing on my scales. | 一等。我投了反对票，二十天了，我的秤上什么也没有。
 + stamps 100
 + sound fanfare
 + feel rare
 
 # ---- mornings ----
 @ dawn sleep.1 day>=2 odds:60
-ink: You talk in your sleep. You said "bigger". I have told nobody but the harbour. | 你说梦话了，你说“再大一点”。我谁也没告诉，只跟港口说了。
+xiaohong: You talk in your sleep. The whole channel heard you. You said "bigger". | 你说梦话，整条水道都听见了。你说“再大一点”。
 @ dawn weather.1 sky:Storm odds:70 cool:20
 + film stormy
-bo: There is a storm coming. The old ones say that is when the sea opens its best drawer. | 风暴要来了。老人说，这时候海会打开它最好的抽屉。
-bo: The old ones also say: stay at home. | 老人还说：待在家里。
+jules: There's a storm coming, boss. That's when the big ones move. | 风暴要来了，老板。大鱼就这会儿动弹。
+jules: Two litres out. Four litres back, in that. I'd stay in. | 出去两升油，顶着风回来得四升。要我就待在家里。
 @ dawn snow.1 season:Winter sky:Snow odds:80
 + film snowfall
-pip: It snowed on the pier and there are footprints. They come out of the water, go to your door, and go back. | 码头上下雪了，有脚印。从水里出来，走到你门口，又走回去。
-pip: They are very small. I put my hand in one. It fits. | 很小，我把手放进去，正好。
-@ dawn fen.lost kinds>=30 odds:60
-fen: I have mislaid a fish. It is about so long and answers to nothing. | 我有一条鱼不见了，大约这么长，叫什么都不答应。
-fen: If you see it, kindly say that the window is open. | 您要是见到，请转告它，窗户一直开着。
+dou: It snowed on the pier and there are footprints. They come out of the water, go to your door, and go back. | 码头上下雪了，有脚印。从水里出来，走到你门口，又走回去。
+dou: They're very small. I put my hand in one. It fits. | 很小，我把手放进去，正好。
+@ dawn henrietta.lost kinds>=30 odds:60
+henrietta: I've mislaid a fish. It's about so long and answers to nothing. | 我有一条鱼不见了，大约这么长，叫什么都不答应。
+henrietta: If you see it, please say that the window is open. | 您要是见到，请转告它，窗户一直开着。
 @ dawn seven.dream day>=10 odds:60
 seven: Last night nobody asked me anything for four hours. I listened to the tanks. | 昨晚有四个小时没人问我问题。我听水缸的声音。
 seven: I believe this is what is called sleeping badly. I enjoyed it. | 我想，这就叫没睡好。我很喜欢。
 @ dawn bench turtle>=4 odds:90
-bo: Here is your bench. It faces the water and it wobbles, so that you do not fall asleep. | 你的长椅来了，面朝大海，有点晃，免得你睡着。
+jules: Here's your bench, boss. It faces the water. One leg's short. | 你的长椅来了，老板。面朝大海，有条腿短一截。
 + luck 1
 @ dawn price.1 stamps>=2000 odds:50
-ink: You are rich now. I have practised a new voice for it. Good morning. | 你现在有钱了，我为此练了一种新的语气。早上好。
+xiaohong: I hear you're rich now. Same scales. Same price. Good morning. | 听说你有钱了。秤还是这杆秤，价还是这个价。早上好。
 
 # ---- before sleep ----
 @ night lamp.1 lamps>=1 odds:60

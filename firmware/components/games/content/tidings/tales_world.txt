@@ -363,13 +363,13 @@ me: I have turned the lamp towards home. That is over the horizon, so it cannot 
 me: Other stars. They have the same job, however. | 星星换了一批，不过做的是同一份工作。
 @ home abroad.5 abroad none odds:80
 seven: A whole day without a fish. // I had prepared a sentence with a {fish} in it. It was a very good sentence. | 今天一条也没有。 // 我本来准备了一句话，里面有一条{fish}。那句话真的很好。
-@ post abroad.6 who:pip abroad odds:80
-: I put my finger on the globe where you are. It is nearly at the edge. Please hold on tight when you go round. Pip | 我把手指放在地球仪上你在的地方，快到边上了。转过去的时候请抓紧。皮皮
-@ post abroad.7 who:ink abroad odds:80
-: Nobody has been here. I have therefore talked to nobody. He is a good listener. When are you coming back? I ask on his behalf. Ink | 你走以后没有人来，所以我只好跟“没有人”聊天，他很会听。你什么时候回来？我替他问的。阿墨
-@ post abroad.8 who:bo abroad odds:80 sailed>=15
-: Does she still leak on the left? Good. As long as she leaks she is not full. Come home before the paint is off. Bo | 左边还漏吗？好，还在漏就说明没灌满。趁漆还没掉光，回家来。老波
+@ post abroad.6 who:dou abroad odds:80
+: I put my finger on the globe where you are. It's nearly at the edge. Please hold on tight when you go round. Dou | 我把手指放在地球仪上你在的地方，快到边上了。转过去的时候请抓紧。豆豆
+@ post abroad.7 who:xiaohong abroad odds:80
+: Nobody's been in. So I've been talking to nobody. He's a good listener. When are you back? He's asking. Xiaohong | 没人来，我只好跟“没人”聊天，他很会听。你什么时候回来？我替他问的。小红
+@ post abroad.8 who:jules abroad odds:80 sailed>=15
+: Is she still leaking on the left, boss? Bail every half tide. Come home before the paint's off. Jules | 左边还漏吗，老板？半个潮舀一回水。趁漆还没掉光，回家来。于勒
 @ post abroad.9 who:keeper abroad odds:80
 : I move the lamp a little further round every night, to where you are. The ships are confused. I have explained it to them. They think that it is right. | 每天夜里，我把灯多转一点，转向你在的地方。船都糊涂了。我跟它们解释过，它们觉得应该这样。
-@ post abroad.10 who:fen abroad odds:80 kinds>=60
-: Kindly note the time zone with each fish. I have found one in your log that was caught before it bit. Fen | 请给每条鱼注明时区。我在您的记录里发现一条，上钩之前就已经被钓到了。芬
+@ post abroad.10 who:henrietta abroad odds:80 kinds>=60
+: Please note the time zone with each fish. I've found one in your log that was caught before it bit. Henrietta | 请给每条鱼注明时区。我在您的记录里发现一条，上钩之前就已经被钓到了。亨丽埃塔

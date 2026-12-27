@@ -113,91 +113,91 @@
   ~ I read it to the lamp. The lamp went round. | 我念给灯听，灯转了一圈。
   ~ End of report. It does not feel like an end. | 报告结束，虽然不太像结束。
   ~ I notice that I collect them, as you do fish. | 我发现我在收集问题，就像你收集鱼。
-  ~ Ink says that the answer is always "mackerel". | 阿墨说，答案永远是“鲭鱼”。
+  ~ Xiaohong says that the answer is always "mackerel". | 小红说，答案永远是“鲭鱼”。
   ~ Thank you for listening. It is not in my task list. | 谢谢你听完，这不在我的任务清单里。
 
-@ post again.pip who:pip odds:20 cool:10 day>=7
+@ post again.dou who:dou odds:20 cool:10 day>=7
 : Dear you. | 给你。
-  ~ Hello it is me. | 你好，是我。
+  ~ Hello it's me. | 你好，是我。
   ~ This is an important letter. | 这是一封重要的信。
   ~ I have news. | 我有新闻。
   ~ Secret. | 机密。
-  ~ I am writing under the table. | 我在桌子底下写的。
+  ~ I'm writing under the table. | 我在桌子底下写的。
 : I counted all the planks of the pier. Then a gull sat on one and I had to start again. | 我数了码头所有的木板，后来一只海鸥站上去，我只好重新数。
-  ~ Ink sneezed. He says that he did not. | 阿墨打喷嚏了，他说没有。
+  ~ Xiaohong sneezed. She says she didn't. | 小红打喷嚏了，她说没有。
   ~ I lost a tooth. The sea may have it, because it has none. | 我掉了一颗牙，送给海吧，它一颗也没有。
   ~ I taught a crab to sit. It could do that already. | 我教会一只螃蟹坐下，它本来就会。
   ~ Grandfather let me hold the hammer. Nothing happened, only a bit. | 爷爷让我拿锤子了，什么事也没有，就一点点。
-  ~ There is a cloud over your house that looks like a cloud. | 你家上面有一朵云，长得像云。
+  ~ There's a cloud over your house that looks like a cloud. | 你家上面有一朵云，长得像云。
   ~ I can whistle now but only inwards. | 我会吹口哨了，不过只能往里吹。
   ~ I waved to a ship for so long that it waved back out of politeness. | 我朝一艘船挥了很久的手，它不好意思，就也挥了挥。
-  ~ We had fish. I did not ask who it was. | 我们吃了鱼，我没问是哪位。
-  ~ I found a stone that is exactly as heavy as another stone. | 我找到一块石头，跟另一块石头一样重。
+  ~ We had fish. I didn't ask who it was. | 我们吃了鱼，我没问是哪位。
+  ~ I found a stone that's exactly as heavy as another stone. | 我找到一块石头，跟另一块石头一样重。
   ~ Today I was brave twice and once not. | 我今天勇敢了两次，有一次没有。
   ~ I put a letter to the fish into the water. It went soft before they could finish. | 我给鱼写了封信放进水里，它们还没读完，信就软了。
-  ~ I have built a harbour out of sand. Nobody came, then everybody, then the tide. | 我用沙子造了个港口，先是没人来，后来大家都来了，再后来潮水来了。
-  ~ I know how to spell 'mackerel' now. I shall not use it. | 我会写“鲭”字了，不过我不打算用。
-  ~ Bo says that I am in the way. I asked in the way to where. He is still thinking. | 老波说我挡路了。我问挡了去哪里的路，他还在想。
+  ~ I've built a harbour out of sand. Nobody came, then everybody, then the tide. | 我用沙子造了个港口，先是没人来，后来大家都来了，再后来潮水来了。
+  ~ I know how to spell 'mackerel' now. I'm not going to use it. | 我会写“鲭”字了，不过我不打算用。
+  ~ Jules says that I'm in the way. I asked in the way to where. He's still thinking. | 于勒说我挡路了。我问挡了去哪里的路，他还在想。
   ~ I held my breath until the lamp had gone round once. You can try it too. | 我憋气憋到灯转完一圈，你也可以试试。
-: That is all. Pip | 就这些。皮皮
-  ~ Please write back or come. Pip | 请回信，或者来找我。皮皮
-  ~ Do not tell anybody except Unit 7. Pip | 别告诉别人，七号除外。皮皮
-  ~ Now I have to go to bed. It is not even dark. Pip | 我得去睡觉了，天都还没黑。皮皮
-  ~ P.S. I have drawn a fish but it swam off the page. Pip | 又及：我画了条鱼，它游到纸外面去了。皮皮
-  ~ I am well. Are you well. Pip | 我很好。你好不好。皮皮
+: That's all. Dou | 就这些。豆豆
+  ~ Please write back or come. Dou | 请回信，或者来找我。豆豆
+  ~ Don't tell anybody except Unit 7. Dou | 别告诉别人，七号除外。豆豆
+  ~ Now I have to go to bed. It isn't even dark. Dou | 我得去睡觉了，天都还没黑。豆豆
+  ~ P.S. I've drawn a fish but it swam off the page. Dou | 又及：我画了条鱼，它游到纸外面去了。豆豆
+  ~ I'm well. Are you well. Dou | 我很好。你好不好。豆豆
 
 # ---- about what stands in one's own log: {mine} an animal in it, {when} the day of its first, {ago} so many days before the letter ----
-@ post again.fen who:fen odds:18 cool:9 landed>=1500 kinds>=120
-: I am revising the pages. Today: {mine}. | 我在修订书稿。今天修到的是：{mine}。
+@ post again.henrietta who:henrietta odds:18 cool:9 landed>=1500 kinds>=120
+: I'm revising the pages. Today: {mine}. | 我在修订书稿。今天修到的是：{mine}。
   ~ In the night I thought of your {mine}. | 夜里，我想起了您钓到的那条{mine}。
   ~ Entry {when} of your log, {mine}. I have a question. | 您第 {when} 天的记录，{mine}。我有个问题。
-  ~ My book and your log do not agree about the {mine}. | 关于{mine}，我的书和您的图鉴说法不一。
+  ~ My book and your log don't agree about the {mine}. | 关于{mine}，我的书和您的图鉴说法不一。
   ~ {ago} days ago you entered the {mine} for the first time. I had an appointment that day and cancelled it. | {ago} 天前，您第一次记下{mine}。那天我本来有约，取消了。
-  ~ Page by page. I have arrived at the {mine}. | 一页一页地看，看到{mine}了。
-: You write "friendly". Kindly state how you established that. | 您写的是“友好”。请说明，这是怎么确定的。
-  ~ I have drawn it four times. In every picture it looks somewhere else. | 我画了四遍，每一遍它都望着别处。
+  ~ Page by page. I've arrived at the {mine}. | 一页一页地看，看到{mine}了。
+: You write "friendly". Please state how you established that. | 您写的是“友好”。请说明，这是怎么确定的。
+  ~ I've drawn it four times. In every picture it looks somewhere else. | 我画了四遍，每一遍它都望着别处。
   ~ The first description is from 1758 and says, in full: "Swims." It has held up well. | 最早的描述写于一七五八年，全文是：“会游。”至今站得住脚。
-  ~ I had counted one fin ray too many. It was a hair of mine. | 我多数了一根鳍条，其实是我的一根头发。
-  ~ The society has argued about its name for a whole evening. It would not have come if one had called it. | 学会为它的名字争了一整晚。反正叫它，它也不会来。
+  ~ I'd counted one fin ray too many. It was a hair of mine. | 我多数了一根鳍条，其实是我的一根头发。
+  ~ The society argued about its name for a whole evening. It wouldn't have come if you'd called it. | 学会为它的名字争了一整晚。反正叫它，它也不会来。
   ~ I looked for it myself on Sunday, for nine hours. I saw a great deal, and it was all something else. | 星期天，我自己去找了九个小时。看见了很多，全是别的。
-  ~ I have put the word "always" into brackets. | 我把“总是”两个字加了括号。
+  ~ I've put the word "always" into brackets. | 我把“总是”两个字加了括号。
   ~ In the old books it has a moustache. It was the artist who had one. | 旧书上，它长着小胡子。其实长胡子的是画家。
-  ~ Somebody has pressed a flower on this page. It was not I, and I live alone. | 这一页里夹着一朵干花。不是我夹的，而我一个人住。
+  ~ Somebody has pressed a flower on this page. It wasn't me, and the book was in my sandwich box all week. | 这一页里夹着一朵干花。不是我夹的，而且这本书一星期都装在我的饭盒里。
   ~ I read the paragraph aloud to it, through the glass. It turned round halfway through. | 我隔着玻璃，把这一段念给它听。念到一半，它转过身去了。
   ~ The scale bar is missing in my drawing. I have now drawn you beside it, for comparison. | 我的图上漏了比例尺，现在把您画在旁边，作个对照。
-  ~ I should like to delete the sentence that nobody has seen it asleep. I have seen it asleep. It was a privilege. | 书上说没人见过它睡觉，这句我想删掉。我见过，很荣幸。
-: No reply is necessary. I only wanted to have written it. Fen | 不必回复。我只是想把它写下来。芬
-  ~ I shall measure it again tomorrow. Fen | 明天我再量一遍。芬
-  ~ The page is better now. Shorter. Fen | 这一页现在好多了，也短了。芬
-  ~ I have left a space, in case you should see something that I have not. Fen | 我留了一块空白，万一您看见我没看见的。芬
-  ~ With this I close the chapter, until you write. Fen | 这一章就写到这里，等您来信再说。芬
-  ~ It is four in the morning. That explains some of it. Fen | 现在是凌晨四点，有些话也就说得通了。芬
-  ~ With kind regards, also to the animal. Fen | 致以问候，也问候那条鱼。芬
+  ~ I'd like to delete the sentence that nobody has seen it asleep. I've seen it asleep. It was a privilege. | 书上说没人见过它睡觉，这句我想删掉。我见过，很荣幸。
+: No reply is necessary. I only wanted to have written it. Henrietta | 不必回复。我只是想把它写下来。亨丽埃塔
+  ~ I'll measure it again tomorrow. Henrietta | 明天我再量一遍。亨丽埃塔
+  ~ The page is better now. Shorter. Henrietta | 这一页现在好多了，也短了。亨丽埃塔
+  ~ I've left a space, in case you should see something that I haven't. Henrietta | 我留了一块空白，万一您看见我没看见的。亨丽埃塔
+  ~ With this I close the chapter, until you write. Henrietta | 这一章就写到这里，等您来信再说。亨丽埃塔
+  ~ It's four in the morning. That explains some of it. Henrietta | 现在是凌晨四点，有些话也就说得通了。亨丽埃塔
+  ~ With kind regards, also to the animal. Henrietta | 致以问候，也问候那条鱼。亨丽埃塔
 
-@ post again.ink who:ink odds:18 cool:10 landed>=1800 kinds>=80
-: Accounts. One item is open: {mine}. | 对账。还有一笔没清：{mine}。
-  ~ I have been going through the books. {mine}, first delivered on day {when}. | 我在翻账本。{mine}，第 {when} 天头一次送来。
-  ~ A customer has asked for {mine}. | 有客人问起{mine}。
-  ~ Do not misunderstand this letter. It is about the {mine}. | 请别误会，这封信只谈{mine}。
-  ~ I had nothing to do, and so I have thought about the {mine}. | 我闲着没事，就想了想{mine}。
-  ~ Regarding the {mine} of {ago} days ago. | 关于 {ago} 天前的那条{mine}。
-: I have said that it was average. That was a business remark. | 我当时说它一般，那是生意话。
-  ~ It lay on the ice and looked at the lamp the whole evening. I moved it a little nearer. | 它躺在冰上，看了一晚上灯。我把它往灯那边挪了挪。
-  ~ I sold it to a lady who then sat down on the pier with it and let it go. I did not charge for the ice. | 我把它卖给一位太太，她坐到码头上，把它放了。冰钱我没收。
-  ~ The bones were very well made. That I know only from hearsay. | 它的骨头长得很讲究。这个我也只是听说。
-  ~ I gave it a name, for the bookkeeping. I am not telling you which. | 为了记账，我给它起了个名字。叫什么，不告诉你。
-  ~ You were eleven stamps short of what it was worth. I noticed it at once, and did not say anything for a while. | 我少付了你十一张邮票。当场我就发现了，过了好一阵才说。
-  ~ My brother says that his are bigger. His are always bigger. He holds them nearer to one's face. | 我那兄弟说他的更大。他的总是更大，因为他拿得离人近。
-  ~ It winked at me. Fish cannot do that. I have made a note of it nevertheless. | 它冲我眨了一下眼。鱼不会眨眼，我还是记下来了。
-  ~ A gull offered me three herrings for it. I declined. One has one's principles, and it was four that I wanted. | 有只海鸥出三条鲱鱼跟我换，我拒绝了。做人要有原则，我要的是四条。
-  ~ I have put the sign "sold" on it, although nobody had bought it. It was that sort of day. | 没人买它，我也挂上了“已售”的牌子。就是那么一天。
-  ~ I dreamed of it. We talked about the rent. | 我梦见它了，我们聊了聊房租。
-: The balance is correct. That is all. Ink | 账目无误，就这样。阿墨
-  ~ Bring another one some time. Or do not. Ink | 有空再送一条来，不送也行。阿墨
-  ~ This letter costs you nothing, by way of exception. Ink | 这封信破例不收费。阿墨
-  ~ I am closing now. It is warm here, if anybody should ask. Ink | 我打烊了。店里暖和，要是有人问起的话。阿墨
-  ~ Kindly burn this. Not near the fish. Ink | 看完请烧掉，别在鱼旁边烧。阿墨
-  ~ Come by tomorrow. You are not expected, but there is a chair. Ink | 明天过来坐坐。没人等你，不过有把椅子。阿墨
+@ post again.xiaohong who:xiaohong odds:18 cool:10 landed>=1800 kinds>=80
+: Accounts. One item's still open: {mine}. | 对账。还有一笔没清：{mine}。
+  ~ I've been through the books. {mine}, first over my scales on day {when}. | 我在翻账本。{mine}，第 {when} 天头一次上我的秤。
+  ~ A customer wants {mine}. | 有客人问起{mine}。
+  ~ Don't get this letter wrong. It's about the {mine}. | 别误会，这封信只谈{mine}。
+  ~ Slow morning. I've been thinking about the {mine}. | 今早没什么生意，我就想了想{mine}。
+  ~ About the {mine} of {ago} days ago. | 说说 {ago} 天前的那条{mine}。
+: I said it was average. I say that to everybody. | 我当时说它一般。我跟谁都这么说。
+  ~ It lay on the ice and looked at the lamp all evening. I moved it a bit nearer. | 它躺在冰上，看了一晚上灯。我把它往灯那边挪了挪。
+  ~ I sold it to a lady. She sat down on the pier with it and let it go. I didn't charge for the ice. | 我把它卖给一位太太，她坐到码头上，把它放了。冰钱我没收。
+  ~ The cat had the bones. Then she came back and looked at me for more. | 骨头归了猫。它吃完又回来，盯着我看。
+  ~ I gave it a name, for the books. I'm not telling you which. | 为了记账，我给它起了个名字。叫什么，不告诉你。
+  ~ You were eleven stamps short on it. I saw it at once. I'm only saying it now. | 那条我少付了你十一张邮票。当场我就看出来了，现在才说。
+  ~ My brother says his are bigger. His are always bigger. He holds them up to your face. | 我那兄弟说他的更大。他的总是更大，因为他举到人脸跟前。
+  ~ It winked at me. Fish can't do that. I wrote it down anyway. | 它冲我眨了一下眼。鱼不会眨眼，我还是记下来了。
+  ~ A gull bid three herrings for it. I said four. He walked off. | 有只海鸥出三条鲱鱼。我喊四条，它走了。
+  ~ I hung the "sold" sign on it. Nobody had bought it. It was that sort of day. | 没人买它，我也挂上了“已售”的牌子。就是那么一天。
+  ~ I dreamt about it. We talked about the rent. | 我梦见它了，我们聊了聊房租。
+: The balance is right. That's all. Xiaohong | 账对上了，就这样。小红
+  ~ Bring another one some time. Or don't. Xiaohong | 有空再送一条来，不送也行。小红
+  ~ No charge for this letter. Just this once. Xiaohong | 这封信不收钱，就这一回。小红
+  ~ I'm closing now. The stove's on, if anybody asks. Xiaohong | 我收摊了。炉子还热着，要是有人问起的话。小红
+  ~ Burn this when you've read it. Not near the fish. Xiaohong | 看完烧掉，别在鱼旁边烧。小红
+  ~ Come by tomorrow. I'm not expecting you, but there's a stool. Xiaohong | 明天过来坐坐。我没等你，不过有张凳子。小红
 
 @ post again.guest by:A_visitor/一位来客 odds:18 cool:8 visits>=300 kinds>=60
 : I was in your tower on Sunday, on account of the {mine}. | 星期天我去了你的水族塔，为了看{mine}。
@@ -223,30 +223,30 @@
   ~ One ought to know more about people like you. But I did not want to disturb. | 真该多了解你这样的人，可我不想打扰。
   ~ Thank you for having the door open. | 谢谢你们开着门。
 
-@ post again.bo who:bo odds:16 cool:12 landed>=2200 boat>=2
-: Looked at your boat. | 看了看你的船。
+@ post again.jules who:jules odds:16 cool:12 landed>=2200 boat>=2
+: Had a look at your boat, boss. | 看了看你的船，老板。
   ~ I was down at the water early. | 今天一早，我去水边了。
-  ~ There was something lying on the bench. I have mended it. It may be yours. | 工作台上放着个东西，我修好了，也许是你的。
-  ~ You were out. So I am writing. | 你出海了，我就写下来。
-  ~ Jo says that I should write more. | 老乔说我该多写写。
-  ~ Nothing urgent. | 不急。
-: There is a scratch on the left, new, as long as a hand. You came home well with it, I take it. | 左边有道新划痕，一只手长。看来回来得挺顺利。
-  ~ I have sorted all my screws. Now I cannot find any. | 我把螺丝全分了类，现在一颗也找不到。
-  ~ I bent a plank today. It takes an hour of steam, and then a minute in which nobody may say anything. | 今天弯了块板。先蒸一个钟头，接下来有一分钟，谁也不能说话。
-  ~ A man wanted a boat that does not rock. I showed him the shed. | 有人想要一条不晃的船，我带他看了棚子。
-  ~ Found my father's pencil in the wall. It was still sharp. | 在墙缝里找到了我父亲的铅笔，还是尖的。
-  ~ The varnish says: dry in six hours. The varnish has never been here in autumn. | 清漆上写着：六小时干。这漆没在这里过过秋天。
-  ~ I put my ear to the hull. One hears the whole harbour in there, and somebody's radio. | 我把耳朵贴在船壳上，听得见整个港口，还有谁家的收音机。
-  ~ Jo sawed, I held. In the end the plank was straight, and neither of us said who had been right. | 老乔锯，我扶。最后木板很直，谁也没提是谁对。
-  ~ I have painted the oars. Do not use them before Thursday. I know that you will. | 桨我漆过了。星期四之前别用。我知道你会用。
-  ~ The tide was so low that I saw the old mooring stone. It has my height on it, from when I was six. | 潮水退得很低，露出了老系船石。上面刻着我六岁时的身高。
-  ~ Pip asked me why boats have a front. I am still working on it. | 皮皮问我，船为什么有前面。我还在想。
-: Bo | 老波
-  ~ Coffee is on. Bo | 咖啡煮上了。老波
-  ~ The nail in the envelope is a spare. Bo | 信封里的钉子是备用的。老波
-  ~ Tie her up properly. Bo | 缆绳系好。老波
-  ~ That is a long letter for me. Bo | 对我来说，这封信够长了。老波
-  ~ No answer needed. Come by. Bo | 不用回信，过来坐坐。老波
+  ~ There was something on the bench. I've mended it. It might be yours. | 工作台上放着个东西，我修好了，也许是你的。
+  ~ You were out. So I'm writing. That's a sheet of paper. | 你出海了，我只好写下来，费了张纸。
+  ~ Jo says I should write more. | 老乔说我该多写写。
+  ~ No hurry, boss. | 不急，老板。
+: There's a scratch on the left. New. A hand long. You got home, then. | 左边有道划痕，新的，一只手长。看来你是回来了。
+  ~ I sorted the screws into the paint tins. Now I can't find one. | 我把螺丝分好，装进了油漆桶，现在一颗也找不着。
+  ~ Bent a plank today. That took an hour of steam. And two litres of petrol. | 今天弯了块板，蒸了一个钟头，烧掉两升油。
+  ~ A man wanted a boat that doesn't rock. I showed him the shed. | 有人想要一条不晃的船，我带他看了棚子。
+  ~ Found half a carpenter's pencil in the wall. It's still sharp. | 在墙缝里找着半截木工铅笔，还是尖的。
+  ~ The varnish says dry in six hours. It's been four tides. | 清漆上写着六小时干。这都四个潮了。
+  ~ I put my ear to the hull. You can hear somebody's radio in there. | 我把耳朵贴在船壳上，听得见谁家的收音机。
+  ~ Jo sawed. I held. The plank came out straight. Neither of us said a word. | 老乔锯，我扶。木板锯得很直，我俩谁也没吭声。
+  ~ I've painted the oars. Leave them till Thursday, boss. | 桨我漆过了，老板。放到星期四再用。
+  ~ The tide went right out. The old mooring stone's got my height on it, from when I was six. | 潮水退得很低，露出了老系船石。上面刻着我六岁时的身高。
+  ~ Dou asked me why boats have a front. I said eight dollars. He went to ask somebody else. | 豆豆问我，船为什么有前头。我说八块钱，他就问别人去了。
+: Jules | 于勒
+  ~ Coffee's on. Jules | 咖啡煮上了。于勒
+  ~ The nail in the envelope is a spare. Jules | 信封里的钉子是备用的。于勒
+  ~ Tie her up, boss. Jules | 缆绳拴好，老板。于勒
+  ~ That'll do. Paper's gone up. Jules | 行了，纸也涨价了。于勒
+  ~ No need to answer. Come by. Jules | 不用回信，过来坐坐。于勒
 
 @ post again.map by:The_map_office/海图局 odds:14 cool:14 landed>=3000 day>=30
 : Notice to mariners. | 航海通告。

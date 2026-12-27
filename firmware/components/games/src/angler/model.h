@@ -1,4 +1,4 @@
-// Models of fish, made in Bo's workshop by length and photograph: nothing is stuffed here. One chooses how it holds itself, what it stands on and what it is made of, pays,
+// Models of fish, made in Jules's workshop by length and photograph: nothing is stuffed here. One chooses how it holds itself, what it stands on and what it is made of, pays,
 // waits some days, and is shown a first try that is often not quite what was meant. It may be kept all the same.
 #pragma once
 #include "world.h"
@@ -23,7 +23,7 @@ bool FamilyStands(const Saved& s);                                       // a wh
 const char* PoseName(int i, bool zh);
 const char* BaseName(int i, bool zh);
 const char* StuffName(int i, bool zh);
-const char* FlawSay(int i, bool zh);                                     // what Bo says about it
+const char* FlawSay(int i, bool zh);                                     // what Jules says about it
 // x: its middle, y: the board it stands on; n: its length in pixels; turn: how far it has been turned round, in radians. Returns the row of its upper edge.
 int DrawModel(Pen& p, int fish, int n, const ModelLook& k, int x, int y, fl turn, fl t);
 }  // namespace games::tide

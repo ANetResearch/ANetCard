@@ -8,7 +8,7 @@
 #include "pen.h"
 
 namespace games {
-enum FaceId : int8_t { kNoFace = -1, fcCole, fcBartleby, fcYong, kFaces };
+enum FaceId : int8_t { kNoFace = -1, fcCole, fcBartleby, fcYong, fcXiaohong, fcJules, fcDou, fcHenrietta, kFaces };
 constexpr uint32_t kFaceTag = 0xFD000000u;
 inline bool IsFace(uint32_t v) { return (v & 0xFF000000u) == kFaceTag; }
 struct FaceAt { int8_t who = kNoFace; int16_t x = 0, y = 0; };          // where the one stands that the picture shows, in pixels of the picture; one at a time

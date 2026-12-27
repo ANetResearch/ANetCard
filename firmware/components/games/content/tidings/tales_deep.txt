@@ -1,31 +1,31 @@
 # The ferry, the instruments, the charts, and the four deep waters (src/angler/piece.h).
 # ---- the 7.40 ----
-@ home late740.1 who:bo odds:95 pieces:ferry=1
-bo: That is a rail of the 7.40. I painted it myself. Twice, because of the gulls. | 这是七点四十分那班渡轮的栏杆。我亲手刷的漆，刷了两遍，因为海鸥。
+@ home late740.1 who:jules odds:95 pieces:ferry=1
+jules: That's a rail off the 7.40. I painted it. Twice. Because of the gulls. | 这是七点四十分那班渡轮的栏杆。我刷的漆。刷了两遍，因为海鸥。
 me: The ferry that sank? | 沉掉的那艘？
-bo: Nobody said sank. The board at the pier says late. | 没人说沉了，码头的牌子上写的是晚点。
+jules: Nobody said sank. The board says late. | 没人说沉了，牌子上写的是晚点。
 @ post late740.2 by:Row_two/第二排的乘客 odds:95 pieces:ferry=6
 : We have been under way for some time now. The captain says: any moment. The tea is still warm. // Should you be waiting for us on the pier, please sit down. | 我们已经航行了一阵子。船长说，随时会到。茶还是热的。 // 如果您在码头等我们，请先坐下。
 @ post late740.3 by:Row_two/第二排的乘客 odds:95 gift:40 pieces:ferry=12
 : Half of the ferry is missing. It is very practical: one sees much more. // A child has made friends with a grouper. It has no ticket. The conductor is looking the other way. | 渡轮少了一半，倒很方便，看得见更多风景。 // 有个孩子和一条石斑鱼交了朋友。鱼没有票，检票员把头转开了。
 @ post late740.4 by:Row_two/第二排的乘客 odds:95 gift:80 pieces:ferry=18
 : Somebody up there is collecting our ferry. We talked about it and we agree. // Only leave us the bench until the end. We are eleven, and one grouper. | 上面有人在收集我们的渡轮。大家商量过了，都同意。 // 只是请把长椅留到最后。我们有十一个人，还有一条石斑鱼。
-@ home late740.5 who:bo odds:99 pieces:ferry=24
-bo: She is all there. I have put her together behind the shed. Listen. | 都齐了。我在棚子后面把她拼好了，你听。
+@ home late740.5 who:jules odds:99 pieces:ferry=24
+jules: She's all there, boss. I put her together behind the shed. Listen. | 都齐了，老板。我在棚子后面把她拼好了，你听。
 + sound horn
-bo: That was not me. | 刚才那声不是我按的。
+jules: That wasn't me. | 刚才那声不是我按的。
 me: What does the clock say? | 现在几点？
-bo: Seven forty. | 七点四十分。
+jules: Seven forty. | 七点四十分。
 + stamps 740
 + luck 3
 @ post late740.6 by:Row_two/第二排的乘客 odds:95 after:late740.5
 : Arrived on time. Nobody had asked for which day. // We went ashore at night so as not to wake you. The grouper stayed on board. It says that it likes ferries. | 准时到达，反正没人问过是哪一天。 // 我们是夜里上岸的，怕吵醒你。石斑鱼留在船上，说它喜欢渡轮。
 
 # ---- the instruments ----
-@ home tool.sextant who:fen odds:95 pieces:sextant=4
-fen: A sextant. With it one can find out where one is, provided one knows what time it is. | 六分仪。有了它就能知道自己在哪里，前提是知道现在几点。
+@ home tool.sextant who:henrietta odds:95 pieces:sextant=4
+henrietta: A sextant. With it you can find out where you are, provided you know what time it is. | 六分仪。有了它就能知道自己在哪里，前提是知道现在几点。
 me: And if I do not know what time it is? | 如果不知道几点呢？
-fen: Then you know that you are at sea. | 那你就知道自己在海上。
+henrietta: Then you know that you're at sea. | 那你就知道自己在海上。
 @ dawn tool.glass who:seven odds:95 pieces:glass=4
 seven: The barometer predicts tomorrow. I predict tomorrow as well. We have compared our results. | 气压计预测明天，我也预测明天。我们对过结果了。
 me: And? | 然后呢？
@@ -34,16 +34,16 @@ seven: It says rain. I say 71 percent. It is a very confident device. | 它说�
 keeper: A ship's clock is wound every evening, by the one who trusts that there will be a morning. | 船钟每晚都要上弦，由相信明天会来的那个人来上。
 me: It is a little slow. | 它走得有点慢。
 keeper: Leave it. You have earned those minutes. | 随它吧，那几分钟是你应得的。
-@ dawn tool.compass who:pip odds:95 pieces:compass=4
-pip: It always points at the same place. I walked round it. It noticed. | 它一直指着同一个地方。我绕着它走了一圈，它发现了。
+@ dawn tool.compass who:dou odds:95 pieces:compass=4
+dou: It always points at the same place. I walked round it. It noticed. | 它一直指着同一个地方。我绕着它走了一圈，它发现了。
 me: That is north. | 那是北。
-pip: And what is there? | 那里有什么？
+dou: And what's there? | 那里有什么？
 me: Ice. And a very old shark. | 冰，还有一条很老的鲨鱼。
-pip: I would point at it too. | 换成我也会指着它。
-@ home tool.spyglass who:ink odds:95 pieces:spyglass=4
-ink: I looked through it. Fish on the horizon. Then I turned it round. Now the fish are far, and I am large. | 我用它看过了，海平线上有鱼。然后我把它倒过来，鱼变得很远，我变得很大。
-me: Which way is right? | 哪一头才对？
-ink: The second. | 第二种。
+dou: I'd point at it too. | 换成我也会指着它。
+@ home tool.spyglass who:xiaohong odds:95 pieces:spyglass=4
+xiaohong: I can read the price board on the back boat with it. | 用它一看，后头那条船的价牌清清楚楚。
+me: What does it say? | 上面写着多少？
+xiaohong: Four more than he told me. | 比他跟我说的多四块。
 
 # ---- the charts ----
 @ home chart.first who:keeper odds:99 pieces:hole=1
@@ -74,11 +74,11 @@ me: On the shore down there lay a crab, perfectly kept, with one claw raised. //
 @ post well.3 by:The_society/学会 odds:60 been:well !water:well gift:60
 : You report a lake at the bottom of the sea, with waves. We have asked our committee whether a boat could sail on it. // They have been in the room since Tuesday. | 您报告说海底有一座湖，还有波浪。我们已请委员会讨论，那上面能不能行船。 // 他们从星期二起就没有出过会议室。
 @ sea fall.1 water:fall odds:90
-me: Four hundred kinds live on her, Fen says. They came through the dark, and all of them knew the address. | 芬说有四百种生物靠她生活。它们不知从哪里来，在黑暗里赶路，却都知道地址。
+me: Four hundred kinds live on her, Henrietta says. They came through the dark, and all of them knew the way. | 亨丽埃塔说有四百种生物靠她生活。它们不知从哪里来，在黑暗里赶路，却都知道地址。
 @ night fall.2 water:fall odds:50
 me: I switched off the engine and the lantern. // After a while there was a note, very low. It was only the hull. I hummed it all the same. | 我关了引擎，也关了灯。 // 过了一会儿传来一个音，很低。其实只是船壳在响，我还是跟着哼了。
-@ post fall.3 who:pip odds:60 been:fall !water:fall
-: Bo says that whales are not sad when they sink, because then everybody comes to dinner. // I would like that too but with less dark. Pip | 老波说鲸鱼沉下去的时候不难过，因为之后大家都会来吃饭。 // 我也想这样，不过别那么黑。皮皮
+@ post fall.3 who:dou odds:60 been:fall !water:fall
+: Jules says that whales aren't sad when they sink, because then everybody comes to dinner. // I'd like that too but with less dark. Dou | 于勒说鲸鱼沉下去的时候不难过，因为之后大家都会来吃饭。 // 我也想这样，不过别那么黑。豆豆
 @ sea still.1 water:calm odds:90
 me: My voice went out over the water and did not come back. // It must have found something better to do. | 我的声音从水面上传出去，没有回来。 // 它大概找到更有意思的事了。
 @ sea still.2 water:calm odds:45
@@ -105,19 +105,19 @@ keeper: Ground. And on it, somebody who looks up. | 海底，还有某个抬头�
 + piece calm
 
 # ---- the workshop for models (src/angler/model.h) ----
-@ home model.1 who:bo odds:99 kinds>=45
-bo: I am going to make models. Of fish. From wood, plaster, whatever the lathe can stand. | 我打算做模型，做鱼的模型。木头、石膏，车床受得了的都行。
+@ home model.1 who:jules odds:99 kinds>=45
+jules: I'm going to make models, boss. Fish. Out of wood, or plaster, or whatever's left over. | 我打算做模型，老板，做鱼的。木头、石膏，剩什么用什么。
 me: From real fish? | 用真鱼做吗？
-bo: No. From your log and a photograph. Nobody has to hold still for it. | 不用，照你的图鉴和照片做。谁都不必为它躺着不动。
-bo: The first try is always a surprise. For me as well. | 第一稿总是有惊喜，对我也一样。
-@ post model.2 who:fen odds:90 models>=3
-: I have seen your models. The fins are correct. I counted them while nobody was looking. // One of them has no reason to smile. Kindly tell Bo. Fen | 您的模型我看过了，鳍的数目是对的，我趁没人的时候数的。 // 其中有一件没有理由在笑，请转告老波。芬
-@ home model.3 who:pip odds:85 models>=5
-pip: I said good night to all of them. It takes a long time now. | 我跟它们每一个都说了晚安，现在要说很久了。
+jules: No. From your log and a photo. That's cheaper. | 不用，照你的图鉴和照片做，那样便宜。
+jules: The first go never comes out right. You'll get some of it back. | 头一回总做不像，到时候退你一部分钱。
+@ post model.2 who:henrietta odds:90 models>=3
+: I've seen your models. The fins are correct. I counted them while nobody was looking. // One of them has no reason to smile. Please tell Jules. Henrietta | 您的模型我看过了，鳍的数目是对的，我趁没人的时候数的。 // 其中有一件没有理由在笑，请转告于勒。亨丽埃塔
+@ home model.3 who:dou odds:85 models>=5
+dou: I said good night to all of them. It takes a long time now. | 我跟它们每一个都说了晚安，现在要说很久了。
 me: Did they answer? | 它们回答了吗？
-pip: The glass one blinked. But it was the lamp. But it blinked. | 玻璃的那个眨了眼。其实是灯，但它就是眨了。
-@ post model.4 who:ink odds:85 models>=8
-: Regarding your shelf. I licked the plaster one. It is not what it says it is. // I shall not be writing about this again. Ink | 关于你的架子。我舔了石膏的那条，名不副实。 // 此事我不会再提。阿墨
+dou: The glass one blinked. But it was the lamp. But it blinked. | 玻璃的那个眨了眼。其实是灯，但它就是眨了。
+@ post model.4 who:xiaohong odds:85 models>=8
+: About your shelf. The cat licked the plaster one and walked off. // I wouldn't buy it either. Xiaohong | 关于你的架子。猫舔了一口石膏的那条，走了。 // 换我也不收。小红
 @ home model.5 who:seven odds:85 models>=12
 seven: I was asked what a museum is. I sent a picture of your shelf. | 有人问我博物馆是什么，我把你架子的照片发过去了。
 me: Is it a museum? | 这算博物馆吗？

@@ -5,16 +5,16 @@
 : I mend nets on the north side. Every spring I find a hook in the wood of the third post, bent straight. Not rusted. Straight. Somebody down there does that by hand, and there is nobody down there with hands. | 我在码头北边补网。每年春天，第三根桩子上都会多一只鱼钩，被掰直了，不是锈断的，是掰直的。下面有谁有这个手劲，我不知道，下面又没有谁有手。
 @ bottle old.pier2 by:A_former_angler/一位前钓鱼人 after:old.pier1
 : It took my hook in 1974, my brother's in 1981 and the priest's last year. If you see it, look at the lower lip. Mine is the brass one. I do not want it back. I would like to know that it still wears it. | 一九七四年它拿走我的钩，八一年拿走我弟弟的，去年是神父的。你要是见到它，看看下嘴唇，铜的那只是我的。不用还我，我只想知道它还戴着没有。
-@ post old.pier3 who:bo odds:80 after:old.pier2
-: You asked about the big one under the pier. It eats when the baker lights his oven and again when he shuts the shop. Shrimp, near the posts, not at the top. My father told me. He had eight fingers and no regrets. Bo | 你问码头底下那条大的。面包房生火的时候它吃一次，关门的时候再吃一次。要用虾，靠着桩子，别放太浅。这是我父亲说的，他有八根手指，一点不后悔。老波
+@ post old.pier3 who:jules odds:80 after:old.pier2
+: You asked about the big one under the pier, boss. It eats when the baker lights his oven, and when he shuts the shop. Shrimp, near the posts, not at the top. My father told me that. Jules | 你问码头底下那条大的，老板。面包房生火的时候它吃一次，关门的时候再吃一次。要用虾，靠着桩子，别放太浅。我父亲告诉我的。于勒
 
 # ---- The Postman, in the lake: by day, in rain, fog or cloud, on the ground, bread ----
 @ post old.reed1 by:Lake_post_office/湖边邮局 odds:80 lamp:reed landed>=1100
 : We regret that your parcel was delivered to the lake. It is not our man. Our man is on holiday. We do not know who signed for it. The signature is wet. | 很抱歉，您的包裹被投进了湖里。投递的不是我们的人，我们的人在休假。签收人是谁也不清楚，签名是湿的。
 @ bottle old.reed2 by:The_other_shore/对岸的人 after:old.reed1
 : On grey days a long back goes from our jetty to yours and returns in the afternoon. On fine days it never comes. I have waited on eleven fine days. I now believe that it has a coat and likes to use it. | 阴天的时候，有一道长长的背从我们这边的栈桥游到你们那边，下午再回来。晴天从来不来，我等过十一个晴天。我现在认为它有一件雨衣，舍不得白买。
-@ post old.reed3 who:fen odds:80 after:old.reed2
-: Colleague, I have calculated the route. Daylight, grey sky or rain, close to the ground. It stops for bread, as postmen do. Kindly let it finish its round afterwards. Fen | 同行，路线我算出来了：白天，阴天或下雨，贴着湖底走。它会为面包停一下，邮差都这样。钓上来之后请让它把这一趟送完。芬
+@ post old.reed3 who:henrietta odds:80 after:old.reed2
+: Colleague, I've worked out the route. Daylight, grey sky or rain, close to the ground. It stops for bread, as postmen do. Please let it finish its round afterwards. Henrietta | 同行，路线我算出来了：白天，阴天或下雨，贴着湖底走。它会为面包停一下，邮差都这样。钓上来之后请让它把这一趟送完。亨丽埃塔
 
 # ---- First Snow, in the brook: winter, while it snows, fly ----
 @ post old.brook1 by:The_mill/磨坊 odds:80 lamp:brook landed>=4300
@@ -37,16 +37,16 @@
 : I photographed eleven caves in the bay. In ten of them somebody lives. The eleventh was locked. I mean that something was leaning against it from the inside. | 我在海湾里拍了十一个洞，十个有住户。第十一个锁着。我的意思是，里面有什么东西靠在门上。
 @ bottle old.kelp2 by:Cave_four/四号洞住户 after:old.kelp1
 : To whoever finds this. The rent went up again. It comes in the evening, it looks at each of us for a long time, and it takes a crab. We do not complain. No storm has moved a stone here since it owns the house. | 拾到的人请看。房租又涨了。它傍晚来，把我们一个一个看很久，然后拿走一只蟹。我们没有意见，自从房子归它，再大的风浪也没动过这里一块石头。
-@ post old.kelp3 who:bo odds:80 after:old.kelp2
-: It does its round after sunset, on the very ground. Offer shrimp. It will not run, it will sit down. Then you must wait until it is tired of you. Bring something to read. Bo | 太阳落了它才出来巡视，贴着最底下走。给它虾。它不会跑，它会坐下。那你就得等到它嫌你烦为止，带本书去。老波
+@ post old.kelp3 who:jules odds:80 after:old.kelp2
+: It comes round after sunset, right on the bottom. Use shrimp. It won't run. It sits down. Give it half a tide, boss, and bring something to read. Jules | 太阳落了它才出来，贴着最底下走。用虾。它不会跑，它会坐下。那就等它半个潮，老板，带本书去。于勒
 
 # ---- The Conductor, at the ferry: any hour, not when it is clear, ground, shrimp ----
 @ bottle old.ferry1 by:A_passenger/一位乘客 lamp:ferry landed>=5200
 : I travelled on this ferry when I was six. The conductor punched my ticket and said: until next time. The boat has been lying on the ground for forty years. Last week I dived down to see her, and my old ticket had a second hole. | 我六岁坐过这条渡轮。列车员在我票上打了个孔，说：下次见。船沉在水底四十年了。上星期我潜下去看它，回来发现旧票上多了一个孔。
 @ post old.ferry2 by:Shipping_line/航运公司 odds:80 after:old.ferry1
 : In answer to your question: the ferry has no staff. It had a man who checked the tickets and was called the Conductor, though it was a ship, because he had been with the railway before. He is not on our list of the rescued. He is not on the other list either. | 答复您的询问：该渡轮已无员工。船上原有一位查票的先生，大家叫他列车长，因为他从前在铁路上做事。获救名单里没有他，另一份名单里也没有。
-@ post old.ferry3 who:pip odds:80 after:old.ferry2
-: I asked my grandfather. He says it comes when the weather is bad because then people forgot to buy tickets. Down at the bottom. You need a shrimp for a ticket. I put one in this letter. Pip | 我问了爷爷。他说天气不好的时候它才来，因为那种天大家老忘记买票。它在最底下，拿虾当票就行。我在信里放了一只。皮皮
+@ post old.ferry3 who:dou odds:80 after:old.ferry2
+: I asked my grandfather. He says it comes when the weather is bad because then people forgot to buy tickets. Down at the bottom. You need a shrimp for a ticket. I put one in this letter. Dou | 我问了爷爷。他说天气不好的时候它才来，因为那种天大家老忘记买票。它在最底下，拿虾当票就行。我在信里放了一只。豆豆
 + luck 1
 
 # ---- Stained Glass, at the reef: clear dawn or dusk, bread ----
@@ -54,16 +54,16 @@
 : I came to the reef to rest my eyes from windows. On the second evening a window swam past. I have gone home and started again from the beginning. | 我画了一辈子教堂花窗，来珊瑚礁是想让眼睛歇一歇。第二天傍晚，一扇花窗从我面前游了过去。我回了家，从头学起。
 @ bottle old.reef2 by:No_name/没有署名 after:old.reef1
 : You cannot see it at noon. I tried. At noon it is a grey fish with a long face. It needs the light from the side, as we all do. | 正午是看不见它的，我试过。正午它只是一条脸很长的灰鱼。它要侧面来的光，我们谁不是呢。
-@ post old.reef3 who:fen odds:80 after:old.reef2
-: A clear sky, the sun just up or nearly down. Bread. It nibbles, so do not be in a hurry. I have seen it once and forgot to take notes. Kindly do not tell the society. Fen | 晴天，太阳刚出来或快要落下。用面包。它会一点一点地啄，别急。我见过一次，忘了做记录。请不要告诉学会。芬
+@ post old.reef3 who:henrietta odds:80 after:old.reef2
+: A clear sky, the sun just up or nearly down. Bread. It nibbles, so don't be in a hurry. I've seen it once and forgot to take notes. Please don't tell the society. Henrietta | 晴天，太阳刚出来或快要落下。用面包。它会一点一点地啄，别急。我见过一次，忘了做记录。请不要告诉学会。亨丽埃塔
 
 # ---- The Night Train, in the Rain river: night, surface, shrimp ----
 @ bottle old.rain1 by:A_rubber_tapper/割胶的人 lamp:rain landed>=6100
 : At eleven the frogs stop. Then a row of small lights goes down the river, evenly, one behind the other, as long as a house. Then the frogs begin again, one after the other, like people who sit down when a train has passed. | 夜里十一点，青蛙不叫了。一排小灯顺着河往下走，一盏跟着一盏，间隔一样，有一栋房子那么长。然后青蛙又一只接一只叫起来，像火车过去以后大家重新坐下。
 @ post old.rain2 by:Railway_club/铁路爱好者协会 odds:80 after:old.rain1
 : There has never been a railway on your river. We have looked at all maps. We should nevertheless like to visit it. Four of our members have already bought a lamp and a folding chair. | 您那条河边从来没有过铁路，所有地图我们都查了。尽管如此，我们还是想来看看。已经有四位会员买好了灯和折叠椅。
-@ post old.rain3 who:ink odds:80 after:old.rain2
-: Night. At the very top of the water. Shrimp. It does not stop, so you must get on while it moves. I waited for it once for the smell. I do not wish to describe the smell. Ink | 夜里，水面上，用虾。它不停站，得在它走着的时候上去。我等过它一次，为了那个味道。那个味道我不想多说。阿墨
+@ post old.rain3 who:xiaohong odds:80 after:old.rain2
+: Night. Right at the top of the water. Shrimp. It doesn't stop, so you get on while it's moving. I waited for it once, to see what it weighs. I won't describe the smell. Xiaohong | 夜里，水面上，用虾。它不停站，得在它走着的时候上去。我等过它一次，想看看它有多重。那个味道就不说了。小红
 
 # ---- Slow Winter, at the ice: winter, dusk or night, snow fog or cloud, ground, shrimp ----
 @ post old.ice1 by:Weather_station/气象站 odds:80 lamp:ice landed>=7000
@@ -86,8 +86,8 @@
 : We lay telephone cables. In front of the last ten metres there is always a lamp already, on a sort of pole. We thank whoever puts it there. The company says that it is not one of ours. | 我们铺电话电缆。最后十米前面，总有一盏灯先亮着，挂在一根杆子上。感谢放灯的人。公司说那不是我们的灯。
 @ bottle old.trench2 by:The_night_nurse/夜班护士 after:old.trench1
 : I threw this in from the hospital ship. I only wanted to say good night to somebody else who is awake. If you are down there with a lamp: I am the third window from the left. | 我在医院船上值夜班，把这个瓶子扔下去，只是想跟另一个醒着的说声晚安。你要是在底下点着灯：我是左边数第三个窗。
-@ post old.trench3 who:bo odds:80 after:old.trench2
-: You need every metre of line there is. At night, down to the very floor, and a bait that shines, so that it takes you for a colleague. Then be polite. It has been on duty since before the sea had a name. Bo | 要把线全部放完。夜里，一直到最底，用会发光的饵，让它以为来了个同事。然后客气一点，海还没有名字的时候，它就在值班了。老波
+@ post old.trench3 who:jules odds:80 after:old.trench2
+: Let out all the line there is, boss. At night, right down to the floor. Use a bait that shines. It'll take that for one of its own. That much line isn't cheap. Jules | 线要全部放完，老板。夜里，一直到最底。用会发光的饵，它会当成自己人。这么长的线可不便宜。于勒
 
 # ---- The Answer, at the far light: night, any depth, glow bait ----
 @ post old.light1 who:keeper odds:80 lamp:light landed>=10000

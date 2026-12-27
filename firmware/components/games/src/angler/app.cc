@@ -46,6 +46,7 @@ void App::Tick(const Hands& h, Keys* k) {
 }
 void App::After() {
     radio.Step(*this);
+    if (words_ > 0 && (word_t_ -= kDt) <= 0) { static constexpr const char* k[kWhos] = {"say-xiaohong", "say-jules", "say-henrietta", "say-seven", "say-dou", "chat"}; const bool light = voice_ < 0 || voice_ >= kKeeper; Sound(k[light ? kKeeper : voice_], light ? 5 : Pick(7)); word_t_ += --words_ % 4 == 3 ? 0.24f : 0.11f + 0.05f * Rnd(); if (light) words_ = 0; }
     // the motor: the rhythm, or else the pull that goes on, in pulses whose length is its strength
     if (feel_.n) { feel_.wait -= kDt * 1000; if (feel_.wait <= 0) { if (feel_.at >= feel_.n) feel_.n = 0; else { out->Rumble(feel_.ms[feel_.at]); feel_.wait += feel_.ms[feel_.at] + (feel_.at + 1 < feel_.n ? feel_.ms[feel_.at + 1] : 60); feel_.at += 2; } } hum_t_ = 0.05f; }
     else if (hum_ > 0.02f) { hum_t_ -= kDt; if (hum_t_ <= 0) { out->Rumble(R(10 + 34 * hum_)); hum_t_ = 0.075f; } }

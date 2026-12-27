@@ -32,14 +32,6 @@ struct Shaper {
 using V = Shaper::V;
 uint32_t Dark(uint32_t c, fl k) { const int q = static_cast<int>(Sat(k) * 256); return ((c & 0xff00ff) * q >> 8 & 0xff00ff) | ((c & 0xff00) * q >> 8 & 0xff00); }      // darker, never another hue
 
-void Cat(Shaper& s, const Near& f) {      // the harbour cat, in units of a nineteenth of its width: ears, whiskers, two lamps
-    const uint32_t fur = Dark(0x242327, f.body), rim = Dark(0x5a5562, f.body), eye = Dark(0xe8c25a, std::max(f.body, 0.9f));
-    for (int q : {-1, 1}) { const V a[] = {{q * 6.8f, -4.2f}, {q * 3.0f, -5.5f}, {q * 6.7f, -10.6f}}, b[] = {{a[1].x, a[1].y}, {a[0].x, a[0].y}, {a[2].x, a[2].y}}, i[] = {{q * 7.0f, -5.6f}, {q * 4.7f, -6.0f}, {q * 6.5f, -8.7f}}, j[] = {{i[1].x, i[1].y}, {i[0].x, i[0].y}, {i[2].x, i[2].y}}; s.Round(q < 0 ? a : b, 3, 0.75f, rim); s.Round(q < 0 ? a : b, 3, 0.42f, fur); s.Round(q < 0 ? i : j, 3, 0.2f, Dark(0x5d4148, f.body)); }
-    V o[40]; for (int k = 0; k < 2; ++k) { const fl a = k ? 8.7f : 9.05f, b = k ? 6.75f : 7.1f; for (int i = 0; i < 40; ++i) { const fl q = i * kPiF / 20, c = std::cos(q), n = std::sin(q); o[i] = {(c < 0 ? -1 : 1) * std::pow(std::fabs(c), 0.62f) * a, (n < 0 ? -1 : 1) * std::pow(std::fabs(n), 0.7f) * b}; } s.Poly(o, 40, k ? fur : rim); s.tag = !k; }
-    s.tag = false; for (int q : {-1, 1}) { const fl x = q * 4.1f, h = 2.6f * std::max(0.05f, f.eyes); s.Oval(x, -1.2f, 2.7f, h, eye, f.frown > 0 ? -1 + f.frown * 1.1f : -9, f.frown > 0 ? -q * 0.34f * f.frown : 0); if (f.eyes > 0.2f) s.Oval(x + f.look * 1.1f, -1.2f, 0.52f + 0.3f * Sat(f.eyes - 0.8f), h * 0.92f, 0x08070a, f.frown > 0 ? -1 + f.frown * 1.15f : -9, f.frown > 0 ? -q * 0.34f * f.frown : 0); s.Oval(x - 0.9f + f.look * 0.5f, -1.2f - h * 0.35f, 0.32f, 0.32f * std::min(1.0f, f.eyes), Dark(0xfff6dc, f.body)); }
-    const V n[] = {{-0.7f, 2.1f}, {0.7f, 2.1f}, {0, 2.9f}}; s.Round(n, 3, 0.25f, Dark(0xc48490, f.body)); for (int q : {-1, 1}) { s.Bar({0, 3}, {q * 1.3f, 4.1f}, 0.24f, rim, true); }
-    s.tag = true; for (int q : {-1, 1}) for (int i = 0; i < 2; ++i) s.Bar({q * 4.0f, 2.9f + i * 0.9f}, {q * 11.0f, 1.9f + i * 2.4f}, 0.2f, Dark(0x8d8792, f.body), false);
-}
 // The parts of the face, each a function of its own: none of them needs much of the stack while another is at work.
 [[gnu::noinline]] void Network(Shaper& s, const Near& f, uint32_t own) {
     // the network. The light can run through it: from the lowest node on the left, along the lines, to the white one.
@@ -52,8 +44,7 @@ void Cat(Shaper& s, const Near& f) {      // the harbour cat, in units of a nine
 [[gnu::noinline]] void Eyes(Shaper& s, const Near& f, uint32_t white) {
     // eyes: squares with soft corners. Wide: larger; narrow: from above and below; a frown cuts them off, lower towards the middle.
     s.light = {}; const fl big = std::max(1.0f, f.eyes), ew = 41 * (f.frown > 0 ? 1.18f : big), eh = 41 * (f.frown > 0 ? 1.7f * f.eyes : f.eyes);
-    if (f.who == kFen) for (fl q : {-1.0f, 1.0f}) { const fl gx = 539 + q * 112 + f.look * 14; s.Box(gx - 92, 661 - 84, gx + 92, 661 + 84, 22, Dark(0xe2c893, f.body)); s.Box(gx - 66, 661 - 58, gx + 66, 661 + 58, 12, 0); }
-    if (f.eyes > 0.02f) for (int q : {-1, 1}) { const fl ex = 539 + q * (100.5f + (f.who == kFen ? 11 : 0)) + f.look * 26, ey = 661; if (f.frown <= 0) { s.Box(ex - ew, ey - eh, ex + ew, ey + eh, std::min(14.0f, eh * 0.9f), white); continue; } const fl a = ey - eh + f.frown * eh * 0.15f, b = ey - eh + f.frown * eh * 1.75f; const V v[] = {{ex - ew + 6, (q < 0 ? a : b) + 6}, {ex + ew - 6, (q < 0 ? b : a) + 6}, {ex + ew - 6, ey + eh - 6}, {ex - ew + 6, ey + eh - 6}}; s.Round(v, 4, 6, white); }
+    if (f.eyes > 0.02f) for (int q : {-1, 1}) { const fl ex = 539 + q * 100.5f + f.look * 26, ey = 661; if (f.frown <= 0) { s.Box(ex - ew, ey - eh, ex + ew, ey + eh, std::min(14.0f, eh * 0.9f), white); continue; } const fl a = ey - eh + f.frown * eh * 0.15f, b = ey - eh + f.frown * eh * 1.75f; const V v[] = {{ex - ew + 6, (q < 0 ? a : b) + 6}, {ex + ew - 6, (q < 0 ? b : a) + 6}, {ex + ew - 6, ey + eh - 6}, {ex - ew + 6, ey + eh - 6}}; s.Round(v, 4, 6, white); }
 }
 [[gnu::noinline]] void Mouth(Shaper& s, const Near& f, fl k) {
     // the mouth: the arc of the mark (radius 272, 42 thick), bent less or the other way for other moods
@@ -67,9 +58,8 @@ void Cat(Shaper& s, const Near& f) {      // the harbour cat, in units of a nine
 
 void DrawNear(Pen& p, fl X, fl Y, fl size, const Near& f) {
     // The measures of the mark: its outline is 1114 wide and its middle lies at 596.5 | 544. From here on in pixels of the display.
-    const fl U = p.fine ? p.fine->unit : 2; const bool cat = f.who == kInkCat; const fl k = U * size / (cat ? 19.0f : 1114.0f), wide = k * (1 + 0.5f * f.squash), high = k * (1 - 0.5f * f.squash), ca = std::cos(f.tilt), sa = std::sin(f.tilt); constexpr fl MX = 596.5f, MY = 544;
+    const fl U = p.fine ? p.fine->unit : 2; const fl k = U * size / 1114.0f, wide = k * (1 + 0.5f * f.squash), high = k * (1 - 0.5f * f.squash), ca = std::cos(f.tilt), sa = std::sin(f.tilt); constexpr fl MX = 596.5f, MY = 544;
     Shaper s{p}; s.xx = wide * ca; s.xy = -high * sa; s.yx = wide * sa; s.yy = high * ca; X *= U; Y *= U; s.ox = X; s.oy = Y; const fl half = size * 0.48f * U; s.light = {Y - half, Y + half, 1 - 0.55f * f.below, f.side > 0 ? X - half : X + half, f.side > 0 ? X + half : X - half, 1 - 0.75f * std::fabs(f.side)}; if (f.side < 0) s.light.x1 = X - half;
-    if (cat) { Cat(s, f); return; }
     s.ox -= MX * s.xx + MY * s.xy; s.oy -= MX * s.yx + MY * s.yy;
     const uint32_t own = f.who < kWhos ? kPeople[f.who].line : f.who >= 16 && f.who < 200 ? 0x6f8a86 : kSignal, line = Dark(own, f.line), white = Dark(0xffffff, std::max(f.body, 0.94f));
     // the sheet: a black edge outside, the line, the black inside; the tail belongs to all three
@@ -77,9 +67,7 @@ void DrawNear(Pen& p, fl X, fl Y, fl size, const Near& f) {
     s.Round(tail, 5, 58.5f, 0); if (f.tilt == 0) s.rim = 1.25f * 40 * wide, s.deep = 190 * high; s.Round(body, 4, 177.5f, 0); s.rim = 0; s.tag = false; s.Round(tail, 5, 18.5f, line); if (f.tilt == 0) s.rim = 1.25f * 37 * wide, s.deep = 190 * high; s.Round(body, 4, 137.5f, line); s.rim = 0; s.Round(body, 4, 100.5f, 0); s.Poly(in, 3, 0);
     // what makes a neighbour, in nineteenths of the width, from the middle: hats, an aerial, a lamp
     auto bit = [&](fl a, fl b, fl w, fl h, uint32_t c) { constexpr fl u = 1114 / 19.0f; s.tag = true; s.Box(MX + a * u, MY + b * u, MX + (a + w) * u, MY + (b + h) * u, 9, Dark(c, f.body)); s.tag = false; };
-    if (f.who == kBo) bit(-7, -13.2f, 14, 4.4f, 0x5f757a), bit(-5.4f, -14.2f, 10.8f, 2, 0x5f757a), bit(-7, -10.4f, 14, 0.9f, 0x3a464c), bit(-9.6f, -9.7f, 21, 1.7f, 0x4a5a60);
     if (f.who == kSeven) bit(-0.3f, -13, 0.6f, 4.4f, 0x97a0ae), bit(-1.1f, -14.8f, 2.2f, 2.2f, 0x9be0d0);
-    if (f.who == kPip) for (int i = -1; i < 2; ++i) { s.tag = true; s.Bar({MX + i * 80, 40}, {MX + i * 130, -80.0f - (i == 0) * 40}, 34, Dark(0xc48464, f.body), true); s.tag = false; }
     if (f.who == kKeeper) bit(-3, -15.2f, 6, 6.2f, kWarm), bit(-1.2f, -14, 2.4f, 4, 0xfffbe8), bit(-4.4f, -16.2f, 8.8f, 1.2f, 0x6b4c3a), bit(-5.4f, -9.6f, 10.8f, 1.2f, 0x6b4c3a);
     Network(s, f, own);
     Eyes(s, f, white);

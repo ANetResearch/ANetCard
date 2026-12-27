@@ -34,7 +34,7 @@ static_assert(sizeof kWaters / sizeof *kWaters <= kWaterMost);
 const char* WaterName(int i, bool zh) { return Text((zh ? xWaterZh : xWaterEn) + i); }
 const char* WaterSay(int i, bool zh) { return Text((zh ? xWaterSayZh : xWaterSayEn) + i); }
 const Home kHomes[kPlaces] = {{0, 0, 0, 40, 47, 1}, {0, 4, 40, 19, 38, 1}, {0, 14, 70, 24, 20, 1}, {1, 16, 60, 56, 61, 0}, {1, 24, 60, 62, 29, 0}, {2, 40, 80, 83, 45, 0}, {2, 52, 110, 92, 68, 0}, {3, 70, 130, 121, 63, 0}, {3, 95, 150, 78, 12, 0}, {3, 80, 120, 112, 36, 0}, {4, 110, 150, 133, 45, 0}, {4, 120, 170, 145, 18, 0}};
-const Route kRouteCharts[kRoutes] = {{"The home coast", "家乡海岸", "", "", 0}, {"The near seas", "近海航线图", "Comes with the ship. Bo had it in a drawer.", "随船附送，老波一直放在抽屉里。", 0}, {"The warm current", "暖流航线图", "Go with it, and it carries you half the way.", "顺着它走，一半的路它替你走。", 2400},
+const Route kRouteCharts[kRoutes] = {{"The home coast", "家乡海岸", "", "", 0}, {"The near seas", "近海航线图", "Comes with the ship. Jules had it in a drawer.", "随船附送，于勒一直放在抽屉里。", 0}, {"The warm current", "暖流航线图", "Go with it, and it carries you half the way.", "顺着它走，一半的路它替你走。", 2400},
     {"The west wind", "西风航线图", "Forty degrees south there is nobody to ask.", "过了南纬四十度，就没有人可以问路了。", 6500}, {"The two poles", "极地航线图", "White on both ends. Somebody forgot to fill it in.", "两头都是白的，画图的人忘了填。", 14000}};
 
 // ---- things to have ----
@@ -46,8 +46,8 @@ int TankPrice(int have) { static constexpr int k[] = {0, 0, 60, 140, 300, 620, 1
 
 // ---- people ----
 const Person kPeople[kWhos] = {
-    {"Ink", "阿墨", "Buys fish. Is a cat.", "收鱼的，是只猫。", 0x8a8388}, {"Bo", "老波", "Boats, rods, advice.", "造船、修竿、给意见。", 0x6f8a86}, {"Dr Fen", "芬博士", "Writes about fish.", "研究鱼的。", 0xb8946c},
-    {"Unit 7", "七号", "An agent. Orders for others.", "一个助手，替别人下单。", 0x7ca0c0}, {"Pip", "皮皮", "Seven and a half.", "七岁半。", 0xc48464}, {"The far light", "远灯", "Answers.", "会回信。", 0xffe2a0}};
+    {"Xiaohong", "小红", "Buys fish. Calls the prices.", "收鱼的，鱼市上喊价。", 0x8a8388}, {"Jules", "于勒", "Boats, rods, receipts.", "修船、修竿、要收条。", 0xb98a3c}, {"Henrietta", "亨丽埃塔", "Studies fish. Borrows jars.", "研究鱼的，到处借瓶子。", 0xc8743c},
+    {"Unit 7", "七号", "An agent. Orders for others.", "一个助手，替别人下单。", 0x7ca0c0}, {"Dou", "豆豆", "Seven.", "七岁。", 0xc48464}, {"The far light", "远灯", "Answers.", "会回信。", 0xffe2a0}};
 
 bool Has(int i, int q) {
     const Species& s = kFish[i]; const Look& k = s.look;

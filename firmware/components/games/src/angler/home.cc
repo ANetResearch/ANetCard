@@ -19,7 +19,7 @@ struct Stop { int x; PageId to; const char *en, *zh; };
 constexpr Stop kStops[] = {{38, pgTanks, "Tanks", "水缸"}, {92, pgNight, "Sleep", "睡觉"}, {138, pgMail, "Letters", "信箱"}, {198, pgShop, "Workshop", "工坊"}, {232, pgModel, "Models", "模型"}, {262, pgStall, "Sell", "卖鱼"}, {302, pgGlobe, "The world", "远方"}, {338, pgChart, "Set out", "出发"}};
 constexpr int kStopN = sizeof kStops / sizeof *kStops;
 struct Word { uint8_t who; const char *en, *zh; };
-constexpr uint8_t kWordWho[] = {kBo, kBo, kBo, kBo, kInkCat, kInkCat, kInkCat, kInkCat, kPip, kPip, kPip, kPip, kSeven, kSeven, kSeven, kSeven, kFen, kFen, kFen, kFen};      // who says which row of Word (content/tidings/words.txt)
+constexpr uint8_t kWordWho[] = {kJules, kJules, kJules, kJules, kXiaohong, kXiaohong, kXiaohong, kXiaohong, kDou, kDou, kDou, kDou, kSeven, kSeven, kSeven, kSeven, kHenrietta, kHenrietta, kHenrietta, kHenrietta};      // who says which row of Word (content/tidings/words.txt)
 static_assert(sizeof kWordWho * 2 == nWord);
 const struct { Word operator[](int i) const { return {kWordWho[i], Text(xWord + i * 2), Text(xWord + i * 2 + 1)}; } } kWords;
 
@@ -28,10 +28,10 @@ public:
     explicit Harbour(App& a) : Page(a) {}
     void Enter() override {
         World& w = g.w; if (!been_) { been_ = true; x_ = 326; } else if (g.before == pgFilm) x_ = g.film.id < fmOwn ? 302 : 326; else for (const Stop& s : kStops) if (s.to == g.before || (s.to == pgChart && g.before == pgSea) || (s.to == pgTanks && g.before == pgEvening)) x_ = static_cast<fl>(s.x);
-        models_ = !kPocket && w.Kinds() >= kModelKinds; if (g.before == pgNight) for (const Model& m : w.s.models) if (PhaseOf(m) == mpShow) { g.Toast(g.T("Bo has something to show", "老波有东西给你看")); break; }
+        models_ = !kPocket && w.Kinds() >= kModelKinds; if (g.before == pgNight) for (const Model& m : w.s.models) if (PhaseOf(m) == mpShow) { g.Toast(g.T("Jules has something to show", "于勒有东西给你看")); break; }
         if (g.before == pgNight && w.s.day >= 7 && w.s.day % 7 == 0) for (int k = 0, i = static_cast<int>(Dice(w.s.day, w.s.seed) % kFishCount); k < kFishCount; ++k, i = (i + 1) % kFishCount) if (w.Lives(i, w.s.base) && w.s.count[i] && w.Drift(i, w.s.base) > 0) { g.Toast(g.T("Many of them this week", "这一周特别多"), FishName(i, g.zh)); break; }
         w.s.place = w.s.base; said_ = -1; quiet_ = 0.8f; face_ = x_ > 300 ? -1 : 1; if (g.before == pgSea) g.Sound("home"); w.FillOrders(); Mood(); if (!kPocket && g.before != pgFilm && g.before != pgCert) if (const int c = w.Certify(); c >= 0) { g.Dirty(); if (CertAt(c).grade >= cgCopper) g.Reel(fiAward, CertAt(c).grade, pgHarbour); } cam_ = Sat(x_ - 80, 0, 260);
-        const int who = Pick_who(1); pip_ = 170 + 90 * g.Rnd(); (void)who; to_ = -1; t_ = 0;
+        const int who = Pick_who(1); walk_ = 170 + 90 * g.Rnd(); (void)who; to_ = -1; t_ = 0;
         if (g.before == pgNight && w.s.day >= 2) g.Voice(rcDawn, 0.4f);
     }
     void Step(const Keys& k) override {
@@ -58,7 +58,7 @@ public:
         }
         if (!deck && w.s.works) DrawWorksBehind(p, w, cam, kGround, t, dark, a.back, 0.18f + 0.2f * a.dark);
         // who is about
-        Somebody(p, kBo, X(222), kGround + 1, t, x_ > 222 ? 1 : -1); Somebody(p, kInkCat, X(268), kGround - 14, t, x_ > 268 ? 1 : -1); const int who = Pick_who(1); if (who >= 0) { const fl walk = pip_ + std::sin(t * 0.13f) * 26; Somebody(p, who, X(R(who == kPip ? walk : 160)), kGround + 1, t, who == kPip ? (std::cos(t * 0.13f) > 0 ? 1 : -1) : x_ > 160 ? 1 : -1, who == kPip ? static_cast<int>(t * 5) & 3 : -1); }
+        Somebody(p, kJules, X(222), kGround + 1, t, x_ > 222 ? 1 : -1); Somebody(p, kXiaohong, X(250), kGround + 1, t, x_ > 250 ? 1 : -1); Cat(p, X(268), kGround - 14, t, x_ > 268 ? 1 : -1); const int who = Pick_who(1); if (who >= 0) { const fl walk = walk_ + std::sin(t * 0.13f) * 26; Somebody(p, who, X(R(who == kDou ? walk : 160)), kGround + 1, t, who == kDou ? (std::cos(t * 0.13f) > 0 ? 1 : -1) : x_ > 160 ? 1 : -1, who == kDou ? static_cast<int>(t * 5) & 3 : -1); }
         Face f; f.face = face_; f.frame = moving_ ? static_cast<int>(x_ / 5) & 3 : -1; f.eyes = std::fmod(t, 3.3f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (w.s.hold_n && !moving_ && t_ < 2 && g.before == pgSea) f.mouth = Mouth::kOpen; Cole(p, R(x_) - cam, kGround + 1, f);
         Weather(p, a, t, 2, kGround + 3);
         // in front: the day, the money, what A does
@@ -76,7 +76,7 @@ private:
     bool Time_to_go() const { const World& w = g.w; int of = 1; const int n = w.Known(w.s.base, &of); if (w.Kinds() >= 300) { if (!w.s.base) return w.s.day % 5 >= 2; return LabelOpen(w, w.s.base) != 2 || w.s.day % 5 == 4; }      // the matchbox labels: four days for each, then on
         if (!w.s.base && w.Wanted() >= 0 && w.s.day % 12) return false; return w.s.base ? (w.Wanted() >= 0 && w.s.day % 3 == 0) || n * 10 >= of * 7 || w.s.day % 6 == 5 : w.s.day % 4 == 3; }
     void Night() { if (!g.Reel(g.Rnd() < 0.7f ? fiSleep : fiSheep, 0, pgNight, 0, 0.3f)) g.Go(pgNight); }
-    int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kPip : d == 0 ? kPip : d == 1 ? kSeven : kFen; }
+    int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kDou : d == 0 ? kDou : d == 1 ? kSeven : kHenrietta; }
     int Near(int reach) const { int best = -1; fl d = static_cast<fl>(reach); for (int i = 0; i < kStopN; ++i) if (There(i) && std::fabs(kStops[i].x - x_) < d) d = std::fabs(kStops[i].x - x_), best = i; return best; }
     bool Evening() const { return g.w.s.minute >= kOpenFrom && !g.w.s.opened; }
     bool There(int i) const { return kStops[i].to == pgGlobe ? g.w.s.boat >= kShip : kStops[i].to != pgModel || (!kPocket && g.w.Kinds() >= kModelKinds); }
@@ -91,8 +91,8 @@ private:
     void Mood() { const int m = g.w.s.minute; g.Tune(m < 9 * 60 ? 0 : m < 16 * 60 ? 1 : m < 20 * 60 ? 2 : 3); }
     void Talk() {
         if (g.Telling() && talk_t_ <= 0) return;
-        if (talk_t_ > 0) { talk_t_ -= kDt; if (talk_t_ <= 0) quiet_ = 2.5f; return; } const int guest = Pick_who(1); const int gx = guest == kPip ? R(pip_ + std::sin(g.t * 0.13f) * 26) : 160; const struct { int who, x; } all[3] = {{kBo, 222}, {kInkCat, 268}, {guest, gx}};
-        for (const auto& q : all) if (std::fabs(q.x - x_) < 24 && !(told_ >> q.who & 1)) { told_ |= 1 << q.who; talk_x_ = q.x; int n = Dice(g.w.s.day, q.who) & 3; for (int i = 0; i < nWord / 2; ++i) if (kWords[i].who == q.who && n-- == 0) { said_ = i; break; } talk_t_ = 3.4f; g.Sound(q.who == kInkCat ? "cat" : "chat", q.who); return; }
+        if (talk_t_ > 0) { talk_t_ -= kDt; if (talk_t_ <= 0) quiet_ = 2.5f; return; } const int guest = Pick_who(1); const int gx = guest == kDou ? R(walk_ + std::sin(g.t * 0.13f) * 26) : 160; const struct { int who, x; } all[3] = {{kJules, 222}, {kXiaohong, 250}, {guest, gx}};
+        for (const auto& q : all) if (std::fabs(q.x - x_) < 24 && !(told_ >> q.who & 1)) { told_ |= 1 << q.who; talk_x_ = q.x; int n = Dice(g.w.s.day, q.who) & 3; for (int i = 0; i < nWord / 2; ++i) if (kWords[i].who == q.who && n-- == 0) { said_ = i; break; } talk_t_ = 3.4f; g.Speak(q.who, 4); return; }
         if (day_ != g.w.s.day) day_ = g.w.s.day, told_ = 0;
     }
     // the buildings; x: the middle of the door
@@ -142,7 +142,7 @@ private:
         if (x < -40 || x > 200) return; for (int u : {-19, 18}) p.Rect(x + u, kGround - 32, 2, 32, C(0x6b4c3a)); p.Rect(x - 18, kGround - 13, 37, 13, C(0xb8946c)); p.Rect(x - 20, kGround - 14, 41, 2, C(0xe0c89c)); for (int i = 0; i < 4; ++i) p.Rect(x - 15 + i * 9, kGround - 10, 1, 10, C(0x8f6b50)); for (int i = 0; i < 6; ++i) { const uint32_t v = C(i & 1 ? 0xf1e8d8 : 0x8d5a6a); p.Rect(x - 21 + i * 7, kGround - 36, 7, 6, v); p.Rect(x - 20 + i * 7, kGround - 30, 5, 1, v); } p.Rect(x - 22, kGround - 37, 44, 1, C(0x4d4654));
         for (int i = 0; i < 4; ++i) { p.Rect(x - 16 + i * 5, kGround - 16, 4, 2, C(i & 1 ? 0x97a0ae : 0xbcc4cc)); p.Dot(x - 12 + i * 5, kGround - 17, C(0x97a0ae)); } p.Rect(x + 12, kGround - 21, 6, 7, C(0x4d4654)); p.Rect(x + 13, kGround - 20, 4, 3, C(0x97a0ae)); if (dark) { p.Rect(x, kGround - 29, 4, 4, kWarm); p.Rect(x, kGround - 30, 4, 1, C(0x3a3642)); }
     }
-    fl x_ = 326, cam_ = 0, goal_ = -1, step_ = 0, run_ = 0, quiet_ = 0, talk_t_ = 0, pip_ = 200, t_ = 0; bool models_ = false; int face_ = 1, near_ = -1, min_ = -1, sky_ = -1, said_ = -1, talk_x_ = 0, day_ = -1, to_ = -1, done_ = 0; uint32_t told_ = 0; bool been_ = false, moving_ = false; Air air_;
+    fl x_ = 326, cam_ = 0, goal_ = -1, step_ = 0, run_ = 0, quiet_ = 0, talk_t_ = 0, walk_ = 200, t_ = 0; bool models_ = false; int face_ = 1, near_ = -1, min_ = -1, sky_ = -1, said_ = -1, talk_x_ = 0, day_ = -1, to_ = -1, done_ = 0; uint32_t told_ = 0; bool been_ = false, moving_ = false; Air air_;
 };
 
 // ---- the cat's stall ----
@@ -159,8 +159,8 @@ public:
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; char b[48]; const bool zh = g.zh; p.Rect(0, 0, 160, 86, 0x2e2833); for (int i = 0; i < 7; ++i) { const uint32_t v = i & 1 ? 0xd9cdb8 : 0x7d4d5c; p.Rect(i * 24 - 4, 0, 24, 9, v); p.Rect(i * 24 - 2, 9, 20, 2, v); p.Rect(i * 24 + 1, 11, 14, 1, v); p.Rect(i * 24 - 4, 0, 24, 2, Tint(v, 0x17151d, 0.3f)); }
         p.Rect(74, 12, 1, 7, 0x17151d); p.Rect(71, 19, 7, 6, kWarm); p.Rect(72, 20, 5, 4, 0xfffbe8); p.Rect(70, 18, 9, 1, 0x4a3630); for (int r = 22; r > 8; r -= 7) for (int j = -r; j <= r; ++j) for (int i = -r; i <= r; i += 2) if (i * i + j * j < r * r && 22 + j > 12 && 22 + j < 43 && ((i + j) & 1)) { uint32_t& d = p.data[(22 + j) * 160 + 74 + i]; d = Tint(d & 0xffffff, kWarm, 0.07f) | kInk; }
-        Cat(p, 24, 44, t * (happy_ > 0 ? 2.4f : 1), 1); p.Rect(0, 43, 160, 43, 0x9a7a58); p.Rect(0, 43, 160, 2, 0xc8a87c); p.Rect(0, 45, 160, 1, 0x7a5f46);
-        if (happy_ > 0) for (int i = 0; i < 3; ++i) { const fl q = std::fmod(happy_ * 0.8f + i * 0.33f, 1.0f); Heart(p, 33 + i * 6, 28 - R((1 - q) * 9), 0xd59aa0); }
+        p.Rect(39, 20, 19, 23, 0x4a3630); p.Rect(41, 22, 15, 21, 0x8d7466); p.Rect(41, 22, 15, 3, 0xb0937c); Somebody(p, kXiaohong, 48, 47, t, 1, -1, happy_ > 0); Cat(p, 24, 44, t * (happy_ > 0 ? 2.4f : 1), 1); p.Rect(0, 43, 160, 43, 0x9a7a58); p.Rect(0, 43, 160, 2, 0xc8a87c); p.Rect(0, 45, 160, 1, 0x7a5f46);
+        if (happy_ > 0) for (int i = 0; i < 3; ++i) { const fl q = std::fmod(happy_ * 0.8f + i * 0.33f, 1.0f); Heart(p, 60 + i * 6, 30 - R((1 - q) * 9), 0xd59aa0); }
         Money(p, w.s.stamps - (got_ - count_), 155, 16, kCardWhite, kCardInk);
         if (got_ && (count_ < got_ || happy_ > 0)) { std::snprintf(b, sizeof b, "+%d", count_); Tiny(p, b, 156 - TinyWidth(b), 26, kWarm, kCardInk); }
         // the fish on ice, eight in a row
@@ -182,7 +182,7 @@ private:
     unsigned wiped_ = ~0u; int at_ = -1, count_ = 0, got_ = 0, from_ = 0, n_ = 0, row_ = -1, fresh_ = 0, next_ = 0; int sum_ = 0; fl t_ = 0, roll_ = 0, happy_ = 0; bool sold_ = false;
 };
 
-// ---- Bo's workshop ----
+// ---- Jules's workshop ----
 class ShopPage final : public Page {
 public:
     explicit ShopPage(App& a) : Page(a) {}
@@ -205,7 +205,7 @@ public:
             else for (int y = 0; y < 38; ++y) std::memcpy(p.data + (6 + y) * 160 + 6, pic.data + y * 160, 72 * 4); }
         else { p.Rect(6, 6, 72, 38, 0x2b232a); p.Rect(6, 36, 72, 8, 0x8a6a50); p.Rect(6, 36, 72, 1, 0xb98a66); Thing(p, 42 + dx, 36, done || bought_ > 0); p.Rect(0, 5, 5, 40, 0x3a2e2c); p.Rect(79, 5, 81, 40, 0x3a2e2c); }
         p.Box(5, 5, 74, 40, 0x17151d);
-        Somebody(p, kBo, 122, 52, t, -1, -1, bought_ > 0); p.Rect(82, 46, 78, 3, 0x8a6a50); if (bought_ > 0) for (int i = 0; i < 6; ++i) { const fl u = 1.6f - bought_; p.Rect(R(42 + std::cos(i * 1.05f) * u * 30), R(25 - std::sin(i * 1.05f) * u * 18), 2, 2, Tint(0x2b232a, kWarm, Sat(bought_))); }
+        Somebody(p, kJules, 122, 52, t, -1, -1, bought_ > 0); p.Rect(82, 46, 78, 3, 0x8a6a50); if (bought_ > 0) for (int i = 0; i < 6; ++i) { const fl u = 1.6f - bought_; p.Rect(R(42 + std::cos(i * 1.05f) * u * 30), R(25 - std::sin(i * 1.05f) * u * 18), 2, 2, Tint(0x2b232a, kWarm, Sat(bought_))); }
         Money(p, w.s.stamps, 155, 6, no_ > 0 && std::fmod(no_, 0.16f) < 0.08f ? kSignal : kCardWhite, kCardInk);
         for (int i = 0; i < 5 && at_ < sLantern && i < Steps(at_); ++i) { p.Rect(85 + i * 6, 8, 4, 4, i <= Level(at_) - (at_ == sBoat ? 1 : 0) ? kHoneyC : 0x5a4a44); if (Tackle(at_) && i == view_) p.Rect(85 + i * 6, 13, 4, 1, kWarm); }
         for (int i = 0; i < sAll; ++i) p.Rect(80 - sAll * 2 + i * 4, 47, 2, 2, i == at_ ? kWarm : Done(i) ? 0x5a4a44 : 0x8f7a68);
@@ -270,7 +270,7 @@ private:
     bool Asks(int i) const { return tide::Asks(g.w, Row(i)); }
     bool Fit(int o) const { const World& w = g.w; for (int i = 0; i < w.s.hold_n; ++i) if (w.Fits(w.s.orders[o], w.s.hold[i].fish, w.s.hold[i].mm10)) return true; return false; }
     void Gift() { if (g.w.s.mail_n && At(at_) < 0 && at_ - Orders() < New_) { const int i = at_ - Orders(); if (!(opened_ >> i & 1)) { opened_ |= 1 << i; const int q = TaleAt(Row(at_)).gift; if (q) { g.Sound("coin", 5); g.Feel(fCoin); } } } }
-    void Head(Pen& p, int who, int x, int y) { Pen& s = Spare<5200>(28, 40); s.Clear(); Somebody(s, who, 13, who == kInkCat ? 34 : 36, g.t, 1); const int from = who == kInkCat ? 20 : who == kPip ? 12 : who == kSeven || who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(from + j) * 28 + i + 2]) p.Dot(x - 4 + i, y + j, s.data[(from + j) * 28 + i + 2]); }
+    void Head(Pen& p, int who, int x, int y) { Pen& s = Spare<5200>(28, 40); s.Clear(); Somebody(s, who, 13, 36, g.t, 1); const int from = HeadOf(who); for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(from + j) * 28 + i + 2]) p.Dot(x - 4 + i, y + j, s.data[(from + j) * 28 + i + 2]); }
     int at_ = 0, from_ = 0, lines_ = 0, New_ = 0, seen_ = 0; uint32_t opened_ = 0, sent_ = 0; fl t_ = 0;
 };
 }  // namespace

@@ -1,3 +1,4 @@
+#include "games/portrait.h"
 #include "film.h"
 #include "few.h"
 
@@ -18,6 +19,12 @@ void Reel::Tremble(fl k) const {
 void Reel::Title(const char* big, const char* small, fl from) const {
     if (t < from) return; char b[80]; int n = static_cast<int>((t - from) * 16), i = 0; while (big[i] && n > 0 && i < 76) { b[i] = big[i]; ++i; while ((big[i] & 0xc0) == 0x80) b[i] = big[i], ++i; --n; } b[i] = 0;
     Script s; s.ink = kPaper; s.edge = 0x14131c; s.align = Align::kLeft; const int k = LettersWidth(big, 2) <= 148 ? 2 : 1; Letters(p, b, 8, 66, k, s); if (Q(from + 0.9f, from + 1.3f) > 0) tide::Say(p, small, 9, 80, Tint(0x3a3642, kWarm, Ease(from + 0.9f, from + 1.3f)), Align::kLeft, 1, 0x14131c);
+}
+
+// The portrait of a neighbour, coming out of the dark: k 0..1. Until it is all there it is as coarse as the rest of the picture.
+void NearFace(Pen& p, int who, int x, int y, fl k) {
+    PutFace(p, who, x, y, 46); if (k > 0.97f) return; const int q = static_cast<int>(Sat(k) * 256);
+    for (int j = std::max(0, y); j < std::min(p.h, y + 46); ++j) for (int i = std::max(0, x); i < std::min(p.w, x + 64); ++i) { uint32_t& v = p.data[j * p.w + i]; if (IsFace(v)) v = kInk | ((v & 0xff00ff) * q >> 8 & 0xff00ff) | ((v & 0xff00) * q >> 8 & 0xff00); }
 }
 
 void DrawStudy(Pen& p, const Earth& e, fl t, bool points) {
@@ -99,7 +106,7 @@ private:
             case jBlack: r_.Black(q.aux ? c : 0x030306); break;
             case jScene: { const Air air = AirAt(w.s.minute, w.SkyNow(), water); const int surf = R(y); Heaven(p, air, surf, t, w.Moon(), w.s.minute, R(x)); Backdrop(p, air, water, R(x), surf, t); p.Rect(0, surf, 160, 86 - surf, air.sea); for (int j = surf; j < 86; ++j) p.Rect(0, j, 160, 1, Tint(air.sea, air.deep, Sat((j - surf) / 60.0f))); Skin(p, air, water, R(x), surf, t); if (q.aux == 1) Boat(p, w.s.boat, 26 - R(x), surf + 1, t, air, air.dark > 0.3f); if (q.aux == 2) { p.Rect(0, surf + 4, 160, 82 - surf, Tint(0x7a6a62, air.back, 0.4f)); p.Rect(0, surf + 4, 160, 1, Tint(0x9a8a80, air.back, 0.3f)); } Weather(p, air, t, 1, surf); break; }
             case jRoom: { const uint32_t wall = q.aux == 1 ? 0x3a2f38 : q.aux == 2 ? 0x2b3438 : 0x4a3a40; const int fl_ = R(y); p.Rect(0, 0, 160, fl_, wall); for (int i = 0; i < 160; i += 16) p.Rect(i, 0, 1, fl_, Tint(wall, 0x17151d, 0.18f)); p.Rect(0, fl_, 160, 86 - fl_, 0x6b4c3e); p.Rect(0, fl_, 160, 2, 0x8f6b50); for (int i = 0; i < 6; ++i) p.Rect(i * 37 % 150, fl_ + 5 + i * 3, 24, 1, 0x5a3f34); break; }
-            case jNear: { Near f; f.who = q.who; f.body = k; f.line = k; Mood_(q.aux, &f, u, a); DrawNear(p, x, y, s, f); break; }
+            case jNear: { if (const int who = FaceOf(q.who); HasFace(who)) { NearFace(p, who, R(x) - 32, std::clamp(R(y) - 26, 0, 40), k); break; } Near f; f.who = q.who; f.body = k; f.line = k; Mood_(q.aux, &f, u, a); DrawNear(p, x, y, s, f); break; }
             case jActor: { if (q.who == 254) { Face f; f.face = s < 0 ? -1 : 1; const int m = q.aux; f.pose = m == 1 ? Pose::kSit : Pose::kStand; f.mouth = m == 2 ? Mouth::kO : m == 3 ? Mouth::kFlat : m == 4 ? Mouth::kOpen : Mouth::kSmile; f.eyes = m == 5 ? Eyes::kShut : m == 6 ? Eyes::kTight : std::fmod(t, 2.7f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (m == 7 || q.x[0] != q.x[1]) f.frame = static_cast<int>(t * 9) & 3; f.look[0] = k; Cole(p, R(x), R(y), f); } else if (q.who >= 16 && q.who < 200) Guest(p, q.who - 16 + (q.who & 3) * 32, R(x), R(y), t, s < 0 ? -1 : 1, -1, q.aux == 4); else if (q.who < kWhos) Somebody(p, q.who, R(x), R(y), t, s < 0 ? -1 : 1, q.x[0] != q.x[1] ? static_cast<int>(t * 9) & 3 : -1, q.aux == 4); break; }
             case jArm: DrawArm(p, x + s, y - s * 0.35f, x, y, k * 100, 1, LineOf(66)); break;
             case jFish: { int f = q.text != 0xffff ? q.text : r_.n; if (q.who == 253) f = std::max(0, w.LegendOf(water)); if (!IsAnimal(f)) break; Dress d; d.t = t; d.face = k < 0 ? -1 : 1; d.form = g.got.form; if (q.aux == 1) d.dark = 0.9f, d.veil = 0x0a0a10, d.edge = false; if (q.aux == 2) d.turn = 1; DrawFish(p, f, x, y, R(s), d); break; }

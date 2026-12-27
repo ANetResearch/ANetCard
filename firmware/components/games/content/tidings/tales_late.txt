@@ -1,51 +1,51 @@
 # Single pieces for those who have been here for long: from about the twenty-fifth hour on, and thinner and thinner up to the thousandth.
 # ---- after three thousand and more ----
-@ home late.rail who:bo odds:80 landed>=3300
-bo: You have worn a hollow into the rail. Just where the elbow goes. | 栏杆上被你磨出了一个坑，正好是放胳膊肘的地方。
+@ home late.rail who:jules odds:80 landed>=3300
+jules: You've worn a hollow in the rail, boss. Right where your elbow goes. | 栏杆上被你磨出了一个坑，老板，正好是放胳膊肘的地方。
 me: I can sand it. | 我可以把它磨平。
-bo: You will not. The next one has to know where to stand. | 不许磨。后来的人得知道该站在哪儿。
+jules: Leave it. That's two years of elbow. You can't buy it. | 别磨。这是两年的胳膊肘，花钱都买不来。
 @ post late.baker by:The_baker/面包师 odds:70 landed>=3600 gift:30
 : You buy dough from me, but no bread. For nine months I took it personally. // Today I saw you throw it into the sea, in very small pieces, with great care. I have never seen anybody eat my work like that. | 您总是来买面团，从不买面包。有九个月，我一直往心里去。 // 今天我看见您把它一点一点抛进海里，非常小心。还没有谁这样对待过我的手艺。
 @ night late.names landed>=4000
-me: I tried to remember every fish of today by its face. // I got as far as the fourth. Then I noticed that the fourth was Pip. | 我想把今天的每条鱼按长相记一遍。 // 记到第四条，发现第四条是皮皮。
+me: I tried to remember every fish of today by its face. // I got as far as the fourth. Then I noticed that the fourth was Dou. | 我想把今天的每条鱼按长相记一遍。 // 记到第四条，发现第四条是豆豆。
 @ sea late.echo landed>=4300 odds:45
 me: I said good morning to the water, as every day. // Today I waited for a moment afterwards. I do not know why I had never done that. | 我照例对海水说了声早上好。 // 今天说完，我停了一会儿。不知道以前为什么从没等过。
-@ home late.scale who:ink odds:75 landed>=4600
-ink: My scale is broken. It shows less than I wish. | 我的秤坏了，显示的总比我希望的少。
+@ home late.scale who:xiaohong odds:75 landed>=4600
+xiaohong: My scale's broken. It shows less than I'd like. | 我的秤坏了，显示的总比我希望的少。
 me: It has always done that. | 它一直是这样的。
-ink: Then it has always been broken. You have been very patient. | 那它一直都是坏的。你真有耐心。
+xiaohong: Then it's always been broken. You might have said. | 那它一直都是坏的。你也不早说。
 @ post late.zero who:seven odds:75 landed>=5000
 : I have gone through all your casts. In 31 percent of them nothing happened. // I was asked to remove those lines to save room. I have declined. They are the quiet ones. Unit 7 | 我把你抛的每一竿都看了一遍，其中百分之三十一什么也没发生。 // 有人要我删掉那些记录，好省地方。我拒绝了，那些是安静的部分。七号
 @ bottle late.ship landed>=5400
 : To whoever fishes here: thank you for the lamp. We were on our way to somewhere else, saw it, and have stayed a day. // The cook now wants a boat of his own. We blame you. The Marta | 致在这里钓鱼的人：谢谢那盏灯。我们本来要去别处，看见它，就停了一天。 // 现在厨师想要一条自己的船，这事得怪你。玛尔塔号
 @ dawn late.gull landed>=5800 odds:60
 me: The gull did not steal anything this morning. It sat beside the bait and looked out. // I put a shrimp next to it. It took three. | 今天早上，海鸥什么也没偷，只是坐在饵盒旁边看海。 // 我在它旁边放了一只虾，它拿走了三只。
-@ home late.shoes who:pip odds:75 landed>=6300
-pip: My shoes are too small. Bo says that means I am bigger. | 我的鞋小了。老波说，那就是我长大了。
+@ home late.shoes who:dou odds:75 landed>=6300
+dou: My shoes are too small. Jules says that means I'm bigger. | 我的鞋小了。于勒说，那就是我长大了。
 me: How old are you now? | 你现在几岁了？
-pip: Seven and a half. | 七岁半。
-me: Still? | 还是七岁半？
-pip: It is a good age. I am not finished with it. | 这个年纪很好，我还没用完。
-@ post late.fen who:fen odds:75 landed>=6900 gift:80
-: The society has made me its honorary chair. It is a real chair. It has arms. // I sit in it when I read your log. Kindly do not tell them that I sit in it for nothing else. Fen | 学会授予我一把荣誉座椅，是真的椅子，还有扶手。 // 我坐在上面读您的图鉴。请别告诉他们，除此以外我从不坐它。芬
+dou: Seven. | 七岁。
+me: Still? | 还是七岁？
+dou: It's a good one. I'm not finished with it. | 七岁很好，我还没用完。
+@ post late.henrietta who:henrietta odds:75 landed>=6900 gift:80
+: The society has made me its honorary chair. It's a real chair. It has arms. // I sit in it when I read your log. Please don't tell them that I sit in it for nothing else. Henrietta | 学会授予我一把荣誉座椅，是真的椅子，还有扶手。 // 我坐在上面读您的图鉴。请别告诉他们，除此以外我从不坐它。亨丽埃塔
 @ night late.other landed>=7600
 me: Somewhere there is somebody who has just had their first fish today. // It will have been a small one. They will be measuring it twice. | 某个地方，有人今天刚钓到第一条鱼。 // 应该是条小鱼。那个人正在量第二遍。
 @ sea late.line landed>=8400 odds:45
 me: The line lay on the water like something written. I turned my head to read it. // It said: line. | 钓线浮在水面上，像写了什么。我侧过头去读。 // 写的是：线。
 # ---- after ten thousand ----
-@ home late.tenk who:bo odds:90 landed>=10000
-bo: Ten thousand. I cut a notch for each, at the beginning. | 一万条了。刚开始，我给每一条都刻了道印子。
+@ home late.tenk who:jules odds:90 landed>=10000
+jules: Ten thousand, boss. I used to cut a notch for each one. | 一万条了，老板。刚开始，我给每一条都刻了道印子。
 me: Where? | 刻在哪儿？
-bo: On the ladder. It broke at four thousand. That was when I understood. | 梯子上。刻到四千，梯子断了，我就明白了。
+jules: On the ladder. It broke at four thousand. A ladder's eight dollars. | 刻在梯子上。刻到四千，梯子断了。一把梯子八块钱。
 + stamps 100
 @ post late.keeper who:keeper odds:80 landed>=11500
 : I went through the old log today. The keeper before you caught nineteen fish in forty years. // He wrote down every one of them, and what the weather was like. I believe that the two of you would have been silent together very well. | 今天我翻了旧日志。你之前那位守灯人，四十年里钓到十九条鱼。 // 每一条他都写下来，连同那天的天气。我想，你们两个会很擅长一起不说话。
 @ dawn late.fog landed>=13000 odds:60
 me: Fog. I set out all the same and rowed for an hour. // When it lifted I was still tied to the pier. It had been a good hour. | 起雾了。我照样出发，划了一个钟头。 // 雾散的时候，绳子还拴在码头上。那一个钟头过得很好。
-@ home late.ink who:ink odds:75 landed>=15000
-ink: I have been offered another harbour. Larger. Fish come by lorry. | 有人请我去另一个港口，更大，鱼是用卡车送来的。
+@ home late.xiaohong who:xiaohong odds:75 landed>=15000
+xiaohong: They've offered me another harbour. A bigger one. The fish come by lorry. | 有人请我去另一个鱼市，更大，鱼是用卡车送来的。
 me: And? | 然后呢？
-ink: I asked who would be standing there when it arrives. They did not understand the question. | 我问，鱼到的时候，谁会站在那里。他们没听懂这个问题。
+xiaohong: I asked who'd be standing there when it comes. They didn't understand the question. | 我问，鱼到的时候，谁会站在那里。他们没听懂这个问题。
 @ bottle late.child landed>=17000
 : This is my last bottle, because I am moving to the mountains. If you find it, please throw it back in. // Then it is still on its way, and so am I a bit. Lio, nine | 这是我最后一个瓶子，因为我要搬到山里去了。捡到的话，请把它扔回去。 // 这样它就还在路上，我也算有一点还在路上。里奥，九岁
 @ sea late.shadow landed>=19000 odds:45
@@ -63,35 +63,35 @@ seven: They asked whether that was all. I said: it is quite a lot. | 他们问�
 : You do not know me. I fish two bays further on. When I am about to go home I look whether your lamp is still burning. // Then I stay for one more cast. So a good part of what I have caught is really yours. | 你不认识我，我在两个湾以外钓鱼。每次想回家的时候，我会看看你的灯还亮不亮。 // 亮着，我就再抛一竿。所以我钓到的鱼，有好些其实算你的。
 @ dawn late.same landed>=40000 odds:70
 me: The same water as yesterday, I thought. // Then I looked for something in it that was the same. I had to row out quite far. | 我想，还是昨天那片海。 // 然后我想找出哪里和昨天一样，结果划出去很远。
-@ home late.pip who:pip odds:80 landed>=47000
-pip: When I am big I want to be you. But with a dog. | 我长大了想当你，不过要养一条狗。
+@ home late.dou who:dou odds:80 landed>=47000
+dou: When I'm big I want to be you. But with a dog. | 我长大了想当你，不过要养一条狗。
 me: You could do that now. | 现在就可以。
-pip: No. Now I am the one who asks. Somebody has to. | 不行，现在我是负责提问的，总得有人做这件事。
+dou: No. Now I'm the one who asks. Somebody has to. | 不行，现在我是负责提问的，总得有人做这件事。
 @ night late.last landed>=60000
 me: If somebody asked me what I had done all this time, I would say: I waited. // It is not true. But I like how they would nod. | 要是有人问我这些年做了什么，我会说，在等。 // 其实不是。不过我喜欢对方听完点头的样子。
 # ---- by the years ----
-@ home year.roof who:bo odds:80 year>=5
-bo: Five years. The roof is older than that, and it complains more. | 五年了。屋顶比这老得多，抱怨也多得多。
+@ home year.roof who:jules odds:80 year>=5
+jules: Five years, boss. The roof's older. It's two slates short. | 五年了，老板。屋顶年头更长，还差两片瓦。
 + stamps 50
-@ post year.eight who:pip odds:75 year>=10
-: I made a calendar for you. It has only good days in it, so it is quite short. Pip // PS. Today is one. | 我给你做了一本日历，里面只有好日子，所以不太厚。皮皮 // 又及：今天就是一个。
+@ post year.eight who:dou odds:75 year>=10
+: I made a calendar for you. It has only good days in it, so it's quite short. Dou // PS. Today is one. | 我给你做了一本日历，里面只有好日子，所以不太厚。豆豆 // 又及：今天就是一个。
 @ dawn year.twelve odds:80 year>=16
 me: I found my first float in a drawer. The paint has gone where the thumb goes. // I put it on the line. It remembered everything. | 我在抽屉里找到了第一只浮漂，拇指握的地方，漆已经没了。 // 我把它系上线，它什么都还记得。
-@ home year.twenty who:fen odds:80 year>=25
-fen: I have finished my book on the fish of this coast. | 我写完了那本关于这片海岸鱼类的书。
+@ home year.twenty who:henrietta odds:80 year>=25
+henrietta: I've finished my book on the fish of this coast. | 我写完了那本关于这片海岸鱼类的书。
 me: How does it end? | 结尾是什么？
-fen: With an apology. On the last day you brought me one more. | 是一段道歉。最后一天，您又带来了一种。
+henrietta: With an apology. On the last day you brought me one more. | 是一段道歉。最后一天，您又带来了一种。
 @ post year.long who:keeper odds:80 year>=35 gift:300
 : Thirty-five years, says my clock. I have compared it with the stars, and they agree, more or less. // I was asked at the beginning to answer until somebody comes. Nobody told me what to do afterwards. So I have simply gone on. | 我的钟说，已经三十五年了。我和星星对过，大致不差。 // 当初交代我的是：回信，直到有人来。没人告诉我之后该怎么办，所以我就接着回了。
 @ night year.fifty year>=50
 me: Fifty winters. The sea has come in and gone out some two thousand times. // Not once was it late. I should like to be told how it does that. | 五十个冬天。海来来去去，差不多两千回。 // 一次也没有迟到过。我很想知道它是怎么做到的。
 # ---- by what one has ----
-@ home many.six who:fen odds:85 kinds>=600
-fen: Six hundred kinds. I brought a cake. It is in the shape of a fish. | 六百种。我带了蛋糕，做成鱼的样子。
+@ home many.six who:henrietta odds:85 kinds>=600
+henrietta: Six hundred kinds. I brought a cake. It's in the shape of a fish. | 六百种。我带了蛋糕，做成鱼的样子。
 me: Which one? | 哪一种鱼？
-fen: That is the difficulty. I have been asked by four people, and I have given four answers. | 难就难在这里。有四个人问过我，我给了四个答案。
-@ post many.last who:fen odds:85 kinds>=660 gift:400
-: There cannot be many left. I have stopped sleeping well. // Not from worry. I am trying to imagine what they look like, and they are all better than me at it. Fen | 剩下的应该不多了。我最近睡不太好。 // 不是担心，我在想象它们的样子，可它们长得总比我想的更好。芬
+henrietta: That's the difficulty. I've been asked by four people, and I've given four answers. | 难就难在这里。有四个人问过我，我给了四个答案。
+@ post many.last who:henrietta odds:85 kinds>=660 gift:400
+: There can't be many left. I've stopped sleeping well. // It isn't worry. I'm trying to imagine what they look like, and they're all better at it than me. Henrietta | 剩下的应该不多了。我最近睡不太好。 // 不是担心，我在想象它们的样子，可它们长得总比我想的更好。亨丽埃塔
 @ sea many.sail sailed>=2000 odds:60
 me: Two million kilometres, says the ship's log. To the moon and back, twice, and then some way further. // I must have been looking at the float. | 航海日志上写着两百万公里，够去月亮来回两趟，还能再走很远。 // 我大概一直在看浮漂。
 @ home many.guests who:seven odds:80 visits>=5000
@@ -102,20 +102,20 @@ seven: You. I have counted you as well. I hope that is all right. | 是你。我
 : Forty days with nothing in me. I would like to say that they were the best. // One could see the sky in me. | 有四十天，我里面什么也没有。我想说，那是最好的日子。 // 天空映在我里面。
 
 # ---- the weeks differ (World::Drift) ----
-@ post week.1 who:fen odds:95 day>=9 landed>=60
-: My table of hours is correct. Nevertheless some of them came at the wrong time this week. // I have spoken to nobody about it. In seven days it will be others. Kindly write down what you see and not what I have written. Fen | 我的时刻表没有错。然而这一周，有几种来的时间不对。 // 这件事我还没有告诉别人。再过七天，又会换成另外几种。请记下您看到的，而不是我写的。芬
-@ home week.2 who:bo odds:80 day>=30 landed>=400
-bo: The current turns every week. Then there are too many of one kind, and nobody has seen the other. | 海流每星期变一次。有的一下子多得要命，有的谁也没见着。
+@ post week.1 who:henrietta odds:95 day>=9 landed>=60
+: My table of hours is correct. Nevertheless some of them came at the wrong time this week. // I have spoken to nobody about it. In seven days it'll be others. Please write down what you see and not what I've written. Henrietta | 我的时刻表没有错。然而这一周，有几种来的时间不对。 // 这件事我还没有告诉别人。再过七天，又会换成另外几种。请记下您看到的，而不是我写的。亨丽埃塔
+@ home week.2 who:jules odds:80 day>=30 landed>=400
+jules: The current turns every week, boss. Too many of one kind, then. And we're short of another. | 海流每星期变一次，老板。有的一下子多得要命，有的一条都没有。
 me: How do you know which? | 你怎么知道是哪些？
-bo: I look at what the cat complains about. | 看猫在抱怨什么。
+jules: I look at what the cat won't eat any more. | 看猫不肯再吃哪一种。
 
 # ---- the matchbox labels (label.h) ----
 @ post label.1 who:keeper odds:99 kinds>=60
 : Whoever keeps lamps needs matches. Every harbour prints its own box, a new one each season, with somebody on it who lives there. // Catch the one on the label and the box is yours; that is the custom. Your log book has a page for them. I have four hundred. Do not hurry. | 看灯的人离不开火柴。每个港口都印自己的火柴盒，一季换一种，盒上画着住在那里的某一位。 // 钓到火花上画的那一位，盒子就归您，这是老规矩。图鉴里有专放火花的一页。我攒了四百枚。您慢慢来。
-@ home label.2 who:pip odds:60 kinds>=120
-pip: The one on my matchbox looks surprised. | 我火柴盒上这位，看着挺吃惊的。
+@ home label.2 who:dou odds:60 kinds>=120
+dou: The one on my matchbox looks surprised. | 我火柴盒上这位，看着挺吃惊的。
 me: They all do. Somebody drew them on the quay. | 都这样。是有人在码头上照着画的。
-pip: And then? | 后来呢？
+dou: And then? | 后来呢？
 me: Then he put them back, and they told the others. | 画完放回去了。它们就去告诉了别的鱼。
-@ post label.3 who:fen odds:70 kinds>=250
-: The printers use gold only for the largest. I asked how they know. They have a fish in the back room that remembers everybody. // I should like to speak to that fish about my tables. Fen | 印刷所只给最大的那条用金色。我问他们怎么知道哪条最大。他们说，里屋有条鱼，谁都记得。 // 我想就时刻表的事，和那条鱼谈一谈。芬
+@ post label.3 who:henrietta odds:70 kinds>=250
+: The printers use gold only for the largest. I asked how they know. They have a fish in the back room that remembers everybody. // I'd like to speak to that fish about my tables. Henrietta | 印刷所只给最大的那条用金色。我问他们怎么知道哪条最大。他们说，里屋有条鱼，谁都记得。 // 我想就时刻表的事，和那条鱼谈一谈。亨丽埃塔

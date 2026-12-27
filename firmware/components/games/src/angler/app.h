@@ -52,8 +52,10 @@ Pen& Scratch(int which);                                                // two s
 void Dim(Pen& p, int k);                                                // the picture steps back: k of 256 of its light stays
 void LittleMark(Pen& p, int x, int y);                                  // the smiley, 11 x 10, as on printed matter
 
-// ---- people: cards with legs, like the one who plays; and a cat ----
+// ---- people: the neighbours, and the cat of the stall; who comes from elsewhere is a card with legs ----
 void Somebody(Pen& p, int who, int x, int y, fl t, int face, int frame = -1, bool glad = false);      // Who; x: middle, y: feet
+int HeadOf(int who);                                                    // the first of the 18 rows of it that a letter shows, if it stands on row 36
+int FaceOf(int who);                                                    // its portrait (games/portrait.h), or kNoFace
 void Cole(Pen& p, int x, int y, const Face& f, bool rod = false);        // the one who plays, 15 pixels high; x: middle, y: feet; rod: the hands are at it
 void Guest(Pen& p, int kind, int x, int y, fl t, int face, int frame, bool glad, bool sit = false);
 void Cat(Pen& p, int x, int y, fl t, int face, uint32_t c = 0x1c1b1f, bool sleeps = false);
@@ -129,6 +131,7 @@ public:
     Radio radio;
     void Voice(Call c, fl chance = 1) { radio.Say(*this, c, chance); }
     int visited[4] = {-1, -1, -1, -1};                                   // the day on which this one was last seen (Visit)
+    void Speak(int who, int syllables) { voice_ = who; words_ = syllables; word_t_ = 0; }      // a murmur in the voice of this neighbour, as on the radio
     bool busy = false;                                                  // a page sets it in a step in which no news may slide in
     bool Stopped() const { return stop_ > 0; }
     void Tune(int n) { if (tune_ != n) tune_ = n, beat_ = 0, beat_t_ = 0, rest_ = 1.2f; }      // -1: silence
@@ -175,6 +178,7 @@ public:
     Swing swing;
 
 private:
+    int voice_ = -1, words_ = 0; fl word_t_ = 0;
     PageId next_ = pgHarbour; int next_arg_ = 0; bool going_ = false; fl since_ = 0;
     struct { uint8_t ms[10]; uint8_t n = 0, at = 0, rank = 0; fl wait = 0; } feel_; fl hum_ = 0, hum_t_ = 0;
     fl shake_t_ = 0, shake_ = 0, stop_ = 0; int tune_ = -1, beat_ = 0; fl beat_t_ = 0, rest_ = 0; fl air_hz_ = 0, air_ = 0, air_noise_ = 0;

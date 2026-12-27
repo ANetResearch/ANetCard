@@ -49,7 +49,7 @@ const char* FishName(int i, bool zh) {
     static char b[4][40]; static int at = 0; at = (at + 1) & 3; std::snprintf(b[at], sizeof b[at], zh ? "%s%s" : "%s %s", (zh ? kWordZh[0][(n[0] - 1) % 24] : kWordEn[0][(n[0] - 1) % 24]), (zh ? kWordZh[1][n[1] % 24] : kWordEn[1][n[1] % 24])); return b[at];
 }
 const char* FishLine(int i, bool zh) {
-    if (!IsUnknown(i)) return i < kFishCount ? Text((zh ? xLineZh : xLineEn) + i) : ""; static constexpr const char *en[6] = {"In no book. Fen has looked twice and then once more.", "Nobody has ever written it down. You may.", "It looked surprised to be met.", "There may be only one. There may be thousands, laughing.", "Drawn by hand, because no picture of it exists.", "It has always been here. The book has not."}, *z[6] = {"哪本书里都没有。芬查了两遍，又查了一遍。", "从没有人把它写下来，你可以。", "被人遇见，它自己也很意外。", "也许只有这一条，也许有几千条，正在笑。", "没有它的照片，只好照着样子画。", "它一直都在，不在的是书。"}; return (zh ? z[Roll(i, 77) % 6] : en[Roll(i, 77) % 6]);
+    if (!IsUnknown(i)) return i < kFishCount ? Text((zh ? xLineZh : xLineEn) + i) : ""; static constexpr const char *en[6] = {"In no book. Henrietta has looked twice and then once more.", "Nobody has ever written it down. You may.", "It looked surprised to be met.", "There may be only one. There may be thousands, laughing.", "Drawn by hand, because no picture of it exists.", "It has always been here. The book has not."}, *z[6] = {"哪本书里都没有。亨丽埃塔查了两遍，又查了一遍。", "从没有人把它写下来，你可以。", "被人遇见，它自己也很意外。", "也许只有这一条，也许有几千条，正在笑。", "没有它的照片，只好照着样子画。", "它一直都在，不在的是书。"}; return (zh ? z[Roll(i, 77) % 6] : en[Roll(i, 77) % 6]);
 }
 const char* KinName(int k, bool zh) { return Text((zh ? xKinZh : xKinEn) + k); }
 int FishIndex(const char* en) { for (int i = 0; i < kFishCount; ++i) if (!std::strcmp(FishName(i, false), en)) return i; return -1; }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Packs the portraits of the people whom the small fishing game shares with the large one (128 x 128 pixels, 32 colours).
 
-    gen_faces.py <folder with cole-calm.png, bartleby-calm.png, yong-calm.png>
+    gen_faces.py <folder with cole-calm.png, bartleby-calm.png ...>
 
 Writes content/tidings/faces.bin, a block of the content of both editions; run gen_tidings.py afterwards. In it: how many faces there are and how many rows of each, their colours,
 where each row begins, and the rows as runs: a byte is colour * 8 + length (1..7), or colour * 8 and the length in the next byte. Only the rows that a page can show are kept. The pixels
@@ -10,7 +10,7 @@ are shown one to one, never larger and never blended.
 import pathlib, struct, sys
 from PIL import Image
 
-ROWS, WHO = 92, ["cole", "bartleby", "yong"]
+ROWS, WHO = 92, ["cole", "bartleby", "yong", "xiaohong", "jules", "dou", "henrietta"]      # in the order of enum FaceId
 data, begins, colours = [], [], []
 for who in WHO:
     im = Image.open(pathlib.Path(sys.argv[1]) / f"{who}-calm.png").convert("RGB"); assert im.size == (128, 128)

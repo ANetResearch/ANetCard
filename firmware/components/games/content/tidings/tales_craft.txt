@@ -1,27 +1,27 @@
 # Who tells of the techniques (src/angler/craft.h). Each comes on the very day on which it is due, and the next bite is for practising it.
-@ home craft.pluck who:ink odds:99 lesson:pluck
-ink: Some of them listen. You stare at the float, and they stare at you. | 有些鱼是听的。你盯着浮漂看，它们盯着你看。
-ink: When rings come together on the water, tap the line. Not with the ears. With the paw. | 水圈合拢的时候，拨一下线。不是用耳朵，用爪子。
+@ home craft.pluck who:xiaohong odds:99 lesson:pluck
+xiaohong: Some of them listen. You stare at the float, and they stare at you. | 有些鱼是听的。你盯着浮漂看，它们盯着你看。
+xiaohong: When rings close up on the water, tap the line. Lightly. As you'd knock when somebody's asleep. | 水圈合拢的时候，拨一下线。要轻，像敲门，屋里还有人睡着。
 me: To the left or to the right? | 往左还是往右？
-ink: The sole does not mind. I have asked several. Before lunch. | 鳎鱼不在乎。我问过好几条，在午饭之前。
+xiaohong: The sole doesn't care. I weigh three hundred a week. Not one has complained. | 鳎鱼不在乎。我一星期过秤三百条，没有一条提过意见。
 + craft pluck
-@ dawn craft.jig who:pip odds:99 lesson:jig
-pip: I made a fish out of a spoon. It is very bad at swimming, so I shake it a little. | 我用勺子做了一条鱼。它游得很差，所以我轻轻抖它。
-pip: Then a squid took it. It took the string as well. And my other glove. | 然后一只鱿鱼把它拿走了，连绳子一起，还有我的另一只手套。
+@ dawn craft.jig who:dou odds:99 lesson:jig
+dou: I made a fish out of a spoon. It's very bad at swimming, so I shake it a little. | 我用勺子做了一条鱼。它游得很差，所以我轻轻抖它。
+dou: Then a squid took it. It took the string as well. And my other glove. | 然后一只鱿鱼把它拿走了，连绳子一起，还有我的另一只手套。
 me: A little, and not a lot. | 轻轻地抖，不是使劲抖。
-pip: If you shake it a lot it is only a spoon. | 使劲抖的话，它就只是一把勺子。
+dou: If you shake it a lot it's only a spoon. | 使劲抖的话，它就只是一把勺子。
 + craft jig
-@ home craft.pump who:bo odds:99 lesson:pump
-bo: I saw you yesterday. You pulled at that flatfish as if it owed you money. | 昨天我看见你了。你拽那条比目鱼，像它欠你钱似的。
-bo: They sit down and wait until you are tired. So lift, slowly. Then lower it, and take in what you have won. | 它们往底下一坐，等你先累。所以要抬，整根竿慢慢抬起来，再放低，把赢来的线收回去。
+@ home craft.pump who:jules odds:99 lesson:pump
+jules: I saw you with that flatfish, boss. You pulled. It just sat there. | 我看见你钓那条比目鱼了，老板。你拽你的，它坐它的。
+jules: Lift the rod. Slowly. Now lower it. Wind in what's slack. | 把竿抬起来，慢慢抬。再放低。松出来的线，收回去。
 me: Lift, lower, reel. | 抬，放，收。
-bo: That is also how I get up in the morning. | 我早上起床也是这么起的。
+jules: That'll do. Same again, boss. | 行了。再来一遍，老板。
 + craft pump
-@ dawn craft.give who:bo odds:99 lesson:give
-bo: A tuna is a train. You do not stop a train. You go along with it and wait for the station. | 金枪鱼是一列火车。火车是拦不住的，你得跟着它走，等它到站。
+@ dawn craft.give who:jules odds:99 lesson:give
+jules: That's a tuna, boss. You won't stop it. Don't try. | 那是金枪鱼，老板。拦不住的，别硬拦。
 me: And the line? | 那线呢？
-bo: Lower the rod and let it run. A line that goes out singing comes back. A broken one does not. | 把竿放低，让它跑。唱着歌出去的线会回来，断了的线回不来。
-bo: My first wife's father told me that. He was talking about something else. | 这是我第一任岳父告诉我的。他说的是别的事。
+jules: Lower the rod. Let it run. Wait till it stops. Line's dear, but a rod's dearer. | 把竿放低。让它跑。等它停。线是贵，竿更贵。
+jules: I held on to one off the point, in my twenties. I'm still short that reel. | 我二十来岁的时候，在岬角那儿死拽过一条。那只轮子到现在还差着。
 + craft give
 @ home craft.rush who:seven odds:99 lesson:rush
 seven: I have measured the last three metres of 119 catches. In them 41 percent of all fish are lost. | 我测量了一百一十九次渔获的最后三米。百分之四十一的鱼是在那里跑掉的。
@@ -29,17 +29,17 @@ me: What do you suggest? | 你有什么建议？
 seven: Do not enjoy the moment. Press A as it pulls, never faster than the line bears. Then enjoy the moment. | 不要享受那一刻。跟着它的劲头按 A，别快过线受得住的，直到它进网，然后再享受那一刻。
 seven: I have practised it with a stapler. The office has asked me to stop. | 我用订书机练习过，办公室请我停下。
 + craft rush
-@ dawn craft.twice who:fen odds:99 lesson:twice
-fen: Good morning. I have examined the jaw of a shark. It was a loan. It is mostly tooth and conviction. | 早上好。我研究了一副借来的鲨鱼颌骨，主要由牙齿和信念构成。
-fen: A single strike merely informs it that something is the matter. Wait for half a breath. Then strike again. | 只提一次，不过是通知它出了点事。请等半口气的工夫，再提一次。
+@ dawn craft.twice who:henrietta odds:99 lesson:twice
+henrietta: Good morning. I've examined the jaw of a shark. It was a loan. It's mostly tooth and conviction. | 早上好。我研究了一副借来的鲨鱼颌骨，主要由牙齿和信念构成。
+henrietta: A single strike merely informs it that something is the matter. Wait for half a breath. Then strike again. | 只提一次，不过是通知它出了点事。请等半口气的工夫，再提一次。
 me: And if I am too early? | 如果提早了呢？
-fen: Then it has been informed twice. | 那就是通知了它两次。
+henrietta: Then it's been informed twice. | 那就是通知了它两次。
 + craft twice
-@ home craft.shake who:pip odds:99 lesson:shake
-pip: My kite was in the tree. Bo pulled. Then the kite was in the tree, and the string was with Bo. | 我的风筝挂在树上了。老波一拽，风筝还在树上，线到了老波手里。
-pip: You have to hold it with both hands and shake the whole you. | 得两只手抓住，然后整个人一起摇。
+@ home craft.shake who:dou odds:99 lesson:shake
+dou: My kite was in the tree. Jules pulled. Then the kite was in the tree, and Jules had the string. | 我的风筝挂在树上了。于勒一拽，风筝还在树上，线到了于勒手里。
+dou: You have to hold it with both hands and shake the whole you. | 得两只手抓住，然后整个人一起摇。
 me: Both hands. The whole me. | 两只手，整个人。
-pip: It also works with fish in the weeds. And with vending machines, but I do not know anything about that. | 钻进水草的鱼也可以这样。自动售货机也可以，不过那件事我不清楚。
+dou: It also works with fish in the weeds. And with vending machines, but I don't know anything about that. | 钻进水草的鱼也可以这样。自动售货机也可以，不过那件事我不清楚。
 + craft shake
 @ night craft.trace who:keeper odds:99 lesson:trace
 keeper: There are animals that do not mind strength. They have seen strength. | 有些动物不在乎力气。它们见过力气。

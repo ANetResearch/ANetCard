@@ -26,7 +26,8 @@ public:
         g.Dirty(); Next();
     }
     void Step(const Keys& k) override {
-        t_ += kDt; nod_ = std::max(0.0f, nod_ - kDt); if (over_ || t_ < 0.18f) return;
+        t_ += kDt; nod_ = std::max(0.0f, nod_ - kDt); const int now = who_ >= 0 ? FaceOf(who_) : said_ && find_ < 0 && fish_ < 0 ? static_cast<int>(fcCole) : -1; if (now != seen_) seen_ = now, in_ = 0; in_ += kDt;      // a portrait comes in once, not with every sentence
+        if (over_ || t_ < 0.18f) return;
         if (asking_) {
             const int n = StepAt(T_(), at_).n, was = pick_; if (k.down || k.right || k.wheel > 0) pick_ = (pick_ + 1) % n; if (k.up || k.left || k.wheel < 0) pick_ = (pick_ + n - 1) % n; if (was != pick_) g.Sound("tick");
             if (k.a) { branch_ = pick_ + 1; asking_ = false; const int s = T_().slot; g.w.s.done[s >> 3] |= 1 << (s & 7); g.Dirty(); g.Sound(letter_ ? "stamp" : "place"); g.Feel(fPeck); letter_ = false; Next(); }
@@ -45,8 +46,8 @@ public:
         if (find_ >= 0) { const fl q = EaseOut(t_all_() / 0.3f); DrawFind(p, find_, 80, R(kFloor - 10 - q * 6)); }
         if (fish_ >= 0) { Dress d; d.t = t; d.swim = 0.4f; DrawFish(p, fish_, 80, 25, 54, d); }
         Face f; f.eyes = std::fmod(t, 3.4f) < 0.12f ? Eyes::kShut : Eyes::kOpen; if (find_ >= 0 && t_ < 0.8f) f.mouth = Mouth::kOpen; const bool me = said_ && who_ < 0 && find_ < 0 && fish_ < 0; if (!me) Cole(p, 40, kFloor, f);
-        if (who_ >= 0) { const bool talks = said_ && t_ < 1.1f; const int up = talks ? static_cast<int>(t_ * 9) & 1 : 0; if (who_ < 16) Somebody(p, who_, 118, kFloor - up, t, -1, -1, talks); else Guest(p, who_ - 16, 118, kFloor - up, t, -1, -1, talks); }
-        if (me) Portrait(p, fcCole, false, 46, t_ / 0.2f);
+        if (who_ >= 0 && !HasFace(FaceOf(who_))) { const bool talks = said_ && t_ < 1.1f; const int up = talks ? static_cast<int>(t_ * 9) & 1 : 0; if (who_ < 16) Somebody(p, who_, 118, kFloor - up, t, -1, -1, talks); else Guest(p, who_ - 16, 118, kFloor - up, t, -1, -1, talks); }
+        if (me) Portrait(p, fcCole, false, 46, in_ / 0.2f); else if (who_ >= 0 && HasFace(FaceOf(who_))) Portrait(p, FaceOf(who_), true, 46, in_ / 0.2f);
         Sheet(p, 2, 46, 156, 40);
         if (asking_) { const TaleStep& s = StepAt(T_(), at_); const int y0 = 46 + (40 - s.n * 13) / 2; for (int i = 0; i < s.n; ++i) { if (i == pick_) p.Rect(6, y0 + i * 13, 148, 13, kPaper2), p.Rect(6, y0 + i * 13, 2, 13, kBerryC); Say(p, TaleText(s.a + i, g.zh), 12, y0 + 11 + i * 13, i == pick_ ? kPaperInk : kFaint); } DrawSign(p, Mark::kA, 144, y0 + pick_ * 13 + 1, 0); return; }
         if (said_) { char b[420]; Fill(w, TaleText(text_, g.zh), T_().slot, g.zh, b, sizeof b); lines_ = SayWrap(p, b, 8, 58, 137, 3, kPaperInk, from_, 12); }
@@ -64,7 +65,7 @@ private:
         while (++at_ < r.steps) {
             const TaleStep& q = StepAt(r, at_); if (q.branch && q.branch != branch_) continue;
             switch (q.op) {
-                case eSay: if (q.x != 255) who_ = q.x == 254 ? -1 : q.x; text_ = q.a + static_cast<int>(Dice(s.seed + 5, r.slot * 8 + at_) % std::max<int>(1, q.n)); said_ = true; t_ = 0; if (!letter_) g.Sound(who_ >= 0 ? "chat" : "page", who_ & 7); return;
+                case eSay: if (q.x != 255) who_ = q.x == 254 ? -1 : q.x; text_ = q.a + static_cast<int>(Dice(s.seed + 5, r.slot * 8 + at_) % std::max<int>(1, q.n)); said_ = true; t_ = 0; if (!letter_) { if (who_ >= 0 && who_ < kKeeper) g.Speak(who_, 5); else g.Sound(who_ >= 0 ? "chat" : "page", who_ & 7); } return;
                 case eAsk: Ask(); return;
                 case ePicFind: find_ = q.a; fish_ = -1; break;
                 case ePicFish: fish_ = q.a; find_ = -1; break;
@@ -93,7 +94,7 @@ private:
         Pen& s = kPocket ? p : Scratch(0); const World& w = g.w; const int water = w.Now(); const bool due = g.t - drawn_ > 0.25f || g.t < drawn_ || wiped_ != Wiped(); wiped_ = Wiped(); if (due) { drawn_ = g.t; const Air a = AirAt(w.s.minute, w.SkyNow(), water); Heaven(s, a, 38, g.t, w.Moon(), w.s.minute); Backdrop(s, a, water, 0, 38, g.t); s.Rect(0, 38, 160, 48, a.sea); Skin(s, a, water, 0, 38, g.t); const uint32_t c = Tint(w.Abroad() ? 0x8a6248 : 0x7a6a62, a.back, 0.25f + 0.35f * a.dark), l = Tint(c, 0xffffff, 0.14f), d = Tint(c, 0x17151d, 0.35f); s.Rect(0, kFloor - 1, 160, 6, c); s.Rect(0, kFloor - 1, 160, 1, l); for (int x = 7; x < 160; x += 19) s.Rect(x, kFloor, 1, 5, d); Weather(s, a, g.t, 0, kFloor); }
         if (!kPocket) std::memcpy(p.data, s.data, sizeof(uint32_t) * p.w * p.h); else if (due) KeepRows(p, 0, 86); else TakeRows(p, 0, 86);
     }
-    unsigned wiped_ = 0; fl t_ = 0, drawn_ = -9, nod_ = 0; int at_ = -1, branch_ = 0, from_ = 0, lines_ = 0, pick_ = 0, who_ = -1, find_ = -1, fish_ = -1, text_ = 0, day_ = 0; bool asking_ = false, over_ = false, letter_ = false, said_ = false, caught_ = false;
+    unsigned wiped_ = 0; int seen_ = -9; fl in_ = 0, t_ = 0, drawn_ = -9, nod_ = 0; int at_ = -1, branch_ = 0, from_ = 0, lines_ = 0, pick_ = 0, who_ = -1, find_ = -1, fish_ = -1, text_ = 0, day_ = 0; bool asking_ = false, over_ = false, letter_ = false, said_ = false, caught_ = false;
 };
 }  // namespace
 
@@ -104,8 +105,8 @@ void DrawStamp(Pen& p, int slot, int x, int y, int n) {      // its colour and i
 }
 int DrawLetter(Pen& p, App& g, int row, int day, int x, int from, fl t) {
     Sheet(p, x, 4, 148, 76); if (row < 0) return 0; const TaleRow& r = TaleAt(row); const bool zh = g.zh, near = r.by == 0xffff && r.who < kWhos; const uint32_t d = Dice(r.slot, 31); auto& b = g.letter;
-    Pen& s = Spare<5200>(28, 40); s.Clear(); if (near) Somebody(s, r.who, 13, r.who == kInkCat ? 34 : 36, g.t, 1);
-    if (near) { const int top = r.who == kInkCat ? 20 : r.who == kPip ? 12 : r.who == kSeven || r.who == kKeeper ? 7 : 10; for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(top + j) * 28 + i + 2]) p.Dot(x + 4 + i, 8 + j, s.data[(top + j) * 28 + i + 2]); }
+    Pen& s = Spare<5200>(28, 40); s.Clear(); if (near) Somebody(s, r.who, 13, 36, g.t, 1);
+    if (near) { const int top = HeadOf(r.who); for (int j = 0; j < 18; ++j) for (int i = 0; i < 24; ++i) if (s.data[(top + j) * 28 + i + 2]) p.Dot(x + 4 + i, 8 + j, s.data[(top + j) * 28 + i + 2]); }
     else if (r.moment == mBottle) { p.Rect(x + 8, 14, 15, 7, 0xbcd4de); p.Rect(x + 7, 15, 17, 5, 0xbcd4de); p.Rect(x + 24, 16, 4, 3, 0x5f9c9a); p.Rect(x + 28, 16, 2, 3, 0xb98238); p.Rect(x + 10, 16, 10, 3, kPaper); p.Rect(x + 11, 17, 8, 1, kFaint); p.Rect(x + 9, 14, 12, 1, 0xf1f6f6); }
     else { p.Rect(x + 8, 11, 20, 13, kPaper2); p.Box(x + 8, 11, 20, 13, kFaint); p.Line(x + 8, 11, x + 18, 18, kFaint); p.Line(x + 27, 11, x + 18, 18, kFaint); }
     Say(p, SenderOf(r, zh), x + 34, 19, kPaperInk);
