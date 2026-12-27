@@ -78,7 +78,7 @@ Tf state = Tf::kUnknown;
 uint32_t asked = 0, used = 0;
 std::atomic<bool> yielded{false};
 std::atomic<bool> claimed{false};
-#ifdef ANET_TEST_BUILD
+#ifdef ANET_TEST_STORE
 bool blocked = false;
 #else
 constexpr bool blocked = false;
@@ -198,7 +198,7 @@ void Arrive(Vault* v, bool (*key)(uint8_t out[32]), Vault::Random random, size_t
     Awake();
 }
 
-#ifdef ANET_TEST_BUILD
+#ifdef ANET_TEST_STORE
 void Block(Vault* v, bool out) { blocked = out; asked = 0; if (out) { Go(v); state = Tf::kOut; } }
 void Wipe(Vault* v) {
     Go(v);

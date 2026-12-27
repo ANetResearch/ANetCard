@@ -29,7 +29,7 @@ void Retry();                                                                  /
 Tf State();
 uint32_t StackLeft();                                                          // of the task that does the work on the TF card, the least so far
 struct Figures { uint32_t mount_ms, open_ms, attach_ms, reads, read_us, writes, write_us, flushes, flush_us; };
-#ifdef ANET_TEST_BUILD
+#ifdef ANET_TEST_STORE
 void Block(Vault* vault, bool out);                                            // as if the slot were empty
 void Wipe(Vault* vault);                                                       // the folder of the bench, only that
 #endif

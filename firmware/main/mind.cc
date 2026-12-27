@@ -27,6 +27,7 @@
 #include "anode.h"
 #include "assets/fonts.h"
 #include "ctx.h"
+#include "ctx_core.h"
 #include "fx.h"
 #include "gfx.h"
 #include "hw.h"
@@ -523,7 +524,7 @@ Vault* Borrow() { auto* h = new (std::nothrow) Hold; if (!h) return nullptr; if 
 void Return() { Hold* h = lent; lent = nullptr; delete h; }
 void Changed() { changed = true; }
 
-#ifdef ANET_TEST_BUILD
+#ifdef ANET_TEST_STORE
 static void Run(const char* args);
 // What the bench does here needs more stack than the console has.
 void Console(const char* args) {
@@ -590,12 +591,43 @@ void Console(const char* args) {
     }
     else if (starts("slot ")) { Hold h; if (vault) home::Block(vault, !std::strcmp(args, "out")); }
     else if (starts("let go")) { const int64_t t = esp_timer_get_time(); { Hold h; if (vault) home::Idle(vault, true); } const int64_t t1 = esp_timer_get_time(); { Hold h; } std::printf("HC mind again: let_go_ms=%lld come_ms=%lld\n", (t1 - t) / 1000, (esp_timer_get_time() - t1) / 1000); }
-    else if (starts("wipe")) {     // the bench's own store and folder
+#endif
 #ifdef ANET_TEST_STORE
+    else if (starts("wipe")) {     // the bench's own store and folder
         Hold h;
         if (vault) { home::Wipe(vault); home::Block(vault, true); vault->Close(); std::printf("HC mind wipe file=%d\n", unlink(kFile)); }
         return;      // nothing opens it again: the state below would
-#endif
+    }
+    else if (starts("lamp")) {     // the showing: the invented memories of somebody who builds lamps, and no computer allowed
+        struct Say { const char* day; Kind kind; Sens sens; const char *topic, *text, *why; };
+        static constexpr Say kSays[] = {
+            {"2026-03-14", Kind::kChoice, Sens::kOpen, "台灯", "台灯的外壳用白蜡木，不用塑料", "要让人在三十年后用手工工具还能修"},
+            {"2026-03-29", Kind::kChoice, Sens::kOpen, "台灯", "台灯不依赖任何应用或帐户", "上一盏灯在厂家关门之后就不能用了"},
+            {"2026-06-21", Kind::kLike, Sens::kOpen, "", "方案要写得短，先说得失，不要夸奖", ""},
+            {"2026-09-05", Kind::kFact, Sens::kOpen, "", "只在晚上一个人做东西，每周大约六小时", ""},
+            {"2026-10-18", Kind::kChoice, Sens::kOpen, "台灯", "第一批只做二十盏", "先看木头过一个冬天会不会开裂"},
+            {"2026-11-22", Kind::kFact, Sens::kPrivate, "台灯", "第一批的木料钱是姐姐垫付的", ""},
+            {"2026-12-06", Kind::kThread, Sens::kOpen, "台灯", "哪一种调光器足够安静，还没有定下来", ""},
+        };
+        { Hold h; if (vault) { home::Wipe(vault); vault->Close(); unlink(kFile); } }
+        int n = 0;
+        for (const Say& s : kSays) {
+            auto m = Room<Memory>();
+            Hold h;
+            if (!m || !h.ok) break;
+            tm t{};
+            std::sscanf(s.day, "%d-%d-%d", &t.tm_year, &t.tm_mon, &t.tm_mday);
+            t.tm_year -= 1900; --t.tm_mon; t.tm_hour = 20;
+            m->at = mktime(&t); m->kind = s.kind; m->sens = s.sens;
+            std::snprintf(m->source, sizeof(m->source), "hand");
+            std::snprintf(m->text, sizeof(m->text), "%s", s.text);
+            std::snprintf(m->why, sizeof(m->why), "%s", s.why);
+            std::snprintf(m->topic, sizeof(m->topic), "%s", s.topic);
+            n += vault->Add(m.get()) == Vault::Added::kNew;
+        }
+        for (int i = 0; i < ctx::kComputers; ++i) ctx::Remove(i);
+        changed = true;
+        std::printf("HC mind lamp added=%d\n", n);
     }
 #endif
     else if (starts("tf")) {      // only numbers: what lies on the owner's card is nobody's business
