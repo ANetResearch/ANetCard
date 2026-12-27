@@ -11,7 +11,11 @@
 #include <unistd.h>
 
 #include <esp_heap_caps.h>
+#include <dirent.h>
 #include <esp_random.h>
+#include <esp_vfs_fat.h>
+#include <strings.h>
+#include <sys/stat.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -446,6 +450,19 @@ void Console(const char* args) {
     else if (starts("forget ")) { Hold h; const bool ok = h.ok && vault->Forget(std::strtoul(args, nullptr, 10)); changed = unsaved = true; std::printf("HC mind forget ok=%d\n", ok); }
     else if (starts("tidy")) { Hold h; const int64_t t = esp_timer_get_time(); const bool ok = h.ok && vault->Tidy(); std::printf("HC mind tidy ok=%d ms=%lld\n", ok, (esp_timer_get_time() - t) / 1000); }
     else if (starts("backup")) { if (hw::StorageMount() == ESP_OK) { unsaved = true; Backup(); hw::StorageUnmount(); } else std::printf("HC mind backup: no TF card\n"); }
+    else if (starts("tf")) {      // only numbers: what lies on the owner's card is nobody's business
+        const int64_t t0 = esp_timer_get_time();
+        const esp_err_t r = hw::StorageMount();
+        const int64_t t1 = esp_timer_get_time();
+        int folders = 0, files = 0; bool ours = false, memory = false; uint64_t total = 0, free = 0;
+        if (r == ESP_OK) {
+            if (DIR* d = opendir("/sdcard")) { while (const dirent* e = readdir(d)) { if (e->d_type == DT_DIR) { ++folders; ours |= !strcasecmp(e->d_name, "ANET"); } else ++files; } closedir(d); }
+            struct stat s; memory = stat("/sdcard/ANET/MEMORY", &s) == 0;
+            esp_vfs_fat_info("/sdcard", &total, &free);
+            hw::StorageUnmount();
+        }
+        std::printf("HC mind tf r=%d mount_ms=%lld folders=%d files=%d anet=%d memory=%d total_mb=%llu free_mb=%llu\n", r, (t1 - t0) / 1000, folders, files, ours, memory, total >> 20, free >> 20);
+    }
     else if (starts("restore ")) {
         // A new card: the code of the old one and its backup on the TF card. The memories of this card go into a side file.
         uint8_t key[32];
