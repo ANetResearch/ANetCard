@@ -193,11 +193,15 @@ void When(uint32_t at, char* out, size_t size) {
     std::snprintf(out, size, "%04d-%02d-%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
 }
 
+// A fetch over the network has the memory for one to nine seconds. The volume and a list beside it left 13 KB on the C6: the page waits for the end of it.
+bool Fetching() { return anode::Busy(); }
+
 class OnePage : public ui::Page {
 public:
     const char* Name() const override { return "memory"; }
     gfx::Color Background() const override { return look::kBg; }
     void Open(uint32_t id) {
+        if (Fetching()) { ui::Toast(T("Messages are being fetched. One moment.", "正在收取消息，请稍候"), true); return; }
         auto m = Room<Memory>();
         {
             Hold h;
@@ -298,7 +302,7 @@ public:
     void Removed() override { std::free(rows_); rows_ = nullptr; count_ = 0; }
     bool Update(float) override {
         bool again = false;
-        if (changed.exchange(false)) { Load(); again = true; }
+        if ((waits_ && !Fetching()) || (!waits_ && changed.exchange(false))) { Load(); again = true; }
         if (focus < first_) first_ = focus;
         if (focus >= first_ + kVisible) first_ = focus - kVisible + 1;
         first_ = std::clamp(first_, 0, std::max(0, Rows() - kVisible));
@@ -309,9 +313,10 @@ public:
         char right[48];
         const char* form = tf_ == home::Tf::kHere ? T("%d on TF card", "TF 卡上 %d 条") : tf_ == home::Tf::kOther ? T("%d · other TF card", "%d 条 · TF 卡属于另一张卡") : tf_ == home::Tf::kOld ? T("%d · TF copy too old", "%d 条 · TF 卡是旧副本") : tf_ == home::Tf::kFull ? T("%d · TF card not writable", "%d 条 · TF 卡写不进") : linked_ ? T("newest %d · no TF card", "近期 %d 条 · 未插 TF 卡") : T("%d kept", "%d 条");
         std::snprintf(right, sizeof(right), form, living_);
+        if (waits_ && !rows_) right[0] = 0;
         look::Header(T("Memory", "记忆"), right);
         for (int i = first_; i < std::min(Rows(), first_ + kVisible); ++i) Row(i, FocusRect(i));
-        if (!count_) gfx::TextWrap(kFontSmall, look::kInset, 126, gfx::kWidth - 2 * look::kInset, T("Recordings and notes leave here what is worth keeping.", "录音与备忘里值得长期记住的，会留在这里"), look::kFaint, 2, 18);
+        if (!count_) gfx::TextWrap(kFontSmall, look::kInset, 126, gfx::kWidth - 2 * look::kInset, waits_ ? T("Messages are being fetched. The memories follow in a moment.", "正在收取消息，记忆稍后显示。") : T("Recordings and notes leave here what is worth keeping.", "录音与备忘里值得长期记住的，会留在这里"), look::kFaint, 2, 18);
     }
     int FocusCount() const override { return Rows(); }
     Rect FocusRect(int i) const override { return {8, 32 + (i - first_) * 46, gfx::kWidth - 16, 43}; }
@@ -359,6 +364,8 @@ private:
         if (m.sens != Sens::kOpen) gfx::TextRight(kFontSmall, r.Right() - 12, r.y + 26, SensLabel(m.sens), look::kMuted);
     }
     void Load() {
+        waits_ = Fetching();                      // a list that is shown already stays as it is until then
+        if (waits_) return;
         if (!rows_) rows_ = static_cast<Item*>(heap_caps_calloc(kMost, sizeof(Item), MALLOC_CAP_8BIT));
         count_ = 0;
         Hold h;
@@ -390,7 +397,7 @@ private:
     Item* rows_ = nullptr;
     int count_ = 0, living_ = 0, first_ = 0, drawn_ = -1;
     home::Tf tf_ = home::Tf::kUnknown;
-    bool linked_ = false;
+    bool linked_ = false, waits_ = false;
 };
 ListPage list_page;
 
