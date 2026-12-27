@@ -202,7 +202,7 @@ jules: Two litres out. Four litres back, in that. I'd stay in. | 出去两升油
 dou: It snowed on the pier and there are footprints. They come out of the water, go to your door, and go back. | 码头上下雪了，有脚印。从水里出来，走到你门口，又走回去。
 dou: They're very small. I put my hand in one. It fits. | 很小，我把手放进去，正好。
 @ dawn henrietta.lost kinds>=30 odds:60
-henrietta: I've mislaid a fish. It's about so long and answers to nothing. | 我有一条鱼不见了，大约这么长，叫什么都不答应。
+henrietta: I've mislaid a fish. It's a hand long. Two hands, actually. It answers to nothing. | 我有一条鱼不见了，大约一拃长。应该是两拃。叫什么都不答应。
 henrietta: If you see it, please say that the window is open. | 您要是见到，请转告它，窗户一直开着。
 @ dawn seven.dream day>=10 odds:60
 seven: Last night nobody asked me anything for four hours. I listened to the tanks. | 昨晚有四个小时没人问我问题。我听水缸的声音。

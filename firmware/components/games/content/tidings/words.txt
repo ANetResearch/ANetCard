@@ -163,7 +163,7 @@ Word | I'm not asleep. I'm adding up. | 我没睡着，我在算账。
 Word | I counted the waves. Eleven. | 我数了海浪，一共十一个。
 Word | My tooth's loose. It's called Ben. | 我有颗牙松了，它叫阿本。
 Word | Do fish know it is Monday? | 鱼知道今天是星期一吗？
-Word | I waved at a crab. It waved back. | 我向螃蟹招手，它也招手了。
+Word | You can't stand there. He's standing there. | 这儿不能站，他站着呢。
 Word | I do not sleep. I enjoy the view. | 我不睡觉，我看风景。
 Word | Somebody inland asks how salt smells. | 内陆有人问，盐是什么味道。
 Word | All letters arrived. Two were early. | 信都送到了，有两封早到。

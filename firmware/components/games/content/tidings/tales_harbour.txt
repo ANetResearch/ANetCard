@@ -77,7 +77,7 @@ henrietta: Science rests on three pillars: patience, precision and dry socks. I'
 @ home henrietta.3 kinds>=40 odds:60
 henrietta: Is that a fin or a mistake? In my field we say: both, at first. | 那是鳍，还是长错了？在我们这一行，一开始两样都算。
 @ home henrietta.4 kinds>=55 odds:55
-henrietta: I've waited eleven years to see that one alive. // Could you hold it up a little? And please don't say anything. Thank you. | 为了看它活着的样子，我等了十一年。 // 请举高一点，先别说话。谢谢。
+henrietta: I've waited ten years to see that one alive. Eleven, actually. // Could you hold it up a little? And please don't say anything. Thank you. | 为了看它活着的样子，我等了十年。不对，十一年。 // 请举高一点，先别说话。谢谢。
 + stamps 15
 @ home henrietta.5 kinds>=75 odds:55
 henrietta: I argued about your fish with a colleague until midnight. // Then we noticed that we agreed. It was rather embarrassing. | 为了您的鱼，我跟一位同事争到半夜。 // 后来发现我们意见一致，两人都有点不好意思。
