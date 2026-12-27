@@ -39,8 +39,8 @@ const Route kRouteCharts[kRoutes] = {{"The home coast", "家乡海岸", "", "", 
 
 // ---- things to have ----
 namespace { constexpr int kPrices[] = {0, 90, 420, 1000, 2400, 7600, 0, 60, 380, 1500, 5000, 0, 70, 420, 1700, 5600, 0, 80, 450, 1800, 6000, 0, 50, 320, 1400, 0, 12, 40, 110, 180, 900, 70, 0, 2500, 4000, 6000, 9000, 14000, 20000, 28000, 40000, 60000, 90000}; }
-Ware Wares::operator[](int i) const { const int k = xWare + (first + i) * 4; return {Text(k), Text(k + 1), kPocket && first + i >= 33 ? kPrices[first + i] / 300 * 100 : kPrices[first + i], Text(k + 2), Text(k + 3)}; }
-// The public works cost a third in the pocket edition: the home coast alone earns some 3,000 stamps in an hour, the voyages are missing.
+Ware Wares::operator[](int i) const { const int k = xWare + (first + i) * 4; return {Text(k), Text(k + 1), kPocket && first + i >= 33 ? (i ? kPrices[first + i] / 300 * 200 : 1400) : kPrices[first + i], Text(k + 2), Text(k + 3)}; }
+// The public works cost two thirds in the pocket edition, the first a little less: from 1,500 on it comes after the ship, some hours later.
 const Wares kBoats{0}, kRods{6}, kLines{11}, kReels{16}, kCrates{21}, kBaitWares{25}, kLanternWare{31}, kTankWare{32}, kWorks{33};
 int TankPrice(int have) { static constexpr int k[] = {0, 0, 60, 140, 300, 620, 1200, 2200, 3600, 5400}; return k[std::clamp(have, 0, kMostTanks - 1)]; }
 

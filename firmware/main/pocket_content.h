@@ -7,6 +7,7 @@ namespace pocket_content {
 bool Wanted();
 // Copies a piece. 0 to 99: so many per cent are done; 100: all of it, whole; -1: it did not work, and the game plays what it has.
 int Step();
+bool Copying();      // it is writing itself: these writes are its own (pocket_page.cc)
 // Gives everything back; what is unfinished counts as not there.
 void End();
 }  // namespace pocket_content

@@ -34,6 +34,11 @@ bool Block(FILE* f, const Head& h, const char* name, void* to, uint32_t size) {
     for (uint32_t i = 0; i < h.blocks && i < 64; ++i) { Row r; if (std::fseek(f, static_cast<long>(sizeof h + i * sizeof r), SEEK_SET) || std::fread(&r, 1, sizeof r, f) != sizeof r) return false; if (!std::strncmp(r.name, name, sizeof r.name)) return r.size == size && !std::fseek(f, static_cast<long>(r.at), SEEK_SET) && std::fread(to, 1, size, f) == size; }
     return false;
 }
+// What lies in the flash is what its head says: with a right head alone it may still be damaged further on.
+bool Whole(const esp_partition_t* q, uint32_t at, const Head& h, uint8_t* piece) {
+    uint32_t sum = 0; for (uint32_t done = sizeof h; done < h.size;) { const uint32_t n = h.size - done < kSector ? h.size - done : kSector; if (esp_partition_read(q, at + done, piece, n) != ESP_OK) return false; sum = esp_rom_crc32_le(sum, piece, n); done += n; }
+    return sum == h.sum;
+}
 // The files belong to this program and to each other. False also where all of it is here already.
 bool Look(Copy& c) {
     games::Pocket::Part p; uint32_t version = 0; bool news = false;
@@ -41,7 +46,7 @@ bool Look(Copy& c) {
         Head& h = c.heads[c.parts]; Head here{}; uint32_t key = 0, ver[3] = {}; const esp_partition_t* q = Find(p); FILE* f = q && c.parts < kMostParts ? Open(c.parts) : nullptr; if (!f) return false;
         const bool good = std::fread(&h, 1, sizeof h, f) == sizeof h && !std::memcmp(h.magic, "PACK", 4) && h.size > sizeof h && h.size <= p.room - 16 && Block(f, h, "id", &key, 4) && key == games::Pocket::Key() && Block(f, h, "ver", ver, sizeof ver) && static_cast<int>(ver[1]) == c.parts && (!c.parts || ver[0] == version); std::fclose(f);
         if (!good) { std::printf("HC content file=%d not for this program\n", c.parts); return false; }
-        version = ver[0]; c.all += h.size; c.same[c.parts] = esp_partition_read(q, p.at, &here, sizeof here) == ESP_OK && !std::memcmp(&here, &h, sizeof h); news |= !c.same[c.parts];
+        version = ver[0]; c.all += h.size; c.same[c.parts] = esp_partition_read(q, p.at, &here, sizeof here) == ESP_OK && !std::memcmp(&here, &h, sizeof h) && Whole(q, p.at, h, c.piece); news |= !c.same[c.parts];
         char mark[16]; if (esp_partition_read(q, p.at + p.room - 16, mark, 16) != ESP_OK) return false;
         if (std::memcmp(here.magic, "PACK", 4) && std::memcmp(mark, kMark, 16)) for (uint32_t at = 0; at < p.room; at += kSector) {      // whatever else may lie there is not touched
             if (esp_partition_read(q, p.at + at, c.piece, kSector) != ESP_OK) return false;
@@ -83,6 +88,7 @@ int Step() {
     }
     const uint32_t k = (c.before + c.done) / (c.all / 100 + 1); return k > 99 ? 99 : static_cast<int>(k);
 }
+bool Copying() { return copy != nullptr; }
 void End() {
     if (copy) {
         looked = false; if (copy->file) std::fclose(copy->file);
