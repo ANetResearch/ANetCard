@@ -1,5 +1,5 @@
 // The whole content of the pocket edition, copied from the TF card to the free ends of two data partitions (docs/pocket.md, section 7).
-// The files are /sdcard/tidings/tidepock.0.pak and tidepock.1.pak, as tools/gen_tidings.py writes them.
+// The files are /sdcard/tidings/tidepock.0.pak, tidepock.1.pak and tidepock.2.pak, as tools/gen_tidings.py writes them.
 #pragma once
 
 namespace pocket_content {

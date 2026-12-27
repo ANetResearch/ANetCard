@@ -423,8 +423,12 @@ void Command(const char* a) {
 extern "C" {
 esp_err_t __real_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size);
 esp_err_t __real_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size);
-static bool Holds(const esp_partition_t* p) { return p && p->type == ESP_PARTITION_TYPE_DATA && (p->subtype == 0x40 || p->subtype == 0x41); }
-esp_err_t __wrap_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size) { return Holds(p) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_write(p, at, data, size); }
-esp_err_t __wrap_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size) { return Holds(p) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_erase_range(p, at, size); }
+// Only where the content itself lies: behind it in "fonts" the store of the card writes all the time.
+static bool Holds(const esp_partition_t* p, size_t at, size_t size) {
+    games::Pocket::Part q; if (p && p->type == ESP_PARTITION_TYPE_DATA) for (int i = 0; games::Pocket::PartAt(i, &q); ++i) if (p->subtype == q.kind && at < q.at + q.room && at + size > q.at) return true;
+    return false;
+}
+esp_err_t __wrap_esp_partition_write(const esp_partition_t* p, size_t at, const void* data, size_t size) { return Holds(p, at, size) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_write(p, at, data, size); }
+esp_err_t __wrap_esp_partition_erase_range(const esp_partition_t* p, size_t at, size_t size) { return Holds(p, at, size) && !arcade_page::FreeContent() ? ESP_ERR_INVALID_STATE : __real_esp_partition_erase_range(p, at, size); }
 }
 #endif

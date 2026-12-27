@@ -13,6 +13,8 @@ constexpr uint32_t kFaceTag = 0xFD000000u;
 inline bool IsFace(uint32_t v) { return (v & 0xFF000000u) == kFaceTag; }
 struct FaceAt { int8_t who = kNoFace; int16_t x = 0, y = 0; };          // where the one stands that the picture shows, in pixels of the picture; one at a time
 extern FaceAt face_at;
+bool FacesFrom(const void* data, uint32_t size);                        // the block "faces" of the content (tools/gen_faces.py); nullptr, 0: there are none any more
+bool HasFace(int who);                                                 // the small content in the program of the pocket edition has none
 void PutFace(Pen& p, int who, int x, int y, int rows);                  // 64 pixels of the picture wide, so many rows of it high
 bool FaceRow(int who, int y, uint32_t* to);                             // row y of the portrait: 128 colours
 // The same straight onto a row of the display with 16 bits, of which the pixels of the picture are `s`: where one of them is `key`. No second row is needed.

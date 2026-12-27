@@ -10,6 +10,10 @@
 # 0.5: bootanim shrinks to 768 KiB (the pack is about 470 KiB) and its former
 # tail holds pagerfont, the 28 px face for large type (subtype 0x43). Offsets
 # of nvs, otadata, the app slots, uianim, fonts and store are unchanged.
+# The content of the fishing game lies in the free ends of three of them: uianim
+# from 0x5C000, bootanim from 0x78000, and fonts from 0xD0000 to 0xDFFFF (the
+# same table as PARTS in components/games/tools/gen_tidings.py). The rest of
+# fonts, from 0xE0000 on, is kept for the store.
 # Name,   Type, SubType, Offset,   Size,
 nvs,      data, nvs,     0x9000,   0x6000,
 phy_init, data, phy,     0xf000,   0x1000,

@@ -405,6 +405,7 @@ if "--page" in sys.argv:      # for the page of the certificates (web/): the sam
     for t in short: places.append(at); at += len(t)
     blocks |= {"text": b"".join(short), "where": struct.pack(f"<{len(places)}I", *places), "tales": bytes(8), "films": bytes(8), "radio": b""}
 if "--whole" in sys.argv: target = pathlib.Path(sys.argv[sys.argv.index("--whole") + 1])      # for the game in a browser (web/play): everything, elsewhere
+if (here / "content" / "tidings" / "faces.bin").exists(): blocks["faces"] = (here / "content" / "tidings" / "faces.bin").read_bytes()      # tools/gen_faces.py
 def pack(target, blocks):
     body, table_ = b"", b""; begin = 16 + 24 * len(blocks); begin += -begin % 8
     for name, d in blocks.items(): table_ += struct.pack("<16sII", name.encode(), begin + len(body), len(d)); body += d + bytes(-len(d) % 8)
@@ -414,8 +415,8 @@ pack(target, blocks)
 
 # ---- the pocket edition (edition.h, docs/pocket.md). Two contents with the same numbers: a small one that is a part of the program, with the old pier alone, and the
 # whole one, which lies outside it, in parts, at the free ends of data partitions. Without the whole one the card plays the small one. ----
-CONTENT = 1      # goes up by one whenever the parts are given out anew; the card shows it, and the check sum of every part
-PARTS = (("uianim", 0x5C000, 0x64000), ("bootanim", 0x78000, 0x48000))      # and in reserve: ("fonts", 0xD0000, 0x30000). Partition, where in it, how much room: the same table as kParts in src/angler/text.cc
+CONTENT = 2      # goes up by one whenever the parts are given out anew; the card shows it, and the check sum of every part
+PARTS = (("uianim", 0x5C000, 0x64000), ("bootanim", 0x78000, 0x48000), ("fonts", 0xD0000, 0x10000))      # partition, where in it, how much room: the same table as kParts in src/angler/text.cc
 if target == here / "content" / "tidings.pak":
     def optional(n): q = here / "content" / "tidings" / n; return q.read_bytes() if q.exists() else b""      # made by host/pocket_sounds.cc and tools/gen_font.py
     WATERS = 1; first = {k: b for k, b, _ in ids}; have = [i for i, m in enumerate(masks) if m & (1 << WATERS) - 1]; row_of = {i: r + 1 for r, i in enumerate(have)}; size = len(table) // len(fish)
@@ -441,7 +442,7 @@ if target == here / "content" / "tidings.pak":
         if len(pieces[-1]) + len(t) > 65000: pieces.append(b"\0"); begin.append(i)
         offs.append(0 if i in mute or t == b"\0" else len(pieces[-1]))
         if offs[-1]: pieces[-1] += t
-    whole = {"where": struct.pack(f"<{len(offs)}H", *offs), "begin": struct.pack(f"<{len(begin)}H", *begin), "fish": table} | {k: blocks[k] for k in ("grade", "finds", "radio", "tales", "earth")} | {"sounds": sounds, "font": optional("pocket.fnt")} | {f"text{k}": t for k, t in enumerate(pieces)}
+    whole = {"where": struct.pack(f"<{len(offs)}H", *offs), "begin": struct.pack(f"<{len(begin)}H", *begin), "fish": table} | {k: blocks[k] for k in ("grade", "finds", "radio", "tales", "earth")} | {"sounds": sounds, "font": optional("pocket.fnt"), "faces": optional("faces.bin")} | {f"text{k}": t for k, t in enumerate(pieces)}
     left = [room - 1024 for _, _, room in PARTS]; part = [{} for _ in PARTS]      # the largest first, each into the first part that has room for it
     for k, v in sorted(whole.items(), key=lambda q: -len(q[1])):
         n = next((i for i, r in enumerate(left) if r >= len(v) + 32), None)

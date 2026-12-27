@@ -106,9 +106,10 @@ void Cole(Pen& p, int x, int y, const Face& f, bool rod) {
     if (rod) p.Line(x + lean, top + 8, hx, hy, 0x5a7499), p.Rect(hx, hy, 2, 2, skin); else if (f.pose == Pose::kWave) p.Line(x + 3 * f.face, top + 8, x + 6 * f.face, top + 3 - R(f.leg), 0x5a7499), p.Rect(x + 6 * f.face, top + 1 - R(f.leg), 2, 2, skin); else p.Rect(x + (f.face > 0 ? 2 : -3), top + 10, 2, 1, skin);
 }
 void Portrait(Pen& p, int who, bool right, int rows, fl in) {
+    if (!HasFace(who)) { if (who == fcCole) Cole(p, 40, 43, Face{}); return; }
     const int x = right ? 160 - 66 + R((1 - EaseOut(in)) * 70) : 2 - R((1 - EaseOut(in)) * 70); p.Rect(right ? x - 1 : x + 64, 0, 1, rows, kCardInk); p.Rect(right ? x + 64 : 0, 0, 2, rows, kCardInk); PutFace(p, who, x, 0, rows);
 }
-void Visit::Begin(App& g, int who) { who_ = g.visited[who] == g.w.s.day || g.automatic ? -1 : who; g.visited[who] = g.w.s.day; t_ = 0; }
+void Visit::Begin(App& g, int who) { who_ = g.visited[who] == g.w.s.day || g.automatic || !HasFace(who) ? -1 : who; g.visited[who] = g.w.s.day; t_ = 0; }
 bool Visit::Step(App& g, const Keys& k) { if (who_ < 0) return false; t_ += kDt; if (t_ > 2.2f || (t_ > 0.25f && (k.a || k.b || k.left || k.right || k.up || k.down || k.wheel))) { who_ = -1; g.Sound("page"); } return true; }
 bool Visit::Draw(Pen& p, App& g) const {
     if (who_ < 0) return false; static constexpr const char* en[] = {"Cole", "Bartleby", "Yong"}, *zh[] = {"Cole", "巴特比", "阿勇"}; const World& w = g.w; const int water = w.Now(); const Air a = AirAt(w.s.minute, w.SkyNow(), water); Heaven(p, a, 38, g.t, w.Moon(), w.s.minute); Backdrop(p, a, water, 0, 38, g.t); p.Rect(0, 38, 160, 48, a.sea); Skin(p, a, water, 0, 38, g.t); Portrait(p, who_, true, 46, t_ / 0.25f); Sheet(p, 2, 46, 156, 40); Say(p, g.zh ? zh[who_] : en[who_], 12, 70, kPaperInk); if (t_ > 0.5f) DrawSign(p, Mark::kA, 144, 68 + (static_cast<int>(g.t * 2) & 1), 0); return true;

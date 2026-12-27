@@ -3,14 +3,14 @@
 
     gen_faces.py <folder with cole-calm.png, bartleby-calm.png, yong-calm.png>
 
-Writes src/portraits.inc: of each face the colours, where each of its rows begins, and the rows as runs: a byte is colour * 8 + length (1..7), or colour * 8 and the length in the
-next byte. Only the rows that a page can show are kept. The pixels are shown one to one, never larger and never blended.
+Writes content/tidings/faces.bin, a block of the content of both editions; run gen_tidings.py afterwards. In it: how many faces there are and how many rows of each, their colours,
+where each row begins, and the rows as runs: a byte is colour * 8 + length (1..7), or colour * 8 and the length in the next byte. Only the rows that a page can show are kept. The pixels
+are shown one to one, never larger and never blended.
 """
-import pathlib, sys
+import pathlib, struct, sys
 from PIL import Image
 
 ROWS, WHO = 92, ["cole", "bartleby", "yong"]
-out, total = ["// Written by tools/gen_faces.py from the portraits of the large game.", f"constexpr int kFaceRows = {ROWS};"], 0
 data, begins, colours = [], [], []
 for who in WHO:
     im = Image.open(pathlib.Path(sys.argv[1]) / f"{who}-calm.png").convert("RGB"); assert im.size == (128, 128)
@@ -23,9 +23,7 @@ for who in WHO:
             while k < 128 and r[k] == r[x]: k += 1
             c, n = pal.index(r[x]), k - x; data += [c << 3 | n] if n < 8 else [c << 3, n]; x = k
 assert len(data) < 65536
-def lines(v, n, f): return ["    " + ", ".join(f(a) for a in v[i:i + n]) + "," for i in range(0, len(v), n)]
-out += [f"constexpr uint32_t kFaceColours[{len(WHO)}][32] = {{"] + ["    {" + ", ".join(f"0x{c:06x}" for c in p) + "}," for p in colours] + ["};"]
-out += ["constexpr uint16_t kFaceAt[] = {"] + lines(begins, 24, str) + ["};", "constexpr uint8_t kFaceRuns[] = {"] + lines(data, 40, str) + ["};"]
+out = struct.pack("<2I", len(WHO), ROWS) + b"".join(struct.pack("<32I", *p) for p in colours) + struct.pack(f"<{len(begins)}H", *begins) + bytes(data)
 here = pathlib.Path(__file__).resolve().parent.parent
-(here / "src" / "portraits.inc").write_text("\n".join(out) + "\n")
-print(f"portraits.inc: {len(WHO)} faces, {len(data)} bytes of runs, {len(data) + 2 * len(begins) + 128 * len(WHO)} bytes in all")
+(here / "content" / "tidings" / "faces.bin").write_bytes(out)
+print(f"faces.bin: {len(WHO)} faces, {len(out)} bytes")
