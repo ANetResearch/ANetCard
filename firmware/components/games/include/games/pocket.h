@@ -8,7 +8,7 @@ constexpr int kPocketFrame = 320 * 172 * 2;                    // bytes of the p
 
 class Pocket : public Game {
 public:
-    static Pocket* Open(uint32_t seed, void* frame);           // nullptr: there is no memory for it
+    static Pocket* Open(uint32_t seed, void* frame, void* at = nullptr);      // nullptr: there is no memory for it. at: room of Largest() bytes to live in; then not delete but ~Pocket() ends it
     static int Need();                                         // so many bytes at least, in the largest piece Largest()
     static int Largest();
     static void Release();                                     // after the game has been deleted, or was never opened: nothing of the content is read or mapped any more

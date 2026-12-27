@@ -178,9 +178,9 @@ bool Pocket::PartAt(int i, Part* p) { const Pack::Place* w = tide::PartOf(i); if
 uint32_t Pocket::Key() { return tide::ProgramKey(); }
 int Pocket::Largest() { return static_cast<int>(sizeof(tide::PocketGame)); }
 int Pocket::Need() { return Largest() + (tide::OpenContent() && tide::Complete() ? 8192 : 4096); }      // the game, and its pages
-Pocket* Pocket::Open(uint32_t seed, void* frame) {
+Pocket* Pocket::Open(uint32_t seed, void* frame, void* at) {
     using namespace tide; if (!OpenContent()) return nullptr; OpenTales(); pocket_room = {static_cast<uint16_t*>(frame), reinterpret_cast<unsigned*>(static_cast<uint8_t*>(frame) + kViewW * kViewH * 2)}; pocket_room.picture = static_cast<unsigned*>(frame) + kPocketFrame / 8;      // first of all: the unknown animals are drawn while the game is made
-    auto* g = new (std::nothrow) PocketGame(seed, frame); if (!g) return nullptr;
+    auto* g = at ? new (at) PocketGame(seed, frame) : new (std::nothrow) PocketGame(seed, frame); if (!g) return nullptr;
     return g;
 }
 bool Pocket::Sounds(const uint8_t** data, uint32_t* size) { const Pack::Block b = tide::Content("sounds"); *data = b.data; *size = b.size; return static_cast<bool>(b); }
