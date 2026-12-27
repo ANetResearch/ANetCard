@@ -437,14 +437,11 @@ if target == here / "content" / "tidings.pak":
     print("pocket:", len(have), "animals,", len(want), "texts;", ", ".join(f"{k} {len(v)}" for k, v in small.items())); pack(here / "content" / "tidepock.pak", small)
     # The whole: the texts in pieces of less than 64 KB, so that two bytes say where one begins; those of the films, the certificates and the pen names stay at home.
     mute = {i for k, b, n in ids if k in ("Film", "Cert", "Pen") for i in range(b, b + n)}; pieces, begin, offs = [b"\0"], [0], []
-    ours = {b"A boat that is also a lamp. Crosses oceans.": "A boat that is also a lamp. For the trench and the far light.", "既是船，也是灯，能过大洋。".encode(): "既是船，也是灯。能到海沟和远灯。"}; given = 0      # no voyages here yet
     for i, t in enumerate(texts):
-        if t.rstrip(b"\0") in ours: t = ours[t.rstrip(b"\0")].encode() + b"\0"; given += 1
         if len(pieces[-1]) + len(t) > 65000: pieces.append(b"\0"); begin.append(i)
         offs.append(0 if i in mute or t == b"\0" else len(pieces[-1]))
         if offs[-1]: pieces[-1] += t
-    if given != len(ours): sys.exit("a sentence of the pocket edition has nothing to stand for")
-    whole = {"where": struct.pack(f"<{len(offs)}H", *offs), "begin": struct.pack(f"<{len(begin)}H", *begin), "fish": table} | {k: blocks[k] for k in ("grade", "finds", "radio", "tales")} | {"sounds": sounds, "font": optional("pocket.fnt")} | {f"text{k}": t for k, t in enumerate(pieces)}
+    whole = {"where": struct.pack(f"<{len(offs)}H", *offs), "begin": struct.pack(f"<{len(begin)}H", *begin), "fish": table} | {k: blocks[k] for k in ("grade", "finds", "radio", "tales", "earth")} | {"sounds": sounds, "font": optional("pocket.fnt")} | {f"text{k}": t for k, t in enumerate(pieces)}
     left = [room - 1024 for _, _, room in PARTS]; part = [{} for _ in PARTS]      # the largest first, each into the first part that has room for it
     for k, v in sorted(whole.items(), key=lambda q: -len(q[1])):
         n = next((i for i, r in enumerate(left) if r >= len(v) + 32), None)

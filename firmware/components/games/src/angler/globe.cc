@@ -1,20 +1,30 @@
 #include "globe.h"
 
+#if TIDE_POCKET
+#define ROW_FIXED constexpr
+#else
+#define ROW_FIXED
+#endif
 namespace games::tide {
 namespace {
 constexpr int kEarthW = 192, kEarthH = 96;
 const uint8_t* earth = nullptr;      // two bits a place, in the packed file
 constexpr fl kDeg = kPiF / 180;
 // Good to half a degree, and some ten times as quick as the ones of the library: four thousand of each go into one picture.
-inline fl Atan2(fl y, fl x) { const fl a = std::fabs(x), b = std::fabs(y), m = std::max(a, b) + 1e-6f, q = std::min(a, b) / m, s = q * q; fl r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * q + q; if (b > a) r = 1.57079637f - r; if (x < 0) r = kPiF - r; return y < 0 ? -r : r; }
-inline fl Asin(fl v) { return Atan2(v, std::sqrt(std::max(0.0f, 1 - v * v))); }
+inline ROW_FIXED fl Atan2(fl y, fl x) { const fl a = std::fabs(x), b = std::fabs(y), m = std::max(a, b) + 1e-6f, q = std::min(a, b) / m, s = q * q; fl r = ((-0.0464964749f * s + 0.15931422f) * s - 0.327622764f) * s * q + q; if (b > a) r = 1.57079637f - r; if (x < 0) r = kPiF - r; return y < 0 ? -r : r; }
+inline ROW_FIXED fl Asin(fl v) { return Atan2(v, std::sqrt(std::max(0.0f, 1 - v * v))); }
 // The row of the map for a height over the equator (-1 the south pole, 1 the north pole): asked for each pixel, so it is reckoned once.
-struct Row_ { uint8_t of[1025]; Row_() { for (int i = 0; i <= 1024; ++i) of[i] = static_cast<uint8_t>(std::clamp(static_cast<int>((90 - Asin(i / 512.0f - 1) / kDeg) * (kEarthH / 180.0f)), 0, kEarthH - 1)); } };
+struct Row_ { uint8_t of[1025]; ROW_FIXED Row_() { for (int i = 0; i <= 1024; ++i) of[i] = static_cast<uint8_t>(std::clamp(static_cast<int>((90 - Asin(i / 512.0f - 1) / kDeg) * (kEarthH / 180.0f)), 0, kEarthH - 1)); } };
 inline int Land(int y, fl lon) { const int x = static_cast<int>((lon + 540) * (kEarthW / 360.0f)) % kEarthW; const int i = y * kEarthW + x; return earth[i >> 2] >> (i & 3) * 2 & 3; }
 }  // namespace
 
 void DrawEarth(Pen& p, fl cx, fl cy, fl r, const Earth& e, int half) {
+#if TIDE_POCKET
+    static constexpr Row_ row;      // a part of the program: a thousand bytes of memory are much here
+#else
     static const Row_ row;
+#endif
+    static unsigned turn = 0; if (turn != ContentTurn()) turn = ContentTurn(), earth = nullptr;
     if (!earth) { const Pack::Block b = Content("earth"); if (b.size < kEarthW * kEarthH / 4) return; earth = b.data; }
     static constexpr uint32_t day[4] = {0x41648e, 0x7c9559, 0xd9c39a, 0xf1ece2}, dusk[4] = {0x33466e, 0x5b6b4e, 0xa98568, 0xbcb4c6}, night[4] = {0x1c2340, 0x36414b, 0x4a4148, 0x5f6478};
     const fl sl = std::sin(e.lat * kDeg), cl = std::cos(e.lat * kDeg), sx = std::sin((e.sun - e.lon) * kDeg) * std::cos(e.tilt * kDeg), sz0 = std::cos((e.sun - e.lon) * kDeg) * std::cos(e.tilt * kDeg), sy0 = std::sin(e.tilt * kDeg);

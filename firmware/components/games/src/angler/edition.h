@@ -14,7 +14,7 @@ bool Complete();                      // the whole content has been opened (text
 #else
 constexpr bool Complete() { return true; }
 #endif
-constexpr int kMostBoat = kPocket ? 4 : 5;      // the lightship reaches the trench and the far light; the bow for the ice belongs to the voyages, which the pocket edition has not yet
+constexpr int kMostBoat = 5;
 
 // The pocket edition paints into the picture memory that the card has anyway (110,080 bytes, 320 x 172 of 16 bits), so that no picture costs it any memory of its own.
 // Its two halves: the picture of 160 x 86 with 32 bits, and what stays from one picture to the next: the sheet behind the picture, with 16 bits, and the small picture in

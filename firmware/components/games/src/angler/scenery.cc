@@ -92,9 +92,6 @@ void FarRock(Tool& g) {
 }  // namespace
 
 int g_day_of_year = 0;
-#if TIDE_POCKET
-const Shore& ShoreOf(int) { static constexpr Shore none{0x2f6b7c, 0x9aa0a0, FarRock}; return none; }      // the shores abroad (lands.cc) are not in the pocket edition yet
-#endif
 void SetDay(int day) { g_day_of_year = day; }
 Air AirAt(int minute, int sky, int water) {
     const int place = kWaters[water].scene; static constexpr uint32_t kDeep[4][2] = {{0x1f6f86, 0xa0a89a}, {0x1d3a52, 0x8490a8}, {0x27445c, 0x9a94a0}, {0x4c7f96, 0xc4bcb4}}; const int deep = DeepOf(water); const uint32_t sea = deep >= 0 ? kDeep[deep][0] : water < kPlaces ? kSea[place] : ShoreOf(water).sea, haze = deep >= 0 ? kDeep[deep][1] : water < kPlaces ? kHaze[place] : ShoreOf(water).haze;

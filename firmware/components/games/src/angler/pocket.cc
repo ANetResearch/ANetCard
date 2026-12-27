@@ -123,6 +123,7 @@ public:
         while (s.hold_n < 16) w.Store(5 + s.hold_n * 7, w.SizeOf(5 + s.hold_n * 7, 0.6f)); w.Check(); for (Told t; w.News(&t);) {} app_.TakeLamp(); stay_ = true; const char* n = word + std::strcspn(word, "0123456789"); const int k = std::atoi(n);
         if (is("water")) stay_ = false, s.place = static_cast<uint8_t>(std::clamp(k, 0, kPlaces - 1)), app_.Go(pgSea); else if (is("harbour")) app_.Go(pgHarbour); else if (is("stall")) app_.Go(pgStall); else if (is("shop")) app_.Go(pgShop); else if (is("chart")) app_.Go(pgChart); else if (is("book")) app_.Go(pgBook, k ? k * 4 - 2 : 0);
         else if (is("tanks")) app_.Go(pgTanks); else if (is("evening")) s.minute = 18 * 60, app_.Go(pgEvening); else if (is("mail")) { if (!s.mail_n) for (int i = 0, m = 0; i < TaleCount() && m < 5; ++i) if (TaleAt(i).moment == mPost) w.Post(i, false), ++m; app_.Go(pgMail); }
+        else if (is("globe")) s.boat = 5, s.routes = kRoutes - 1, app_.Go(pgGlobe); else if (is("far")) stay_ = false, s.base = s.place = static_cast<uint8_t>(std::clamp(k, static_cast<int>(kPlaces), kWaterCount - 1)), app_.Go(pgSea); else if (is("abroad")) s.base = s.place = static_cast<uint8_t>(std::clamp(k, static_cast<int>(kPlaces), kWaterCount - 1)), app_.Go(pgHarbour);
         else if (is("tale")) app_.tale = {std::clamp(k, 0, TaleCount() - 1), pgHarbour, 0, -1, -1, false}, app_.Go(pgTale); else return stay_ = false; return true;
     }
     void Start() override { if (paused_) paused_ = false; else if (begun_) paused_ = true, app_.Save(), app_.out->Hold(0, 0, 0); now_ = true; }
@@ -139,7 +140,7 @@ private:
     // A page is made when it is wanted, and given back when one leaves it, but for those that go on where they were.
     Page& Page_(PageId i) {
         if (!pages_[i]) {
-            static constexpr Page* (*make[])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, nullptr, NewLamp, NewNight, nullptr, nullptr, NewTale};
+            static constexpr Page* (*make[])(App&) = {NewHarbour, NewChart, NewSea, NewCatch, NewStall, NewShop, NewMail, NewBook, NewTanks, NewEvening, nullptr, NewLamp, NewNight, nullptr, NewGlobe, NewTale};
             if (!Complete() && i == pgBook) pages_[i].reset(new Leaf(app_)); else if (!Complete() && i != pgSea && i != pgCatch && i != pgNight && i != pgLamp) pages_[i].reset(new Quay(app_)); else pages_[i].reset((i < sizeof make / sizeof *make && make[i] ? make[i] : NewHarbour)(app_));
         } return *pages_[i];
     }

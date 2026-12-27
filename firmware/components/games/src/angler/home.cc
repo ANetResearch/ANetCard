@@ -47,8 +47,8 @@ public:
     }
     void Draw(Pen& p) override {
         const World& w = g.w; const fl t = g.t; const int cam = R(cam_), sky = w.SkyNow(); if (min_ != w.s.minute || sky_ != sky) min_ = w.s.minute, sky_ = sky, air_ = AirAt(min_, sky, w.s.base); const Air& a = air_; auto X = [&](int x) { return x - cam; }; auto c = [&](uint32_t v) { return Tint(v, a.back, 0.18f + 0.2f * a.dark); }; const bool dark = a.dark > 0.3f;
-        Heaven(p, a, 50, t, w.Moon(), w.s.minute, cam); const bool deck = w.Abroad(); const int far = 50 + (deck ? R(std::sin(t * 0.9f) * 1.2f) : 0); Backdrop(p, a, w.s.base, cam / 2, far, t); p.Rect(0, far, 160, 86 - far, a.sea); if (!deck) DrawFerry(p, w, cam, far, t, dark, a.back, 0.18f + 0.2f * a.dark); for (int i = 0; i < 24; ++i) p.Rect((i * 53 + R(std::sin(t * 0.8f + i) * 3) - cam / 2 + 640) % 172 - 6, 51 + i * 7 % 15, 4 + i % 4, 1, Tint(a.sea, a.foam, 0.4f));
-        if (deck) Rail(p, cam); Tower_big(p, X(38), dark); if (deck) Cabin(p, X(92), dark); else Cottage(p, X(92), dark); Box(p, X(138), dark); Shop(p, X(198), dark); if (!kPocket && models_) Case(p, X(238), dark); Stall(p, X(262), dark); if (!kPocket && w.s.boat >= kShip) Stand(p, X(302), dark);
+        Heaven(p, a, 50, t, w.Moon(), w.s.minute, cam); const bool deck = w.Abroad(); const int far = 50 + (deck ? R(std::sin(t * 0.9f) * 1.2f) : 0); for (int y = 50; y < far; ++y) std::memcpy(p.data + y * 160, p.data + 49 * 160, 160 * 4); Backdrop(p, a, w.s.base, cam / 2, far, t); p.Rect(0, far, 160, 86 - far, a.sea); if (!deck) DrawFerry(p, w, cam, far, t, dark, a.back, 0.18f + 0.2f * a.dark); for (int i = 0; i < 24; ++i) p.Rect((i * 53 + R(std::sin(t * 0.8f + i) * 3) - cam / 2 + 640) % 172 - 6, 51 + i * 7 % 15, 4 + i % 4, 1, Tint(a.sea, a.foam, 0.4f));
+        if (deck) Rail(p, cam); Tower_big(p, X(38), dark); if (deck) Cabin(p, X(92), dark); else Cottage(p, X(92), dark); Box(p, X(138), dark); Shop(p, X(198), dark); if (!kPocket && models_) Case(p, X(238), dark); Stall(p, X(262), dark); if (w.s.boat >= kShip) Stand(p, X(302), dark);
         if (deck) Deck(p, cam, t); else {
         // the quay
         const uint32_t wood = c(0x8a6248), top = c(0xb98a66), dk = c(0x4a342c), stone = c(0x77707a), st2 = c(0x5a5460); const int join = X(286); p.Rect(0, kGround, std::max(0, join), 20, stone); p.Rect(0, kGround, std::max(0, join), 1, c(0x9d97a0)); for (int i = 0; i < 30; ++i) { const int u = X(i * 19 + (i & 1) * 7 - 8); if (u < join - 10) p.Rect(u, kGround + 4 + i % 3 * 5, 11, 1, st2); }
@@ -78,7 +78,7 @@ private:
     int Pick_who(int) const { if (g.w.Abroad()) return kSeven; const uint32_t d = Dice(g.w.s.day, 77) % 3; return g.w.s.day == 0 ? kPip : d == 0 ? kPip : d == 1 ? kSeven : kFen; }
     int Near(int reach) const { int best = -1; fl d = static_cast<fl>(reach); for (int i = 0; i < kStopN; ++i) if (There(i) && std::fabs(kStops[i].x - x_) < d) d = std::fabs(kStops[i].x - x_), best = i; return best; }
     bool Evening() const { return g.w.s.minute >= kOpenFrom && !g.w.s.opened; }
-    bool There(int i) const { return kStops[i].to == pgGlobe ? !kPocket && g.w.s.boat >= kShip : kStops[i].to != pgModel || (!kPocket && g.w.Kinds() >= kModelKinds); }
+    bool There(int i) const { return kStops[i].to == pgGlobe ? g.w.s.boat >= kShip : kStops[i].to != pgModel || (!kPocket && g.w.Kinds() >= kModelKinds); }
     bool Choice() const { if (g.w.Abroad()) return false; for (int i = 1; i < kPlaces; ++i) if (g.w.Open(i)) return true; return false; }
     const char* Name(const Stop& s) const { if (s.to == pgTanks && Evening()) return g.T("Open the tower", "开放灯塔"); if (s.to == pgChart && !Choice()) return g.T("Fish", "钓鱼"); if (s.to == pgTanks && g.w.Abroad()) return g.T("Lamp room", "灯舱"); return g.zh ? s.zh : s.en; }
     void Do(PageId to) {

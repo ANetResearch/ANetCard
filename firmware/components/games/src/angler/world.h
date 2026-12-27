@@ -135,7 +135,7 @@ public:
 
     int SeasonAt(int water) const { return (s.day / kSeasonDays + (kWaters[water].lat < 0 ? 2 : 0)) % 4; }      // the other half of the earth has the other half of the year
     int SeasonNow() const { return SeasonAt(Now()); }
-    int Now() const { return s.place ? s.place : s.base; }               // the water one is at
+    int Now() const { return !Complete() ? 0 : s.place ? s.place : s.base; }               // the water one is at
     int SkyAt(int day, int minute, int water) const;
     int sky_test = -1;                                                   // for tests: this weather
     int SkyNow() const { return sky_test >= 0 ? sky_test : SkyAt(s.day, s.minute, Now()); }
@@ -147,7 +147,7 @@ public:
     int Known(int place, int* of) const;                                 // of those that live there; the one that is in no book is not counted
     int LightAt(int place) const;                                        // so many species light the lamp there
     bool Open(int place) const;                                          // can one fish there today: from the quay, or from where the ship lies
-    bool Abroad() const { return s.base != 0; }
+    bool Abroad() const { return Complete() && s.base != 0; }      // a pocket without the whole content is at the pier, and the record keeps where the ship lies
     int Trip(int water) const { return water < kPlaces ? kHomes[water].trip : 20; }      // minutes there and back; abroad the ship lies in the water one fishes
     static bool Shore(int water) { return water < kPlaces && kHomes[water].shore; }
     struct Voyage { int km = 0, days = 0, fare = 0; bool chart = false, ship = false; };      // chart, ship: one has them
