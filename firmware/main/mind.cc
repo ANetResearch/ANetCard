@@ -1,4 +1,5 @@
 #include "mind.h"
+#include "mind_home.h"
 #include "mind_keep.h"
 
 #include <algorithm>
@@ -41,7 +42,7 @@ namespace {
 
 #ifdef ANET_TEST_STORE                     // a bench image keeps its hands off the owner's memories
 constexpr char kFile[] = "/store/mindtest.log";
-constexpr char kBackup[] = "/sdcard/ANET/MINDTEST.BAK";
+constexpr char kBackup[] = "/sdcard/MINDTEST/MINDTEST.BAK";
 constexpr char kSpace[] = "mindtest";
 #else
 constexpr char kFile[] = "/store/mind.log";
@@ -53,7 +54,6 @@ SemaphoreHandle_t lock = nullptr;
 Vault* vault = nullptr;
 std::atomic<bool> learning{true};
 std::atomic<bool> changed{true};         // the page reads again
-std::atomic<bool> unsaved{false};        // the backup is behind
 
 struct Freed { void operator()(void* p) const { std::free(p); } };
 template <class T> std::unique_ptr<T, Freed> Room(size_t n = 1) { return std::unique_ptr<T, Freed>(static_cast<T*>(std::calloc(n, sizeof(T)))); }
@@ -76,6 +76,7 @@ public:
             crypto_wipe(key, sizeof(key));
         }
         ok = vault->Ready();
+        if (ok) home::Come(vault, Key, Chance);
     }
     ~Hold() {
         if (!lock) return;
@@ -124,7 +125,7 @@ Vault::Added Put(Memory* m) {
     if (!h.ok) return Vault::Added::kFailed;
     if (vault->GetStats().bytes > kMaxFile * 3 / 4 && vault->GetStats().gone > 40) vault->Tidy();
     const auto r = vault->Add(m);
-    if (r == Vault::Added::kNew || r == Vault::Added::kBetter) { changed = true; unsaved = true; }
+    if (r == Vault::Added::kNew || r == Vault::Added::kBetter) changed = true;
     return r;
 }
 
@@ -196,7 +197,7 @@ public:
             if (vault->Forget(id_)) vault->Tidy();          // gone from the file too, not only from the list
             ui::Pop();
         }
-        changed = unsaved = true;
+        changed = true;
     }
 private:
     void Show(const Memory& m) {
@@ -237,7 +238,7 @@ public:
             std::snprintf(four, sizeof(four), "%.4s", code_ + i * 5);
             gfx::Text(readfont::Get(), look::kInset + (i % 4) * 76, 38 + (i / 4) * 25, four, look::kFg);
         }
-        gfx::Text(kFontSmall, look::kInset, 150, T("Write it down. It opens the backup.", "抄下来收好，凭它才能打开备份"), look::kMuted);
+        gfx::Text(kFontSmall, look::kInset, 150, T("Write it down. It opens the memory on the TF card.", "抄下来收好，凭它才能打开 TF 卡上的记忆"), look::kMuted);
     }
 private:
     char code_[kCodeChars] = "";
@@ -260,8 +261,9 @@ public:
         return again;
     }
     void Draw() override {
-        char right[24];
-        std::snprintf(right, sizeof(right), T("%d kept", "%d 条"), living_);
+        char right[48];
+        const char* form = tf_ == home::Tf::kHere ? T("%d on TF card", "TF 卡上 %d 条") : tf_ == home::Tf::kOther ? T("%d · other TF card", "%d 条 · TF 卡属于另一张卡") : tf_ == home::Tf::kOld ? T("%d · TF copy too old", "%d 条 · TF 卡是旧副本") : tf_ == home::Tf::kFull ? T("%d · TF card not writable", "%d 条 · TF 卡写不进") : linked_ ? T("newest %d · no TF card", "近期 %d 条 · 未插 TF 卡") : T("%d kept", "%d 条");
+        std::snprintf(right, sizeof(right), form, living_);
         look::Header(T("Memory", "记忆"), right);
         for (int i = first_; i < std::min(Rows(), first_ + kVisible); ++i) Row(i, FocusRect(i));
         if (!count_) gfx::TextWrap(kFontSmall, look::kInset, 126, gfx::kWidth - 2 * look::kInset, T("Recordings and notes leave here what is worth keeping.", "录音与备忘里值得长期记住的，会留在这里"), look::kFaint, 2, 18);
@@ -313,11 +315,18 @@ private:
         Hold h;
         if (!rows_ || !h.ok) return;
         living_ = vault->GetStats().living;
-        struct Pass { ListPage* p; int skip; } p{this, std::max(0, living_ - kMost)};
-        vault->Each([](const Memory& m, void* a) {
+        tf_ = home::State();
+        linked_ = vault->Linked();
+        struct Pass { ListPage* p; int skip; Memory* m; } p{this, std::max(0, living_ - kMost), nullptr};
+        auto one = Room<Memory>();
+        if (!one) return;
+        p.m = one.get();
+        vault->Metas([](const Meta& e, void* a) {
             auto* p = static_cast<Pass*>(a);
             if (p->skip-- > 0) return true;
             if (p->p->count_ >= kMost) return false;
+            const Memory& m = *p->m;
+            if (!vault->At(e.place, p->m)) return true;
             Item& i = p->p->rows_[p->p->count_++];
             i.id = m.id; i.at = m.at; i.kind = m.kind; i.sens = m.sens;
             int n = std::min<int>(std::strlen(m.text), sizeof(i.text) - 1);
@@ -331,6 +340,8 @@ private:
     }
     Item* rows_ = nullptr;
     int count_ = 0, living_ = 0, first_ = 0, drawn_ = -1;
+    home::Tf tf_ = home::Tf::kUnknown;
+    bool linked_ = false;
 };
 ListPage list_page;
 
@@ -411,21 +422,14 @@ void Recall(const char* question, char* out, size_t size) {
     }
 }
 
-void Backup() {
-    if (!unsaved.load()) return;
-    Hold h;
-    if (!h.ok) return;
-    FILE* in = std::fopen(kFile, "rb");
-    FILE* to = in ? std::fopen("/sdcard/ANET/MIND.NEW", "wb") : nullptr;
-    auto piece = Room<char>(2048);
-    bool ok = in && to && piece;
-    size_t n;
-    while (ok && (n = std::fread(piece.get(), 1, 2048, in)) > 0) ok = std::fwrite(piece.get(), 1, n, to) == n;
-    if (in) std::fclose(in);
-    if (to) ok = std::fclose(to) == 0 && ok;
-    if (ok) { unlink(kBackup); ok = std::rename("/sdcard/ANET/MIND.NEW", kBackup) == 0; }
-    if (ok) unsaved = false;
-    std::printf("HC mind backup ok=%d\n", ok);
+// After new memories, in the task that brought them: the index on the TF card. In steps, so that a question is not kept waiting.
+void Settle() {
+    for (int i = 0; i < 200; ++i) { Hold h; if (!h.ok || !home::Tend(vault)) break; }
+}
+void Rest() {
+    if (!lock || xSemaphoreTakeRecursive(lock, 0) != pdTRUE) return;      // somebody is at it; its use sets the clock again
+    if (vault) home::Idle(vault);
+    xSemaphoreGiveRecursive(lock);
 }
 
 bool ByHand() { const uint32_t t = cable_key.load(); return kTest || !t || NowMs() - t > 2000; }
@@ -433,7 +437,7 @@ bool TestImage() { return kTest; }
 
 Vault* Borrow() { auto* h = new (std::nothrow) Hold; if (!h) return nullptr; if (!h->ok) { delete h; return nullptr; } lent = h; return vault; }
 void Return() { Hold* h = lent; lent = nullptr; delete h; }
-void Changed() { changed = unsaved = true; }
+void Changed() { changed = true; }
 
 void Console(const char* args) {
     while (*args == ' ') ++args;
@@ -447,9 +451,8 @@ void Console(const char* args) {
     else if (starts("find ")) { auto m = Room<Memory>(5); Hold h; if (h.ok && m) { const int n = vault->Find(args, Sens::kPrivate, m.get(), 5); for (int i = 0; i < n; ++i) print(m.get()[i], nullptr); } }
     else if (starts("add ")) std::printf("HC mind add ok=%d\n", Note(Kind::kFact, args, "", "hand"));
     else if (starts("keep ")) std::printf("HC mind keep=%d\n", Keep(args, "hand"));      // a line as the model writes it
-    else if (starts("forget ")) { Hold h; const bool ok = h.ok && vault->Forget(std::strtoul(args, nullptr, 10)); changed = unsaved = true; std::printf("HC mind forget ok=%d\n", ok); }
+    else if (starts("forget ")) { Hold h; const bool ok = h.ok && vault->Forget(std::strtoul(args, nullptr, 10)); changed = true; std::printf("HC mind forget ok=%d\n", ok); }
     else if (starts("tidy")) { Hold h; const int64_t t = esp_timer_get_time(); const bool ok = h.ok && vault->Tidy(); std::printf("HC mind tidy ok=%d ms=%lld\n", ok, (esp_timer_get_time() - t) / 1000); }
-    else if (starts("backup")) { if (hw::StorageMount() == ESP_OK) { unsaved = true; Backup(); hw::StorageUnmount(); } else std::printf("HC mind backup: no TF card\n"); }
     else if (starts("tf")) {      // only numbers: what lies on the owner's card is nobody's business
         const int64_t t0 = esp_timer_get_time();
         const esp_err_t r = hw::StorageMount();
@@ -481,7 +484,7 @@ void Console(const char* args) {
         changed = true;
     }
     const Vault::Stats s = GetStats();
-    std::printf("HC mind living=%d gone=%d bytes=%lu learning=%d\n", s.living, s.gone, static_cast<unsigned long>(s.bytes), Learning());
+    std::printf("HC mind living=%d gone=%d bytes=%lu learning=%d tf=%d\n", s.living, s.gone, static_cast<unsigned long>(s.bytes), Learning(), static_cast<int>(home::State()));
 }
 
 ui::Page* Page() { return &list_page; }

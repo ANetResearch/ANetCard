@@ -45,6 +45,7 @@ struct Meta { uint32_t id, at, place; uint16_t topic; Kind kind; Sens sens; };  
 
 class Archive;
 
+uint16_t TopicMark(const char* topic);        // as in Meta
 const char* KindName(Kind kind);               // "fact", "like", …
 bool KindFrom(const char* word, Kind* out);    // English name or Chinese word
 bool SensFrom(const char* word, Sens* out);
@@ -90,6 +91,7 @@ public:
     void Detach() { tf_ = nullptr; }
     bool Attached() const { return tf_ != nullptr; }
     bool Linked() const { return linked_; }        // was attached before: this file alone may not be complete
+    bool Behind(const Archive& archive) const;    // it lacks memories that are not here any more
     uint32_t Waiting() const;                      // records the last attached archive has not
 
 private:

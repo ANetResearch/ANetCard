@@ -1,0 +1,27 @@
+// Where the memory lives: on the TF card when one is in the slot, and the newest part in the internal flash. Everything here is called with the lock of the store held.
+#pragma once
+
+#include <cstdint>
+
+#include "mind_core.h"
+
+namespace mind::home {
+
+enum class Tf : uint8_t {
+    kUnknown,
+    kOut,          // no card, or none that can be read
+    kHere,         // the complete memory is attached
+    kOther,        // the folder belongs to another card: its recovery code opens it. Nothing is written
+    kOld,          // the folder is an older copy that lacks memories; nothing is written
+    kFull,         // it could not be written
+};
+
+void Come(Vault* vault, bool (*key)(uint8_t out[32]), Vault::Random random);   // attaches when it can; asks an empty slot once a minute at most
+bool Tend(Vault* vault);                                                       // one step of index work; true when there is more
+bool Idle(Vault* vault, bool now = false);                                     // after 15 s without use the TF card is let go; true when it was
+void Retry();                                                                  // the slot may have changed: ask again at once
+Tf State();
+struct Figures { uint32_t mount_ms, open_ms, attach_ms, reads, read_us, writes, write_us, flushes, flush_us; };
+Figures Take();                                                                // since the last call
+
+}  // namespace mind::home

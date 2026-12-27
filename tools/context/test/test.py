@@ -135,6 +135,21 @@ def direct(sim):
     s, b = post(m('resources/read', uri='card://context'), h('resources/read', **{'Mcp-Name': 'card://context'})); check('the same page as a resource', json.loads(b)['result']['contents'][0]['text'].startswith('Records from'), b); sim.do('off'); check('master switch off: refused', post(call, hc)[0] == 403); sim.do('on'); sim.do('direct off'); check('switched off: refused at once', post(call, hc)[0] == 401)
 
 
+def tf(build):
+    print('The TF card comes and goes')
+    work = tempfile.mkdtemp(prefix='ctx-tf-'); sim = Sim(build, work + '/card', 7392); a = c.Card(sim.tty, 'Claude Code', log=lambda s: None, notes=c.Notes(work + '/pc')); gone = 'not in the card'
+    try:
+        sim.keys = ['yes always']; add = lambda t, **k: a.tool('context_remember', dict(text=t, kind='choice', project='lamp', **k)); find = lambda q: text(a.tool('context_search', {'question': q})); page = lambda: text(a.tool('context_start', {'project': 'lamp'}))
+        add('The lamp gets a housing of ash wood'); check('never had one: no word about it', gone not in page())
+        sim.do('tf in'); check('put in: the memories move there', 'ash wood' in find('housing of the lamp') and os.path.getsize(work + '/card/tf/LOG') > 512)
+        for i in range(70): add(f'Decision {i} on part {"abcdefghij"[i % 10] * 7} with {i * 7919}')
+        check('found through the index', f'with {33 * 7919}' in find(f'part ddddddd with {33 * 7919}')); sim.do('tf out'); r = find('housing of the lamp'); check('taken out: the newest part answers, and says so', 'ash wood' in r and gone in r and gone in page() and gone in text(a.tool('card_status', {})), r)
+        n = int(text(add('The dimmer sits in the cable')).split('#')[1].split(')')[0]); old = [int(l.rsplit('#', 1)[1].split(']')[0].split(',')[0]) for l in text(a.tool('context_list', {})).splitlines() if 'ash wood' in l][0]; a.tool('context_forget', {'id': old})
+        sim.do('tf in'); r = page(); check('back: what was added and removed meanwhile is there too', 'dimmer' in r and 'ash wood' not in r and gone not in r, r); check('... the removed one not by a search either', 'ash wood' not in find('housing of ash wood')); check('... no question for any of it', len(sim.asked) == 1)
+        sim.end(); sim2 = Sim(build, work + '/card', 7392); sim2.do('tf in'); a.want = sim2.tty; r = page(); check('and after a restart', 'dimmer' in r and 'ash wood' not in r, r); check('nothing on the TF card can be read', not any(b'dimmer' in open(f'{work}/card/tf/{f}', 'rb').read() for f in os.listdir(work + '/card/tf'))); sim2.end()
+    finally: a.drop(); shutil.rmtree(work, ignore_errors=True)
+
+
 def stdio(sim, work):
     print('As an AI program starts it')
     for old in (True, False):
@@ -149,4 +164,4 @@ def stdio(sim, work):
 
 
 if __name__ == '__main__':
-    d = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix='ctx-build-'); subprocess.run(['bash', HERE + '/build.sh', d], check=True); main(d); print(f'{len(bad)} wrong' if bad else 'all good'); sys.exit(bool(bad))
+    d = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix='ctx-build-'); subprocess.run(['bash', HERE + '/build.sh', d], check=True); main(d); tf(d); print(f'{len(bad)} wrong' if bad else 'all good'); sys.exit(bool(bad))

@@ -430,10 +430,13 @@ void Archive::Close() {
 bool Archive::Rebuild() {
     if (!s_) return false;
     const uint32_t end = s_->log_end > kLogHead ? s_->log_end : 0xFFFFFFFFu;      // unknown: as far as records can be read
-    State old = *s_;
+    Block<State> kept;
+    if (!kept) return false;
+    *kept.p = *s_;
+    const State& old = *kept.p;
     bad_ = false;
     page_what_ = kNothing;
-    *s_ = {};
+    std::memset(static_cast<void*>(s_), 0, sizeof(State));
     s_->next_run = old.next_run + 1000;                       // no name is used again
     s_->log_end = kLogHead;
     Block<Memory> m;
@@ -578,10 +581,12 @@ bool Archive::Tend() {
         if (same) return Join(n - kWay) && Commit();
     }
     if (s_->records - s_->indexed < static_cast<uint32_t>(kStep) || n >= kRuns) return false;
-    const State was = *s_;
+    Block<State> was;
+    if (!was) return false;
+    *was.p = *s_;
     if (Make(s_->indexed, kStep)) return Commit();
     const bool ok = bad_;
-    *s_ = was;                                                // not enough memory just now: the search reads those records one by one
+    *s_ = *was.p;                                                // not enough memory just now: the search reads those records one by one
     bad_ = ok;
     return false;
 }

@@ -2013,7 +2013,7 @@ esp_err_t SummarizeRecording(const char* id) {
         char source[24];
         std::snprintf(source, sizeof(source), "rec %s", id);
         mind::Keep(answer, source);
-        mind::Backup();
+        mind::Settle();
         std::snprintf(entry.title, sizeof(entry.title), "%s", title);
         std::snprintf(entry.detail, sizeof(entry.detail), T("%s%s%lu min · %s", "%s%s%lu 分钟 · %s"), started,
                       started[0] ? " · " : "", minutes, summary[0] ? summary : T("Transcribed", "已转写"));

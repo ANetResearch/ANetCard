@@ -27,7 +27,7 @@ struct Card : Disk {
     bool Write(void* h, uint32_t at, const void* from, size_t n) override {
         if (out) return false;
         File& x = *static_cast<Handle*>(h)->f; const bool last = ++writes == pull;
-        if (at + n > x.now.size()) x.now.resize(at + n);
+        for (size_t k = x.now.size(); k < at + n; ++k) x.now.push_back(k < at ? uint8_t(rng()) : 0);       // FAT makes a file longer without clearing it
         std::memcpy(x.now.data() + at, from, n);
         for (uint32_t s = at / 512; s <= (at + n - 1) / 512; ++s) x.last.push_back(s);
         if (last) { out = true; return false; }
@@ -114,6 +114,10 @@ int main(int argc, char** argv) {
         }
         // a new card, the same key, nothing in it
         fresh(); Vault n; CHECK(n.Open(path.c_str(), kKey, Rand) && a.Open(&c, kKey, Rand) == Archive::Found::kOk && n.Attach(&a), "a new card"); Same(n, model, "a new card"); for (int i = 0; i < 40; ++i) Step(n, model); Same(n, model, "a new card goes on");
+    }
+    {   // pulled out while it is read: the newest part answers at once
+        rng.seed(11); fresh(); Card c; Vault v; Archive a; Model model; v.Open(path.c_str(), kKey, Rand); a.Create(&c, kKey, Rand); v.Attach(&a); for (int i = 0; i < 400; ++i) { Step(v, model); a.Tend(); }
+        for (int how = 0; how < 2; ++how) { CHECK(v.Attached(), "attached"); const uint32_t last = model.rbegin()->first; c.out = true; uint32_t p[8]; Memory m; const std::string q = model.rbegin()->second.substr(0, 60); if (how) CHECK(v.Get(last, &m) && m.id == last, "get"); else { const int n = v.Find(q.c_str(), Sens::kSealed, p, 8); CHECK(n > 0 && v.At(p[0], &m) && m.id == last, "find: %d", n); } CHECK(!v.Attached() && v.Linked(), "still attached"); a.Close(); c.Back(); CHECK(a.Open(&c, kKey, Rand) == Archive::Found::kOk && v.Attach(&a), "back"); Same(v, model, "pulled while read"); }
     }
     {   // pulled out at every write
         long total = 0; int pulls = 0, rebuilt = 0;

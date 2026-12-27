@@ -18,12 +18,32 @@
 #include <time.h>
 #include <unistd.h>
 #include "../../../firmware/main/ctx_core.h"
+// The TF card: a folder. "tf out" takes it away, "tf in" puts it back.
+#include <fcntl.h>
+#include "mind_tf.h"
 static std::string dir; static long later = 0; static bool answered = true; extern ctx::Host host; static std::recursive_mutex state, store; static mind::Vault vault; static std::mt19937_64 rng{std::random_device{}()};
+struct Slot : mind::Disk {
+    bool in = false; std::string path;
+    static int Fd(void* f) { return static_cast<int>(reinterpret_cast<intptr_t>(f)) - 1; }
+    void* Open(const char* n, bool make) override { const int fd = in ? open((path + "/" + n).c_str(), O_RDWR | (make ? O_CREAT : 0), 0600) : -1; return fd < 0 ? nullptr : reinterpret_cast<void*>(static_cast<intptr_t>(fd + 1)); }
+    bool Read(void* f, uint32_t at, void* to, size_t n) override { return in && pread(Fd(f), to, n, at) == static_cast<ssize_t>(n); }
+    bool Write(void* f, uint32_t at, const void* from, size_t n) override { return in && pwrite(Fd(f), from, n, at) == static_cast<ssize_t>(n); }
+    bool Flush(void*) override { return in; }
+    void Close(void* f) override { close(Fd(f)); }
+    void Remove(const char* n) override { if (in) unlink((path + "/" + n).c_str()); }
+};
+static Slot slot; static mind::Archive archive; static void Rand(uint8_t* p, size_t n);
+static void Tf(const uint8_t key[32]) {
+    if (vault.Attached() && !archive.Damaged()) { while (archive.Tend()) {} return; }
+    vault.Detach(); archive.Close(); if (!slot.in) return;
+    slot.path = dir + "/tf"; mkdir(slot.path.c_str(), 0700); const auto r = archive.Open(&slot, key, Rand);
+    if (r == mind::Archive::Found::kOk || (r == mind::Archive::Found::kNone && archive.Create(&slot, key, Rand))) vault.Attach(&archive);
+}
 static void Rand(uint8_t* p, size_t n) { while (n--) *p++ = rng(); }
 static int B64(const char* s, uint8_t* out, int cap) { static const char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; int n = 0, bits = 0; unsigned v = 0; for (; *s && *s != '=' && *s > ' '; ++s) { const char* p = std::strchr(k, *s); if (!p) return -1; v = v << 6 | (p - k); if ((bits += 6) >= 8) { if (n >= cap) return -1; out[n++] = v >> (bits -= 8); } } return n; }
 static std::string To64(const uint8_t* p, size_t n) { static const char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; std::string r; for (size_t i = 0; i < n; i += 3) { unsigned v = p[i] << 16 | (i + 1 < n ? p[i + 1] << 8 : 0) | (i + 2 < n ? p[i + 2] : 0); r += k[v >> 18]; r += k[v >> 12 & 63]; r += i + 1 < n ? k[v >> 6 & 63] : '='; r += i + 2 < n ? k[v & 63] : '='; } return r; }
 ctx::Host host{[]() -> uint32_t { return time(nullptr) + later / 1000; }, []() -> int64_t { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000LL + t.tv_nsec / 1000000 + later; }, Rand,
-    []() -> mind::Vault* { store.lock(); static const uint8_t key[32] = {1}; if (!vault.Ready()) vault.Open((dir + "/mind.log").c_str(), key, Rand); return vault.Ready() ? &vault : nullptr; }, [] { store.unlock(); }, [] {}, [] { static ctx::Wish last; static int64_t at = -100000; ctx::Wish w; if (!ctx::Waiting(&w) || (!std::memcmp(&w, &last, sizeof w) && !answered && host.ms() - at < 60000)) return; last = w; at = host.ms(); answered = false; std::printf("ask %d|%s|%s|%s|%04d\n", int(w.need), w.computer, w.app, w.reason, w.number); std::fflush(stdout); }, [] {},
+    []() -> mind::Vault* { store.lock(); static const uint8_t key[32] = {1}; if (!vault.Ready()) vault.Open((dir + "/mind.log").c_str(), key, Rand); Tf(key); return vault.Ready() ? &vault : nullptr; }, [] { store.unlock(); }, [] {}, [] { static ctx::Wish last; static int64_t at = -100000; ctx::Wish w; if (!ctx::Waiting(&w) || (!std::memcmp(&w, &last, sizeof w) && !answered && host.ms() - at < 60000)) return; last = w; at = host.ms(); answered = false; std::printf("ask %d|%s|%s|%s|%04d\n", int(w.need), w.computer, w.app, w.reason, w.number); std::fflush(stdout); }, [] {},
     [](const char* name, void* p, size_t n) { FILE* f = std::fopen((dir + "/" + name).c_str(), "rb"); if (!f) return false; const bool ok = std::fread(p, 1, n + 1 > n ? n : n, f) == n; std::fclose(f); return ok; }, [](const char* name, const void* p, size_t n) { FILE* f = std::fopen((dir + "/" + name).c_str(), "wb"); if (!f) return false; std::fwrite(p, 1, n, f); std::fclose(f); return true; }, [](bool on) { if (on) state.lock(); else state.unlock(); }, "ANet Card TEST", false};
 struct Tty : ctx::Out { int fd; bool Frame(const uint8_t* p, size_t n) override { const std::string s = "log line\r\n@c " + To64(p, n) + "\r\n"; return write(fd, s.data(), s.size()) == ssize_t(s.size()); } };
 struct Http : ctx::Out { int fd; bool Frame(const uint8_t* p, size_t n) override { char h[24]; std::string s; const int k = std::snprintf(h, sizeof h, "%zx\r\n", n + 2); s.append(h, k); s += char(n); s += char(n >> 8); s.append(reinterpret_cast<const char*>(p), n); s += "\r\n"; return send(fd, s.data(), s.size(), MSG_NOSIGNAL) > 0; } };
@@ -40,7 +60,7 @@ static void Serve(int fd) {
     const std::string r = "HTTP/1.1 " + std::to_string(o.http) + " X\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(o.b.size()) + "\r\nConnection: close\r\n\r\n" + o.b; send(fd, r.data(), r.size(), MSG_NOSIGNAL); close(fd);
 }
 int main(int, char** argv) {
-    dir = argv[1]; mkdir(dir.c_str(), 0700); ctx::Init(&host);
+    dir = argv[1]; mkdir(dir.c_str(), 0700); ctx::Init(&host); slot.in = std::getenv("CTX_TF") != nullptr;
     int master, slave; char name[64]; termios raw; cfmakeraw(&raw); openpty(&master, &slave, name, &raw, nullptr); std::printf("tty %s\n", name); std::fflush(stdout);
     int s = socket(AF_INET, SOCK_STREAM, 0), one = 1; setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(std::atoi(argv[2])); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); if (bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a) || listen(s, 8)) return 1;
     std::thread([s] { while (true) { const int fd = accept(s, nullptr, nullptr); if (fd >= 0) std::thread(Serve, fd).detach(); } }).detach();
@@ -52,6 +72,7 @@ int main(int, char** argv) {
         if (c == "yes") { const std::string t = w[1]; ctx::Answer(true, t == "day" ? ctx::Term::kDay : t == "once" ? ctx::Term::kOnce : ctx::Term::kAlways); }
         else if (c == "no") ctx::Answer(false, ctx::Term::kOnce); else if (c == "code") { char k[17]; ctx::NewCode(k); std::printf("code %s\n", k); } else if (c == "direct") ctx::SetDirect(!std::strcmp(w[1], "on")); else if (c == "token") { char k[27]; ctx::Token(k); std::printf("token %s\n", k); }
         else if (c == "on" || c == "off") ctx::SetOn(c == "on"); else if (c == "usb") ctx::SetUsb(ctx::Usb(std::atoi(w[1]))); else if (c == "private") ctx::SetPrivate(std::atoi(w[1]), w[2][0] == '1');
+        else if (c == "tf") { std::lock_guard<std::recursive_mutex> g(store); slot.in = !std::strncmp(l + 3, "in", 2); }
         else if (c == "hand") { mind::Memory m{}; std::snprintf(m.text, sizeof m.text, "%s", std::string(l + 5, std::strcspn(l + 5, "\n")).c_str()); std::snprintf(m.source, sizeof m.source, "hand"); m.at = host.now(); if (mind::Vault* v = host.hold()) v->Add(&m); host.drop(); std::printf("hand %u\n", unsigned(m.id)); }
         else if (c == "remove") ctx::Remove(std::atoi(w[1])); else if (c == "later") later += std::atol(w[1]); else if (c == "quit") break;
         else if (c == "uses") { ctx::Use u[ctx::kUses]; const int n = ctx::Uses(u, ctx::kUses); for (int i = 0; i < n; ++i) std::printf("use %s|%s|%c|%d\n", u[i].computer, u[i].app, u[i].what, u[i].times); }

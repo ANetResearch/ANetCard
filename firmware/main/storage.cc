@@ -129,7 +129,7 @@ esp_err_t StorageMount() {
     }
     esp_vfs_fat_sdmmc_mount_config_t mount{};
     mount.format_if_mount_failed = false;
-    mount.max_files = 4;   // the archive (WAV, index), the reply spool (two handles) or a download
+    mount.max_files = 11;  // the archive (WAV, index), the reply spool (two handles) or a download, and seven for the memory when it joins its index
     mount.allocation_unit_size = 16 * 1024;
 #ifdef YAKA_TF_SDMMC
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();

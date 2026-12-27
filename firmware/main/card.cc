@@ -3255,6 +3255,10 @@ void UiCommand(const char* line) {
         ctx::Ask();
         return;
     }
+    if (strcasecmp(page, "mindrest") == 0) {
+        mind::Rest();
+        return;
+    }
     if (strcasecmp(page, "ctxmark") == 0) {
         ui::RequestFullRedraw();
         return;

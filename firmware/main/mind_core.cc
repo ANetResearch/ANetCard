@@ -160,6 +160,8 @@ uint16_t parts::TopicHash(const char* s) {
     return h & 0xffff ? h & 0xffff : 1;
 }
 
+uint16_t TopicMark(const char* topic) { return TopicHash(topic); }
+
 const char* KindName(Kind kind) { return kKinds[static_cast<int>(kind) % static_cast<int>(Kind::kCount)].en; }
 const char* SensName(Sens sens) { return kSens[static_cast<int>(sens) % 3].en; }
 bool KindFrom(const char* word, Kind* out) { const int i = Which(kKinds, word); if (i < 0) return false; *out = static_cast<Kind>(i); return true; }
@@ -419,10 +421,12 @@ bool Vault::Metas(bool (*sink)(const Meta&, void*), void* arg) {
 Vault::Stats Vault::GetStats() const { return tf_ ? Stats{tf_->Living(), tf_->Records() - tf_->Living(), tf_->Bytes(), tf_->Newest()} : stats_; }
 uint32_t Vault::Waiting() const { return linked_ ? next_ - 1 - sent_ : 0; }
 
+bool Vault::Behind(const Archive& a) const { return base_ > a.Last() + 1; }
+
 bool Vault::Attach(Archive* a) {
     if (!Ready() || !a || !a->Ready() || a->Damaged()) return false;
     // A folder that lacks what is not here any more, or one that has gone on without this card: not to be mixed.
-    if (base_ > a->Last() + 1) return false;
+    if (Behind(*a)) return false;
     if (!linked_ && !Anew(0, 0, true, true)) return false;
     if (a->Last() >= next_) next_ = a->Last() + 1;
     struct Copy { Vault* v; Archive* a; bool ok; int n; } c{this, a, true, 0};
@@ -476,7 +480,12 @@ bool Vault::Each(Sink sink, void* arg) {
 }
 
 bool Vault::Get(uint32_t id, Memory* out) {
-    if (tf_) { const bool ok = tf_->Get(id, out); out->place |= kThere; return ok; }
+    if (tf_) {
+        const bool ok = tf_->Get(id, out);
+        out->place |= kThere;
+        if (ok || !tf_->Damaged()) return ok;
+        tf_ = nullptr;                         // pulled out just now: the newest part answers
+    }
     struct Look { uint32_t id; Memory* out; bool found; } k{id, out, false};
     Each([](const Memory& m, void* arg) { auto* k = static_cast<Look*>(arg); if (m.id != k->id) return true; *k->out = m; k->found = true; return false; }, &k);
     return k.found;
@@ -491,8 +500,8 @@ int Vault::Find(const char* question, Sens most, uint32_t* places, int capacity)
         Archive::Hit hit[24];
         const int n = tf_->Find(k->q, most, hit, std::min(capacity, 24));
         for (int i = 0; i < n; ++i) places[i] = hit[i].place | kThere;
-        std::free(k);
-        return n;
+        if (!tf_->Damaged()) { std::free(k); return n; }
+        tf_ = nullptr;
     }
     k->most = most; k->out = places; k->capacity = std::min(capacity, 24);
     Each([](const Memory& m, void* arg) {

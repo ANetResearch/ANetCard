@@ -269,29 +269,32 @@ bool Same(const char* a, const char* b) { return strcasecmp(a, b) == 0; }
 // The newest `most` places of one part of the page, in a ring.
 struct Part { const char* head; int most; int n; uint32_t at[14]; void Add(uint32_t place) { at[n++ % most] = place; } };
 
+// The TF card with the complete memory is not in the slot: whoever asks has to know.
+void Partly(Pen& p, const mind::Vault* v) { if (v->Linked() && !v->Attached()) p.Text("\nNote: the TF card with the complete memory is not in the card. Only the newest part was read.\n"); }
+
 void Start(Sink& out, const Ask& a, const char* project, Sens most, bool resource = false) {
     enum { kLikes, kFacts, kViews, kPeople, kHere, kThreads, kElse, kParts };
-    struct Work { Part part[kParts]; const char* project; Sens most; bool here; int others; char names[8][mind::kMaxTopic + 1]; int name_n; Memory m; };
+    struct Work { Part part[kParts]; const char* project; Sens most; bool here; int others; uint16_t mine, names[8]; uint32_t name_at[8]; int name_n; Memory m; };
     auto* w = Room<Work>();
     Held h;
     if (!h.v || !w) { std::free(w); return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds."); }
     const struct { const char* head; int most; } kPlan[kParts] = {{"How they like to work", 8}, {"Who they are", 6}, {"How they see things", 5}, {"People", 5}, {"This project: decisions and what is known", 14}, {"Open threads", 8}, {"Latest decisions elsewhere", 6}};
     for (int i = 0; i < kParts; ++i) { w->part[i].head = kPlan[i].head; w->part[i].most = kPlan[i].most; }
-    w->project = project; w->most = most;
-    h.v->Each([](const Memory& m, void* arg) {
+    w->project = project; w->most = most; w->mine = project[0] ? mind::TopicMark(project) : 0;
+    const bool whole = h.v->Metas([](const mind::Meta& m, void* arg) {
         auto* w = static_cast<Work*>(arg);
         if (m.sens > w->most) return true;
-        if (m.topic[0]) {
+        if (m.topic) {
             int i = 0;
-            while (i < w->name_n && !Same(w->names[i], m.topic)) ++i;
-            if (i == w->name_n && i < 8) std::memcpy(w->names[w->name_n++], m.topic, sizeof(m.topic));
+            while (i < w->name_n && w->names[i] != m.topic) ++i;
+            if (i == w->name_n && i < 8) { w->names[i] = m.topic; w->name_at[i] = m.place; ++w->name_n; }
         }
-        const bool here = w->project[0] && Same(w->project, m.topic);
+        const bool here = w->mine && w->mine == m.topic;
         if (m.kind == Kind::kThread) { if (here || !w->project[0]) w->part[kThreads].Add(m.place); else ++w->others; }
         else if (here) w->part[kHere].Add(m.place);
         else if (m.kind == Kind::kLike) w->part[kLikes].Add(m.place);
-        else if (m.kind == Kind::kFact && !m.topic[0]) w->part[kFacts].Add(m.place);
-        else if ((m.kind == Kind::kView || m.kind == Kind::kWords) && !m.topic[0]) w->part[kViews].Add(m.place);
+        else if (m.kind == Kind::kFact && !m.topic) w->part[kFacts].Add(m.place);
+        else if ((m.kind == Kind::kView || m.kind == Kind::kWords) && !m.topic) w->part[kViews].Add(m.place);
         else if (m.kind == Kind::kPerson) w->part[kPeople].Add(m.place);
         else if (m.kind == Kind::kChoice || m.kind == Kind::kWork) w->part[kElse].Add(m.place);
         return true;
@@ -304,13 +307,15 @@ void Start(Sink& out, const Ask& a, const char* project, Sens most, bool resourc
         for (Part& t : w->part) {
             if (!t.n) continue;
             s.p.Text("\n## "); s.p.Text(t.head); s.p.Text("\n");
-            for (int i = 0; i < std::min(t.n, t.most); ++i) if (h.v->At(t.at[(t.n - 1 - i) % t.most], &w->m)) { Line(s.p, w->m, &t != &w->part[kHere]); ++shown; }
+            for (int i = 0; i < std::min(t.n, t.most); ++i) if (h.v->At(t.at[(t.n - 1 - i) % t.most], &w->m) && (&t != &w->part[kHere] || Same(w->m.topic, project))) { Line(s.p, w->m, &t != &w->part[kHere]); ++shown; }
             if (t.n > t.most) s.p.F("(%d older ones: context_list or context_search)\n", t.n - t.most);
         }
-        if (!shown) s.p.Text("\nNothing is recorded yet. When the owner decides something worth keeping, offer context_remember.\n");
+        if (!whole) s.p.Text("\nThe store could not be read to its end.\n");
+        else if (!shown) s.p.Text("\nNothing is recorded yet. When the owner decides something worth keeping, offer context_remember.\n");
         if (project[0] && !w->part[kHere].n && !w->part[kThreads].n) { s.p.Text("\nNothing is recorded for the project "); s.p.Text(project); s.p.Text(".\n"); }
         if (w->others) s.p.F("\n%d open threads belong to other projects.\n", w->others);
-        if (w->name_n) { s.p.Text("\nProjects on the card: "); for (int i = 0; i < w->name_n; ++i) { if (i) s.p.Text(", "); s.p.Text(w->names[i]); } s.p.Text("\n"); }
+        if (w->name_n) { s.p.Text("\nProjects on the card: "); for (int i = 0; i < w->name_n; ++i) { if (!h.v->At(w->name_at[i], &w->m)) continue; if (i) s.p.Text(", "); s.p.Text(w->m.topic); } s.p.Text("\n"); }
+        Partly(s.p, h.v);
     }
     crypto_wipe(w, sizeof(Work));
     std::free(w);
@@ -328,23 +333,28 @@ void Search(Sink& out, const Ask& a, const char* question, int n, Sens most) {
         s.p.Text(got ? kDataNote : "Nothing on the card fits this question. What is not on the card is not known; do not guess it.");
         if (got) s.p.Text("\n");
         for (int i = 0; i < got; ++i) if (h.v->At(places[i], m)) Line(s.p, *m);
+        Partly(s.p, h.v);
     }
     crypto_wipe(m, sizeof(Memory));
     std::free(m);
 }
 
 void List(Sink& out, const Ask& a, const char* kind, const char* project, uint32_t after, int n, Sens most) {
-    struct Pass { Pen* p; bool any_kind; Kind kind; const char* project; uint32_t after, last; int left; bool more; Sens most; };
+    struct Pass { Pen* p; bool any_kind; Kind kind; const char* project; uint32_t after, last; int left; bool more; Sens most; uint16_t mine; mind::Vault* v; Memory* m; };
+    auto* m = Room<Memory>();
+    struct Free { Memory* m; ~Free() { if (m) crypto_wipe(m, sizeof(Memory)); std::free(m); } } free_{m};
     Held h;
-    if (!h.v) return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds.");
+    if (!h.v || !m) return Error(out, a, 200, -32603, "The card has no room for this just now. Try again in a few seconds.");
     out.Status(200);
     Say s(out, a);
-    Pass p{&s.p, true, Kind::kFact, project, after, after, n, false, most};
+    Pass p{&s.p, true, Kind::kFact, project, after, after, n, false, most, project[0] ? mind::TopicMark(project) : static_cast<uint16_t>(0), h.v, m};
     p.any_kind = !mind::KindFrom(kind, &p.kind);
     s.p.Text(kDataNote); s.p.Text("\n");
-    const bool whole = h.v->Each([](const Memory& m, void* arg) {
+    const bool whole = h.v->Metas([](const mind::Meta& e, void* arg) {
         auto* p = static_cast<Pass*>(arg);
-        if (m.id <= p->after || m.sens > p->most || (!p->any_kind && m.kind != p->kind) || (p->project[0] && !Same(p->project, m.topic))) return true;
+        if (e.id <= p->after || e.sens > p->most || (!p->any_kind && e.kind != p->kind) || (p->mine && p->mine != e.topic)) return true;
+        const Memory& m = *p->m;
+        if (!p->v->At(e.place, p->m) || (p->project[0] && !Same(p->project, m.topic))) return true;
         if (!p->left) { p->more = true; return false; }
         if (p->any_kind) { p->p->Text(mind::KindName(m.kind)); p->p->Text(" "); }
         Line(*p->p, m);
@@ -355,6 +365,7 @@ void List(Sink& out, const Ask& a, const char* kind, const char* project, uint32
     if (!whole) s.p.Text("\nThe store could not be read to its end.\n");
     else if (p.more) s.p.F("\nMore: call again with after=%lu.\n", static_cast<unsigned long>(p.last));
     else s.p.Text("\nThat is all.\n");
+    Partly(s.p, h.v);
 }
 
 bool Text(const json::Value& v, const char* name, char* out, size_t size) { out[0] = 0; const json::Value x = v.Get(name); return !x.ok() || x.IsNull() || x.Str(out, size); }
@@ -420,8 +431,8 @@ void Forget(Sink& out, const Ask& a, const json::Value& v) {
 
 void Status(Sink& out, const Ask& a) {
     mind::Vault::Stats st{};
-    bool ok;
-    { Held h; ok = h.v != nullptr; if (ok) st = h.v->GetStats(); }
+    bool ok, partly = false;
+    { Held h; ok = h.v != nullptr; if (ok) { st = h.v->GetStats(); partly = h.v->Linked() && !h.v->Attached(); } }
     char day[11];
     Day(st.newest, day);
     out.Status(200);
@@ -437,6 +448,7 @@ void Status(Sink& out, const Ask& a) {
         if (!c || c->term == Term::kAlways) s.p.Text(", until the owner removes it.");
         else s.p.F(", for %d more minutes.", static_cast<int>((stays[a.who.computer] - host->ms()) / kMinute));
     }
+    if (partly) s.p.Text(" The TF card with the complete memory is not in the card; only the newest part answers.");
     if (host->test) s.p.Text(" TEST IMAGE: a program can give the consent itself.");
 }
 
