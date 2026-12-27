@@ -908,6 +908,19 @@ void SetUsb(Usb usb) {
     if (usb != Usb::kAll) for (int i = 0; i < kComputers; ++i) if (computers[i].used && computers[i].flags & kByItself) Remove(i);
 }
 
+#ifdef CTX_DRAW                                   // only for tools/context/pages: states to draw, without a computer that asks
+void DrawTest(bool cable, const char* computer, const char* app) {
+    Session* s = NewSession();
+    s->state = 1; s->cable = cable; host->random(s->key, 32); s->number = 4711;
+    Clean(s->name, sizeof(s->name), computer);
+    open_wish = {true, {Need::kPair, cable, "", "", "", s->number}, -1, s->id, 0, host->ms() + kWishMs};
+    std::memcpy(open_wish.wish.computer, s->name, sizeof(s->name));
+    Clean(open_wish.wish.app, sizeof(open_wish.wish.app), app);
+}
+void DrawChange(const char* app, const char* text) { Caller c{0, "", true}; Clean(c.app, sizeof(c.app), app); Consent(c, text, 1); }
+void DrawUse(int computer, const char* app, char what) { Note(computer, app, what); }
+#endif
+
 void NewCode(char out[kCode + 1]) {
     Guard g;
     uint8_t r[kCode];
