@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "app.h"
+#include "sea.h"
 #include "craft.h"
 #include "piece.h"
 #include "label.h"
@@ -86,12 +87,17 @@ private:
         static constexpr uint32_t hour[4] = {0xe8b48c, 0xf0dca8, 0xb4606c, 0x3c3654}; for (int i = 0; i < 4; ++i) { p.Rect(x + i * 7, y, 6, 6, s.hours >> i & 1 ? hour[i] : kPaper2); if (!(s.hours >> i & 1)) p.Rect(x + i * 7 + 2, y + 2, 2, 2, 0xc9b9a0); }
         static constexpr uint32_t season[4] = {0x9cb07c, 0x5f9c9a, 0xc9843c, 0x9fb6c8}; for (int i = 0; i < 4; ++i) { const uint32_t c = s.seasons >> i & 1 ? season[i] : kPaper2; p.Rect(x + 34 + i * 7 + 1, y, 4, 6, c); p.Rect(x + 34 + i * 7, y + 1, 6, 4, c); }
     }
+    // How it fights, in words: the one or two of its five numbers (sea.cc, TemperOf) that stand out. Who has had it three times knows; it takes turns with the sentence about it.
+    static void Nature(int fish, bool zh, char* out, int size) {
+        static constexpr const char *en[] = {"Pulls evenly.", "Comes at you suddenly.", "Never swims straight.", "Goes down deep.", "Nervous, may leap."}, *z[] = {"拉得很稳。", "常常忽然冲过来。", "左右游个不停。", "爱往深处钻。", "很容易受惊，会跳。"};
+        const Temper t = sea::TemperOf(fish); const int v[] = {t.steady, t.dash, t.weave, t.dive, t.nerve}; int a = 1, b = -1; for (int i = 0; i < 5; ++i) if (v[i] > v[a]) a = i; for (int i = 0; i < 5; ++i) if (i != a && v[i] >= 7 && (b < 0 || v[i] > v[b])) b = i; std::snprintf(out, size, zh ? "%s%s" : "%s %s", (zh ? z : en)[a], b < 0 ? "" : (zh ? z : en)[b]);
+    }
     void Plate(Pen& p) {
         const World& w = g.w; const bool zh = g.zh; const int f = list_[at_]; const Species& s = kFish[f]; const bool known = w.s.count[f], old = s.rare == kLegend; char b[80];
         if (known) {
             int n = std::clamp(PixelsFor(w.s.best[f] * 0.1f, 200) * 6 / 5, 44, 112); while (n > 26 && FishHeight(f, n) > 34) n -= 3; Dress d; d.plate = true; d.t = g.t; d.swim = 0.4f; if (key_ != f || wiped_ != Wiped()) { key_ = f; wiped_ = Wiped(); fish_t_ = -9; } if (g.t - fish_t_ > 0.12f) { fish_t_ = g.t; big().Rect(0, 0, 128, 38, kPaper); DrawFish(big(), f, 64, 19, n, d); } p.Lay(big(), 16, 1);
             const char* name = FishName(f, zh); Say(p, name, 8, 50, kPaperInk); Medal(p, w.Rank(f, w.s.best[f]), 13 + LettersWidth(name), 42); const int mm = w.s.best[f]; if (mm >= 1000) std::snprintf(b, sizeof b, "%d.%02d m", mm / 1000 / 10 * 10 + mm / 1000 % 10, mm / 10 % 100); else std::snprintf(b, sizeof b, "%d.%d cm", mm / 10, mm % 10); if (LettersWidth(name) + LettersWidth(b) < 125) Say(p, b, 154, 50, kFaint, Align::kRight);
-            const char* line = FishLine(f, zh); lines_ = SayWrap(p, line, 8, 62, 146, 2, kFaint, 0, 12); Clocks(p, s, 8, 78); BaitSign(p, s.bait, 76, 76, true); std::snprintf(b, sizeof b, "x%d", w.s.count[f]); Tiny(p, b, 90, 78, kFaint); if (lines_ < 3) DrawSign(p, Mark::kA, 146, 74, 0); if (!kPocket) LittleCard(p, 132, 77);
+            char how[96]; const bool knows = w.s.count[f] >= 3, now = knows && static_cast<int>(g.t / 5) & 1; if (now) Nature(f, zh, how, sizeof how); const char* line = now ? how : FishLine(f, zh); lines_ = SayWrap(p, line, 8, 62, 146, 2, now ? kBerryC : kFaint, 0, 12); Clocks(p, s, 8, 78); BaitSign(p, s.bait, 76, 76, true); std::snprintf(b, sizeof b, "x%d", w.s.count[f]); Tiny(p, b, 90, 78, kFaint); if (lines_ < 3) DrawSign(p, Mark::kA, 146, 74, 0); if (!kPocket) LittleCard(p, 132, 77);
         } else {
             Dress d; d.shade = true; d.veil = 0xd9cdb8; d.edge = false; d.t = g.t; int n = 84; while (n > 26 && FishHeight(f, n) > 32) n -= 3; if (old) { Postmark(p, 80, 21, 15, 0xc9b9a0, static_cast<int>(g.t * 3)); Say(p, "?", 78, 26, 0xb5a68c); } else DrawFish(p, f, 80, 20, n, d);
             Say(p, old ? g.T("One of the old ones", "一条老家伙") : g.T("Not met yet", "还没见过"), 8, 50, kFaint);
